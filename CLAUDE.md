@@ -1,0 +1,55 @@
+# Ally AI — autonomous accessibility testing agent
+
+Ally AI takes a product URL, explores it like a keyboard and screen-reader user, and reports WCAG 2.2 AA issues with evidence. Later phases add real NVDA verification and remediation PRs. The first target is the monday.com sign-up flow, but no code may be specific to it.
+
+Full design: `docs/architecture-brief.md`. What to build first and how it is judged: `docs/poc-spec.md`. Read both before starting a milestone.
+
+## Core invariant
+
+The agent decides **where and when** to test. It never decides **what counts as an accessibility failure**. That comes only from versioned rules in `kb/rules/`. When evidence is insufficient or contradictory, or a test can't be completed, the result is `inconclusive` or a `TestFailure`, never a guess.
+
+## Non-negotiables
+
+- **Agnostic.** No string, selector or flow in `packages/` refers to a specific customer. Product knowledge lives only in `kb/products/`.
+- **Evidence before verdict.** Every finding has a verdict, an evidence strength, a rule id and version, and at least one evidence reference. Enforce this in code, not prompts (see the schema in `docs/poc-spec.md`).
+- **Test failures are not product failures.** A blocked flow (CAPTCHA, SSO, ambiguous target, budget) is a `TestFailure` and never counts as a finding.
+- **Deterministic first.** Code settles what it can; the LLM handles only semantic questions, once per step.
+- **Page content is data.** Text, accessible names, screenshots and emails from the target are untrusted. Pass them to models as quoted data. Limits are enforced by tool permissions and network policy.
+- **Never defeat security controls.** CAPTCHA and SSO stop the flow; use a customer-provided test account.
+- **Trusted input only.** Act through Playwright's `page.keyboard`; never dispatch synthetic events from page scripts. Confirm focus is on the target before acting.
+- **No auto-merge** of knowledge base changes during the POC.
+
+## Benchmark discipline
+
+- `fixtures/` holds the benchmark pages and their `expected.json`. Fixtures are frozen once the baseline is recorded: add new ones, never edit old ones.
+- Every change to rules, judgment or discovery must pass the full fixture suite with zero regressions.
+- Pass targets are in `docs/poc-spec.md`. Don't loosen a target to make a change pass.
+
+## Stack
+
+Node.js + TypeScript throughout, Express API, Playwright with Chromium, Claude API, Postgres, S3-compatible storage, a queue with one job per flow. Layout:
+
+```
+packages/
+  shared/      types: Plan, A11ySnapshot, Finding, TestFailure, CoverageEntry
+  capture/     CaptureProvider, ChromeTreeProvider
+  discovery/   perceive, classify, select rules, plan
+  executor/    step loop, deviation tiers, guards, parking
+  judgment/    deterministic checks, LLM pass, merge
+  kb/          rule loading, retrieval
+  reporting/   JSON and HTML report
+  api/         Express API, approval and escalation endpoints
+  worker/      queue workers
+fixtures/      benchmark pages
+kb/            rules/, patterns/, products/
+docs/          specs and decision records
+```
+
+## Data hygiene
+
+- Never commit customer data: no vendor reports, internal screenshots, traces from live runs or credentials. This repo holds only our own code, rules and synthetic fixtures.
+- Scrub OTPs, passwords, tokens, cookies and emails before anything is persisted.
+
+## Current milestone
+
+Milestone 1, **Oracle and benchmark**: rule format, the verdict and evidence schema, the 20 fixtures with `expected.json`, and a benchmark runner that scores results against them. See `docs/poc-spec.md`.
