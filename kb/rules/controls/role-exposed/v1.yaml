@@ -1,0 +1,27 @@
+id: rule.controls.role-exposed
+version: 1
+wcag: ["4.1.2"]
+appliesWhen:
+  - an element that is not a native interactive element responds to pointer activation and is presented as a control
+preconditions:
+  - the element is visible and not inside a native interactive element
+requiredEvidence:
+  confirmed_failure:
+    - the element's role in the tree is generic, none, presentation or another non-interactive role
+    - and activating it with the pointer changes the page state (it submits, opens, toggles or navigates)
+  suspected_failure:
+    - the element has a non-interactive role and a click handler, but pointer activation produced no observable state change
+  pass:
+    - the element exposes an interactive role that matches its behaviour (button, link, checkbox and so on)
+acceptedImplementations:
+  - native button, a, input and select elements
+  - a custom control with an ARIA role that matches its behaviour and the states that role requires
+notThisRule:
+  - whether the element can be reached and operated by keyboard (rule.keyboard.operable, 2.1.1)
+  - whether the element has an accessible name (rule.controls.accessible-name, 4.1.2)
+inconclusiveWhen:
+  - the element that handles the activation cannot be identified by hit testing
+limitations:
+  - click handlers on an ancestor are attributed to the element under the pointer by hit testing
+minEvidenceStrength: browser_interaction
+fixtures: [fx-06]

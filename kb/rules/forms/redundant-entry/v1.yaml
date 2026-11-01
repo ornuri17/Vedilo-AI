@@ -1,0 +1,27 @@
+id: rule.forms.redundant-entry
+version: 1
+wcag: ["3.3.7"]
+appliesWhen:
+  - a later step of the same process asks for information the user already entered in an earlier step
+preconditions:
+  - both inputs are identified, by autocomplete token or label, as asking for the same information
+  - both steps belong to one process, with no submission to a different process between them
+requiredEvidence:
+  suspected_failure:
+    - the later input is empty and the earlier value is not offered for selection on the page
+  pass:
+    - the later input is pre-filled with the earlier value, or the earlier value is offered for selection
+    - or the information is not requested again
+acceptedImplementations:
+  - pre-filling the later input with the earlier value
+  - offering the earlier value as a selectable option (for example a "same as above" checkbox)
+notThisRule:
+  - re-entry required for security, such as confirming a new password
+  - whether the input exposes its purpose (rule.forms.input-purpose, 1.3.5)
+inconclusiveWhen:
+  - the two inputs cannot be confirmed to ask for the same information
+limitations:
+  - cannot tell whether re-entry is essential or the earlier value is no longer valid, so phase 1 caps it at suspected
+  - browser autofill is not counted as making the earlier value available
+minEvidenceStrength: browser_interaction
+fixtures: [fx-20]

@@ -1,0 +1,27 @@
+id: rule.keyboard.no-trap
+version: 1
+wcag: ["2.1.2"]
+appliesWhen:
+  - keyboard focus enters a component (a dialog, widget, embedded frame or region)
+preconditions:
+  - focus is confirmed to be inside the component before testing
+requiredEvidence:
+  confirmed_failure:
+    - pressing Tab and Shift+Tab repeatedly, up to the cycle limit, never moves focus outside the component
+    - and Escape neither moves focus outside nor closes the component
+    - and no control reachable inside it closes it when activated with Enter or Space
+    - and no visible instruction names another key that moves focus out
+  pass:
+    - a standard key, or a key named in a visible instruction, moves focus out of the component or closes it and returns focus to the page
+acceptedImplementations:
+  - a modal dialog that keeps Tab inside itself and closes on Escape or with a focusable close button
+  - a component that shows a non-standard exit key next to it
+notThisRule:
+  - a modal dialog that keeps focus inside while open but can be closed by keyboard passes this rule
+  - where focus lands after the component closes (rule.focus.order, 2.4.3)
+inconclusiveWhen:
+  - focus cannot be confirmed inside the component before testing
+limitations:
+  - only standard keys and keys named on screen are tried; an undocumented exit key goes unnoticed
+minEvidenceStrength: browser_interaction
+fixtures: [fx-07]

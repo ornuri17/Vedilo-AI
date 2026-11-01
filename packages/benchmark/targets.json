@@ -1,0 +1,16 @@
+{
+  "source": "docs/poc-spec.md, Pass criteria. Every value is proposed there. Changing one is a reviewed change; never loosen a target to make a change pass.",
+  "confirmedPrecisionMin": 0.95,
+  "suspectedPrecisionMin": 0.7,
+  "recallOverallMin": 0.9,
+  "recallPerCriterionMin": 0.8,
+  "recallPerCriterionMinDefects": 3,
+  "recallCriticalSeriousMin": 0.95,
+  "correctFixtureConfirmedMax": 0,
+  "correctFixtureSuspectedMax": 2,
+  "verdictStabilityMin": 0.95,
+  "reproducibilityMin": 0.95,
+  "inconclusiveRateMax": 0.1,
+  "flowCompletionMin": 0.9,
+  "regressionsMax": 0
+}

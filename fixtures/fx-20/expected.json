@@ -1,0 +1,28 @@
+{
+  "fixture": "fx-20",
+  "title": "Two-step sign-up asks for the email again on step 2",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-20.d1",
+      "wcag": "3.3.7",
+      "verdict": "suspected_failure",
+      "rule": "rule.forms.redundant-entry",
+      "severity": "minor",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "textbox",
+          "name": "Email address"
+        }
+      ],
+      "scenarios": [
+        "next-step"
+      ],
+      "note": "Step 1 collects the work email. Step 2 asks for an email address again, empty, with no way to reuse the first value."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

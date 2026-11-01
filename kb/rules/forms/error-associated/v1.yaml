@@ -1,0 +1,33 @@
+id: rule.forms.error-associated
+version: 1
+wcag: ["1.3.1"]
+appliesWhen:
+  - a submit attempt left a specific field in an error state and visible error text for it is shown
+preconditions:
+  - the field resolves to exactly one element by role and accessible name
+  - the error text resolves to exactly one element and is attributed to that field by its wording or position
+requiredEvidence:
+  confirmed_failure:
+    - the error text is visible
+    - and it is not part of the field's accessible name or description
+    - and it is not referenced by aria-errormessage on the field
+    - and no error summary entry for the field links to it and moves focus to it
+  pass:
+    - the error text is part of the field's accessible name or description, or is referenced by aria-errormessage while the field has aria-invalid="true"
+    - or an error summary entry naming the field links to it and moves focus to it
+acceptedImplementations:
+  - aria-describedby from the field to the error text
+  - aria-errormessage on a field with aria-invalid="true"
+  - error text inside the field's label
+  - an error summary whose entries link to their fields and move focus to them
+notThisRule:
+  - whether any error text exists or names the field (rule.forms.error-described-in-text, 3.3.1)
+  - whether the text says how to fix it (rule.forms.error-suggestion, 3.3.3)
+  - whether the error is announced when it appears (rule.status.message-announced, 4.1.3)
+inconclusiveWhen:
+  - no error state is observed within settleBudgetMs, even after the retry
+  - the error text cannot be attributed to a single field
+limitations:
+  - judges relationships in the tree; does not show whether NVDA reads the description when the field gets focus
+minEvidenceStrength: browser_interaction
+fixtures: [fx-04, fx-05]

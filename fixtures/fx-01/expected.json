@@ -1,0 +1,9 @@
+{
+  "fixture": "fx-01",
+  "title": "Fully accessible baseline sign-up",
+  "kind": "correct",
+  "page": "index.html",
+  "defects": [],
+  "passes": [],
+  "testFailures": []
+}

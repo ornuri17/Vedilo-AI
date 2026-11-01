@@ -1,0 +1,24 @@
+id: rule.labels.descriptive
+version: 1
+wcag: ["2.4.6"]
+appliesWhen:
+  - the view has headings, labels or control names that identify topics or what controls do
+preconditions:
+  - the names, and the actions or content behind them, are recorded
+requiredEvidence:
+  suspected_failure:
+    - two or more controls in the same view share an accessible name but perform different actions
+    - or a label, heading or control name does not describe its topic or purpose (for example "Click here" or "Field 1")
+  pass:
+    - each label, heading and control name describes its topic or purpose and differs from controls that do something else
+acceptedImplementations:
+  - one name repeated on controls that do the same thing, such as identical buttons at the top and bottom of a form
+notThisRule:
+  - whether a name exists at all (rule.controls.accessible-name, 4.1.2)
+  - whether a label is programmatically associated (rule.forms.label-present)
+inconclusiveWhen:
+  - the actions behind controls that share a name cannot be compared
+limitations:
+  - whether a label describes its purpose is a semantic judgment by the LLM pass, so phase 1 caps it at suspected
+minEvidenceStrength: dom
+fixtures: [fx-17]

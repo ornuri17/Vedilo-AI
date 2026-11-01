@@ -1,0 +1,24 @@
+{
+  "fixture": "fx-11",
+  "title": "Focus outline removed with no replacement",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-11.d1",
+      "wcag": "2.4.7",
+      "verdict": "suspected_failure",
+      "rule": "rule.focus.visible",
+      "severity": "serious",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "keyboard-traversal",
+        "fill-form"
+      ],
+      "note": ":focus sets outline: none, and nothing else changes when a control gets focus."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

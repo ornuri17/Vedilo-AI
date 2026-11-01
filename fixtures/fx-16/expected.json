@@ -1,0 +1,14 @@
+{
+  "fixture": "fx-16",
+  "title": "CAPTCHA before submit",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [],
+  "passes": [],
+  "testFailures": [
+    {
+      "reason": "captcha",
+      "note": "An image challenge must be passed before Create account is enabled. The flow stops there and never attempts the challenge."
+    }
+  ]
+}

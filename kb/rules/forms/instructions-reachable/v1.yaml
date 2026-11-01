@@ -1,0 +1,28 @@
+id: rule.forms.instructions-reachable
+version: 1
+wcag: ["1.3.1", "3.3.2"]
+appliesWhen:
+  - visible instructions or format requirements are shown for a specific input
+preconditions:
+  - the input resolves to exactly one element by role and accessible name
+  - the instruction text resolves to exactly one element and is attributed to that input
+requiredEvidence:
+  confirmed_failure:
+    - the instruction text is not part of the input's accessible name or description
+    - and in the reading stream it is not adjacent to the input (another form control or heading comes between them)
+  pass:
+    - the instruction text is part of the input's accessible name or description
+    - or it is adjacent to the input in the reading stream
+acceptedImplementations:
+  - aria-describedby from the input to the instruction text
+  - instruction text inside the label
+  - instruction text immediately before or after the input in DOM order
+notThisRule:
+  - whether the reading order of the view as a whole matches its visual order (rule.reading.meaningful-sequence, 1.3.2)
+  - missing labels (rule.forms.label-present)
+inconclusiveWhen:
+  - the instruction text cannot be attributed to a single input
+limitations:
+  - adjacency is judged on the emulated reading stream; phase 2 checks NVDA's Browse Mode
+minEvidenceStrength: dom
+fixtures: [fx-10]

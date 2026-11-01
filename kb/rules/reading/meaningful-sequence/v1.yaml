@@ -1,0 +1,24 @@
+id: rule.reading.meaningful-sequence
+version: 1
+wcag: ["1.3.2"]
+appliesWhen:
+  - a view state contains content whose meaning depends on order, such as a form with instructions
+preconditions:
+  - the Browse Mode reading stream and the on-screen position of each item are recorded
+requiredEvidence:
+  suspected_failure:
+    - an instruction, label or error comes after the control or action it belongs to in the reading stream, while on screen it comes before that action
+  pass:
+    - the reading stream follows the visual order, or its departures do not change meaning (such as self-contained content in another landmark)
+acceptedImplementations:
+  - layout columns reordered visually when each column's content is self-contained
+notThisRule:
+  - whether instructions are programmatically tied to their field (rule.forms.instructions-reachable, 1.3.1)
+  - the tab sequence (rule.focus.order, 2.4.3)
+inconclusiveWhen:
+  - on-screen positions cannot be recorded
+limitations:
+  - the reading stream is emulated from the tree; phase 2 checks NVDA's Browse Mode
+  - whether a reordering changes meaning is a judgment, so phase 1 caps it at suspected
+minEvidenceStrength: dom
+fixtures: [fx-10]

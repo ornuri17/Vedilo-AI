@@ -1,0 +1,28 @@
+{
+  "fixture": "fx-07",
+  "title": "Terms modal traps focus with no way out",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-07.d1",
+      "wcag": "2.1.2",
+      "verdict": "confirmed_failure",
+      "rule": "rule.keyboard.no-trap",
+      "severity": "critical",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Terms of Service"
+        }
+      ],
+      "scenarios": [
+        "open-dialog"
+      ],
+      "note": "Opening the terms dialog focuses it. Tab and Shift+Tab are swallowed, Escape does nothing, and Close is a span that can't be focused."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

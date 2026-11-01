@@ -1,0 +1,23 @@
+{
+  "fixture": "fx-08",
+  "title": "\"Check your email\" success message with no status role",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-08.d1",
+      "wcag": "4.1.3",
+      "verdict": "suspected_failure",
+      "rule": "rule.status.message-announced",
+      "severity": "moderate",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "valid-submit"
+      ],
+      "note": "After a successful submit the confirmation appears in a plain div, while focus stays on the submit button."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

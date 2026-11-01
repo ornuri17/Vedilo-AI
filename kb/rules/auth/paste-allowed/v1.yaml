@@ -1,0 +1,25 @@
+id: rule.auth.paste-allowed
+version: 1
+wcag: ["3.3.8"]
+appliesWhen:
+  - a sign-up or sign-in step has a password or one-time code input
+preconditions:
+  - the input resolves to exactly one element by role and accessible name
+  - the test browser's clipboard holds known text
+requiredEvidence:
+  suspected_failure:
+    - pasting with the keyboard shortcut leaves the input's value unchanged
+  pass:
+    - the pasted text appears in the input
+acceptedImplementations:
+  - any input that accepts pasted text
+notThisRule:
+  - a CAPTCHA or other cognitive function test is an execution blocker first; whether it fails 3.3.8 is assessed separately by a person
+  - autocomplete tokens (rule.forms.input-purpose, 1.3.5)
+inconclusiveWhen:
+  - the clipboard is not available in the test browser
+limitations:
+  - does not exercise real password managers
+  - does not judge other cognitive function tests
+minEvidenceStrength: browser_interaction
+fixtures: [fx-14]

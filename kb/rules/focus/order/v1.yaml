@@ -1,0 +1,28 @@
+id: rule.focus.order
+version: 1
+wcag: ["2.4.3"]
+appliesWhen:
+  - the flow moves focus sequentially through the view, or an action moves focus
+preconditions:
+  - the tab sequence and the on-screen position of each focusable element are recorded
+requiredEvidence:
+  suspected_failure:
+    - the tab sequence departs from the visual reading order in a way that separates related content, such as reaching the footer before the form
+    - or positive tabindex values move focus ahead of the main content
+    - or after an action, focus lands on an element unrelated to the action and its result, or on the document body because the focused element was removed
+  pass:
+    - the tab sequence follows the visual reading order, and after each action focus stays on the control that was acted on or moves to the action's result
+acceptedImplementations:
+  - focus staying on the submit button after a failed submit
+  - focus moving to the first invalid field, or to an error summary, after a failed submit
+  - focus moving into a dialog when it opens and back to its opener when it closes
+notThisRule:
+  - whether focus can be seen (rule.focus.visible, 2.4.7)
+  - whether a control can be reached by keyboard at all (rule.keyboard.operable, 2.1.1)
+  - the order content is read in Browse Mode (rule.reading.meaningful-sequence, 1.3.2)
+inconclusiveWhen:
+  - on-screen positions cannot be recorded for the focusable elements
+limitations:
+  - whether an order preserves meaning is a judgment, so phase 1 caps it at suspected
+minEvidenceStrength: browser_interaction
+fixtures: [fx-09, fx-18]

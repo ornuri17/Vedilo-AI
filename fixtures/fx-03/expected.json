@@ -1,0 +1,37 @@
+{
+  "fixture": "fx-03",
+  "title": "Error shown by red border only, no text",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-03.d1",
+      "wcag": "3.3.1",
+      "verdict": "confirmed_failure",
+      "rule": "rule.forms.error-described-in-text",
+      "severity": "serious",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "textbox",
+          "name": "Full name"
+        },
+        {
+          "role": "textbox",
+          "name": "Work email"
+        },
+        {
+          "role": "textbox",
+          "name": "Password"
+        }
+      ],
+      "scenarios": [
+        "empty-submit",
+        "invalid-submit"
+      ],
+      "note": "After a failed submit each invalid field only gets a red border: no error text, no aria-invalid and no alert."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

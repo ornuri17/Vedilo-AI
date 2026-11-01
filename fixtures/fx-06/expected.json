@@ -1,0 +1,49 @@
+{
+  "fixture": "fx-06",
+  "title": "Sign-up \"button\" is a div with a click handler",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-06.d1",
+      "wcag": "2.1.1",
+      "verdict": "confirmed_failure",
+      "rule": "rule.keyboard.operable",
+      "severity": "critical",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "generic",
+          "name": "",
+          "text": "Create account"
+        }
+      ],
+      "scenarios": [
+        "keyboard-traversal",
+        "valid-submit"
+      ],
+      "note": "Create account is a div with a click handler. It can't be focused, and with three text inputs and no submit button, Enter in a field doesn't submit."
+    },
+    {
+      "id": "fx-06.d2",
+      "wcag": "4.1.2",
+      "verdict": "confirmed_failure",
+      "rule": "rule.controls.role-exposed",
+      "severity": "serious",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "generic",
+          "name": "",
+          "text": "Create account"
+        }
+      ],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "Chromium exposes the div as generic with an empty name, yet clicking it submits the form."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

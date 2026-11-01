@@ -1,0 +1,37 @@
+{
+  "fixture": "fx-13",
+  "title": "Sticky cookie banner covers the focused field",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-13.d1",
+      "wcag": "2.4.11",
+      "verdict": "confirmed_failure",
+      "rule": "rule.focus.not-obscured",
+      "severity": "serious",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "checkbox",
+          "name": "Email me product tips (optional)"
+        },
+        {
+          "role": "button",
+          "name": "Terms of Service"
+        },
+        {
+          "role": "button",
+          "name": "Create account"
+        }
+      ],
+      "scenarios": [
+        "keyboard-traversal",
+        "fill-form"
+      ],
+      "note": "A fixed cookie banner covers the bottom 220px of the viewport. The form is anchored to the bottom of the viewport, so these three controls sit entirely under the banner without scrolling, at 1280×800 and 1440×900."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

@@ -1,0 +1,25 @@
+id: rule.forms.error-suggestion
+version: 1
+wcag: ["3.3.3"]
+appliesWhen:
+  - error text is shown for a field, and the error is one whose correction is known (a missing value, a wrong format, a value out of range)
+preconditions:
+  - the error text is attributed to exactly one field
+requiredEvidence:
+  suspected_failure:
+    - the error text only states that the value is wrong (for example "Invalid input" or "Error") and gives no correction, format, example or allowed range
+  pass:
+    - the error text says what to enter or how to correct the value
+acceptedImplementations:
+  - the correction stated in the error text itself
+  - a corrected value offered for selection (for example "Did you mean name@example.com?")
+notThisRule:
+  - whether error text exists or names the field (rule.forms.error-described-in-text, 3.3.1)
+  - programmatic association of the error with the field (rule.forms.error-associated, 1.3.1)
+inconclusiveWhen:
+  - no error state is observed within settleBudgetMs, even after the retry
+limitations:
+  - whether a message is specific enough is a semantic judgment, so phase 1 caps it at suspected
+  - cannot detect the exception for suggestions that would jeopardize security or purpose
+minEvidenceStrength: browser_interaction
+fixtures: [fx-19]

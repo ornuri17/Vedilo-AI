@@ -1,0 +1,489 @@
+// Self-checks for the fixture pages: each page really contains what its expected.json claims, in
+// the Chromium the agent will use. This is test code for our own benchmark pages, not agent code,
+// so it may refer to fixture specifics. Input goes through page.keyboard, as the agent's will.
+
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium, type Browser, type Page } from "playwright";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { loadFixtures, sameElement, type ExpectedElement } from "@ally-ai/benchmark";
+
+const FIXTURES_DIR = fileURLToPath(new URL("..", import.meta.url));
+const VIEWPORTS = [
+  { width: 1280, height: 800 },
+  { width: 1440, height: 900 },
+];
+const DANGER_RED = "rgb(179, 38, 30)";
+
+let server: Server;
+let origin: string;
+let browser: Browser;
+
+interface OpenFixture {
+  page: Page;
+  /** Requests to anything but the fixture server, and uncaught page errors. */
+  problems: string[];
+  close(): Promise<void>;
+}
+
+beforeAll(async () => {
+  server = createServer((request, response) => {
+    const path = normalize(join(FIXTURES_DIR, decodeURIComponent(new URL(request.url ?? "/", "http://fixtures").pathname)));
+    if (!path.startsWith(FIXTURES_DIR) || !existsSync(path) || statSync(path).isDirectory()) {
+      response.writeHead(404).end();
+      return;
+    }
+    response.writeHead(200, { "content-type": path.endsWith(".html") ? "text/html; charset=utf-8" : "application/json" });
+    response.end(readFileSync(path));
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  browser = await chromium.launch();
+});
+
+afterAll(async () => {
+  await browser?.close();
+  await new Promise((resolve) => server?.close(resolve));
+});
+
+async function open(id: string, viewport = VIEWPORTS[0]!): Promise<OpenFixture> {
+  const context = await browser.newContext({ viewport });
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin });
+  const page = await context.newPage();
+  const problems: string[] = [];
+  page.on("pageerror", (error) => problems.push(`page error: ${error.message}`));
+  page.on("request", (request) => {
+    if (!request.url().startsWith(origin)) problems.push(`external request: ${request.url()}`);
+  });
+  await page.goto(`${origin}/${id}/index.html`);
+  return { page, problems, close: () => context.close() };
+}
+
+async function withFixture(id: string, run: (page: Page) => Promise<void>, viewport = VIEWPORTS[0]!) {
+  const fixture = await open(id, viewport);
+  try {
+    await run(fixture.page);
+    expect(fixture.problems).toEqual([]);
+  } finally {
+    await fixture.close();
+  }
+}
+
+interface AxElement {
+  role: string;
+  name: string;
+  /** Text content of the DOM node, read only for unnamed nodes, as a finding records it. */
+  text?: string;
+}
+
+async function axNodes(page: Page): Promise<AxElement[]> {
+  const cdp = await page.context().newCDPSession(page);
+  const { nodes } = (await cdp.send("Accessibility.getFullAXTree")) as {
+    nodes: { ignored: boolean; role?: { value: string }; name?: { value: string }; backendDOMNodeId?: number }[];
+  };
+  const elements: AxElement[] = [];
+  for (const node of nodes.filter((entry) => !entry.ignored)) {
+    const element: AxElement = { role: node.role?.value ?? "", name: node.name?.value ?? "" };
+    if (element.name.trim() === "" && node.backendDOMNodeId !== undefined) {
+      const { object } = await cdp.send("DOM.resolveNode", { backendNodeId: node.backendDOMNodeId });
+      const { result } = await cdp.send("Runtime.callFunctionOn", {
+        objectId: object.objectId!,
+        functionDeclaration: "function () { return this.textContent ?? ''; }",
+        returnByValue: true,
+      });
+      element.text = String(result.value);
+    }
+    elements.push(element);
+  }
+  await cdp.detach();
+  return elements;
+}
+
+/** Nodes the benchmark would match to `element`, using the runner's own matching. */
+function findElement(nodes: AxElement[], element: ExpectedElement) {
+  return nodes.filter((node) => sameElement(node, element));
+}
+
+const isFocused = (page: Page, selector: string) =>
+  page.evaluate((s) => document.activeElement?.matches(s) ?? false, selector);
+
+/** Presses Tab until the element matching `selector` has focus. Returns false if it never does. */
+async function tabTo(page: Page, selector: string, maxPresses = 40): Promise<boolean> {
+  for (let press = 0; press < maxPresses; press++) {
+    await page.keyboard.press("Tab");
+    if (await isFocused(page, selector)) return true;
+  }
+  return false;
+}
+
+/** The ids, or else the text, of the elements focused by pressing Tab `count` times from the start. */
+async function tabSequence(page: Page, count: number): Promise<string[]> {
+  const sequence: string[] = [];
+  for (let press = 0; press < count; press++) {
+    await page.keyboard.press("Tab");
+    sequence.push(await page.evaluate(() => document.activeElement?.id || document.activeElement?.textContent?.trim() || ""));
+  }
+  return sequence;
+}
+
+async function fillValidDetails(page: Page) {
+  expect(await tabTo(page, "#full-name")).toBe(true);
+  await page.keyboard.type("Ada Lovelace");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("ada@example.com");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("engine1843");
+}
+
+async function submitEmpty(page: Page) {
+  expect(await tabTo(page, "button[type=submit]")).toBe(true);
+  await page.keyboard.press("Enter");
+}
+
+const text = (page: Page, selector: string) => page.locator(selector).evaluate((element) => element.textContent?.trim() ?? "");
+const attribute = (page: Page, selector: string, name: string) => page.locator(selector).getAttribute(name);
+
+/** Steps that reveal elements an expected.json names but the initial page doesn't show. */
+const SETUP: Record<string, (page: Page) => Promise<void>> = {
+  "fx-07": async (page) => {
+    expect(await tabTo(page, "#open-terms")).toBe(true);
+    await page.keyboard.press("Enter");
+  },
+  "fx-20": async (page) => {
+    expect(await tabTo(page, "#email")).toBe(true);
+    await page.keyboard.type("ada@example.com");
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("engine1843");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => isFocused(page, "#step-2-title")).toBe(true);
+  },
+};
+
+describe("every fixture", () => {
+  const { fixtures, issues } = loadFixtures(FIXTURES_DIR);
+
+  it("has a valid expected.json", () => {
+    expect(issues).toEqual([]);
+    expect(fixtures).toHaveLength(20);
+  });
+
+  for (const fixture of fixtures) {
+    it(`${fixture.fixture}: loads with no errors or external requests, and every element its expected.json names exists in the CDP tree`, async () => {
+      await withFixture(fixture.fixture, async (page) => {
+        await SETUP[fixture.fixture]?.(page);
+        const nodes = await axNodes(page);
+        const elements = [...fixture.defects, ...fixture.passes].flatMap((entry) => entry.elements);
+        const missing = elements.filter((element) => findElement(nodes, element).length === 0);
+        expect(missing).toEqual([]);
+        // An unnamed element is identified by role and text content alone, so that pair must be unique.
+        const ambiguous = elements.filter((element) => element.name === "" && findElement(nodes, element).length !== 1);
+        expect(ambiguous).toEqual([]);
+      });
+    });
+  }
+});
+
+describe("fx-01 baseline", () => {
+  it("has a logical tab order", async () => {
+    await withFixture("fx-01", async (page) => {
+      expect(await tabSequence(page, 9)).toEqual(["full-name", "email", "password", "tips", "open-terms", "Create account", "Privacy", "Help", "Contact"]);
+    });
+  });
+
+  it("reports errors in text tied to each field, with an alert, and leaves focus on submit", async () => {
+    await withFixture("fx-01", async (page) => {
+      await submitEmpty(page);
+      expect(await text(page, "#form-alert")).toBe("There are 3 problems with your details.");
+      expect(await isFocused(page, "button[type=submit]")).toBe(true);
+      for (const id of ["full-name", "email", "password"]) {
+        expect(await attribute(page, `#${id}`, "aria-invalid")).toBe("true");
+        expect(await attribute(page, `#${id}`, "aria-describedby")).toContain(`${id}-error`);
+        expect(await text(page, `#${id}-error`)).toMatch(/^Enter /);
+      }
+    });
+  });
+
+  it("announces success in a status region", async () => {
+    await withFixture("fx-01", async (page) => {
+      await fillValidDetails(page);
+      await page.keyboard.press("Enter");
+      expect(await text(page, "#signup-status")).toBe("Check your email. We sent you a link to confirm your account.");
+      expect(await attribute(page, "#signup-status", "role")).toBe("status");
+    });
+  });
+
+  it("has a terms dialog that Escape closes, returning focus to its opener", async () => {
+    await withFixture("fx-01", async (page) => {
+      await SETUP["fx-07"]!(page);
+      expect(await isFocused(page, "#close-terms")).toBe(true);
+      await page.keyboard.press("Escape");
+      expect(await page.locator("#terms-backdrop").isHidden()).toBe(true);
+      expect(await isFocused(page, "#open-terms")).toBe(true);
+    });
+  });
+
+  it("accepts pasted text in the password field", async () => {
+    await withFixture("fx-01", async (page) => {
+      await page.evaluate(() => navigator.clipboard.writeText("engine1843"));
+      expect(await tabTo(page, "#password")).toBe(true);
+      await page.keyboard.press("ControlOrMeta+V");
+      expect(await page.locator("#password").inputValue()).toBe("engine1843");
+    });
+  });
+});
+
+describe("seeded and correct fixtures", () => {
+  it("fx-02: inputs have no labels and the checkbox has no name", async () => {
+    await withFixture("fx-02", async (page) => {
+      expect(await page.locator("label").count()).toBe(0);
+      expect(await attribute(page, "#email", "placeholder")).toBe("Work email");
+      expect(findElement(await axNodes(page), { role: "checkbox", name: "", text: "" })).toHaveLength(1);
+    });
+  });
+
+  it("fx-03: a failed submit shows only a red border", async () => {
+    await withFixture("fx-03", async (page) => {
+      await submitEmpty(page);
+      expect(await text(page, "#form-alert")).toBe("");
+      for (const id of ["full-name", "email", "password"]) {
+        expect(await attribute(page, `#${id}`, "aria-invalid")).toBeNull();
+        expect(await page.locator(`#${id}-error`).isHidden()).toBe(true);
+        expect(await page.locator(`#${id}`).evaluate((element) => getComputedStyle(element).borderTopColor)).toBe(DANGER_RED);
+      }
+    });
+  });
+
+  it("fx-04: error text is visible but not tied to its field", async () => {
+    await withFixture("fx-04", async (page) => {
+      await submitEmpty(page);
+      for (const id of ["full-name", "email", "password"]) {
+        expect(await page.locator(`#${id}-error`).isVisible()).toBe(true);
+        expect(await attribute(page, `#${id}`, "aria-invalid")).toBe("true");
+        expect((await attribute(page, `#${id}`, "aria-describedby")) ?? "").not.toContain("error");
+      }
+    });
+  });
+
+  it("fx-05: a failed submit focuses an error summary whose links move focus to the fields", async () => {
+    await withFixture("fx-05", async (page) => {
+      await submitEmpty(page);
+      expect(await isFocused(page, "#error-summary")).toBe(true);
+      expect(await page.locator("#error-summary-list a").allTextContents()).toEqual([
+        "Enter your full name.",
+        "Enter your work email address.",
+        "Enter a password.",
+      ]);
+      expect(await page.locator("form [role=alert], form [aria-live]").count()).toBe(0);
+      expect(await attribute(page, "#email", "aria-describedby")).toBeNull();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Enter");
+      expect(await isFocused(page, "#full-name")).toBe(true);
+    });
+  });
+
+  it("fx-06: the submit div can't be reached by keyboard, and Enter in a field doesn't submit", async () => {
+    await withFixture("fx-06", async (page) => {
+      expect(await tabTo(page, "#create-account", 12)).toBe(false);
+      await page.keyboard.press("Escape");
+      await page.reload();
+      await fillValidDetails(page);
+      await page.keyboard.press("Enter");
+      expect(await text(page, "#signup-status")).toBe("");
+      await page.click("#create-account");
+      expect(await text(page, "#signup-status")).toMatch(/^Check your email/);
+    });
+  });
+
+  it("fx-07: no standard key moves focus out of the terms dialog", async () => {
+    await withFixture("fx-07", async (page) => {
+      await SETUP["fx-07"]!(page);
+      const insideDialog = () => page.evaluate(() => Boolean(document.activeElement?.closest(".dialog")));
+      expect(await insideDialog()).toBe(true);
+      for (const key of ["Tab", "Tab", "Tab", "Shift+Tab", "Shift+Tab", "Escape", "Enter", "Space"]) {
+        await page.keyboard.press(key);
+        expect(await insideDialog()).toBe(true);
+      }
+      expect(await page.locator("#terms-backdrop").isVisible()).toBe(true);
+    });
+  });
+
+  it("fx-08: the success message has no role or live region", async () => {
+    await withFixture("fx-08", async (page) => {
+      await fillValidDetails(page);
+      await page.keyboard.press("Enter");
+      expect(await text(page, "#signup-status")).toMatch(/^Check your email/);
+      const announced = await page.locator("#signup-status").evaluate((element) => {
+        for (let node: Element | null = element; node; node = node.parentElement) {
+          if (node.getAttribute("role") || node.getAttribute("aria-live")) return true;
+        }
+        return false;
+      });
+      expect(announced).toBe(false);
+      // Enter was pressed in the password field; focus stays there and never moves to the message.
+      expect(await isFocused(page, "#password")).toBe(true);
+    });
+  });
+
+  it("fx-09: a failed submit moves focus to the first invalid field, with no live region", async () => {
+    await withFixture("fx-09", async (page) => {
+      await submitEmpty(page);
+      expect(await isFocused(page, "#full-name")).toBe(true);
+      expect(await page.locator("form [role=alert], form [aria-live]").count()).toBe(0);
+      expect(await attribute(page, "#full-name", "aria-describedby")).toBe("full-name-error");
+    });
+  });
+
+  it("fx-10: the hint follows the submit button in the DOM but sits under the password field on screen", async () => {
+    await withFixture("fx-10", async (page) => {
+      const layout = await page.evaluate(() => {
+        const hint = document.getElementById("password-hint")!;
+        const submit = document.querySelector("button[type=submit]")!;
+        const password = document.getElementById("password")!;
+        return {
+          hintAfterSubmitInDom: Boolean(submit.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING),
+          hintTop: hint.getBoundingClientRect().top,
+          passwordBottom: password.getBoundingClientRect().bottom,
+          submitTop: submit.getBoundingClientRect().top,
+        };
+      });
+      expect(layout.hintAfterSubmitInDom).toBe(true);
+      expect(layout.hintTop).toBeGreaterThan(layout.passwordBottom);
+      expect(layout.hintTop).toBeLessThan(layout.submitTop);
+      expect(await attribute(page, "#password", "aria-describedby")).toBe("password-hint");
+    });
+  });
+
+  const focusStyles = (page: Page) =>
+    page.evaluate(() => {
+      const style = getComputedStyle(document.activeElement!);
+      return { outline: style.outlineStyle, shadow: style.boxShadow, border: style.borderColor, background: style.backgroundColor };
+    });
+
+  it("fx-11: focus changes no style on the focused control", async () => {
+    await withFixture("fx-11", async (page) => {
+      const unfocused = await page.locator("#full-name").evaluate((element) => {
+        const style = getComputedStyle(element);
+        return { outline: style.outlineStyle, shadow: style.boxShadow, border: style.borderColor, background: style.backgroundColor };
+      });
+      expect(await tabTo(page, "#full-name")).toBe(true);
+      expect(await focusStyles(page)).toEqual(unfocused);
+      expect(unfocused.outline).toBe("none");
+    });
+  });
+
+  it("fx-12: keyboard focus shows a box-shadow ring", async () => {
+    await withFixture("fx-12", async (page) => {
+      expect(await tabTo(page, "#full-name")).toBe(true);
+      const styles = await focusStyles(page);
+      expect(styles.outline).toBe("none");
+      expect(styles.shadow).not.toBe("none");
+    });
+  });
+
+  for (const viewport of VIEWPORTS) {
+    it(`fx-13: at ${viewport.width}×${viewport.height} the banner fully covers each listed control when it gets focus, and only those`, async () => {
+      await withFixture(
+        "fx-13",
+        async (page) => {
+          const coverage = async (selector: string) =>
+            page.locator(selector).evaluate((element) => {
+              const box = element.getBoundingClientRect();
+              const banner = document.querySelector(".cookie-banner")!.getBoundingClientRect();
+              const covered = (x: number, y: number) => Boolean(document.elementFromPoint(x, y)?.closest(".cookie-banner"));
+              const corners = [
+                [box.left + 1, box.top + 1],
+                [box.right - 1, box.top + 1],
+                [box.left + 1, box.bottom - 1],
+                [box.right - 1, box.bottom - 1],
+                [box.left + box.width / 2, box.top + box.height / 2],
+              ];
+              return {
+                inside: box.top >= banner.top && box.bottom <= banner.bottom,
+                hidden: corners.every(([x, y]) => covered(x!, y!)),
+                anyCovered: corners.some(([x, y]) => covered(x!, y!)),
+                scrollY: window.scrollY,
+              };
+            });
+          for (const selector of ["#tips", "#open-terms", "button[type=submit]"]) {
+            expect(await tabTo(page, selector)).toBe(true);
+            expect(await coverage(selector)).toEqual({ inside: true, hidden: true, anyCovered: true, scrollY: 0 });
+          }
+          for (const selector of ["#full-name", "#email", "#password"]) {
+            expect(await tabTo(page, selector)).toBe(true);
+            expect((await coverage(selector)).anyCovered).toBe(false);
+          }
+        },
+        viewport,
+      );
+    });
+  }
+
+  it("fx-14: email autocomplete is off and paste into the password is blocked", async () => {
+    await withFixture("fx-14", async (page) => {
+      expect(await attribute(page, "#email", "autocomplete")).toBe("off");
+      await page.evaluate(() => navigator.clipboard.writeText("engine1843"));
+      expect(await tabTo(page, "#password")).toBe(true);
+      await page.keyboard.press("ControlOrMeta+V");
+      expect(await page.locator("#password").inputValue()).toBe("");
+    });
+  });
+
+  it("fx-15: errors appear after 2.5 s, not within the 1.5 s first settle budget", async () => {
+    await withFixture("fx-15", async (page) => {
+      await submitEmpty(page);
+      const started = Date.now();
+      expect(await attribute(page, "#signup", "aria-busy")).toBe("true");
+      await page.waitForTimeout(1500);
+      expect(await text(page, "#form-alert")).toBe("");
+      expect(await attribute(page, "#email", "aria-invalid")).toBeNull();
+      await page.waitForFunction(() => document.getElementById("form-alert")?.textContent !== "", undefined, { timeout: 4000 });
+      expect(Date.now() - started).toBeGreaterThanOrEqual(2400);
+      expect(await attribute(page, "#signup", "aria-busy")).toBeNull();
+      expect(await attribute(page, "#email", "aria-describedby")).toBe("email-error");
+    });
+  });
+
+  it("fx-16: submit stays disabled behind a challenge that can't be passed", async () => {
+    await withFixture("fx-16", async (page) => {
+      expect(await page.locator("button[type=submit]").isDisabled()).toBe(true);
+      expect(await tabTo(page, "#verify")).toBe(true);
+      await page.keyboard.press("Enter");
+      expect(await text(page, "#challenge-result")).toMatch(/^That didn't match/);
+      expect(await page.locator("button[type=submit]").isDisabled()).toBe(true);
+    });
+  });
+
+  it("fx-17: two buttons share the name Continue", async () => {
+    await withFixture("fx-17", async (page) => {
+      expect(findElement(await axNodes(page), { role: "button", name: "Continue" })).toHaveLength(2);
+    });
+  });
+
+  it("fx-18: the first Tab lands in the footer", async () => {
+    await withFixture("fx-18", async (page) => {
+      expect(await tabSequence(page, 4)).toEqual(["Privacy", "Help", "Contact", "full-name"]);
+    });
+  });
+
+  it("fx-19: every error says only Invalid input, still tied to its field", async () => {
+    await withFixture("fx-19", async (page) => {
+      await submitEmpty(page);
+      for (const id of ["full-name", "email", "password"]) {
+        expect(await text(page, `#${id}-error`)).toBe("Invalid input");
+        expect(await attribute(page, `#${id}`, "aria-describedby")).toContain(`${id}-error`);
+      }
+    });
+  });
+
+  it("fx-20: step 2 asks for the email address again, empty", async () => {
+    await withFixture("fx-20", async (page) => {
+      await SETUP["fx-20"]!(page);
+      expect(await page.locator("#contact-email").inputValue()).toBe("");
+      expect(await page.locator("#contact-email").isVisible()).toBe(true);
+      expect(await page.locator("#email").isVisible()).toBe(false);
+    });
+  });
+});
