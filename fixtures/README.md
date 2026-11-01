@@ -67,7 +67,7 @@ The entries above are abbreviated.
 
 ## Checks
 
-- `npm run bench -- validate` checks every `expected.json` against the rules and the phase 1 scope. It also checks that every criterion has a failing fixture, and that each rule's `fixtures` list matches the fixtures that name it.
+- `npm run bench -- validate` checks every `expected.json` against the rules and the phase 1 scope. It also checks that every criterion has a failing fixture, that every rule is exercised by at least one fixture, and that `kb/rules/coverage.json` is current. After adding or changing an `expected.json`, run `npm run bench -- coverage` and commit the regenerated file.
 - `npm run test:fixtures` loads every page in Chromium. It checks that each element named in `expected.json` exists with that role and name in the CDP tree, and that each seeded defect really behaves as described. This includes fx-13's coverage at 1280×800 and 1440×900.
 
 ## Freezing

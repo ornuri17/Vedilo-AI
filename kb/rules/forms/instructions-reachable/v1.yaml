@@ -25,4 +25,3 @@ inconclusiveWhen:
 limitations:
   - adjacency is judged on the emulated reading stream; phase 2 checks NVDA's Browse Mode
 minEvidenceStrength: dom
-fixtures: [fx-10]

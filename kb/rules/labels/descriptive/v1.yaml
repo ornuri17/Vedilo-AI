@@ -21,4 +21,3 @@ inconclusiveWhen:
 limitations:
   - whether a label describes its purpose is a semantic judgment by the LLM pass, so phase 1 caps it at suspected
 minEvidenceStrength: dom
-fixtures: [fx-17]

@@ -21,4 +21,3 @@ limitations:
   - the reading stream is emulated from the tree; phase 2 checks NVDA's Browse Mode
   - whether a reordering changes meaning is a judgment, so phase 1 caps it at suspected
 minEvidenceStrength: dom
-fixtures: [fx-10]

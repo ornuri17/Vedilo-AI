@@ -22,4 +22,3 @@ inconclusiveWhen:
 limitations:
   - uses Chromium's accessible name computation; other browsers and NVDA may compute names differently
 minEvidenceStrength: dom
-fixtures: [fx-02]

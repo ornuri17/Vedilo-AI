@@ -4,6 +4,7 @@
 //   score <results.json>...      score one or more runs against the fixtures
 //       --baseline <scorecard>   report regressions against an earlier scorecard (target: 0)
 //       --out <scorecard.json>   write the scorecard as JSON, for use as a later baseline
+//   coverage                     regenerate kb/rules/coverage.json, the rule-to-fixture index, from expected.json
 //   lock                         freeze the fixtures by hashing every file (run when the baseline is recorded)
 //
 //   --rules, --fixtures and --targets override the default locations.
@@ -14,8 +15,8 @@ import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { loadRules } from "@ally-ai/kb";
-import { LOCK_FILE, loadFixtures, validateSuite, writeLock } from "./fixtures.ts";
+import { COVERAGE_FILE, loadRules } from "@ally-ai/kb";
+import { LOCK_FILE, loadFixtures, validateSuite, writeCoverage, writeLock } from "./fixtures.ts";
 import { readBaseline, readTargets, score } from "./metrics.ts";
 import { formatScorecard } from "./print.ts";
 import { readResults } from "./results.ts";
@@ -24,7 +25,7 @@ const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 // npm runs scripts from the repository root; resolve user paths against where the command was typed.
 const userPath = (path: string) => resolve(process.env.INIT_CWD ?? process.cwd(), path);
 
-const USAGE = `Usage: npm run bench -- <validate | score <results.json>... [--baseline file] [--out file] | lock>
+const USAGE = `Usage: npm run bench -- <validate | score <results.json>... [--baseline file] [--out file] | coverage | lock>
 Options: --rules <dir> --fixtures <dir> --targets <file>`;
 
 export function main(argv: string[]): number {
@@ -58,9 +59,23 @@ export function main(argv: string[]): number {
 
   const rules = loadRules(rulesDir);
   const suite = loadFixtures(fixturesDir);
+  const coverageFile = resolve(rulesDir, COVERAGE_FILE);
+
+  if (command === "coverage") {
+    if (suite.issues.length > 0) {
+      console.error("Fix the fixtures first; run `npm run bench -- validate`.");
+      return 1;
+    }
+    const coverage = writeCoverage(coverageFile, suite.fixtures);
+    console.log(`Wrote ${coverageFile}: ${Object.keys(coverage.rules).length} rules exercised by ${suite.fixtures.length} fixtures.`);
+    return 0;
+  }
 
   if (command === "validate") {
-    const issues = [...rules.issues.map((issue) => `kb/rules/${issue.file}: ${issue.message}`), ...validateSuite(fixturesDir, suite, rules.registry)];
+    const issues = [
+      ...rules.issues.map((issue) => `kb/rules/${issue.file}: ${issue.message}`),
+      ...validateSuite(fixturesDir, suite, rules.registry, coverageFile),
+    ];
     if (issues.length > 0) {
       console.error(`Found ${issues.length} problem${issues.length === 1 ? "" : "s"}:`);
       for (const issue of issues) console.error(`  ${issue}`);
@@ -69,7 +84,8 @@ export function main(argv: string[]): number {
     const defects = suite.fixtures.reduce((count, fixture) => count + fixture.defects.length, 0);
     console.log(
       `Valid: ${rules.registry.all().length} rules, ${suite.fixtures.length} fixtures ` +
-        `(${suite.fixtures.filter((fixture) => fixture.kind === "correct").length} correct), ${defects} seeded defects; every phase 1 criterion has a failing fixture.`,
+        `(${suite.fixtures.filter((fixture) => fixture.kind === "correct").length} correct), ${defects} seeded defects; ` +
+        "every phase 1 criterion has a failing fixture and every rule is exercised.",
     );
     return 0;
   }

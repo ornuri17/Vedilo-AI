@@ -25,4 +25,3 @@ limitations:
   - DOM evidence only; does not show what NVDA announced, which phase 2 adds
   - whether text is a genuine status message is a judgment, so phase 1 caps it at suspected
 minEvidenceStrength: dom
-fixtures: [fx-05, fx-08, fx-09, fx-15]

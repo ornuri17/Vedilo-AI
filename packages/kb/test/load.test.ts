@@ -24,7 +24,6 @@ notThisRule: []
 inconclusiveWhen: []
 limitations: []
 minEvidenceStrength: browser_interaction
-fixtures: [fx-03]
 `;
 
 const tempDirs: string[] = [];

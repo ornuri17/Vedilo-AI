@@ -1,20 +1,26 @@
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadRules } from "@ally-ai/kb";
-import { checkLock, loadFixtures, validateSuite, writeLock } from "../src/fixtures.ts";
+import { buildCoverage, checkCoverage, checkLock, loadFixtures, validateSuite, writeCoverage, writeLock } from "../src/fixtures.ts";
 import { FIXTURES_DIR, RULES_DIR, copyFixtures, rules } from "./helpers.ts";
 
+const COVERAGE_FILE = join(RULES_DIR, "coverage.json");
 const copies: { cleanup(): void }[] = [];
 afterEach(() => {
   for (const copy of copies.splice(0)) copy.cleanup();
 });
 
+/** Validates an edited copy of the suite, with a coverage index regenerated for that copy so only the edit shows. */
 function brokenSuite(edit: (dir: string) => void, rulesDir = RULES_DIR): string[] {
   const copy = copyFixtures();
   copies.push(copy);
   edit(copy.dir);
-  return validateSuite(copy.dir, loadFixtures(copy.dir), loadRules(rulesDir).registry);
+  const suite = loadFixtures(copy.dir);
+  const coverageFile = join(copy.dir, "coverage.json");
+  writeCoverage(coverageFile, suite.fixtures);
+  return validateSuite(copy.dir, suite, loadRules(rulesDir).registry, coverageFile);
 }
 
 function editExpected(dir: string, id: string, change: (expected: Record<string, any>) => void) {
@@ -31,7 +37,7 @@ function editPage(dir: string, id: string, change: (html: string) => string) {
 
 describe("the fixture suite", () => {
   it("is valid against the rules", () => {
-    expect(validateSuite(FIXTURES_DIR, loadFixtures(FIXTURES_DIR), rules)).toEqual([]);
+    expect(validateSuite(FIXTURES_DIR, loadFixtures(FIXTURES_DIR), rules, COVERAGE_FILE)).toEqual([]);
   });
 
   it("has 20 fixtures, 5 of them correct, and 18 seeded defects", () => {
@@ -60,15 +66,13 @@ describe("validateSuite", () => {
   });
 
   it("rejects a rule that doesn't exist or doesn't cover the criterion", () => {
+    // message-announced is still exercised by other fixtures, so only the bad reference is reported
     expect(brokenSuite((dir) => editExpected(dir, "fx-08", (expected) => (expected.defects[0].rule = "rule.status.nope")))).toEqual([
       "fx-08 fx-08.d1: rule rule.status.nope does not exist",
-      "rule.status.message-announced v1: lists fx-08, but no entry there names this rule",
     ]);
     expect(brokenSuite((dir) => editExpected(dir, "fx-08", (expected) => (expected.defects[0].rule = "rule.forms.error-associated")))).toEqual([
       "fx-08 fx-08.d1: rule.forms.error-associated v1 does not cover 4.1.3",
       "fx-08 fx-08.d1: rule.forms.error-associated v1 defines no evidence for suspected_failure",
-      "rule.forms.error-associated v1: fixtures must list fx-08, whose expected.json names this rule",
-      "rule.status.message-announced v1: lists fx-08, but no entry there names this rule",
     ]);
   });
 
@@ -86,11 +90,21 @@ describe("validateSuite", () => {
     ]);
   });
 
-  it("requires every phase 1 criterion to have a failing fixture", () => {
+  it("requires every phase 1 criterion to have a failing fixture and every rule to be exercised", () => {
     expect(brokenSuite((dir) => editExpected(dir, "fx-20", (expected) => (expected.defects = [])))).toEqual([
       "no fixture fails 3.3.7 Redundant Entry",
-      "rule.forms.redundant-entry v1: lists fx-20, but no entry there names this rule",
+      "rule.forms.redundant-entry is not exercised by any fixture",
     ]);
+  });
+
+  it("reports a rule that no fixture names", () => {
+    const rulesCopy = mkdtempSync(join(tmpdir(), "ally-rules-"));
+    copies.push({ cleanup: () => rmSync(rulesCopy, { recursive: true, force: true }) });
+    cpSync(RULES_DIR, rulesCopy, { recursive: true });
+    mkdirSync(join(rulesCopy, "forms/unexercised"), { recursive: true });
+    const workedRule = readFileSync(join(RULES_DIR, "forms/error-described-in-text/v1.yaml"), "utf8");
+    writeFileSync(join(rulesCopy, "forms/unexercised/v1.yaml"), workedRule.replace("rule.forms.error-described-in-text", "rule.forms.unexercised"));
+    expect(brokenSuite(() => {}, rulesCopy)).toEqual(["rule.forms.unexercised is not exercised by any fixture"]);
   });
 
   it("rejects an unknown scenario and a malformed expected.json", () => {
@@ -98,7 +112,6 @@ describe("validateSuite", () => {
       expect.stringMatching(/^fx-18: defects\.0\.scenarios\.0: /),
       // the malformed fixture is left out, so 2.4.3 loses its only failing fixture too
       "no fixture fails 2.4.3 Focus Order",
-      "rule.focus.order v1: lists fx-18, but no entry there names this rule",
     ]);
   });
 
@@ -115,6 +128,29 @@ describe("validateSuite", () => {
     expect(brokenSuite((dir) => rmSync(join(dir, "fx-04"), { recursive: true }))).toContain(
       "fixtures must be numbered from fx-01 with no gaps; found fx-05 where fx-04 belongs",
     );
+  });
+});
+
+describe("the rule coverage index", () => {
+  it("is derived from expected.json", () => {
+    const coverage = buildCoverage(loadFixtures(FIXTURES_DIR).fixtures);
+    expect(Object.keys(coverage.rules)).toEqual(rules.ids());
+    expect(coverage.rules["rule.forms.error-described-in-text"]).toEqual({
+      fixtures: ["fx-03", "fx-04", "fx-05", "fx-09", "fx-15", "fx-19"],
+      defects: ["fx-03.d1"],
+      passes: ["fx-04.p1", "fx-05.p2", "fx-09.p3", "fx-15.p2", "fx-19.p1"],
+    });
+  });
+
+  it("must be committed and current", () => {
+    const { fixtures } = loadFixtures(FIXTURES_DIR);
+    expect(checkCoverage(COVERAGE_FILE, fixtures)).toEqual([]);
+    const scratch = mkdtempSync(join(tmpdir(), "ally-coverage-"));
+    copies.push({ cleanup: () => rmSync(scratch, { recursive: true, force: true }) });
+    const file = join(scratch, "coverage.json");
+    expect(checkCoverage(file, fixtures)).toEqual(["kb/rules/coverage.json is missing; run `npm run bench -- coverage` and commit the result"]);
+    writeCoverage(file, fixtures.filter((fixture) => fixture.fixture !== "fx-03"));
+    expect(checkCoverage(file, fixtures)).toEqual(["kb/rules/coverage.json is stale; run `npm run bench -- coverage` and commit the result"]);
   });
 });
 

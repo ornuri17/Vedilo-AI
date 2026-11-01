@@ -65,10 +65,11 @@ inconclusiveWhen:
 limitations:
   - says nothing about what NVDA announced; phase 2 adds speech evidence
 minEvidenceStrength: browser_interaction
-fixtures: [fx-03, fx-04, fx-05, fx-09, fx-15, fx-19]
 ```
 
 The `notThisRule` list keeps rules narrow, so one defect never produces two findings under different criteria.
+
+Rule files hold judgment only, so a published version never has to change. Which fixtures exercise a rule is derived from the fixtures' `expected.json` into `kb/rules/coverage.json`. That file is committed, and `validate` checks that it is current and that every rule is exercised by at least one fixture ([decision 0004](decisions/0004-benchmark-scoring.md)).
 
 ## Verdict and evidence schema
 

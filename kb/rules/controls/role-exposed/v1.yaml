@@ -24,4 +24,3 @@ inconclusiveWhen:
 limitations:
   - click handlers on an ancestor are attributed to the element under the pointer by hit testing
 minEvidenceStrength: browser_interaction
-fixtures: [fx-06]

@@ -1,5 +1,7 @@
 // The rule file format (kb/rules/README.md). packages/kb loads and validates rule files;
 // shared only needs the shape and a way to look rules up, so it never imports kb.
+// A rule holds judgment only. Which fixtures exercise it is derived from the fixtures'
+// expected.json into kb/rules/coverage.json, so a published version never has to change.
 
 import type { EvidenceStrength } from "./types.ts";
 
@@ -17,7 +19,6 @@ export interface Rule {
   inconclusiveWhen: string[];
   limitations: string[];
   minEvidenceStrength: EvidenceStrength;
-  fixtures: string[];
 }
 
 export interface RuleLookup {

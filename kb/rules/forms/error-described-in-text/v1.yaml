@@ -25,4 +25,3 @@ inconclusiveWhen:
 limitations:
   - says nothing about what NVDA announced; phase 2 adds speech evidence
 minEvidenceStrength: browser_interaction
-fixtures: [fx-03, fx-04, fx-05, fx-09, fx-15, fx-19]

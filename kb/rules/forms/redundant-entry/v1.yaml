@@ -24,4 +24,3 @@ limitations:
   - cannot tell whether re-entry is essential or the earlier value is no longer valid, so phase 1 caps it at suspected
   - browser autofill is not counted as making the earlier value available
 minEvidenceStrength: browser_interaction
-fixtures: [fx-20]

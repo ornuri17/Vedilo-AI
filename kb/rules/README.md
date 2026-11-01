@@ -8,7 +8,14 @@ A rule is the only place that decides what counts as an accessibility failure (d
 
 - A rule lives at `<area>/<name>/v<N>.yaml` and holds `rule.<area>.<name>`, version N. The loader rejects a file whose path doesn't match its `id` and `version`.
 - **A published version is never edited.** To change a rule, add `v<N+1>.yaml` next to it. Findings cite `{ id, version }`, so every version stays loadable.
+- **Rule files hold judgment only.** Nothing in a rule changes when fixtures are added, so publishing a version never forces a later edit.
 - Every rule change must pass the full fixture suite with zero regressions (`npm run bench -- score … --baseline …`). During the POC nothing auto-merges.
+
+The `fixtures` field was removed from the format once, at the start of milestone 2. All 18 v1 files lost that line and nothing else. No finding had cited them and no baseline had been recorded.
+
+## Which fixtures exercise a rule
+
+`coverage.json` in this directory is the rule-to-fixture index. It is generated from every fixture's `expected.json` by `npm run bench -- coverage`, and is never edited by hand. For each rule it lists the fixtures that name it, split into expected defects and expected passes. `npm run bench -- validate` fails when the file is missing or stale, or when a rule is exercised by no fixture.
 
 ## Fields
 
@@ -27,7 +34,6 @@ Every field is required. The loader rejects any key that isn't listed here.
 | `inconclusiveWhen` | list | When the rule must answer `inconclusive` instead of guessing. |
 | `limitations` | list | What the rule can't establish. Every finding copies these verbatim. |
 | `minEvidenceStrength` | `dom` · `browser_interaction` · `human_reproduced` · `at_verified` | The weakest evidence a `confirmed_failure` may rest on. |
-| `fixtures` | non-empty list of `fx-NN` | Exactly the fixtures whose `expected.json` names this rule. `npm run bench -- validate` checks this both ways. |
 
 ## Phase 1 caps
 
@@ -66,28 +72,29 @@ inconclusiveWhen:
 limitations:
   - says nothing about what NVDA announced; phase 2 adds speech evidence
 minEvidenceStrength: browser_interaction
-fixtures: [fx-03, fx-04, fx-05, fx-09, fx-15, fx-19]
 ```
 
 ## Current rules
 
-| Rule | Criteria | Fixtures |
-| --- | --- | --- |
-| `rule.forms.label-present` | 1.3.1, 3.3.2 | fx-02 |
-| `rule.forms.instructions-reachable` | 1.3.1, 3.3.2 | fx-10 |
-| `rule.forms.error-associated` | 1.3.1 | fx-04, fx-05 |
-| `rule.forms.error-described-in-text` | 3.3.1 | fx-03, fx-04, fx-05, fx-09, fx-15, fx-19 |
-| `rule.forms.error-suggestion` | 3.3.3 | fx-19 |
-| `rule.forms.input-purpose` | 1.3.5 | fx-14 |
-| `rule.forms.redundant-entry` | 3.3.7 | fx-20 |
-| `rule.controls.accessible-name` | 4.1.2 | fx-02 |
-| `rule.controls.role-exposed` | 4.1.2 | fx-06 |
-| `rule.keyboard.operable` | 2.1.1 | fx-06 |
-| `rule.keyboard.no-trap` | 2.1.2 | fx-07 |
-| `rule.focus.order` | 2.4.3 | fx-09, fx-18 |
-| `rule.focus.visible` | 2.4.7 | fx-11, fx-12 |
-| `rule.focus.not-obscured` | 2.4.11 | fx-13 |
-| `rule.reading.meaningful-sequence` | 1.3.2 | fx-10 |
-| `rule.auth.paste-allowed` | 3.3.8 | fx-14 |
-| `rule.status.message-announced` | 4.1.3 | fx-05, fx-08, fx-09, fx-15 |
-| `rule.labels.descriptive` | 2.4.6 | fx-17 |
+The fixtures that exercise each rule are in `coverage.json`.
+
+| Rule | Criteria |
+| --- | --- |
+| `rule.forms.label-present` | 1.3.1, 3.3.2 |
+| `rule.forms.instructions-reachable` | 1.3.1, 3.3.2 |
+| `rule.forms.error-associated` | 1.3.1 |
+| `rule.forms.error-described-in-text` | 3.3.1 |
+| `rule.forms.error-suggestion` | 3.3.3 |
+| `rule.forms.input-purpose` | 1.3.5 |
+| `rule.forms.redundant-entry` | 3.3.7 |
+| `rule.controls.accessible-name` | 4.1.2 |
+| `rule.controls.role-exposed` | 4.1.2 |
+| `rule.keyboard.operable` | 2.1.1 |
+| `rule.keyboard.no-trap` | 2.1.2 |
+| `rule.focus.order` | 2.4.3 |
+| `rule.focus.visible` | 2.4.7 |
+| `rule.focus.not-obscured` | 2.4.11 |
+| `rule.reading.meaningful-sequence` | 1.3.2 |
+| `rule.auth.paste-allowed` | 3.3.8 |
+| `rule.status.message-announced` | 4.1.3 |
+| `rule.labels.descriptive` | 2.4.6 |

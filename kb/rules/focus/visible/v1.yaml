@@ -22,4 +22,3 @@ inconclusiveWhen:
 limitations:
   - a style change can exist without being perceivable, so phase 1 caps it at suspected
 minEvidenceStrength: browser_interaction
-fixtures: [fx-11, fx-12]

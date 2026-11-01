@@ -25,4 +25,3 @@ inconclusiveWhen:
 limitations:
   - keys are sent as trusted Playwright input; NVDA's Browse Mode may handle keys differently
 minEvidenceStrength: browser_interaction
-fixtures: [fx-06]
