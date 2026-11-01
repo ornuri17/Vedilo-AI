@@ -21,6 +21,11 @@ export interface FailurePair {
   contradicts?: ExpectedPass;
   /** The finding matched under a different rule id than expected.json names; reported, never scored. */
   ruleDiffers: boolean;
+  /**
+   * Set when an earlier matching pair in this run has the same key: the same defect reported again.
+   * Only the first pair per key is a true positive; duplicates count against precision.
+   */
+  duplicateOf?: FailurePair;
 }
 
 export interface DefectOutcome {
@@ -102,6 +107,14 @@ function matchFixture(fixture: ExpectedFixture, run: FixtureRun | undefined): Fi
         ruleDiffers: defect !== undefined && defect.rule !== finding.rule.id,
       });
     }
+  }
+
+  // Pairs keep the results file's order, so "first" is the first finding the run reported.
+  const firstByKey = new Map<string, FailurePair>();
+  for (const pair of pairs.filter((entry) => entry.defect)) {
+    const first = firstByKey.get(pair.key);
+    if (first) pair.duplicateOf = first;
+    else firstByKey.set(pair.key, pair);
   }
 
   const defects = fixture.defects.map((defect): DefectOutcome => {

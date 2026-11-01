@@ -80,6 +80,15 @@ export function formatScorecard(card: Scorecard): string {
   );
   out.push(
     ...section(
+      `Duplicate findings, counted against precision (${card.duplicates.length})`,
+      card.duplicates.map(
+        (duplicate) =>
+          `${duplicate.run} ${duplicate.fixture} ${duplicate.wcag} ${short(duplicate.verdict)}  finding ${duplicate.findingId} repeats ${duplicate.duplicateOf} (${duplicate.defectId})`,
+      ),
+    ),
+  );
+  out.push(
+    ...section(
       "Verdict disagreements",
       card.defects
         .filter((defect) => defect.detectedRuns > 0 && (defect.verdicts.length !== 1 || defect.verdicts[0] !== defect.expectedVerdict))

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { entryMatches, matchRun, sameElement } from "../src/match.ts";
 import { rate, score, type Scorecard } from "../src/metrics.ts";
+import { formatScorecard } from "../src/print.ts";
 import { emptyResults, flippedResults, imperfectResults, invalidResults, perfectResults } from "./synthetic.ts";
 import { RESULTS_DIR, load, rules, suite, targets } from "./helpers.ts";
 import { serialize, syntheticFiles } from "./data/generate.ts";
@@ -202,6 +203,39 @@ describe("the per-criterion recall floor", () => {
     const perfect = score([load(perfectResults(suite, rules))], suite, lowered);
     expect(status(perfect).recallPerCriterionMin).toBe("pass");
     expect(perfect.suite.belowFloorWithFewDefects).toEqual([]);
+  });
+});
+
+describe("duplicate findings", () => {
+  // fx-14's 1.3.5 defect (confirmed, on the work email field) reported three times.
+  const results = perfectResults(suite, rules);
+  const fx14 = results.fixtures.find((fixture) => fixture.fixture === "fx-14")!;
+  const original = fx14.findings.find((finding) => finding.wcag.includes("1.3.5"))!;
+  fx14.findings.push({ ...structuredClone(original), id: "fx-14-dup1" }, { ...structuredClone(original), id: "fx-14-dup2" });
+  const card = score([load(results)], suite, targets);
+
+  it("counts only the first finding per pair key as a true positive", () => {
+    expect(card.invalid).toEqual([]);
+    expect(row(card, "1.3.5").confirmedPrecision).toEqual({ num: 1, den: 3 });
+    expect(card.suite.confirmedPrecision).toEqual({ num: 22, den: 24 });
+    expect(status(card).confirmedPrecisionMin).toBe("fail");
+  });
+
+  it("still detects the defect once and reports the repeats as duplicates, not false positives", () => {
+    expect(card.suite.recall).toEqual({ num: 18, den: 18 });
+    expect(card.defects.find((defect) => defect.id === "fx-14.d1")).toMatchObject({ detectedRuns: 1, verdicts: ["confirmed_failure"] });
+    expect(card.falsePositives).toEqual([]);
+    expect(card.duplicates.map((duplicate) => [duplicate.findingId, duplicate.duplicateOf, duplicate.defectId, duplicate.key])).toEqual([
+      ["fx-14-dup1", original.id, "fx-14.d1", "fx-14|1.3.5|textbox|work email"],
+      ["fx-14-dup2", original.id, "fx-14.d1", "fx-14|1.3.5|textbox|work email"],
+    ]);
+    expect(formatScorecard(card)).toContain("Duplicate findings, counted against precision (2)");
+  });
+
+  it("judges duplicates within each run, not across runs", () => {
+    const twice = score([load(perfectResults(suite, rules)), load(perfectResults(suite, rules, "run_again"))], suite, targets);
+    expect(twice.duplicates).toEqual([]);
+    expect(twice.suite.confirmedPrecision).toEqual({ num: 44, den: 44 });
   });
 });
 

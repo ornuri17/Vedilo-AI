@@ -236,7 +236,7 @@ The bar is set highest where a wrong answer costs most: a confirmed finding must
 | --- | --- | --- |
 | Precision of confirmed failures | ≥ 95% | Fixtures and adjudicated monday.com findings |
 | Precision of suspected failures | ≥ 70% | Same |
-| Recall of seeded defects | ≥ 90% overall, ≥ 80% for every criterion | Fixtures |
+| Recall of seeded defects | ≥ 90% overall, ≥ 80% for every criterion (criteria with at least 3 seeded defects; see [decision 0004](decisions/0004-benchmark-scoring.md)) | Fixtures |
 | Recall of critical and serious defects | ≥ 95% | Fixtures |
 | False positives on correct fixtures | 0 confirmed, ≤ 2 suspected across the suite | fx-01, 05, 09, 12, 15 |
 | Verdict stability | Same verdict in ≥ 95% of checks across 5 runs | Repeatability runs |

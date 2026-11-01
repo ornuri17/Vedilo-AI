@@ -85,6 +85,19 @@ export interface FalsePositive {
   contradicts?: string;
 }
 
+/** A finding that repeats an earlier matching finding with the same pair key in the same run. */
+export interface DuplicateFinding {
+  run: string;
+  fixture: string;
+  wcag: string;
+  verdict: FailureVerdict;
+  findingId: string;
+  /** The first finding with this key, which is the one counted as a true positive. */
+  duplicateOf: string;
+  defectId: string;
+  key: string;
+}
+
 export interface TestFailureNote {
   run: string;
   fixture: string;
@@ -133,6 +146,8 @@ export interface Scorecard {
   targets: TargetResult[];
   defects: DefectSummary[];
   falsePositives: FalsePositive[];
+  /** Counted against precision, like false positives, but listed apart because the defect is real. */
+  duplicates: DuplicateFinding[];
   ruleDifferences: { run: string; defectId: string; findingId: string; ruleId: string }[];
   testFailures: TestFailureNote[];
   regressions: Regression[];
@@ -140,9 +155,10 @@ export interface Scorecard {
   invalid: string[];
 }
 
+/** True positives over all pairs of the verdict. A duplicate of an earlier matching pair is not a true positive. */
 function precision(pairs: FailurePair[], verdict: FailureVerdict): Ratio {
   const ofVerdict = pairs.filter((pair) => pair.verdict === verdict);
-  return { num: ofVerdict.filter((pair) => pair.defect).length, den: ofVerdict.length };
+  return { num: ofVerdict.filter((pair) => pair.defect && !pair.duplicateOf).length, den: ofVerdict.length };
 }
 
 function coverageOutcomes(match: RunMatch, criterion?: string): Map<string, string> {
@@ -378,6 +394,22 @@ export function score(runs: LoadedRun[], suite: ExpectedFixture[], targets: Targ
     targets: evaluateTargets(suiteMetrics, targets),
     defects,
     falsePositives,
+    duplicates: matches.flatMap((match) =>
+      match.fixtures.flatMap((fixture) =>
+        fixture.pairs
+          .filter((pair) => pair.duplicateOf)
+          .map((pair) => ({
+            run: match.runId,
+            fixture: pair.fixture,
+            wcag: pair.criterion,
+            verdict: pair.verdict,
+            findingId: pair.finding.id,
+            duplicateOf: pair.duplicateOf!.finding.id,
+            defectId: pair.defect!.id,
+            key: pair.key,
+          })),
+      ),
+    ),
     ruleDifferences: matches.flatMap((match) =>
       match.fixtures.flatMap((fixture) =>
         fixture.pairs
