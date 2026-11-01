@@ -98,6 +98,19 @@ export interface DuplicateFinding {
   key: string;
 }
 
+/** A further finding of a page-scope defect on another element, after its true positive. */
+export interface AdditionalInstance {
+  run: string;
+  fixture: string;
+  wcag: string;
+  verdict: FailureVerdict;
+  findingId: string;
+  /** The finding counted as the defect's true positive. */
+  instanceOf: string;
+  defectId: string;
+  target: string;
+}
+
 export interface TestFailureNote {
   run: string;
   fixture: string;
@@ -148,6 +161,8 @@ export interface Scorecard {
   falsePositives: FalsePositive[];
   /** Counted against precision, like false positives, but listed apart because the defect is real. */
   duplicates: DuplicateFinding[];
+  /** Left out of precision entirely: neither true nor false positives. */
+  additionalInstances: AdditionalInstance[];
   ruleDifferences: { run: string; defectId: string; findingId: string; ruleId: string }[];
   testFailures: TestFailureNote[];
   regressions: Regression[];
@@ -155,10 +170,19 @@ export interface Scorecard {
   invalid: string[];
 }
 
-/** True positives over all pairs of the verdict. A duplicate of an earlier matching pair is not a true positive. */
+function pairTarget(pair: FailurePair): string {
+  const element = pair.finding.element;
+  if (!element) return `page, scenario ${pair.scenario ?? "unknown"}`;
+  return element.name.trim() ? `${element.role} "${element.name}"` : `${element.role} with no name, text "${element.text ?? ""}"`;
+}
+
+/**
+ * True positives over the pairs of the verdict that count. A duplicate of an earlier matching pair
+ * counts but is not a true positive; an additional instance of a page-scope defect doesn't count at all.
+ */
 function precision(pairs: FailurePair[], verdict: FailureVerdict): Ratio {
-  const ofVerdict = pairs.filter((pair) => pair.verdict === verdict);
-  return { num: ofVerdict.filter((pair) => pair.defect && !pair.duplicateOf).length, den: ofVerdict.length };
+  const counted = pairs.filter((pair) => pair.verdict === verdict && !pair.additionalInstanceOf);
+  return { num: counted.filter((pair) => pair.defect && !pair.duplicateOf).length, den: counted.length };
 }
 
 function coverageOutcomes(match: RunMatch, criterion?: string): Map<string, string> {
@@ -357,7 +381,7 @@ export function score(runs: LoadedRun[], suite: ExpectedFixture[], targets: Targ
           findingId: pair.finding.id,
           ruleId: pair.finding.rule.id,
           key: pair.key,
-          target: pair.finding.element ? `${pair.finding.element.role} "${pair.finding.element.name}"` : `page, scenario ${pair.scenario ?? "unknown"}`,
+          target: pairTarget(pair),
           ...(pair.contradicts ? { contradicts: pair.contradicts.id } : {}),
         })),
     ),
@@ -407,6 +431,22 @@ export function score(runs: LoadedRun[], suite: ExpectedFixture[], targets: Targ
             duplicateOf: pair.duplicateOf!.finding.id,
             defectId: pair.defect!.id,
             key: pair.key,
+          })),
+      ),
+    ),
+    additionalInstances: matches.flatMap((match) =>
+      match.fixtures.flatMap((fixture) =>
+        fixture.pairs
+          .filter((pair) => pair.additionalInstanceOf)
+          .map((pair) => ({
+            run: match.runId,
+            fixture: pair.fixture,
+            wcag: pair.criterion,
+            verdict: pair.verdict,
+            findingId: pair.finding.id,
+            instanceOf: pair.additionalInstanceOf!.finding.id,
+            defectId: pair.defect!.id,
+            target: pairTarget(pair),
           })),
       ),
     ),
