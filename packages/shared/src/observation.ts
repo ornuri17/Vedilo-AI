@@ -1,0 +1,194 @@
+// The observation contract from the architecture brief ("Capture"): what capture records for each
+// step, shared by every capture provider. Phase 1 fills the browser evidence from Chrome's
+// accessibility tree; the assistive-technology part is defined now and stays empty until phase 2.
+
+import type { EvidenceRef } from "./types.ts";
+
+export interface Bounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Where a node's accessible name came from, as Chromium's name computation reports it. */
+export type NameSource = "label" | "labelledby" | "aria-label" | "contents" | "placeholder" | "title" | "other" | "none";
+
+/** A node an ARIA relation points to: its key when it is in the snapshot, and its text when known. */
+export interface RelationTarget {
+  key?: string;
+  text?: string;
+}
+
+export interface NodeStates {
+  focused?: true;
+  focusable?: true;
+  disabled?: true;
+  invalid?: true;
+  required?: true;
+  checked?: true | "mixed";
+  expanded?: boolean;
+  busy?: true;
+  modal?: true;
+  editable?: true;
+  readonly?: true;
+}
+
+/** Allow-listed facts about the DOM element behind a node. Never values or free text. */
+export interface DomFacts {
+  tag: string;
+  /** Only id, type, autocomplete, tabindex, href, role and inputmode. */
+  attributes: Record<string, string>;
+  pointerCursor: boolean;
+  clickListener: boolean;
+  /** position: fixed or sticky on the element itself. */
+  fixedOrSticky: boolean;
+}
+
+export interface A11yNode {
+  /** Semantic key: stable across re-renders while the node's meaning and place stay the same. */
+  key: string;
+  role: string;
+  name: string;
+  description: string;
+  /** Text content, recorded for unnamed nodes so they stay identifiable (decision 0004). */
+  text?: string;
+  nameSource: NameSource;
+  /** A form control's current value. Scrubbed before anything is persisted. */
+  value?: string;
+  states: NodeStates;
+  /** Set on the root of a live region. */
+  live?: { politeness: "polite" | "assertive"; atomic: boolean; relevant?: string };
+  relations: { labelledBy: RelationTarget[]; describedBy: RelationTarget[]; errorMessage: RelationTarget[]; controls: RelationTarget[] };
+  dom?: DomFacts;
+  bounds?: Bounds;
+  /** Heading level. */
+  level?: number;
+  parent?: string;
+  children: string[];
+  /** Human-readable path of structural ancestors, such as main/form/textbox[Work email]. */
+  treePath: string;
+}
+
+export interface A11ySnapshot {
+  url: string;
+  takenAt: string;
+  viewport: { width: number; height: number };
+  scroll: { x: number; y: number };
+  /** The focused node's key; the root's key when focus is on the document itself. */
+  focusedKey: string;
+  rootKey: string;
+  nodes: Record<string, A11yNode>;
+  /** Every node's key in document order. */
+  order: string[];
+}
+
+export interface TreeDiff {
+  added: string[];
+  removed: string[];
+  /** Nodes present in both, with the names of the fields that changed, such as "description" or "states.invalid". */
+  changed: { key: string; fields: string[] }[];
+  focus: { from: string; to: string };
+  /** Live regions whose text changed, with their new text. */
+  liveRegionChanges: { root: string; text: string }[];
+}
+
+/** One stop of the emulated Browse Mode reading stream. */
+export interface ReadingItem {
+  key: string;
+  kind: "text" | "control" | "heading" | "landmark-start" | "landmark-end";
+  role: string;
+  text: string;
+  description?: string;
+  bounds?: Bounds;
+}
+
+export interface ReadingStream {
+  items: ReadingItem[];
+  /** Keys reachable by NVDA's quick-navigation keys: H, D and F. */
+  headings: string[];
+  landmarks: string[];
+  formFields: string[];
+}
+
+export interface SettleResult {
+  /** The first signal that settled the step, or null when the budget ran out without one. */
+  signal: "aria-invalid" | "live-region" | "busy-cleared" | "focus" | "dom" | null;
+  elapsedMs: number;
+  budgetMs: number;
+  /** True when the first budget ran out and the longer retry budget was used. */
+  retried: boolean;
+}
+
+export interface FocusStyle {
+  outlineStyle: string;
+  outlineWidth: string;
+  outlineColor: string;
+  outlineOffset: string;
+  boxShadow: string;
+  borderColor: string;
+  borderWidth: string;
+  backgroundColor: string;
+  textDecoration: string;
+}
+
+export type ProbeResult =
+  | { kind: "tab-sequence"; stops: { key: string; bounds?: Bounds }[]; cycled: boolean; maxStopsReached: boolean }
+  | { kind: "focus-style"; key: string; unfocused: FocusStyle; focused: FocusStyle; styleChanged: boolean; screenshotChanged: boolean | null; evidence: EvidenceRef[] }
+  | { kind: "obscured"; key: string; bounds: Bounds; sampledPoints: number; coveredPoints: number; coveredBy: string[]; fullyCovered: boolean }
+  | { kind: "trap"; containerKey: string; trail: string[]; escaped: boolean; escapedWith?: string; controlsTried: string[] }
+  | { kind: "paste"; key: string; clipboardAvailable: boolean; pasted: boolean }
+  | { kind: "pointer"; key: string; stateChanged: boolean; diff: TreeDiff };
+
+export interface TargetRef {
+  role: string;
+  name: string;
+  text?: string;
+}
+
+export interface StepAction {
+  type: "keyboard" | "pointer" | "type";
+  keys?: string[];
+  /** Typed text. Scrubbed before anything is persisted. */
+  text?: string;
+}
+
+/** Phase 2: one thing the screen reader said. */
+export interface Utterance {
+  text: string;
+  at: string;
+}
+
+export interface Environment {
+  browser: string;
+  userAgent: string;
+  viewport: { width: number; height: number };
+  locale: string;
+  timezone: string;
+  featureFlags: string[];
+}
+
+export interface Observation {
+  context: {
+    runId: string;
+    flowId: string;
+    stepId: string;
+    scenario: string;
+    intent: string;
+    action?: StepAction;
+    target?: TargetRef;
+    timestamp: string;
+  };
+  browser: {
+    before?: A11ySnapshot;
+    after: A11ySnapshot;
+    diff?: TreeDiff;
+    reading?: ReadingStream;
+    settle?: SettleResult;
+    probes: ProbeResult[];
+    evidence: EvidenceRef[];
+  };
+  /** Empty in phase 1. */
+  assistiveTechnology: { utterances: Utterance[] };
+  environment: Environment;
+}
