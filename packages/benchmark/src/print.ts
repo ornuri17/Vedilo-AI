@@ -48,10 +48,14 @@ export function formatScorecard(card: Scorecard): string {
   out.push("Not measured on fixtures: human interventions, recall against the vendor, cost and duration (live run).");
 
   const suite = card.suite;
+  const floor = suite.perCriterionFloor;
+  const belowFloor = suite.belowFloorWithFewDefects.map((entry) => `${entry.criterion} ${ratio(entry.recall)}`);
   out.push(
     ...section("Diagnostics", [
       `Verdict agreement: ${ratio(suite.verdictAgreement, "no detected defects")} of detected defects got exactly the expected verdict`,
       `Expected test failures observed: ${ratio(suite.expectedTestFailures, "none expected")}; unexpected test failures: ${suite.unexpectedTestFailures}`,
+      `Recall below ${percent(floor.recallMin)} on criteria with fewer than ${floor.minDefects} seeded defects (not held to the floor): ` +
+        (belowFloor.length > 0 ? belowFloor.join(", ") : "none"),
     ]),
   );
 

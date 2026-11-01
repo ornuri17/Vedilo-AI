@@ -53,7 +53,15 @@ function perfectFixture(fixture: ExpectedFixture, rules: RuleRegistry, runId: st
       evidenceStrength: "browser_interaction",
       ruleApplicationConfidence: 0.9,
       ...(element
-        ? { element: { role: element.role, name: element.name, semanticKey: `${fixture.fixture}:${element.role}:${element.name}`, treePath: `main/${element.role}` } }
+        ? {
+            element: {
+              role: element.role,
+              name: element.name,
+              semanticKey: `${fixture.fixture}:${element.role}:${element.name || element.text}`,
+              treePath: `main/${element.role}`,
+              ...(element.text !== undefined ? { text: element.text } : {}),
+            },
+          }
         : {}),
       expected: rule.requiredEvidence.pass![0]!,
       observed: first!.note,

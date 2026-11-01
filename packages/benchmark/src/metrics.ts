@@ -16,6 +16,9 @@ export const targetsSchema = z.strictObject({
   suspectedPrecisionMin: z.number().min(0).max(1),
   recallOverallMin: z.number().min(0).max(1),
   recallPerCriterionMin: z.number().min(0).max(1),
+  // The per-criterion floor applies only to criteria with at least this many seeded defects;
+  // below that, one miss swings recall too far to judge, so recall there is a diagnostic (decision 0004).
+  recallPerCriterionMinDefects: z.number().int().min(1),
   recallCriticalSeriousMin: z.number().min(0).max(1),
   correctFixtureConfirmedMax: z.number().int().min(0),
   correctFixtureSuspectedMax: z.number().int().min(0),
@@ -95,7 +98,7 @@ export interface Regression {
 }
 
 export interface TargetResult {
-  id: keyof Omit<Targets, "source">;
+  id: keyof Omit<Targets, "source" | "recallPerCriterionMinDefects">;
   label: string;
   value: number | null;
   display: string;
@@ -111,7 +114,11 @@ export interface Scorecard {
     confirmedPrecision: Ratio;
     suspectedPrecision: Ratio;
     recall: Ratio;
+    /** Lowest recall among criteria with enough seeded defects for the per-criterion floor; null if none has. */
     lowestCriterionRecall: { criterion: string; recall: Ratio } | null;
+    perCriterionFloor: { recallMin: number; minDefects: number };
+    /** Diagnostic: criteria with too few seeded defects for the floor whose recall is below it. */
+    belowFloorWithFewDefects: { criterion: string; defects: number; recall: Ratio }[];
     recallCriticalSerious: Ratio;
     correctFixtureFalsePositives: { confirmed: number; suspected: number };
     inconclusiveRate: Ratio;
@@ -207,7 +214,8 @@ function evaluateTargets(suite: Scorecard["suite"], targets: Targets): TargetRes
     atLeast("recallOverallMin", "Recall of seeded defects", suite.recall, targets.recallOverallMin),
     atLeast(
       "recallPerCriterionMin",
-      `Lowest per-criterion recall${suite.lowestCriterionRecall ? ` (${suite.lowestCriterionRecall.criterion})` : ""}`,
+      `Lowest per-criterion recall, criteria with ≥ ${targets.recallPerCriterionMinDefects} defects` +
+        (suite.lowestCriterionRecall ? ` (${suite.lowestCriterionRecall.criterion})` : ""),
       suite.lowestCriterionRecall?.recall ?? null,
       targets.recallPerCriterionMin,
     ),
@@ -275,8 +283,12 @@ export function score(runs: LoadedRun[], suite: ExpectedFixture[], targets: Targ
     };
   });
 
-  const withDefects = criteria.filter((row) => row.defects > 0);
-  const lowest = withDefects.reduce<CriterionRow | null>((low, row) => (low === null || (rate(row.recall) ?? 0) < (rate(low.recall) ?? 0) ? row : low), null);
+  const floored = criteria.filter((row) => row.defects >= targets.recallPerCriterionMinDefects);
+  const lowest = floored.reduce<CriterionRow | null>((low, row) => (low === null || (rate(row.recall) ?? 0) < (rate(low.recall) ?? 0) ? row : low), null);
+  const belowFloorWithFewDefects = criteria
+    .filter((row) => row.defects > 0 && row.defects < targets.recallPerCriterionMinDefects)
+    .filter((row) => (rate(row.recall) ?? 0) < targets.recallPerCriterionMin)
+    .map((row) => ({ criterion: row.criterion, defects: row.defects, recall: row.recall }));
 
   let correctFalsePositives = { confirmed: 0, suspected: 0 };
   for (const match of matches) {
@@ -341,6 +353,8 @@ export function score(runs: LoadedRun[], suite: ExpectedFixture[], targets: Targ
     suspectedPrecision: precision(allPairs, "suspected_failure"),
     recall: { num: detected.length, den: allDefects.length },
     lowestCriterionRecall: lowest ? { criterion: lowest.criterion, recall: lowest.recall } : null,
+    perCriterionFloor: { recallMin: targets.recallPerCriterionMin, minDefects: targets.recallPerCriterionMinDefects },
+    belowFloorWithFewDefects,
     recallCriticalSerious: { num: severe.filter((outcome) => outcome.detected).length, den: severe.length },
     correctFixtureFalsePositives: correctFalsePositives,
     inconclusiveRate: { num: executed.filter((entry) => entry.outcome === "inconclusive").length, den: executed.length },

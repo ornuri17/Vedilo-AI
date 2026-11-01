@@ -37,7 +37,7 @@ describe("npm run bench", () => {
     const out = join(scratch, "scorecard.json");
     expect(main(["score", results("perfect.json"), "--out", out])).toBe(0);
     expect(output).toContain("Per criterion");
-    expect(output).toContain("Recall of seeded defects                       18/18 100.0%");
+    expect(output).toMatch(/Recall of seeded defects +18\/18 100\.0% +≥ 90\.0% +PASS/);
     expect(JSON.parse(readFileSync(out, "utf8")).format).toBe("ally-ai.benchmark-scorecard/v1");
   });
 

@@ -14,7 +14,8 @@
       "elements": [
         {
           "role": "generic",
-          "name": ""
+          "name": "",
+          "text": "Create account"
         }
       ],
       "scenarios": [
@@ -33,7 +34,8 @@
       "elements": [
         {
           "role": "generic",
-          "name": ""
+          "name": "",
+          "text": "Create account"
         }
       ],
       "scenarios": [

@@ -1,6 +1,7 @@
 // Matches one run's results against the fixtures' expected.json. A failure finding is scored once
 // per criterion it cites. It matches an element-level defect on criterion and element (role plus
-// normalized accessible name), and a page-level defect on criterion and scenario.
+// normalized accessible name, or role plus normalized text content when the element has no name),
+// and a page-level defect on criterion and scenario.
 
 import { isFailureVerdict, type FailureVerdict, type TestFailure, type ValidFinding } from "@ally-ai/shared";
 import type { ExpectedDefect, ExpectedElement, ExpectedEntry, ExpectedFixture, ExpectedPass, ExpectedTestFailure } from "./expected.ts";
@@ -52,8 +53,20 @@ export function normalizeName(name: string): string {
   return name.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
 }
 
-export function sameElement(found: { role: string; name: string }, expected: ExpectedElement): boolean {
-  return found.role.trim().toLowerCase() === expected.role.trim().toLowerCase() && normalizeName(found.name) === normalizeName(expected.name);
+type FoundElement = { role: string; name: string; text?: string };
+
+export function sameElement(found: FoundElement, expected: ExpectedElement): boolean {
+  if (found.role.trim().toLowerCase() !== expected.role.trim().toLowerCase()) return false;
+  if (normalizeName(found.name) !== normalizeName(expected.name)) return false;
+  if (normalizeName(expected.name) !== "") return true;
+  // Unnamed: the name says nothing, so the text content has to identify the element.
+  return found.text !== undefined && normalizeName(found.text) === normalizeName(expected.text ?? "");
+}
+
+function elementKey(element: FoundElement): string {
+  const role = element.role.trim().toLowerCase();
+  const name = normalizeName(element.name);
+  return name ? `${role}|${name}` : `${role}|text:${normalizeName(element.text ?? "")}`;
 }
 
 export function entryMatches(entry: ExpectedEntry, criterion: string, finding: ValidFinding, scenario: Scenario | undefined): boolean {
@@ -64,9 +77,7 @@ export function entryMatches(entry: ExpectedEntry, criterion: string, finding: V
 }
 
 export function pairKey(fixture: string, criterion: string, finding: ValidFinding, scenario: Scenario | undefined): string {
-  const target = finding.element
-    ? `${finding.element.role.trim().toLowerCase()}|${normalizeName(finding.element.name)}`
-    : `page|${scenario ?? "unknown"}`;
+  const target = finding.element ? elementKey(finding.element) : `page|${scenario ?? "unknown"}`;
   return `${fixture}|${criterion}|${target}`;
 }
 
@@ -98,7 +109,7 @@ function matchFixture(fixture: ExpectedFixture, run: FixtureRun | undefined): Fi
     const found = new Set(
       defect.scope === "page"
         ? []
-        : defect.elements.filter((element) => matched.some((pair) => pair.finding.element && sameElement(pair.finding.element, element))).map((element) => `${element.role}|${element.name}`),
+        : defect.elements.filter((element) => matched.some((pair) => pair.finding.element && sameElement(pair.finding.element, element))).map(elementKey),
     );
     return { fixture: fixture.fixture, defect, detected: matched.length > 0, verdicts: [...new Set(matched.map((pair) => pair.verdict))], elementsFound: found.size };
   });

@@ -4,6 +4,7 @@
   "suspectedPrecisionMin": 0.7,
   "recallOverallMin": 0.9,
   "recallPerCriterionMin": 0.8,
+  "recallPerCriterionMinDefects": 3,
   "recallCriticalSeriousMin": 0.95,
   "correctFixtureConfirmedMax": 0,
   "correctFixtureSuspectedMax": 2,

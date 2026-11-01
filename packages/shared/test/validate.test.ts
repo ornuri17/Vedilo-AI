@@ -151,8 +151,11 @@ describe("validateFinding", () => {
     expect(codes(finding({ ruleApplicationConfidence: -0.1 }))).toEqual(["CONFIDENCE_RANGE"]);
   });
 
-  it("allows an element with an empty accessible name", () => {
-    expect(codes(finding({ element: { role: "checkbox", name: "", semanticKey: "k2", treePath: "main/form/checkbox" } }))).toEqual([]);
+  it("allows an element with an empty accessible name when it records its text content", () => {
+    const unnamed = { role: "checkbox", name: "", semanticKey: "k2", treePath: "main/form/checkbox" };
+    expect(codes(finding({ element: { ...unnamed, text: "" } }))).toEqual([]);
+    expect(codes(finding({ element: { ...unnamed, role: "generic", text: "Create account" } }))).toEqual([]);
+    expect(codes(finding({ element: unnamed }))).toEqual(["UNNAMED_ELEMENT_WITHOUT_TEXT"]);
   });
 
   it("rejects pass verdicts, unknown keys and empty strings", () => {

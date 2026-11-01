@@ -6,10 +6,18 @@ import { SCENARIOS } from "./scenarios.ts";
 
 const nonEmptyString = z.string().refine((value) => value.trim().length > 0, "must not be empty");
 
-export const expectedElementSchema = z.strictObject({
-  role: nonEmptyString,
-  name: z.string(), // empty when the element has no accessible name
-});
+export const expectedElementSchema = z
+  .strictObject({
+    role: nonEmptyString,
+    name: z.string(), // empty when the element has no accessible name
+    // An unnamed element is identified by its text content instead (empty if it has none), so a
+    // finding can't match it just by naming some other unnamed element with the same role.
+    text: z.string().optional(),
+  })
+  .refine((element) => (element.name.trim() === "") === (element.text !== undefined), {
+    message: "give text exactly when the name is empty",
+    path: ["text"],
+  });
 
 const entryFields = {
   wcag: nonEmptyString,

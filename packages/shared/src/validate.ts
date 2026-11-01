@@ -29,6 +29,7 @@ export type IssueCode =
   | "LIMITATIONS_NOT_COPIED"
   | "AT_VERIFIED_WITHOUT_SPEECH"
   | "CONFIDENCE_RANGE"
+  | "UNNAMED_ELEMENT_WITHOUT_TEXT"
   | "COVERAGE_FINDINGS_MISMATCH"
   | "DUPLICATE_FINDING_ID"
   | "RUN_ID_MISMATCH"
@@ -70,6 +71,7 @@ export const findingSchema = z.strictObject({
       name: z.string(), // empty when the element has no accessible name, which can be the defect itself
       semanticKey: nonEmptyString,
       treePath: nonEmptyString,
+      text: z.string().optional(),
     })
     .optional(),
   expected: nonEmptyString,
@@ -138,6 +140,9 @@ export function validateFinding(input: unknown, rules: RuleLookup): Validation<V
   }
   if (!Number.isFinite(finding.ruleApplicationConfidence) || finding.ruleApplicationConfidence < 0 || finding.ruleApplicationConfidence > 1) {
     add("CONFIDENCE_RANGE", "ruleApplicationConfidence", "must be between 0 and 1");
+  }
+  if (finding.element && finding.element.name.trim() === "" && finding.element.text === undefined) {
+    add("UNNAMED_ELEMENT_WITHOUT_TEXT", "element.text", "an element with no accessible name must record its text content (empty if it has none)");
   }
   if (finding.evidenceStrength === "at_verified" && !finding.evidence.some((ref) => ref.kind === "speech")) {
     add("AT_VERIFIED_WITHOUT_SPEECH", "evidenceStrength", "at_verified evidence needs a speech evidence ref");

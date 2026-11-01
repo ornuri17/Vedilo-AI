@@ -102,6 +102,15 @@ describe("validateSuite", () => {
     ]);
   });
 
+  it("requires text content exactly for unnamed elements", () => {
+    expect(brokenSuite((dir) => editExpected(dir, "fx-06", (expected) => delete expected.defects[0].elements[0].text))[0]).toBe(
+      "fx-06: defects.0.elements.0.text: give text exactly when the name is empty",
+    );
+    expect(brokenSuite((dir) => editExpected(dir, "fx-14", (expected) => (expected.defects[0].elements[0].text = "x")))[0]).toBe(
+      "fx-14: defects.0.elements.0.text: give text exactly when the name is empty",
+    );
+  });
+
   it("requires fixtures numbered without gaps", () => {
     expect(brokenSuite((dir) => rmSync(join(dir, "fx-04"), { recursive: true }))).toContain(
       "fixtures must be numbered from fx-01 with no gaps; found fx-05 where fx-04 belongs",

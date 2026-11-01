@@ -27,7 +27,7 @@ describe("a perfect run", () => {
       confirmedPrecisionMin: "pass",
       suspectedPrecisionMin: "pass",
       recallOverallMin: "pass",
-      recallPerCriterionMin: "pass",
+      recallPerCriterionMin: "n/a", // no criterion has 3 seeded defects yet
       recallCriticalSeriousMin: "pass",
       correctFixtureConfirmedMax: "pass",
       correctFixtureSuspectedMax: "pass",
@@ -78,6 +78,15 @@ describe("the imperfect run", () => {
     expect(card.suite.recall).toEqual({ num: 16, den: 18 });
     expect(card.suite.recallCriticalSerious).toEqual({ num: 9, den: 10 });
     expect(row(card, "2.4.3").recall).toEqual({ num: 0, den: 1 });
+  });
+
+  it("reports criteria with fewer than 3 seeded defects below the floor as a diagnostic, not a target", () => {
+    expect(card.suite.belowFloorWithFewDefects).toEqual([
+      { criterion: "2.4.3", defects: 1, recall: { num: 0, den: 1 } },
+      { criterion: "2.4.11", defects: 1, recall: { num: 0, den: 1 } },
+    ]);
+    expect(card.suite.lowestCriterionRecall).toBeNull();
+    expect(status(card).recallPerCriterionMin).toBe("n/a");
   });
 
   it("reports a false positive for a wrong element, a wrong scenario and a contradicted pass", () => {
@@ -182,6 +191,36 @@ describe("invalid input", () => {
   });
 });
 
+describe("the per-criterion recall floor", () => {
+  it("holds criteria with enough seeded defects to the floor", () => {
+    // With the threshold at 2, 1.3.1 and 4.1.2 (2 defects each) are held to it.
+    const lowered = { ...targets, recallPerCriterionMinDefects: 2 };
+    const empty = score([load(emptyResults(suite, rules))], suite, lowered);
+    expect(empty.suite.lowestCriterionRecall).toEqual({ criterion: "1.3.1", recall: { num: 0, den: 2 } });
+    expect(status(empty).recallPerCriterionMin).toBe("fail");
+    expect(empty.suite.belowFloorWithFewDefects.map((entry) => entry.criterion)).not.toContain("1.3.1");
+    const perfect = score([load(perfectResults(suite, rules))], suite, lowered);
+    expect(status(perfect).recallPerCriterionMin).toBe("pass");
+    expect(perfect.suite.belowFloorWithFewDefects).toEqual([]);
+  });
+});
+
+describe("unnamed elements", () => {
+  it("match only an element with the same role and text content", () => {
+    const results = perfectResults(suite, rules);
+    const fx06 = results.fixtures.find((fixture) => fixture.fixture === "fx-06")!;
+    // Report both fx-06 findings on some other unnamed generic, such as an empty wrapper div.
+    for (const finding of fx06.findings) finding.element = { ...finding.element!, text: "" };
+    const card = score([load(results)], suite, targets);
+    expect(card.invalid).toEqual([]);
+    expect(card.defects.filter((defect) => defect.fixture === "fx-06").map((defect) => defect.detectedRuns)).toEqual([0, 0]);
+    expect(card.falsePositives.map((fp) => [fp.fixture, fp.wcag, fp.key])).toEqual([
+      ["fx-06", "2.1.1", "fx-06|2.1.1|generic|text:"],
+      ["fx-06", "4.1.2", "fx-06|4.1.2|generic|text:"],
+    ]);
+  });
+});
+
 describe("matching", () => {
   const fx08 = suite.find((fixture) => fixture.fixture === "fx-08")!;
   const fx04 = suite.find((fixture) => fixture.fixture === "fx-04")!;
@@ -190,7 +229,16 @@ describe("matching", () => {
   it("matches elements on role and normalized accessible name", () => {
     expect(sameElement({ role: "textbox", name: "  full   NAME " }, { role: "textbox", name: "Full name" })).toBe(true);
     expect(sameElement({ role: "button", name: "Full name" }, { role: "textbox", name: "Full name" })).toBe(false);
-    expect(sameElement({ role: "checkbox", name: "" }, { role: "checkbox", name: "" })).toBe(true);
+  });
+
+  it("matches an unnamed element on role and normalized text content", () => {
+    const expected = { role: "generic", name: "", text: "Create account" };
+    expect(sameElement({ role: "generic", name: "", text: "  create\n ACCOUNT " }, expected)).toBe(true);
+    expect(sameElement({ role: "generic", name: "", text: "Brightlane" }, expected)).toBe(false);
+    expect(sameElement({ role: "generic", name: "", text: "" }, expected)).toBe(false);
+    expect(sameElement({ role: "generic", name: "" }, expected)).toBe(false);
+    expect(sameElement({ role: "generic", name: "Create account" }, expected)).toBe(false);
+    expect(sameElement({ role: "checkbox", name: "", text: "" }, { role: "checkbox", name: "", text: "" })).toBe(true);
   });
 
   it("matches a page-level defect only in one of its scenarios", () => {

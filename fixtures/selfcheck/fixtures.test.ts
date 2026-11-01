@@ -9,7 +9,7 @@ import { join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { loadFixtures, type ExpectedElement } from "@ally-ai/benchmark";
+import { loadFixtures, sameElement, type ExpectedElement } from "@ally-ai/benchmark";
 
 const FIXTURES_DIR = fileURLToPath(new URL("..", import.meta.url));
 const VIEWPORTS = [
@@ -72,19 +72,39 @@ async function withFixture(id: string, run: (page: Page) => Promise<void>, viewp
   }
 }
 
-async function axNodes(page: Page): Promise<{ role: string; name: string }[]> {
-  const cdp = await page.context().newCDPSession(page);
-  const { nodes } = (await cdp.send("Accessibility.getFullAXTree")) as {
-    nodes: { ignored: boolean; role?: { value: string }; name?: { value: string } }[];
-  };
-  await cdp.detach();
-  return nodes.filter((node) => !node.ignored).map((node) => ({ role: node.role?.value ?? "", name: node.name?.value ?? "" }));
+interface AxElement {
+  role: string;
+  name: string;
+  /** Text content of the DOM node, read only for unnamed nodes, as a finding records it. */
+  text?: string;
 }
 
-const normalizeName = (name: string) => name.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
+async function axNodes(page: Page): Promise<AxElement[]> {
+  const cdp = await page.context().newCDPSession(page);
+  const { nodes } = (await cdp.send("Accessibility.getFullAXTree")) as {
+    nodes: { ignored: boolean; role?: { value: string }; name?: { value: string }; backendDOMNodeId?: number }[];
+  };
+  const elements: AxElement[] = [];
+  for (const node of nodes.filter((entry) => !entry.ignored)) {
+    const element: AxElement = { role: node.role?.value ?? "", name: node.name?.value ?? "" };
+    if (element.name.trim() === "" && node.backendDOMNodeId !== undefined) {
+      const { object } = await cdp.send("DOM.resolveNode", { backendNodeId: node.backendDOMNodeId });
+      const { result } = await cdp.send("Runtime.callFunctionOn", {
+        objectId: object.objectId!,
+        functionDeclaration: "function () { return this.textContent ?? ''; }",
+        returnByValue: true,
+      });
+      element.text = String(result.value);
+    }
+    elements.push(element);
+  }
+  await cdp.detach();
+  return elements;
+}
 
-function findElement(nodes: { role: string; name: string }[], element: ExpectedElement) {
-  return nodes.filter((node) => node.role === element.role && normalizeName(node.name) === normalizeName(element.name));
+/** Nodes the benchmark would match to `element`, using the runner's own matching. */
+function findElement(nodes: AxElement[], element: ExpectedElement) {
+  return nodes.filter((node) => sameElement(node, element));
 }
 
 const isFocused = (page: Page, selector: string) =>
@@ -158,6 +178,9 @@ describe("every fixture", () => {
         const elements = [...fixture.defects, ...fixture.passes].flatMap((entry) => entry.elements);
         const missing = elements.filter((element) => findElement(nodes, element).length === 0);
         expect(missing).toEqual([]);
+        // An unnamed element is identified by role and text content alone, so that pair must be unique.
+        const ambiguous = elements.filter((element) => element.name === "" && findElement(nodes, element).length !== 1);
+        expect(ambiguous).toEqual([]);
       });
     });
   }
@@ -217,7 +240,7 @@ describe("seeded and correct fixtures", () => {
     await withFixture("fx-02", async (page) => {
       expect(await page.locator("label").count()).toBe(0);
       expect(await attribute(page, "#email", "placeholder")).toBe("Work email");
-      expect(findElement(await axNodes(page), { role: "checkbox", name: "" })).toHaveLength(1);
+      expect(findElement(await axNodes(page), { role: "checkbox", name: "", text: "" })).toHaveLength(1);
     });
   });
 

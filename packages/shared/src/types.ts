@@ -28,7 +28,13 @@ export interface Finding {
   verdict: Exclude<Verdict, "pass">;
   evidenceStrength: EvidenceStrength;
   ruleApplicationConfidence: number; // 0..1, how sure the rule applies here
-  element?: { role: string; name: string; semanticKey: string; treePath: string };
+  element?: {
+    role: string;
+    name: string;
+    semanticKey: string;
+    treePath: string;
+    text?: string; // the element's text content; required when name is empty, so an unnamed element stays identifiable
+  };
   expected: string;
   observed: string;
   evidence: EvidenceRef[];
