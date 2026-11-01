@@ -1,0 +1,222 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { entryMatches, matchRun, sameElement } from "../src/match.ts";
+import { rate, score, type Scorecard } from "../src/metrics.ts";
+import { emptyResults, flippedResults, imperfectResults, invalidResults, perfectResults } from "./synthetic.ts";
+import { RESULTS_DIR, load, rules, suite, targets } from "./helpers.ts";
+import { serialize, syntheticFiles } from "./data/generate.ts";
+
+const status = (card: Scorecard) => Object.fromEntries(card.targets.map((target) => [target.id, target.status]));
+const row = (card: Scorecard, criterion: string) => card.criteria.find((entry) => entry.criterion === criterion)!;
+
+describe("a perfect run", () => {
+  const card = score([load(perfectResults(suite, rules))], suite, targets);
+
+  it("is valid and detects every seeded defect with the expected verdict", () => {
+    expect(card.invalid).toEqual([]);
+    expect(card.warnings).toEqual([]);
+    expect(card.suite.recall).toEqual({ num: 18, den: 18 });
+    expect(card.suite.recallCriticalSerious).toEqual({ num: 10, den: 10 });
+    expect(card.suite.verdictAgreement).toEqual({ num: 18, den: 18 });
+    expect(card.falsePositives).toEqual([]);
+  });
+
+  it("passes every target it can measure from one run", () => {
+    expect(status(card)).toEqual({
+      confirmedPrecisionMin: "pass",
+      suspectedPrecisionMin: "pass",
+      recallOverallMin: "pass",
+      recallPerCriterionMin: "pass",
+      recallCriticalSeriousMin: "pass",
+      correctFixtureConfirmedMax: "pass",
+      correctFixtureSuspectedMax: "pass",
+      verdictStabilityMin: "n/a",
+      reproducibilityMin: "n/a",
+      inconclusiveRateMax: "pass",
+      flowCompletionMin: "pass",
+      regressionsMax: "n/a",
+    });
+  });
+
+  it("reports a row for each of the 16 criteria", () => {
+    expect(card.criteria).toHaveLength(16);
+    expect(card.criteria.every((entry) => rate(entry.recall) === 1)).toBe(true);
+    // label-present cites 1.3.1 and 3.3.2, so its four findings count in both rows
+    expect(row(card, "3.3.2").confirmedPrecision).toEqual({ num: 4, den: 4 });
+  });
+
+  it("counts flows that end in an expected test failure as complete", () => {
+    expect(card.suite.expectedTestFailures).toEqual({ num: 2, den: 2 });
+    expect(card.suite.flowCompletion.num).toBe(card.suite.flowCompletion.den);
+  });
+});
+
+describe("an empty run", () => {
+  const card = score([load(emptyResults(suite, rules))], suite, targets);
+
+  it("has zero recall, no precision to speak of, and fails recall targets", () => {
+    expect(card.suite.recall).toEqual({ num: 0, den: 18 });
+    expect(card.suite.confirmedPrecision).toEqual({ num: 0, den: 0 });
+    expect(status(card)).toMatchObject({ recallOverallMin: "fail", confirmedPrecisionMin: "n/a", inconclusiveRateMax: "n/a" });
+    expect(card.testFailures).toEqual([
+      { run: "run_empty", fixture: "fx-16", reason: "captcha", problem: "missing" },
+      { run: "run_empty", fixture: "fx-17", reason: "ambiguous_target", problem: "missing" },
+    ]);
+  });
+});
+
+describe("the imperfect run", () => {
+  const card = score([load(imperfectResults(suite, rules))], suite, targets);
+
+  it("is valid", () => {
+    expect(card.invalid).toEqual([]);
+  });
+
+  it("misses the dropped defect and the one reported from the wrong scenario", () => {
+    expect(card.defects.filter((defect) => defect.detectedRuns === 0).map((defect) => defect.id)).toEqual(["fx-13.d1", "fx-18.d1"]);
+    expect(card.suite.recall).toEqual({ num: 16, den: 18 });
+    expect(card.suite.recallCriticalSerious).toEqual({ num: 9, den: 10 });
+    expect(row(card, "2.4.3").recall).toEqual({ num: 0, den: 1 });
+  });
+
+  it("reports a false positive for a wrong element, a wrong scenario and a contradicted pass", () => {
+    expect(card.falsePositives.map((fp) => [fp.fixture, fp.wcag, fp.target, fp.contradicts ?? null])).toEqual([
+      ["fx-04", "1.3.1", 'button "Create account"', null],
+      ["fx-12", "2.4.7", "page, scenario keyboard-traversal", "fx-12.p1"],
+      ["fx-18", "2.4.3", "page, scenario empty-submit", null],
+    ]);
+    expect(card.suite.correctFixtureFalsePositives).toEqual({ confirmed: 0, suspected: 1 });
+    expect(card.suite.confirmedPrecision).toEqual({ num: 14, den: 15 });
+    expect(status(card).confirmedPrecisionMin).toBe("fail");
+  });
+
+  it("counts a downgraded verdict toward recall but reports the disagreement", () => {
+    const fx03 = card.defects.find((defect) => defect.id === "fx-03.d1")!;
+    expect(fx03).toMatchObject({ detectedRuns: 1, verdicts: ["suspected_failure"], expectedVerdict: "confirmed_failure" });
+    expect(card.suite.verdictAgreement).toEqual({ num: 15, den: 16 });
+  });
+
+  it("reports partly found defects and findings under a different rule id", () => {
+    expect(card.defects.filter((defect) => defect.elementsFound < defect.elementsListed && defect.detectedRuns > 0).map((defect) => defect.id)).toEqual([
+      "fx-02.d1",
+      "fx-02.d2",
+    ]);
+    expect(card.ruleDifferences).toEqual([{ run: "run_imperfect", defectId: "fx-06.d2", findingId: "fx-06-f2", ruleId: "rule.controls.accessible-name" }]);
+  });
+
+  it("counts inconclusive checks, unexpected test failures and incomplete flows", () => {
+    expect(card.suite.inconclusiveRate).toEqual({ num: 3, den: 32 });
+    expect(card.testFailures).toEqual([{ run: "run_imperfect", fixture: "fx-15", reason: "budget_exceeded", problem: "unexpected" }]);
+    expect(card.suite.flowCompletion.den - card.suite.flowCompletion.num).toBe(1);
+  });
+});
+
+describe("several runs", () => {
+  const card = score([load(perfectResults(suite, rules)), load(flippedResults(suite, rules))], suite, targets);
+
+  it("pools recall and measures stability and reproducibility", () => {
+    expect(card.suite.recall).toEqual({ num: 35, den: 36 });
+    expect(row(card, "4.1.3").recall).toEqual({ num: 1, den: 2 });
+    expect(row(card, "4.1.3").stability).toEqual({ num: 3, den: 4 });
+    expect(card.suite.verdictStability).toEqual({ num: 30, den: 31 });
+    expect(card.suite.reproducibility).toEqual({ num: 31, den: 32 });
+    expect(card.defects.find((defect) => defect.id === "fx-08.d1")).toMatchObject({ runs: 2, detectedRuns: 1 });
+  });
+
+  it("is stable across identical runs", () => {
+    const twice = score([load(perfectResults(suite, rules)), load(perfectResults(suite, rules, "run_again"))], suite, targets);
+    expect(twice.suite.verdictStability).toEqual({ num: 31, den: 31 });
+    expect(twice.suite.reproducibility).toEqual({ num: 32, den: 32 });
+    expect(status(twice)).toMatchObject({ verdictStabilityMin: "pass", reproducibilityMin: "pass" });
+  });
+});
+
+describe("baseline comparison", () => {
+  const baseline = JSON.parse(JSON.stringify(score([load(perfectResults(suite, rules))], suite, targets)));
+
+  it("reports defects no longer detected and new false positives as regressions", () => {
+    const card = score([load(imperfectResults(suite, rules))], suite, targets, baseline);
+    expect(card.regressions).toEqual([
+      { kind: "missed_defect", ref: "fx-13.d1" },
+      { kind: "missed_defect", ref: "fx-18.d1" },
+      { kind: "new_false_positive", ref: "fx-04|1.3.1|button|create account" },
+      { kind: "new_false_positive", ref: "fx-12|2.4.7|page|keyboard-traversal" },
+      { kind: "new_false_positive", ref: "fx-18|2.4.3|page|empty-submit" },
+    ]);
+    expect(status(card).regressionsMax).toBe("fail");
+  });
+
+  it("finds no regressions when nothing changed", () => {
+    const card = score([load(perfectResults(suite, rules))], suite, targets, baseline);
+    expect(card.suite.regressions).toBe(0);
+    expect(status(card).regressionsMax).toBe("pass");
+  });
+});
+
+describe("invalid input", () => {
+  it("leaves invalid findings out of the scores and says why", () => {
+    const card = score([load(invalidResults(suite, rules), "invalid.json")], suite, targets);
+    expect(card.invalid).toEqual([
+      "invalid.json fx-03 findings[0].rule: UNKNOWN_RULE_VERSION: rule rule.forms.error-described-in-text v2 does not exist",
+      "invalid.json fx-11 findings[0].verdict: VERDICT_NOT_DEFINED_BY_RULE: rule.focus.visible v1 defines no required evidence for confirmed_failure",
+      "invalid.json fx-11 findings[0].wcag.0: CONFIRMED_ABOVE_PHASE1_CAP: 2.4.7 is capped at suspected_failure for browser_interaction evidence; confirmed needs human_reproduced or stronger",
+    ]);
+    // fx-11 has a single finding, now rejected, so its defect counts as missed
+    expect(card.defects.find((defect) => defect.id === "fx-11.d1")!.detectedRuns).toBe(0);
+  });
+
+  it("rejects a malformed file, unknown and repeated fixtures, and warns about gaps", () => {
+    expect(load({ format: "something-else" }).invalid[0]).toMatch(/^results.json: format: /);
+    const results = perfectResults(suite, rules);
+    results.fixtures.push({ ...results.fixtures[0]!, fixture: "fx-99" }, results.fixtures[1]!);
+    results.fixtures = results.fixtures.filter((fixture) => fixture.fixture !== "fx-20");
+    results.fixtures[0]!.findings = [];
+    results.fixtures[2]!.findings[0]!.flowId = "nowhere";
+    const run = load(results);
+    expect(run.invalid).toEqual(["results.json fx-99: not a fixture in the suite", "results.json fx-02: appears more than once"]);
+    expect(run.warnings).toEqual([
+      "results.json fx-03: finding fx-03-f1 names undeclared flow nowhere, so it can't match a page-level defect",
+      "results.json: fx-20 was not run; its defects count as missed",
+    ]);
+  });
+});
+
+describe("matching", () => {
+  const fx08 = suite.find((fixture) => fixture.fixture === "fx-08")!;
+  const fx04 = suite.find((fixture) => fixture.fixture === "fx-04")!;
+  const finding = perfectResults(suite, rules).fixtures.find((fixture) => fixture.fixture === "fx-04")!.findings[0]! as never;
+
+  it("matches elements on role and normalized accessible name", () => {
+    expect(sameElement({ role: "textbox", name: "  full   NAME " }, { role: "textbox", name: "Full name" })).toBe(true);
+    expect(sameElement({ role: "button", name: "Full name" }, { role: "textbox", name: "Full name" })).toBe(false);
+    expect(sameElement({ role: "checkbox", name: "" }, { role: "checkbox", name: "" })).toBe(true);
+  });
+
+  it("matches a page-level defect only in one of its scenarios", () => {
+    const defect = fx08.defects[0]!;
+    expect(entryMatches(defect, "4.1.3", finding, "valid-submit")).toBe(true);
+    expect(entryMatches(defect, "4.1.3", finding, "empty-submit")).toBe(false);
+    expect(entryMatches(defect, "4.1.3", finding, undefined)).toBe(false);
+    expect(entryMatches(defect, "3.3.1", finding, "valid-submit")).toBe(false);
+  });
+
+  it("matches an element-level defect regardless of scenario", () => {
+    expect(entryMatches(fx04.defects[0]!, "1.3.1", finding, "initial-state")).toBe(true);
+  });
+
+  it("treats a fixture missing from the results as not run", () => {
+    const results = perfectResults(suite, rules);
+    results.fixtures = results.fixtures.filter((fixture) => fixture.fixture !== "fx-07");
+    const match = matchRun(load(results), suite);
+    expect(match.fixtures.find((entry) => entry.fixture.fixture === "fx-07")).toMatchObject({ ran: false, pairs: [] });
+  });
+});
+
+describe("the committed synthetic results", () => {
+  it("match the generator", () => {
+    for (const [name, results] of Object.entries(syntheticFiles())) {
+      expect(readFileSync(join(RESULTS_DIR, name), "utf8"), name).toBe(serialize(results));
+    }
+  });
+});

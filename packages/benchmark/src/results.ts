@@ -109,12 +109,13 @@ export function parseResults(data: unknown, source: string, rules: RuleLookup, s
   return run;
 }
 
-export function readResults(file: string, rules: RuleLookup, suite: ExpectedFixture[]): LoadedRun {
+/** Reads a results file; `label` is how messages name it (defaults to the path). */
+export function readResults(file: string, rules: RuleLookup, suite: ExpectedFixture[], label = file): LoadedRun {
   let data: unknown;
   try {
     data = JSON.parse(readFileSync(file, "utf8"));
   } catch (error) {
-    return { runId: "", source: file, fixtures: new Map(), invalid: [`${file}: ${(error as Error).message}`], warnings: [] };
+    return { runId: "", source: label, fixtures: new Map(), invalid: [`${label}: ${(error as Error).message}`], warnings: [] };
   }
-  return parseResults(data, file, rules, suite);
+  return parseResults(data, label, rules, suite);
 }

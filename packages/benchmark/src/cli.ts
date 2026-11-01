@@ -83,7 +83,7 @@ export function main(argv: string[]): number {
       console.error("The rules or fixtures are invalid; run `npm run bench -- validate`.");
       return 2;
     }
-    const runs = files.map((file) => readResults(userPath(file), rules.registry, suite.fixtures));
+    const runs = files.map((file) => readResults(userPath(file), rules.registry, suite.fixtures, file));
     const baseline = values.baseline ? readBaseline(userPath(values.baseline)) : undefined;
     const card = score(runs, suite.fixtures, readTargets(targetsFile), baseline);
     process.stdout.write(formatScorecard(card));

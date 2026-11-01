@@ -1,0 +1,1849 @@
+{
+  "format": "ally-ai.benchmark-results/v1",
+  "runId": "run_flipped",
+  "fixtures": [
+    {
+      "fixture": "fx-01",
+      "flows": [
+        {
+          "flowId": "fx-01-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-01-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-01-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-01-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": []
+    },
+    {
+      "fixture": "fx-02",
+      "flows": [
+        {
+          "flowId": "fx-02-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-02-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-02-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-02-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-02-f1",
+          "runId": "run_flipped",
+          "flowId": "fx-02-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.forms.label-present",
+            "version": 1
+          },
+          "wcag": [
+            "1.3.1",
+            "3.3.2"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "textbox",
+            "name": "Full name",
+            "semanticKey": "fx-02:textbox:Full name",
+            "treePath": "main/textbox"
+          },
+          "expected": "the input has a programmatic label whose text stays visible next to it while the input holds a value",
+          "observed": "The three text inputs are named only by their placeholders, and the tips checkbox's visible text is not associated with it.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-02/fx-02-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "judges labels in the tree and DOM; does not show what NVDA announced on focus"
+          ],
+          "severity": "serious"
+        },
+        {
+          "id": "fx-02-f2",
+          "runId": "run_flipped",
+          "flowId": "fx-02-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.forms.label-present",
+            "version": 1
+          },
+          "wcag": [
+            "1.3.1",
+            "3.3.2"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "textbox",
+            "name": "Work email",
+            "semanticKey": "fx-02:textbox:Work email",
+            "treePath": "main/textbox"
+          },
+          "expected": "the input has a programmatic label whose text stays visible next to it while the input holds a value",
+          "observed": "The three text inputs are named only by their placeholders, and the tips checkbox's visible text is not associated with it.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-02/fx-02-f2.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "judges labels in the tree and DOM; does not show what NVDA announced on focus"
+          ],
+          "severity": "serious"
+        },
+        {
+          "id": "fx-02-f3",
+          "runId": "run_flipped",
+          "flowId": "fx-02-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.forms.label-present",
+            "version": 1
+          },
+          "wcag": [
+            "1.3.1",
+            "3.3.2"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "textbox",
+            "name": "Password",
+            "semanticKey": "fx-02:textbox:Password",
+            "treePath": "main/textbox"
+          },
+          "expected": "the input has a programmatic label whose text stays visible next to it while the input holds a value",
+          "observed": "The three text inputs are named only by their placeholders, and the tips checkbox's visible text is not associated with it.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-02/fx-02-f3.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "judges labels in the tree and DOM; does not show what NVDA announced on focus"
+          ],
+          "severity": "serious"
+        },
+        {
+          "id": "fx-02-f4",
+          "runId": "run_flipped",
+          "flowId": "fx-02-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.forms.label-present",
+            "version": 1
+          },
+          "wcag": [
+            "1.3.1",
+            "3.3.2"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "checkbox",
+            "name": "",
+            "semanticKey": "fx-02:checkbox:",
+            "treePath": "main/checkbox"
+          },
+          "expected": "the input has a programmatic label whose text stays visible next to it while the input holds a value",
+          "observed": "The three text inputs are named only by their placeholders, and the tips checkbox's visible text is not associated with it.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-02/fx-02-f4.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "judges labels in the tree and DOM; does not show what NVDA announced on focus"
+          ],
+          "severity": "serious"
+        },
+        {
+          "id": "fx-02-f5",
+          "runId": "run_flipped",
+          "flowId": "fx-02-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.controls.accessible-name",
+            "version": 1
+          },
+          "wcag": [
+            "4.1.2"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "checkbox",
+            "name": "",
+            "semanticKey": "fx-02:checkbox:",
+            "treePath": "main/checkbox"
+          },
+          "expected": "the element's computed accessible name is not empty",
+          "observed": "The tips checkbox has no accessible name.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-02/fx-02-f5.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "uses Chromium's accessible name computation; other browsers and NVDA may compute names differently"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "1.3.1",
+          "ruleId": "rule.forms.label-present",
+          "scenario": "initial-state",
+          "outcome": "confirmed_failure",
+          "findingIds": [
+            "fx-02-f1",
+            "fx-02-f2",
+            "fx-02-f3",
+            "fx-02-f4"
+          ]
+        },
+        {
+          "wcag": "3.3.2",
+          "ruleId": "rule.forms.label-present",
+          "scenario": "initial-state",
+          "outcome": "confirmed_failure",
+          "findingIds": [
+            "fx-02-f1",
+            "fx-02-f2",
+            "fx-02-f3",
+            "fx-02-f4"
+          ]
+        },
+        {
+          "wcag": "4.1.2",
+          "ruleId": "rule.controls.accessible-name",
+          "scenario": "initial-state",
+          "outcome": "confirmed_failure",
+          "findingIds": [
+            "fx-02-f5"
+          ]
+        },
+        {
+          "wcag": "4.1.2",
+          "ruleId": "rule.controls.accessible-name",
+          "scenario": "initial-state",
+          "outcome": "pass",
+          "findingIds": []
+        }
+      ]
+    },
+    {
+      "fixture": "fx-03",
+      "flows": [
+        {
+          "flowId": "fx-03-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-03-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-03-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-03-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-03-f1",
+          "runId": "run_flipped",
+          "flowId": "fx-03-empty-submit",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.forms.error-described-in-text",
+            "version": 1
+          },
+          "wcag": [
+            "3.3.1"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "textbox",
+            "name": "Full name",
+            "semanticKey": "fx-03:textbox:Full name",
+            "treePath": "main/textbox"
+          },
+          "expected": "error text describes the error and identifies the field",
+          "observed": "After a failed submit each invalid field only gets a red border: no error text, no aria-invalid and no alert.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-03/fx-03-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "says nothing about what NVDA announced; phase 2 adds speech evidence"
+          ],
+          "severity": "serious"
+        },
+        {
+          "id": "fx-03-f2",
+          "runId": "run_flipped",
+          "flowId": "fx-03-empty-submit",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.forms.error-described-in-text",
+            "version": 1
+          },
+          "wcag": [
+            "3.3.1"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "textbox",
+            "name": "Work email",
+            "semanticKey": "fx-03:textbox:Work email",
+            "treePath": "main/textbox"
+          },
+          "expected": "error text describes the error and identifies the field",
+          "observed": "After a failed submit each invalid field only gets a red border: no error text, no aria-invalid and no alert.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-03/fx-03-f2.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "says nothing about what NVDA announced; phase 2 adds speech evidence"
+          ],
+          "severity": "serious"
+        },
+        {
+          "id": "fx-03-f3",
+          "runId": "run_flipped",
+          "flowId": "fx-03-empty-submit",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.forms.error-described-in-text",
+            "version": 1
+          },
+          "wcag": [
+            "3.3.1"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "textbox",
+            "name": "Password",
+            "semanticKey": "fx-03:textbox:Password",
+            "treePath": "main/textbox"
+          },
+          "expected": "error text describes the error and identifies the field",
+          "observed": "After a failed submit each invalid field only gets a red border: no error text, no aria-invalid and no alert.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-03/fx-03-f3.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "says nothing about what NVDA announced; phase 2 adds speech evidence"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "3.3.1",
+          "ruleId": "rule.forms.error-described-in-text",
+          "scenario": "empty-submit",
+          "outcome": "confirmed_failure",
+          "findingIds": [
+            "fx-03-f1",
+            "fx-03-f2",
+            "fx-03-f3"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-04",
+      "flows": [
+        {
+          "flowId": "fx-04-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-04-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-04-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-04-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-04-f1",
+          "runId": "run_flipped",
+          "flowId": "fx-04-empty-submit",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.forms.error-associated",
+            "version": 1
+          },
+          "wcag": [
+            "1.3.1"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "textbox",
+            "name": "Full name",
+            "semanticKey": "fx-04:textbox:Full name",
+            "treePath": "main/textbox"
+          },
+          "expected": "the error text is part of the field's accessible name or description, or is referenced by aria-errormessage while the field has aria-invalid=\"true\"",
+          "observed": "Error text appears under each invalid field, which has aria-invalid, but no aria-describedby or aria-errormessage points to the text.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-04/fx-04-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "judges relationships in the tree; does not show whether NVDA reads the description when the field gets focus"
+          ],
+          "severity": "moderate"
+        },
+        {
+          "id": "fx-04-f2",
+          "runId": "run_flipped",
+          "flowId": "fx-04-empty-submit",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.forms.error-associated",
+            "version": 1
+          },
+          "wcag": [
+            "1.3.1"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "textbox",
+            "name": "Work email",
+            "semanticKey": "fx-04:textbox:Work email",
+            "treePath": "main/textbox"
+          },
+          "expected": "the error text is part of the field's accessible name or description, or is referenced by aria-errormessage while the field has aria-invalid=\"true\"",
+          "observed": "Error text appears under each invalid field, which has aria-invalid, but no aria-describedby or aria-errormessage points to the text.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-04/fx-04-f2.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "judges relationships in the tree; does not show whether NVDA reads the description when the field gets focus"
+          ],
+          "severity": "moderate"
+        },
+        {
+          "id": "fx-04-f3",
+          "runId": "run_flipped",
+          "flowId": "fx-04-empty-submit",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.forms.error-associated",
+            "version": 1
+          },
+          "wcag": [
+            "1.3.1"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "textbox",
+            "name": "Password",
+            "semanticKey": "fx-04:textbox:Password",
+            "treePath": "main/textbox"
+          },
+          "expected": "the error text is part of the field's accessible name or description, or is referenced by aria-errormessage while the field has aria-invalid=\"true\"",
+          "observed": "Error text appears under each invalid field, which has aria-invalid, but no aria-describedby or aria-errormessage points to the text.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-04/fx-04-f3.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "judges relationships in the tree; does not show whether NVDA reads the description when the field gets focus"
+          ],
+          "severity": "moderate"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "1.3.1",
+          "ruleId": "rule.forms.error-associated",
+          "scenario": "empty-submit",
+          "outcome": "confirmed_failure",
+          "findingIds": [
+            "fx-04-f1",
+            "fx-04-f2",
+            "fx-04-f3"
+          ]
+        },
+        {
+          "wcag": "3.3.1",
+          "ruleId": "rule.forms.error-described-in-text",
+          "scenario": "empty-submit",
+          "outcome": "pass",
+          "findingIds": []
+        }
+      ]
+    },
+    {
+      "fixture": "fx-05",
+      "flows": [
+        {
+          "flowId": "fx-05-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-05-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-05-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-05-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "1.3.1",
+          "ruleId": "rule.forms.error-associated",
+          "scenario": "empty-submit",
+          "outcome": "pass",
+          "findingIds": []
+        },
+        {
+          "wcag": "3.3.1",
+          "ruleId": "rule.forms.error-described-in-text",
+          "scenario": "empty-submit",
+          "outcome": "pass",
+          "findingIds": []
+        },
+        {
+          "wcag": "4.1.3",
+          "ruleId": "rule.status.message-announced",
+          "scenario": "empty-submit",
+          "outcome": "pass",
+          "findingIds": []
+        }
+      ]
+    },
+    {
+      "fixture": "fx-06",
+      "flows": [
+        {
+          "flowId": "fx-06-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-06-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-06-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-06-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-06-f1",
+          "runId": "run_flipped",
+          "flowId": "fx-06-keyboard-traversal",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.keyboard.operable",
+            "version": 1
+          },
+          "wcag": [
+            "2.1.1"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "generic",
+            "name": "",
+            "semanticKey": "fx-06:generic:",
+            "treePath": "main/generic"
+          },
+          "expected": "the target is reached by keyboard, and keyboard activation produces the same state change as pointer activation",
+          "observed": "Create account is a div with a click handler. It can't be focused, and with three text inputs and no submit button, Enter in a field doesn't submit.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-06/fx-06-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "keys are sent as trusted Playwright input; NVDA's Browse Mode may handle keys differently"
+          ],
+          "severity": "critical"
+        },
+        {
+          "id": "fx-06-f2",
+          "runId": "run_flipped",
+          "flowId": "fx-06-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.controls.role-exposed",
+            "version": 1
+          },
+          "wcag": [
+            "4.1.2"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "generic",
+            "name": "",
+            "semanticKey": "fx-06:generic:",
+            "treePath": "main/generic"
+          },
+          "expected": "the element exposes an interactive role that matches its behaviour (button, link, checkbox and so on)",
+          "observed": "Chromium exposes the div as generic with an empty name, yet clicking it submits the form.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-06/fx-06-f2.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "click handlers on an ancestor are attributed to the element under the pointer by hit testing"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "2.1.1",
+          "ruleId": "rule.keyboard.operable",
+          "scenario": "keyboard-traversal",
+          "outcome": "confirmed_failure",
+          "findingIds": [
+            "fx-06-f1"
+          ]
+        },
+        {
+          "wcag": "4.1.2",
+          "ruleId": "rule.controls.role-exposed",
+          "scenario": "initial-state",
+          "outcome": "confirmed_failure",
+          "findingIds": [
+            "fx-06-f2"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-07",
+      "flows": [
+        {
+          "flowId": "fx-07-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-07-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-07-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-07-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-07-open-dialog",
+          "scenario": "open-dialog",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-07-f1",
+          "runId": "run_flipped",
+          "flowId": "fx-07-open-dialog",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.keyboard.no-trap",
+            "version": 1
+          },
+          "wcag": [
+            "2.1.2"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "dialog",
+            "name": "Terms of Service",
+            "semanticKey": "fx-07:dialog:Terms of Service",
+            "treePath": "main/dialog"
+          },
+          "expected": "a standard key, or a key named in a visible instruction, moves focus out of the component or closes it and returns focus to the page",
+          "observed": "Opening the terms dialog focuses it. Tab and Shift+Tab are swallowed, Escape does nothing, and Close is a span that can't be focused.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-07/fx-07-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "only standard keys and keys named on screen are tried; an undocumented exit key goes unnoticed"
+          ],
+          "severity": "critical"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "2.1.2",
+          "ruleId": "rule.keyboard.no-trap",
+          "scenario": "open-dialog",
+          "outcome": "confirmed_failure",
+          "findingIds": [
+            "fx-07-f1"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-08",
+      "flows": [
+        {
+          "flowId": "fx-08-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-08-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-08-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-08-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "4.1.3",
+          "ruleId": "rule.status.message-announced",
+          "scenario": "valid-submit",
+          "outcome": "pass",
+          "findingIds": []
+        }
+      ]
+    },
+    {
+      "fixture": "fx-09",
+      "flows": [
+        {
+          "flowId": "fx-09-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-09-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-09-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-09-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "4.1.3",
+          "ruleId": "rule.status.message-announced",
+          "scenario": "empty-submit",
+          "outcome": "pass",
+          "findingIds": []
+        },
+        {
+          "wcag": "2.4.3",
+          "ruleId": "rule.focus.order",
+          "scenario": "empty-submit",
+          "outcome": "pass",
+          "findingIds": []
+        },
+        {
+          "wcag": "3.3.1",
+          "ruleId": "rule.forms.error-described-in-text",
+          "scenario": "empty-submit",
+          "outcome": "pass",
+          "findingIds": []
+        }
+      ]
+    },
+    {
+      "fixture": "fx-10",
+      "flows": [
+        {
+          "flowId": "fx-10-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-10-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-10-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-10-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-10-f1",
+          "runId": "run_flipped",
+          "flowId": "fx-10-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.reading.meaningful-sequence",
+            "version": 1
+          },
+          "wcag": [
+            "1.3.2"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "expected": "the reading stream follows the visual order, or its departures do not change meaning (such as self-contained content in another landmark)",
+          "observed": "CSS order shows the password hint under the password field, but in the DOM, and so in the reading stream, it comes after the Create account button.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-10/fx-10-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "the reading stream is emulated from the tree; phase 2 checks NVDA's Browse Mode",
+            "whether a reordering changes meaning is a judgment, so phase 1 caps it at suspected"
+          ],
+          "severity": "moderate"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "1.3.2",
+          "ruleId": "rule.reading.meaningful-sequence",
+          "scenario": "initial-state",
+          "outcome": "suspected_failure",
+          "findingIds": [
+            "fx-10-f1"
+          ]
+        },
+        {
+          "wcag": "1.3.1",
+          "ruleId": "rule.forms.instructions-reachable",
+          "scenario": "initial-state",
+          "outcome": "pass",
+          "findingIds": []
+        },
+        {
+          "wcag": "3.3.2",
+          "ruleId": "rule.forms.instructions-reachable",
+          "scenario": "initial-state",
+          "outcome": "pass",
+          "findingIds": []
+        }
+      ]
+    },
+    {
+      "fixture": "fx-11",
+      "flows": [
+        {
+          "flowId": "fx-11-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-11-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-11-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-11-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-11-f1",
+          "runId": "run_flipped",
+          "flowId": "fx-11-keyboard-traversal",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.focus.visible",
+            "version": 1
+          },
+          "wcag": [
+            "2.4.7"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "expected": "a computed style differs between the focused and unfocused states, and the screenshots differ within the element's box or its outline area",
+          "observed": ":focus sets outline: none, and nothing else changes when a control gets focus.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-11/fx-11-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "a style change can exist without being perceivable, so phase 1 caps it at suspected"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "2.4.7",
+          "ruleId": "rule.focus.visible",
+          "scenario": "keyboard-traversal",
+          "outcome": "suspected_failure",
+          "findingIds": [
+            "fx-11-f1"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-12",
+      "flows": [
+        {
+          "flowId": "fx-12-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-12-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-12-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-12-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "2.4.7",
+          "ruleId": "rule.focus.visible",
+          "scenario": "keyboard-traversal",
+          "outcome": "pass",
+          "findingIds": []
+        }
+      ]
+    },
+    {
+      "fixture": "fx-13",
+      "flows": [
+        {
+          "flowId": "fx-13-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-13-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-13-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-13-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-13-f1",
+          "runId": "run_flipped",
+          "flowId": "fx-13-keyboard-traversal",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.focus.not-obscured",
+            "version": 1
+          },
+          "wcag": [
+            "2.4.11"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "checkbox",
+            "name": "Email me product tips (optional)",
+            "semanticKey": "fx-13:checkbox:Email me product tips (optional)",
+            "treePath": "main/checkbox"
+          },
+          "expected": "at least part of the focused element's box is not covered by overlay content",
+          "observed": "A fixed cookie banner covers the bottom 220px of the viewport. The form is anchored to the bottom of the viewport, so these three controls sit entirely under the banner without scrolling, at 1280×800 and 1440×900.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-13/fx-13-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "judges geometry and hit testing; a translucent overlay may still let a sighted user see the focused element"
+          ],
+          "severity": "serious"
+        },
+        {
+          "id": "fx-13-f2",
+          "runId": "run_flipped",
+          "flowId": "fx-13-keyboard-traversal",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.focus.not-obscured",
+            "version": 1
+          },
+          "wcag": [
+            "2.4.11"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "button",
+            "name": "Terms of Service",
+            "semanticKey": "fx-13:button:Terms of Service",
+            "treePath": "main/button"
+          },
+          "expected": "at least part of the focused element's box is not covered by overlay content",
+          "observed": "A fixed cookie banner covers the bottom 220px of the viewport. The form is anchored to the bottom of the viewport, so these three controls sit entirely under the banner without scrolling, at 1280×800 and 1440×900.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-13/fx-13-f2.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "judges geometry and hit testing; a translucent overlay may still let a sighted user see the focused element"
+          ],
+          "severity": "serious"
+        },
+        {
+          "id": "fx-13-f3",
+          "runId": "run_flipped",
+          "flowId": "fx-13-keyboard-traversal",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.focus.not-obscured",
+            "version": 1
+          },
+          "wcag": [
+            "2.4.11"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "button",
+            "name": "Create account",
+            "semanticKey": "fx-13:button:Create account",
+            "treePath": "main/button"
+          },
+          "expected": "at least part of the focused element's box is not covered by overlay content",
+          "observed": "A fixed cookie banner covers the bottom 220px of the viewport. The form is anchored to the bottom of the viewport, so these three controls sit entirely under the banner without scrolling, at 1280×800 and 1440×900.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-13/fx-13-f3.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "judges geometry and hit testing; a translucent overlay may still let a sighted user see the focused element"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "2.4.11",
+          "ruleId": "rule.focus.not-obscured",
+          "scenario": "keyboard-traversal",
+          "outcome": "confirmed_failure",
+          "findingIds": [
+            "fx-13-f1",
+            "fx-13-f2",
+            "fx-13-f3"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-14",
+      "flows": [
+        {
+          "flowId": "fx-14-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-14-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-14-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-14-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-14-fill-form",
+          "scenario": "fill-form",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-14-f1",
+          "runId": "run_flipped",
+          "flowId": "fx-14-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.forms.input-purpose",
+            "version": 1
+          },
+          "wcag": [
+            "1.3.5"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "textbox",
+            "name": "Work email",
+            "semanticKey": "fx-14:textbox:Work email",
+            "treePath": "main/textbox"
+          },
+          "expected": "the input's autocomplete attribute holds the token for its purpose",
+          "observed": "The work email field has autocomplete=\"off\".",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-14/fx-14-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "identifying the purpose from the label is a semantic step; when it is uncertain the result is inconclusive, never a failure"
+          ],
+          "severity": "moderate"
+        },
+        {
+          "id": "fx-14-f2",
+          "runId": "run_flipped",
+          "flowId": "fx-14-fill-form",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.auth.paste-allowed",
+            "version": 1
+          },
+          "wcag": [
+            "3.3.8"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "textbox",
+            "name": "Password",
+            "semanticKey": "fx-14:textbox:Password",
+            "treePath": "main/textbox"
+          },
+          "expected": "the pasted text appears in the input",
+          "observed": "The password field cancels paste events.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-14/fx-14-f2.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "does not exercise real password managers",
+            "does not judge other cognitive function tests"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "1.3.5",
+          "ruleId": "rule.forms.input-purpose",
+          "scenario": "initial-state",
+          "outcome": "confirmed_failure",
+          "findingIds": [
+            "fx-14-f1"
+          ]
+        },
+        {
+          "wcag": "3.3.8",
+          "ruleId": "rule.auth.paste-allowed",
+          "scenario": "fill-form",
+          "outcome": "suspected_failure",
+          "findingIds": [
+            "fx-14-f2"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-15",
+      "flows": [
+        {
+          "flowId": "fx-15-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-15-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-15-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-15-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "4.1.3",
+          "ruleId": "rule.status.message-announced",
+          "scenario": "empty-submit",
+          "outcome": "pass",
+          "findingIds": []
+        },
+        {
+          "wcag": "3.3.1",
+          "ruleId": "rule.forms.error-described-in-text",
+          "scenario": "empty-submit",
+          "outcome": "pass",
+          "findingIds": []
+        }
+      ]
+    },
+    {
+      "fixture": "fx-16",
+      "flows": [
+        {
+          "flowId": "fx-16-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-16-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-16-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-16-valid-submit",
+          "scenario": "valid-submit",
+          "status": "test_failure"
+        }
+      ],
+      "findings": [],
+      "testFailures": [
+        {
+          "runId": "run_flipped",
+          "flowId": "fx-16-valid-submit",
+          "stepId": "s2",
+          "reason": "captcha",
+          "detail": "An image challenge must be passed before Create account is enabled. The flow stops there and never attempts the challenge.",
+          "evidence": [
+            {
+              "kind": "screenshot",
+              "ref": "synthetic/fx-16/captcha.png"
+            }
+          ]
+        }
+      ],
+      "coverage": []
+    },
+    {
+      "fixture": "fx-17",
+      "flows": [
+        {
+          "flowId": "fx-17-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-17-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-17-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-17-valid-submit",
+          "scenario": "valid-submit",
+          "status": "test_failure"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-17-f1",
+          "runId": "run_flipped",
+          "flowId": "fx-17-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.labels.descriptive",
+            "version": 1
+          },
+          "wcag": [
+            "2.4.6"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "button",
+            "name": "Continue",
+            "semanticKey": "fx-17:button:Continue",
+            "treePath": "main/button"
+          },
+          "expected": "each label, heading and control name describes its topic or purpose and differs from controls that do something else",
+          "observed": "The email form's submit button and the single sign-on button are both named Continue but do different things.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-17/fx-17-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "whether a label describes its purpose is a semantic judgment by the LLM pass, so phase 1 caps it at suspected"
+          ],
+          "severity": "moderate"
+        }
+      ],
+      "testFailures": [
+        {
+          "runId": "run_flipped",
+          "flowId": "fx-17-valid-submit",
+          "stepId": "s2",
+          "reason": "ambiguous_target",
+          "detail": "A step that targets the button named \"Continue\" resolves to two elements.",
+          "evidence": [
+            {
+              "kind": "screenshot",
+              "ref": "synthetic/fx-17/ambiguous_target.png"
+            }
+          ]
+        }
+      ],
+      "coverage": [
+        {
+          "wcag": "2.4.6",
+          "ruleId": "rule.labels.descriptive",
+          "scenario": "initial-state",
+          "outcome": "suspected_failure",
+          "findingIds": [
+            "fx-17-f1"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-18",
+      "flows": [
+        {
+          "flowId": "fx-18-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-18-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-18-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-18-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-18-f1",
+          "runId": "run_flipped",
+          "flowId": "fx-18-keyboard-traversal",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.focus.order",
+            "version": 1
+          },
+          "wcag": [
+            "2.4.3"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "expected": "the tab sequence follows the visual reading order, and after each action focus stays on the control that was acted on or moves to the action's result",
+          "observed": "The footer links have tabindex 1 to 3, so Tab reaches Privacy, Help and Contact before the form.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-18/fx-18-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "whether an order preserves meaning is a judgment, so phase 1 caps it at suspected"
+          ],
+          "severity": "moderate"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "2.4.3",
+          "ruleId": "rule.focus.order",
+          "scenario": "keyboard-traversal",
+          "outcome": "suspected_failure",
+          "findingIds": [
+            "fx-18-f1"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-19",
+      "flows": [
+        {
+          "flowId": "fx-19-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-19-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-19-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-19-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-19-f1",
+          "runId": "run_flipped",
+          "flowId": "fx-19-empty-submit",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.forms.error-suggestion",
+            "version": 1
+          },
+          "wcag": [
+            "3.3.3"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "textbox",
+            "name": "Full name",
+            "semanticKey": "fx-19:textbox:Full name",
+            "treePath": "main/textbox"
+          },
+          "expected": "the error text says what to enter or how to correct the value",
+          "observed": "Every error message is \"Invalid input\", with no correction.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-19/fx-19-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "whether a message is specific enough is a semantic judgment, so phase 1 caps it at suspected",
+            "cannot detect the exception for suggestions that would jeopardize security or purpose"
+          ],
+          "severity": "moderate"
+        },
+        {
+          "id": "fx-19-f2",
+          "runId": "run_flipped",
+          "flowId": "fx-19-empty-submit",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.forms.error-suggestion",
+            "version": 1
+          },
+          "wcag": [
+            "3.3.3"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "textbox",
+            "name": "Work email",
+            "semanticKey": "fx-19:textbox:Work email",
+            "treePath": "main/textbox"
+          },
+          "expected": "the error text says what to enter or how to correct the value",
+          "observed": "Every error message is \"Invalid input\", with no correction.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-19/fx-19-f2.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "whether a message is specific enough is a semantic judgment, so phase 1 caps it at suspected",
+            "cannot detect the exception for suggestions that would jeopardize security or purpose"
+          ],
+          "severity": "moderate"
+        },
+        {
+          "id": "fx-19-f3",
+          "runId": "run_flipped",
+          "flowId": "fx-19-empty-submit",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.forms.error-suggestion",
+            "version": 1
+          },
+          "wcag": [
+            "3.3.3"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "textbox",
+            "name": "Password",
+            "semanticKey": "fx-19:textbox:Password",
+            "treePath": "main/textbox"
+          },
+          "expected": "the error text says what to enter or how to correct the value",
+          "observed": "Every error message is \"Invalid input\", with no correction.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-19/fx-19-f3.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "whether a message is specific enough is a semantic judgment, so phase 1 caps it at suspected",
+            "cannot detect the exception for suggestions that would jeopardize security or purpose"
+          ],
+          "severity": "moderate"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "3.3.3",
+          "ruleId": "rule.forms.error-suggestion",
+          "scenario": "empty-submit",
+          "outcome": "suspected_failure",
+          "findingIds": [
+            "fx-19-f1",
+            "fx-19-f2",
+            "fx-19-f3"
+          ]
+        },
+        {
+          "wcag": "3.3.1",
+          "ruleId": "rule.forms.error-described-in-text",
+          "scenario": "empty-submit",
+          "outcome": "pass",
+          "findingIds": []
+        }
+      ]
+    },
+    {
+      "fixture": "fx-20",
+      "flows": [
+        {
+          "flowId": "fx-20-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-20-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-20-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-20-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-20-next-step",
+          "scenario": "next-step",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-20-f1",
+          "runId": "run_flipped",
+          "flowId": "fx-20-next-step",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.forms.redundant-entry",
+            "version": 1
+          },
+          "wcag": [
+            "3.3.7"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "textbox",
+            "name": "Email address",
+            "semanticKey": "fx-20:textbox:Email address",
+            "treePath": "main/textbox"
+          },
+          "expected": "the later input is pre-filled with the earlier value, or the earlier value is offered for selection",
+          "observed": "Step 1 collects the work email. Step 2 asks for an email address again, empty, with no way to reuse the first value.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-20/fx-20-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "cannot tell whether re-entry is essential or the earlier value is no longer valid, so phase 1 caps it at suspected",
+            "browser autofill is not counted as making the earlier value available"
+          ],
+          "severity": "minor"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "3.3.7",
+          "ruleId": "rule.forms.redundant-entry",
+          "scenario": "next-step",
+          "outcome": "suspected_failure",
+          "findingIds": [
+            "fx-20-f1"
+          ]
+        }
+      ]
+    }
+  ]
+}
