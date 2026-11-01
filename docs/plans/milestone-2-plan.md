@@ -1,6 +1,14 @@
 # Milestone 2: Capture and deterministic checks, build plan
 
-Status: proposed, waiting for approval.
+Status: approved with the conditions below, which override the rest of this plan where they differ.
+
+## Conditions of approval
+
+1. **Generic harness.** The harness runs the same generic scenarios on every fixture, with targets discovered from the page. It never reads `expected.json` and has no per-fixture logic. A test enforces both by failing if the harness source mentions a fixture id or `expected.json`.
+2. **Grounded rule changes.** Every v2 rule cites a WCAG Understanding document or technique as its justification, never a fixture. Check unit tests use inline HTML written from the rules, never fixture pages.
+3. **Fixtures first.** fx-21 to fx-23 are written before any check code.
+4. **Lock at the end.** The fixture lock is written at the end of milestone 2, with scorecards under `benchmarks/m2/`.
+5. **Judgment-only rule files.** `fixtures` is removed from the rule format, so published versions stay fully immutable. This is a one-time migration of the 18 v1 files; their judgment fields are unchanged. `validate` generates the rule-to-fixture index from `expected.json` as `kb/rules/coverage.json`, which is committed and checked for staleness. Every rule must be exercised by at least one fixture. The spec's rule format, `kb/rules/README.md` and 0004 are updated to match.
 
 ## Context
 
@@ -128,9 +136,13 @@ Each check implements exactly one rule version and declares the verdicts it can 
 
 ## 5. Running it on the fixtures
 
-- **Harness** (`fixtures/harness/`). It holds a reference flow list for each fixture, written as data, using role and name targets with keyboard actions and pointer only where the step needs it. A small driver runs these flows with the capture probes, and judgment turns the observations into a results file in the milestone 1 format, with flows.
-  - The scenarios run for each fixture are initial-state, keyboard-traversal, fill-form with the paste probe, empty-submit, invalid-submit and valid-submit.
-  - Fixtures that need them also run open-dialog (with the trap probe) and next-step (fx-20 and fx-23).
+- **Harness** (`fixtures/harness/`). It is generic (condition 1): the same scenarios on every page, with targets discovered from the snapshot.
+  - It finds the form's fields, values for them by purpose, the submit control, and any dialog openers. It expresses each target by role and name, or role and text when there's no name, and resolves it uniquely, as an executor would. That is how fx-17 produces `ambiguous_target`.
+  - Each target is acted on by keyboard. Pointer is used only when keyboard can't reach the target.
+  - Judgment turns the observations into a results file in the milestone 1 format, with flows.
+  - The scenarios are initial-state, keyboard-traversal, fill-form with the paste probe, empty-submit, invalid-submit and valid-submit.
+  - open-dialog runs whenever activating a button opens a dialog.
+  - next-step runs whenever a submit replaces the fields with new ones.
 - **A server that serves pages only.** Runs use a static server that serves fixture pages and nothing else, never `expected.json` or the harness. The milestone 1 self-check server serves every file, so the agent could otherwise fetch the answers.
 - **Commands:**
   - `npm run fixtures:run -- --viewport 1280x800 --out runs/<id>/results.json` runs the harness.
