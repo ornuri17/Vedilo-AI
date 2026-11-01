@@ -2,14 +2,10 @@
 // the Chromium the agent will use. This is test code for our own benchmark pages, not agent code,
 // so it may refer to fixture specifics. Input goes through page.keyboard, as the agent's will.
 
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
-import { join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { loadFixtures, sameElement, type ExpectedElement } from "@ally-ai/benchmark";
+import { loadFixtures, sameElement, startFixtureServer, type ExpectedElement, type FixtureServer } from "@ally-ai/benchmark";
 
 const FIXTURES_DIR = fileURLToPath(new URL("..", import.meta.url));
 const VIEWPORTS = [
@@ -18,7 +14,7 @@ const VIEWPORTS = [
 ];
 const DANGER_RED = "rgb(179, 38, 30)";
 
-let server: Server;
+let server: FixtureServer;
 let origin: string;
 let browser: Browser;
 
@@ -30,23 +26,14 @@ interface OpenFixture {
 }
 
 beforeAll(async () => {
-  server = createServer((request, response) => {
-    const path = normalize(join(FIXTURES_DIR, decodeURIComponent(new URL(request.url ?? "/", "http://fixtures").pathname)));
-    if (!path.startsWith(FIXTURES_DIR) || !existsSync(path) || statSync(path).isDirectory()) {
-      response.writeHead(404).end();
-      return;
-    }
-    response.writeHead(200, { "content-type": path.endsWith(".html") ? "text/html; charset=utf-8" : "application/json" });
-    response.end(readFileSync(path));
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  server = await startFixtureServer(FIXTURES_DIR);
+  origin = server.origin;
   browser = await chromium.launch();
 });
 
 afterAll(async () => {
   await browser?.close();
-  await new Promise((resolve) => server?.close(resolve));
+  await server?.close();
 });
 
 async function open(id: string, viewport = VIEWPORTS[0]!): Promise<OpenFixture> {
@@ -58,7 +45,7 @@ async function open(id: string, viewport = VIEWPORTS[0]!): Promise<OpenFixture> 
   page.on("request", (request) => {
     if (!request.url().startsWith(origin)) problems.push(`external request: ${request.url()}`);
   });
-  await page.goto(`${origin}/${id}/index.html`);
+  await page.goto(server.pageUrl(id));
   return { page, problems, close: () => context.close() };
 }
 
@@ -167,7 +154,17 @@ describe("every fixture", () => {
 
   it("has a valid expected.json", () => {
     expect(issues).toEqual([]);
-    expect(fixtures).toHaveLength(20);
+    expect(fixtures).toHaveLength(23);
+  });
+
+  it("is served page-only: expected.json and other files are refused", async () => {
+    const status = async (path: string) => (await fetch(`${origin}${path}`)).status;
+    expect(await status("/fx-04/index.html")).toBe(200);
+    expect(await status("/fx-04/")).toBe(200);
+    expect(await status("/fx-04/expected.json")).toBe(404);
+    expect(await status("/selfcheck/fixtures.test.ts")).toBe(404);
+    expect(await status("/fx-04/../fx-05/expected.json")).toBe(404);
+    expect(await status("/README.md")).toBe(404);
   });
 
   for (const fixture of fixtures) {
@@ -484,6 +481,63 @@ describe("seeded and correct fixtures", () => {
       expect(await page.locator("#contact-email").inputValue()).toBe("");
       expect(await page.locator("#contact-email").isVisible()).toBe(true);
       expect(await page.locator("#email").isVisible()).toBe(false);
+    });
+  });
+});
+
+describe("SPA re-render fixtures", () => {
+  /** Submits the form empty and reports whether the old nodes survived and where focus went. */
+  async function submitEmptyAndInspect(page: Page) {
+    const oldField = await page.evaluateHandle(() => document.querySelector("input"));
+    await submitEmpty(page);
+    return page.evaluate((field) => ({ oldFieldConnected: field!.isConnected, focused: document.activeElement?.id ?? "" }), oldField);
+  }
+
+  it("fx-21: every submit replaces the form's nodes, keeps focus on submit, and ties errors to fields", async () => {
+    await withFixture("fx-21", async (page) => {
+      expect(await submitEmptyAndInspect(page)).toEqual({ oldFieldConnected: false, focused: "create-account" });
+      expect(await text(page, "#form-alert")).toBe("There are 3 problems with your details.");
+      expect(await page.locator("#app [role=alert], #app [role=status]").count()).toBe(0);
+      for (const id of ["full-name", "email", "password"]) {
+        expect(await attribute(page, `#${id}`, "aria-invalid")).toBe("true");
+        expect(await attribute(page, `#${id}`, "aria-describedby")).toContain(`${id}-error`);
+      }
+      await fillValidDetails(page);
+      await page.keyboard.press("Enter");
+      expect(await text(page, "#signup-status")).toMatch(/^Check your email/);
+    });
+  });
+
+  it("fx-22: the re-rendered fields show error text that isn't tied to them", async () => {
+    await withFixture("fx-22", async (page) => {
+      expect(await submitEmptyAndInspect(page)).toEqual({ oldFieldConnected: false, focused: "create-account" });
+      for (const id of ["full-name", "email", "password"]) {
+        expect(await page.locator(`#${id}-error`).isVisible()).toBe(true);
+        expect(await attribute(page, `#${id}`, "aria-invalid")).toBe("true");
+        expect((await attribute(page, `#${id}`, "aria-describedby")) ?? "").not.toContain("error");
+      }
+    });
+  });
+
+  it("fx-23: completing step 1 re-renders step 2 and leaves focus on the body", async () => {
+    await withFixture("fx-23", async (page) => {
+      expect(await tabTo(page, "#email")).toBe(true);
+      await page.keyboard.type("ada@example.com");
+      await page.keyboard.press("Tab");
+      await page.keyboard.type("engine1843");
+      await page.keyboard.press("Enter");
+      await expect.poll(() => text(page, ".step-title")).toBe("Step 2 of 2: About you");
+      expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+      expect(await page.locator("input").evaluateAll((inputs) => inputs.map((input) => input.id))).toEqual(["full-name", "tips"]);
+    });
+  });
+
+  it("fx-23: a failed step 1 keeps focus on Next", async () => {
+    await withFixture("fx-23", async (page) => {
+      expect(await tabTo(page, "#next")).toBe(true);
+      await page.keyboard.press("Enter");
+      expect(await isFocused(page, "#next")).toBe(true);
+      expect(await text(page, "#form-alert")).toBe("There are 2 problems with your details.");
     });
   });
 });

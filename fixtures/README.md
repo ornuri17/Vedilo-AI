@@ -1,6 +1,6 @@
 # Benchmark fixtures
 
-Twenty synthetic sign-up pages for a fictional product, Brightlane. Each is seeded with known defects or is a deliberately correct alternative. `expected.json` next to each page lists every expected defect, the passes that test a rule's boundary, and any expected test failure. The benchmark runner scores agent results against these files (`npm run bench -- score`).
+Synthetic sign-up pages for a fictional product, Brightlane. Each is seeded with known defects or is a deliberately correct alternative. `expected.json` next to each page lists every expected defect, the passes that test a rule's boundary, and any expected test failure. The benchmark runner scores agent results against these files (`npm run bench -- score`).
 
 | Fixture | Kind | What it contains | Expected |
 | --- | --- | --- | --- |
@@ -24,10 +24,13 @@ Twenty synthetic sign-up pages for a fictional product, Brightlane. Each is seed
 | fx-18 | seeded | Positive tabindex sends focus to the footer before the form | Suspected 2.4.3 |
 | fx-19 | seeded | Every error just says "Invalid input" | Suspected 3.3.3 |
 | fx-20 | seeded | Two-step sign-up asks for the email again on step 2 | Suspected 3.3.7 |
+| fx-21 | correct | SPA: the form re-renders all of its DOM on every validation, restoring focus and keeping live regions outside | No findings |
+| fx-22 | seeded | SPA re-render: error text present but not tied to its field | Confirmed 1.3.1; 3.3.1 passes |
+| fx-23 | seeded | SPA re-render: completing step 1 re-renders step 2 and drops focus to the page | Suspected 2.4.3 |
 
 ## Authoring rules
 
-- **Minimal changes.** fx-01 is the accessible baseline, and every other fixture is fx-01 plus the smallest change that seeds its defect. `diff fixtures/fx-01/index.html fixtures/fx-NN/index.html` shows exactly what was seeded. Nothing else differs, so a fixture has no accidental defects. This matters because any failure finding that `expected.json` doesn't list scores as a false positive.
+- **Minimal changes.** fx-01 is the accessible baseline, and fx-02 to fx-20 are each fx-01 plus the smallest change that seeds its defect. fx-21 rebuilds the same form as a single-page app that re-renders on every validation, and fx-22 and fx-23 are fx-21 plus one change each. `diff fixtures/fx-01/index.html fixtures/fx-NN/index.html` shows exactly what was seeded. Nothing else differs, so a fixture has no accidental defects. This matters because any failure finding that `expected.json` doesn't list scores as a false positive.
 - **Self-contained.** Each fixture is one `index.html` with inline CSS and JS, no shared assets and no network requests, so editing one file can never change a frozen fixture. `validate` rejects external URLs.
 - **No hints in the page.** The agent reads the page, so nothing in it names the defect: no HTML comments, telling ids or titles. The description lives only in `expected.json` and this README. `validate` rejects HTML comments.
 - **Synthetic data only.** A fictional product and `example.com` addresses. Never real customer pages, branding or vendor scripts. The fx-16 challenge is a stand-in, not a real CAPTCHA service.

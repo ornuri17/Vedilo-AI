@@ -40,11 +40,11 @@ describe("the fixture suite", () => {
     expect(validateSuite(FIXTURES_DIR, loadFixtures(FIXTURES_DIR), rules, COVERAGE_FILE)).toEqual([]);
   });
 
-  it("has 20 fixtures, 5 of them correct, and 18 seeded defects", () => {
+  it("has 23 fixtures, 6 of them correct, and 20 seeded defects", () => {
     const { fixtures } = loadFixtures(FIXTURES_DIR);
-    expect(fixtures.map((fixture) => fixture.fixture)).toEqual(Array.from({ length: 20 }, (_, index) => `fx-${String(index + 1).padStart(2, "0")}`));
-    expect(fixtures.filter((fixture) => fixture.kind === "correct").map((fixture) => fixture.fixture)).toEqual(["fx-01", "fx-05", "fx-09", "fx-12", "fx-15"]);
-    expect(fixtures.flatMap((fixture) => fixture.defects)).toHaveLength(18);
+    expect(fixtures.map((fixture) => fixture.fixture)).toEqual(Array.from({ length: 23 }, (_, index) => `fx-${String(index + 1).padStart(2, "0")}`));
+    expect(fixtures.filter((fixture) => fixture.kind === "correct").map((fixture) => fixture.fixture)).toEqual(["fx-01", "fx-05", "fx-09", "fx-12", "fx-15", "fx-21"]);
+    expect(fixtures.flatMap((fixture) => fixture.defects)).toHaveLength(20);
   });
 });
 
@@ -90,10 +90,10 @@ describe("validateSuite", () => {
     ]);
   });
 
-  it("requires every phase 1 criterion to have a failing fixture and every rule to be exercised", () => {
+  it("requires every phase 1 criterion to have a failing fixture", () => {
+    // redundant-entry stays exercised by fx-23's expected pass, so only the criterion is reported
     expect(brokenSuite((dir) => editExpected(dir, "fx-20", (expected) => (expected.defects = [])))).toEqual([
       "no fixture fails 3.3.7 Redundant Entry",
-      "rule.forms.redundant-entry is not exercised by any fixture",
     ]);
   });
 
@@ -110,8 +110,6 @@ describe("validateSuite", () => {
   it("rejects an unknown scenario and a malformed expected.json", () => {
     expect(brokenSuite((dir) => editExpected(dir, "fx-18", (expected) => (expected.defects[0].scenarios = ["tab-around"])))).toEqual([
       expect.stringMatching(/^fx-18: defects\.0\.scenarios\.0: /),
-      // the malformed fixture is left out, so 2.4.3 loses its only failing fixture too
-      "no fixture fails 2.4.3 Focus Order",
     ]);
   });
 
@@ -136,9 +134,9 @@ describe("the rule coverage index", () => {
     const coverage = buildCoverage(loadFixtures(FIXTURES_DIR).fixtures);
     expect(Object.keys(coverage.rules)).toEqual(rules.ids());
     expect(coverage.rules["rule.forms.error-described-in-text"]).toEqual({
-      fixtures: ["fx-03", "fx-04", "fx-05", "fx-09", "fx-15", "fx-19"],
+      fixtures: ["fx-03", "fx-04", "fx-05", "fx-09", "fx-15", "fx-19", "fx-21", "fx-22"],
       defects: ["fx-03.d1"],
-      passes: ["fx-04.p1", "fx-05.p2", "fx-09.p3", "fx-15.p2", "fx-19.p1"],
+      passes: ["fx-04.p1", "fx-05.p2", "fx-09.p3", "fx-15.p2", "fx-19.p1", "fx-21.p1", "fx-22.p1"],
     });
   });
 

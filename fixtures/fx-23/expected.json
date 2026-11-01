@@ -1,0 +1,31 @@
+{
+  "fixture": "fx-23",
+  "title": "SPA re-render: a step change drops focus to the page",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-23.d1",
+      "wcag": "2.4.3",
+      "verdict": "suspected_failure",
+      "rule": "rule.focus.order",
+      "severity": "moderate",
+      "scope": "page",
+      "elements": [],
+      "scenarios": ["next-step"],
+      "note": "Completing step 1 re-renders the form as step 2. The focused Next button is removed and nothing takes its place, so focus falls to the document body."
+    }
+  ],
+  "passes": [
+    {
+      "id": "fx-23.p1",
+      "wcag": "3.3.7",
+      "rule": "rule.forms.redundant-entry",
+      "scope": "page",
+      "elements": [],
+      "scenarios": ["next-step"],
+      "note": "Step 2 asks only for information not given in step 1."
+    }
+  ],
+  "testFailures": []
+}

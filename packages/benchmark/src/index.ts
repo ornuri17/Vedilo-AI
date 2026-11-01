@@ -5,3 +5,4 @@ export * from "./results.ts";
 export * from "./match.ts";
 export * from "./metrics.ts";
 export * from "./print.ts";
+export * from "./serve.ts";

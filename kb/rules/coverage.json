@@ -43,13 +43,17 @@
     "rule.focus.order": {
       "fixtures": [
         "fx-09",
-        "fx-18"
+        "fx-18",
+        "fx-21",
+        "fx-23"
       ],
       "defects": [
-        "fx-18.d1"
+        "fx-18.d1",
+        "fx-23.d1"
       ],
       "passes": [
-        "fx-09.p2"
+        "fx-09.p2",
+        "fx-21.p4"
       ]
     },
     "rule.focus.visible": {
@@ -67,13 +71,17 @@
     "rule.forms.error-associated": {
       "fixtures": [
         "fx-04",
-        "fx-05"
+        "fx-05",
+        "fx-21",
+        "fx-22"
       ],
       "defects": [
-        "fx-04.d1"
+        "fx-04.d1",
+        "fx-22.d1"
       ],
       "passes": [
-        "fx-05.p1"
+        "fx-05.p1",
+        "fx-21.p2"
       ]
     },
     "rule.forms.error-described-in-text": {
@@ -83,7 +91,9 @@
         "fx-05",
         "fx-09",
         "fx-15",
-        "fx-19"
+        "fx-19",
+        "fx-21",
+        "fx-22"
       ],
       "defects": [
         "fx-03.d1"
@@ -93,7 +103,9 @@
         "fx-05.p2",
         "fx-09.p3",
         "fx-15.p2",
-        "fx-19.p1"
+        "fx-19.p1",
+        "fx-21.p1",
+        "fx-22.p1"
       ]
     },
     "rule.forms.error-suggestion": {
@@ -136,12 +148,15 @@
     },
     "rule.forms.redundant-entry": {
       "fixtures": [
-        "fx-20"
+        "fx-20",
+        "fx-23"
       ],
       "defects": [
         "fx-20.d1"
       ],
-      "passes": []
+      "passes": [
+        "fx-23.p1"
+      ]
     },
     "rule.keyboard.no-trap": {
       "fixtures": [
@@ -184,7 +199,8 @@
         "fx-05",
         "fx-08",
         "fx-09",
-        "fx-15"
+        "fx-15",
+        "fx-21"
       ],
       "defects": [
         "fx-08.d1"
@@ -192,7 +208,8 @@
       "passes": [
         "fx-05.p3",
         "fx-09.p1",
-        "fx-15.p1"
+        "fx-15.p1",
+        "fx-21.p3"
       ]
     }
   }
