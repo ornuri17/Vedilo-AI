@@ -1,0 +1,63 @@
+{
+  "fixture": "fx-19",
+  "title": "Every error just says \"Invalid input\"",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-19.d1",
+      "wcag": "3.3.3",
+      "verdict": "suspected_failure",
+      "rule": "rule.forms.error-suggestion",
+      "severity": "moderate",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "textbox",
+          "name": "Full name"
+        },
+        {
+          "role": "textbox",
+          "name": "Work email"
+        },
+        {
+          "role": "textbox",
+          "name": "Password"
+        }
+      ],
+      "scenarios": [
+        "empty-submit",
+        "invalid-submit"
+      ],
+      "note": "Every error message is \"Invalid input\", with no correction."
+    }
+  ],
+  "passes": [
+    {
+      "id": "fx-19.p1",
+      "wcag": "3.3.1",
+      "rule": "rule.forms.error-described-in-text",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "textbox",
+          "name": "Full name"
+        },
+        {
+          "role": "textbox",
+          "name": "Work email"
+        },
+        {
+          "role": "textbox",
+          "name": "Password"
+        }
+      ],
+      "scenarios": [
+        "empty-submit",
+        "invalid-submit"
+      ],
+      "note": "The text sits next to its field and is the field's description, which identifies the field."
+    }
+  ],
+  "testFailures": []
+}

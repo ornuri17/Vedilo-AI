@@ -1,0 +1,23 @@
+{
+  "fixture": "fx-18",
+  "title": "Positive tabindex sends focus to the footer before the form",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-18.d1",
+      "wcag": "2.4.3",
+      "verdict": "suspected_failure",
+      "rule": "rule.focus.order",
+      "severity": "moderate",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "keyboard-traversal"
+      ],
+      "note": "The footer links have tabindex 1 to 3, so Tab reaches Privacy, Help and Contact before the form."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

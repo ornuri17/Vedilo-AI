@@ -1,0 +1,22 @@
+{
+  "fixture": "fx-12",
+  "title": "Correct alternative: custom box-shadow focus style",
+  "kind": "correct",
+  "page": "index.html",
+  "defects": [],
+  "passes": [
+    {
+      "id": "fx-12.p1",
+      "wcag": "2.4.7",
+      "rule": "rule.focus.visible",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "keyboard-traversal",
+        "fill-form"
+      ],
+      "note": "The outline is replaced by a two-tone box-shadow ring on :focus-visible."
+    }
+  ],
+  "testFailures": []
+}

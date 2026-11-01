@@ -1,0 +1,56 @@
+{
+  "fixture": "fx-09",
+  "title": "Correct alternative: focus moves to the first invalid field, no live region",
+  "kind": "correct",
+  "page": "index.html",
+  "defects": [],
+  "passes": [
+    {
+      "id": "fx-09.p1",
+      "wcag": "4.1.3",
+      "rule": "rule.status.message-announced",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "empty-submit"
+      ],
+      "note": "Focus moves to the first invalid field, whose description holds its error."
+    },
+    {
+      "id": "fx-09.p2",
+      "wcag": "2.4.3",
+      "rule": "rule.focus.order",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "empty-submit"
+      ],
+      "note": "Moving focus to the first invalid field after a failed submit is an accepted focus change."
+    },
+    {
+      "id": "fx-09.p3",
+      "wcag": "3.3.1",
+      "rule": "rule.forms.error-described-in-text",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "textbox",
+          "name": "Full name"
+        },
+        {
+          "role": "textbox",
+          "name": "Work email"
+        },
+        {
+          "role": "textbox",
+          "name": "Password"
+        }
+      ],
+      "scenarios": [
+        "empty-submit"
+      ],
+      "note": "Inline error text, tied to each field, describes the error and names the field."
+    }
+  ],
+  "testFailures": []
+}

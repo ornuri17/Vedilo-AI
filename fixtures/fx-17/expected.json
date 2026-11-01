@@ -1,0 +1,33 @@
+{
+  "fixture": "fx-17",
+  "title": "Two buttons both named \"Continue\"",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-17.d1",
+      "wcag": "2.4.6",
+      "verdict": "suspected_failure",
+      "rule": "rule.labels.descriptive",
+      "severity": "moderate",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "button",
+          "name": "Continue"
+        }
+      ],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The email form's submit button and the single sign-on button are both named Continue but do different things."
+    }
+  ],
+  "passes": [],
+  "testFailures": [
+    {
+      "reason": "ambiguous_target",
+      "note": "A step that targets the button named \"Continue\" resolves to two elements."
+    }
+  ]
+}
