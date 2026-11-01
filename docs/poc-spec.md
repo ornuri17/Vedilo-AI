@@ -65,7 +65,7 @@ inconclusiveWhen:
 limitations:
   - says nothing about what NVDA announced; phase 2 adds speech evidence
 minEvidenceStrength: browser_interaction
-fixtures: [fx-03, fx-04, fx-05]
+fixtures: [fx-03, fx-04, fx-05, fx-09, fx-15, fx-19]
 ```
 
 The `notThisRule` list keeps rules narrow, so one defect never produces two findings under different criteria.
@@ -100,7 +100,8 @@ interface Finding {
   verdict: Exclude<Verdict, "pass">;
   evidenceStrength: EvidenceStrength;
   ruleApplicationConfidence: number; // 0..1, how sure the rule applies here
-  element?: { role: string; name: string; semanticKey: string; treePath: string };
+  element?: { role: string; name: string; semanticKey: string; treePath: string;
+              text?: string };       // text content; required when name is empty
   expected: string;
   observed: string;
   evidence: EvidenceRef[];
@@ -132,6 +133,7 @@ interface CoverageEntry {
 - A `confirmed_failure` is rejected unless `evidenceStrength` meets the rule's `minEvidenceStrength` and the criterion's phase 1 cap.
 - Every `Finding` must reference at least one `EvidenceRef` and a rule version that exists.
 - `target_not_found` is a test failure; the missing accessible name it may point to is judged separately by `accessible-name`.
+- An `element` with an empty `name` must record its `text`, so the benchmark can identify it by role and text content ([decision 0004](decisions/0004-benchmark-scoring.md)).
 
 ## Fixtures
 
@@ -161,6 +163,32 @@ Twenty sign-up pages, each seeded with known issues or deliberately correct. Eve
 | fx-20 | Two-step sign-up asks for the email again on step 2 | Suspected: 3.3.7 |
 
 Each fixture is a static page under `fixtures/` with an `expected.json` listing every expected verdict by rule and element. Fixtures are frozen once the benchmark baseline is recorded; new ones are added, never edited.
+
+**Results file.** A benchmark run writes one results file, which the runner scores against every `expected.json` (scoring rules in [decision 0004](decisions/0004-benchmark-scoring.md)). Each fixture's entry declares the flows the run executed, so a page-level defect can be matched on criterion and scenario, and flow completion can be measured.
+
+```ts
+type Scenario =                     // fixed vocabulary of generic sign-up intents
+  | "initial-state" | "keyboard-traversal" | "fill-form" | "empty-submit"
+  | "invalid-submit" | "valid-submit" | "open-dialog" | "next-step";
+
+interface FlowRecord {
+  flowId: string;                   // what findings and test failures cite
+  scenario: Scenario;
+  status: "completed" | "test_failure" | "parked";  // completed: reached its stop condition, even if a finding stopped it
+}
+
+interface BenchmarkResults {
+  format: "ally-ai.benchmark-results/v1";
+  runId: string;
+  fixtures: {
+    fixture: string;                // fx-NN
+    flows: FlowRecord[];
+    findings: Finding[];
+    testFailures: TestFailure[];
+    coverage: CoverageEntry[];
+  }[];
+}
+```
 
 ## Security limits
 

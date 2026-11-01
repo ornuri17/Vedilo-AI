@@ -8,9 +8,11 @@ Date: 2026-11-01 · Status: accepted
 - **Matching.**
   - A failure finding is scored once for each criterion it cites.
   - It matches an element-level defect when the fixture, criterion and element are the same. The element is compared by role and normalized accessible name, as Chromium's CDP tree reports them.
+  - An element with no accessible name is compared by role and normalized text content instead, because an empty name identifies nothing. So `Finding.element` records `text` whenever the name is empty (`validateFinding` requires it), and `expected.json` gives `text` for every unnamed element. The fixture self-checks require each unnamed expected element to identify exactly one node. This is why fx-06's submit div (generic, no name, text "Create account") can't be matched by a finding on some other unnamed generic.
   - It matches a page-level defect when the fixture and criterion are the same and the finding's flow ran one of the defect's scenarios.
   - Page-level defects are those about the page as a whole: reading sequence, focus order, focus visibility and status messages.
   - Scenarios come from a fixed, generic vocabulary in `packages/benchmark/src/scenarios.ts`. The results file maps each flow to one of them.
+- **Per-criterion recall floor.** The spec's "≥ 80% for every criterion" applies only to criteria with at least 3 seeded defects (`recallPerCriterionMinDefects` in `packages/benchmark/targets.json`). With 1 or 2 defects, a single miss moves recall to 0% or 50%, which says more about the sample than the agent. For those criteria, recall below the floor is printed as a diagnostic and doesn't fail the run. Overall recall and recall of critical and serious defects still count every defect. Today no criterion has 3 seeded defects (1.3.1 and 4.1.2 have 2 each), so the floor shows n/a until fixtures are added.
 - **Rule ids are diagnostic.** Every expected entry names a rule that exists. A finding that matches under a different rule id still counts and is listed separately, so renaming or splitting a rule never breaks a frozen fixture.
 - **Verdicts.** A defect expected as confirmed but reported as suspected counts toward recall and as a correct suspected finding, and is listed under verdict disagreements. Every expected suspected defect is on a criterion capped at Suspected, so an over-confident confirmed finding there is already rejected by `validateFinding`.
 - **Anything not listed is a false positive.** That includes findings on the wrong element or in the wrong scenario, and findings that contradict an expected pass.
@@ -25,6 +27,7 @@ Date: 2026-11-01 · Status: accepted
 
 **Follow-ups.**
 
+- **More defects per criterion.** New fixtures that seed a third defect for a criterion bring it under the per-criterion floor.
 - **SPA re-render fixtures.** Fixtures in which a single-page app re-renders the form (new DOM nodes and CDP ids, same semantics) will be added when capture is built in milestone 2. They will exercise semantic node keys and tree diffs, and like every new fixture they are added, never edited into existing ones.
 - **Flow completion** is measured from the flows each results file declares. It becomes meaningful once the executor (milestone 3) writes real flow records.
 - **Not measured on fixtures:** human interventions, recall against the vendor, and cost and duration. They come from the live run.
