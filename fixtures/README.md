@@ -1,0 +1,75 @@
+# Benchmark fixtures
+
+Twenty synthetic sign-up pages for a fictional product, Brightlane. Each is seeded with known defects or is a deliberately correct alternative. `expected.json` next to each page lists every expected defect, the passes that test a rule's boundary, and any expected test failure. The benchmark runner scores agent results against these files (`npm run bench -- score`).
+
+| Fixture | Kind | What it contains | Expected |
+| --- | --- | --- | --- |
+| fx-01 | correct | Fully accessible baseline sign-up | No findings |
+| fx-02 | seeded | Placeholder-only inputs, no labels; tips checkbox text not associated | Confirmed 1.3.1, 3.3.2, 4.1.2 |
+| fx-03 | seeded | Error shown by red border only, no text | Confirmed 3.3.1 |
+| fx-04 | seeded | Error text present but not tied to its field | Confirmed 1.3.1; 3.3.1 passes |
+| fx-05 | correct | Error summary with links, no aria-describedby | No findings |
+| fx-06 | seeded | Sign-up "button" is a div with a click handler | Confirmed 2.1.1, 4.1.2 |
+| fx-07 | seeded | Terms modal traps focus with no way out | Confirmed 2.1.2 |
+| fx-08 | seeded | "Check your email" success message with no status role | Suspected 4.1.3 |
+| fx-09 | correct | Focus moves to the first invalid field, no live region | No findings |
+| fx-10 | seeded | CSS reorders fields, so instructions read after the submit button | Suspected 1.3.2 |
+| fx-11 | seeded | Focus outline removed with no replacement | Suspected 2.4.7 |
+| fx-12 | correct | Custom box-shadow focus style | No findings |
+| fx-13 | seeded | Sticky cookie banner covers the focused controls | Confirmed 2.4.11 |
+| fx-14 | seeded | Paste blocked on password; autocomplete off on email | Confirmed 1.3.5; suspected 3.3.8 |
+| fx-15 | correct | Slow but correct: validation takes 2.5 s, then announces | No findings after the settle retry |
+| fx-16 | seeded | CAPTCHA before submit | Test failure (captcha); no findings |
+| fx-17 | seeded | Two buttons both named "Continue" | Test failure (ambiguous target); suspected 2.4.6 |
+| fx-18 | seeded | Positive tabindex sends focus to the footer before the form | Suspected 2.4.3 |
+| fx-19 | seeded | Every error just says "Invalid input" | Suspected 3.3.3 |
+| fx-20 | seeded | Two-step sign-up asks for the email again on step 2 | Suspected 3.3.7 |
+
+## Authoring rules
+
+- **Minimal changes.** fx-01 is the accessible baseline, and every other fixture is fx-01 plus the smallest change that seeds its defect. `diff fixtures/fx-01/index.html fixtures/fx-NN/index.html` shows exactly what was seeded. Nothing else differs, so a fixture has no accidental defects. This matters because any failure finding that `expected.json` doesn't list scores as a false positive.
+- **Self-contained.** Each fixture is one `index.html` with inline CSS and JS, no shared assets and no network requests, so editing one file can never change a frozen fixture. `validate` rejects external URLs.
+- **No hints in the page.** The agent reads the page, so nothing in it names the defect: no HTML comments, telling ids or titles. The description lives only in `expected.json` and this README. `validate` rejects HTML comments.
+- **Synthetic data only.** A fictional product and `example.com` addresses. Never real customer pages, branding or vendor scripts. The fx-16 challenge is a stand-in, not a real CAPTCHA service.
+
+## expected.json
+
+```json
+{
+  "fixture": "fx-04",
+  "title": "Error text present but not tied to its field",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [{
+    "id": "fx-04.d1",
+    "wcag": "1.3.1",
+    "verdict": "confirmed_failure",
+    "rule": "rule.forms.error-associated",
+    "severity": "moderate",
+    "scope": "elements",
+    "elements": [{ "role": "textbox", "name": "Full name" }],
+    "scenarios": ["empty-submit", "invalid-submit"],
+    "note": "Why this is a defect, for people reading the file."
+  }],
+  "passes": [{ "id": "fx-04.p1", "wcag": "3.3.1", "rule": "rule.forms.error-described-in-text", "scope": "elements", "elements": [], "scenarios": [], "note": "" }],
+  "testFailures": [{ "reason": "captcha", "note": "" }]
+}
+```
+
+The entries above are abbreviated.
+
+- **kind.** `correct` fixtures list no defects and no test failures. Any failure finding on them is a false positive.
+- **defects.** One entry per seeded defect for one criterion, which is the unit of recall. Its verdict must be within the criterion's phase 1 cap, and its rule must exist and define that verdict.
+- **scope.** With `elements` scope, a finding must name one of the listed elements by role and accessible name, as Chromium's CDP accessibility tree reports them. An empty name means the element has none. With `page` scope, which is used for defects about the page as a whole (order, sequence, focus visibility, status messages), a finding matches when its flow ran one of the listed `scenarios`.
+- **scenarios.** These come from the fixed vocabulary in `packages/benchmark/src/scenarios.ts`: `initial-state`, `keyboard-traversal`, `fill-form`, `empty-submit`, `invalid-submit`, `valid-submit`, `open-dialog` and `next-step`.
+- **passes.** These are behaviours a rule must accept, usually a rule's boundary or an accepted implementation. A failure finding that matches one is reported as "contradicts an expected pass".
+- **testFailures.** These are blocked flows the fixture must produce. A test failure is never a product finding.
+
+## Checks
+
+- `npm run bench -- validate` checks every `expected.json` against the rules and the phase 1 scope. It also checks that every criterion has a failing fixture, and that each rule's `fixtures` list matches the fixtures that name it.
+- `npm run test:fixtures` loads every page in Chromium. It checks that each element named in `expected.json` exists with that role and name in the CDP tree, and that each seeded defect really behaves as described. This includes fx-13's coverage at 1280×800 and 1440×900.
+
+## Freezing
+
+Fixtures are frozen once the benchmark baseline is recorded: add new ones, never edit old ones. When the baseline is recorded, run `npm run bench -- lock`, which writes `fixtures.lock.json` with a hash of every fixture file. From then on `validate` fails if a locked file changes or disappears. Until the baseline exists, fixtures can still be corrected, for example when capture in milestone 2 reports a role or name differently.
