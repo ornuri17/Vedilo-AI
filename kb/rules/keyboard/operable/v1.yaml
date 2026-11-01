@@ -1,0 +1,28 @@
+id: rule.keyboard.operable
+version: 1
+wcag: ["2.1.1"]
+appliesWhen:
+  - a step's target must be reached or activated to complete the flow
+preconditions:
+  - the target is identified, by role and accessible name or, for a pointer step, by its position
+  - the flow's earlier steps completed
+requiredEvidence:
+  confirmed_failure:
+    - the target cannot be reached with Tab and Shift+Tab, or with the arrow keys its role defines
+    - or, once focused, Enter or Space (as its role defines) does not perform the action that pointer activation performs
+  pass:
+    - the target is reached by keyboard, and keyboard activation produces the same state change as pointer activation
+acceptedImplementations:
+  - native interactive elements
+  - custom controls with tabindex="0" and key handlers that follow the ARIA Authoring Practices
+  - roving tabindex in composite widgets
+notThisRule:
+  - whether focus can leave the component (rule.keyboard.no-trap, 2.1.2)
+  - the order in which focus moves (rule.focus.order, 2.4.3)
+  - the role the element exposes (rule.controls.role-exposed, 4.1.2)
+inconclusiveWhen:
+  - pointer activation itself produced no state change to compare against
+limitations:
+  - keys are sent as trusted Playwright input; NVDA's Browse Mode may handle keys differently
+minEvidenceStrength: browser_interaction
+fixtures: [fx-06]

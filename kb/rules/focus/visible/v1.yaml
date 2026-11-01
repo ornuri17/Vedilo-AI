@@ -1,0 +1,25 @@
+id: rule.focus.visible
+version: 1
+wcag: ["2.4.7"]
+appliesWhen:
+  - a focusable element receives keyboard focus during the flow
+preconditions:
+  - computed styles and a screenshot are captured with the element focused and unfocused
+requiredEvidence:
+  suspected_failure:
+    - the computed outline, box-shadow, border and background are the same in the focused and unfocused states
+    - and the screenshots of the element's box, including its outline area, do not differ between the two states
+  pass:
+    - a computed style differs between the focused and unfocused states, and the screenshots differ within the element's box or its outline area
+acceptedImplementations:
+  - the browser's default focus ring
+  - a custom outline, box-shadow, border or background change on :focus or :focus-visible
+notThisRule:
+  - whether the indicator is hidden behind other content (rule.focus.not-obscured, 2.4.11)
+  - the indicator's size and contrast (2.4.13, outside phase 1)
+inconclusiveWhen:
+  - screenshots are not captured in both states
+limitations:
+  - a style change can exist without being perceivable, so phase 1 caps it at suspected
+minEvidenceStrength: browser_interaction
+fixtures: [fx-11, fx-12]

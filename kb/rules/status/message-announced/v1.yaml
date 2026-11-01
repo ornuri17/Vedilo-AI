@@ -1,0 +1,28 @@
+id: rule.status.message-announced
+version: 1
+wcag: ["4.1.3"]
+appliesWhen:
+  - an action adds or changes a message that reports success, progress, waiting or errors, without moving focus to it
+preconditions:
+  - the message is visible new or changed text, and focus did not move to it or into it
+requiredEvidence:
+  suspected_failure:
+    - neither the message nor any ancestor has a status, alert, log or progressbar role or an aria-live value
+    - and focus did not move to the message or to a control whose description holds it
+  pass:
+    - the message is inside a live region, or has a status, alert, log or progressbar role, when it changes
+    - or focus moved to the message, or to a control whose description holds it
+acceptedImplementations:
+  - role="status" or role="alert" on a container that exists before the message is added
+  - aria-live="polite" or aria-live="assertive"
+  - moving focus to the message, or to the first invalid field whose description holds the error
+notThisRule:
+  - messages that appear because focus moved are announced by the focus move and pass
+  - whether the error text is tied to its field (rule.forms.error-associated, 1.3.1)
+inconclusiveWhen:
+  - no message appears within settleBudgetMs, even after the retry
+limitations:
+  - DOM evidence only; does not show what NVDA announced, which phase 2 adds
+  - whether text is a genuine status message is a judgment, so phase 1 caps it at suspected
+minEvidenceStrength: dom
+fixtures: [fx-05, fx-08, fx-09, fx-15]

@@ -1,0 +1,26 @@
+id: rule.focus.not-obscured
+version: 1
+wcag: ["2.4.11"]
+appliesWhen:
+  - an element receives keyboard focus while author-created content with fixed or sticky position is shown over the page
+preconditions:
+  - the focused element's box and the boxes of fixed and sticky elements are measured after focus and any scroll settle
+  - the overlapping content was not opened by the user
+requiredEvidence:
+  confirmed_failure:
+    - every point of the focused element's box is covered by opaque overlay content painted above it, established by hit testing
+  pass:
+    - at least part of the focused element's box is not covered by overlay content
+acceptedImplementations:
+  - scroll-padding or scroll-margin that keeps focused elements clear of sticky content
+  - an overlay that moves or hides while focus is under it
+notThisRule:
+  - partly covered elements (2.4.12 Focus Not Obscured (Enhanced), outside phase 1)
+  - whether a focus indicator exists at all (rule.focus.visible, 2.4.7)
+  - content the user opened and can dismiss without moving focus
+inconclusiveWhen:
+  - the overlay's opacity or paint order cannot be established
+limitations:
+  - judges geometry and hit testing; a translucent overlay may still let a sighted user see the focused element
+minEvidenceStrength: browser_interaction
+fixtures: [fx-13]

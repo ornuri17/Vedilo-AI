@@ -1,0 +1,28 @@
+id: rule.forms.error-described-in-text
+version: 1
+wcag: ["3.3.1"]
+appliesWhen:
+  - a submit attempt left a specific field in an error state
+preconditions:
+  - the field resolves to exactly one element by role and accessible name
+requiredEvidence:
+  confirmed_failure:
+    - the field is marked as in error (visually or by aria-invalid)
+    - and no text anywhere on the page describes the error
+  suspected_failure:
+    - error text exists but does not say which field it refers to
+  pass:
+    - error text describes the error and identifies the field
+acceptedImplementations:
+  - inline text next to the field
+  - an error summary that names the field
+  - text inside the field's label or description
+notThisRule:
+  - programmatic association of the error with the field (rule.forms.error-associated, 1.3.1)
+  - whether the text says how to fix it (rule.forms.error-suggestion, 3.3.3)
+inconclusiveWhen:
+  - no error state is observed within settleBudgetMs, even after the retry
+limitations:
+  - says nothing about what NVDA announced; phase 2 adds speech evidence
+minEvidenceStrength: browser_interaction
+fixtures: [fx-03, fx-04, fx-05, fx-09, fx-15, fx-19]
