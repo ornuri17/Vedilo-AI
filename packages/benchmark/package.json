@@ -1,0 +1,14 @@
+{
+  "name": "@ally-ai/benchmark",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@ally-ai/kb": "*",
+    "@ally-ai/shared": "*",
+    "zod": "4.6.7"
+  }
+}

@@ -1,0 +1,69 @@
+// Phase 1 WCAG scope from docs/poc-spec.md ("WCAG scope"): the 16 criteria, and the strongest
+// verdict that tree evidence can support for each. Anything above a cap needs a person or phase 2.
+
+import type { EvidenceStrength, FailureVerdict } from "./types.ts";
+
+export const EVIDENCE_STRENGTHS = [
+  "dom",
+  "browser_interaction",
+  "human_reproduced",
+  "at_verified",
+] as const satisfies readonly EvidenceStrength[];
+
+/** The weakest strength that lifts a phase 1 cap: a person reproduced it, or phase 2 verified it. */
+export const CAP_LIFTING_STRENGTH: EvidenceStrength = "human_reproduced";
+
+export function strengthRank(strength: EvidenceStrength): number {
+  return EVIDENCE_STRENGTHS.indexOf(strength);
+}
+
+/** True when `actual` is at least as strong as `required`. */
+export function meetsStrength(actual: EvidenceStrength, required: EvidenceStrength): boolean {
+  return strengthRank(actual) >= strengthRank(required);
+}
+
+export interface Phase1Criterion {
+  id: string;
+  title: string;
+  level: "A" | "AA";
+  method: string;
+  /** Highest verdict phase 1 tree evidence can support. */
+  cap: FailureVerdict;
+}
+
+export const PHASE1_CRITERIA: readonly Phase1Criterion[] = [
+  { id: "1.3.1", title: "Info and Relationships", level: "A", method: "Labels, groups and error associations exposed in the tree", cap: "confirmed_failure" },
+  { id: "1.3.2", title: "Meaningful Sequence", level: "A", method: "Reading stream compared with visual order", cap: "suspected_failure" },
+  { id: "1.3.5", title: "Identify Input Purpose", level: "AA", method: "autocomplete tokens on fields matching a listed purpose", cap: "confirmed_failure" },
+  { id: "2.1.1", title: "Keyboard", level: "A", method: "Flow completed with keyboard only", cap: "confirmed_failure" },
+  { id: "2.1.2", title: "No Keyboard Trap", level: "A", method: "Focus can leave every component by standard keys", cap: "confirmed_failure" },
+  { id: "2.4.3", title: "Focus Order", level: "A", method: "Tab sequence and focus after actions, judged against the rule", cap: "suspected_failure" },
+  { id: "2.4.6", title: "Headings and Labels", level: "AA", method: "LLM judges whether labels describe purpose", cap: "suspected_failure" },
+  { id: "2.4.7", title: "Focus Visible", level: "AA", method: "Computed focus styles plus screenshot", cap: "suspected_failure" },
+  { id: "2.4.11", title: "Focus Not Obscured (Minimum)", level: "AA", method: "Focused element's box compared with overlay boxes", cap: "confirmed_failure" },
+  { id: "3.3.1", title: "Error Identification", level: "A", method: "Error described in text and names the field", cap: "confirmed_failure" },
+  { id: "3.3.2", title: "Labels or Instructions", level: "A", method: "Label or instruction present for each input", cap: "confirmed_failure" },
+  { id: "3.3.3", title: "Error Suggestion", level: "AA", method: "LLM judges whether the error says how to fix it", cap: "suspected_failure" },
+  { id: "3.3.7", title: "Redundant Entry", level: "A", method: "Same information requested twice in one flow", cap: "suspected_failure" },
+  { id: "3.3.8", title: "Accessible Authentication (Minimum)", level: "AA", method: "Paste and password managers allowed; CAPTCHA assessed separately", cap: "suspected_failure" },
+  { id: "4.1.2", title: "Name, Role, Value", level: "A", method: "Every interactive element exposes name, role and state", cap: "confirmed_failure" },
+  { id: "4.1.3", title: "Status Messages", level: "AA", method: "Role or live region on genuine status messages", cap: "suspected_failure" },
+];
+
+const criteriaById = new Map(PHASE1_CRITERIA.map((criterion) => [criterion.id, criterion]));
+
+export function getPhase1Criterion(id: string): Phase1Criterion | undefined {
+  return criteriaById.get(id);
+}
+
+export function isPhase1Criterion(id: string): boolean {
+  return criteriaById.has(id);
+}
+
+/** True when `verdict` is within the criterion's phase 1 cap for evidence of this strength. */
+export function withinPhase1Cap(criterionId: string, verdict: FailureVerdict, strength: EvidenceStrength): boolean {
+  const criterion = criteriaById.get(criterionId);
+  if (!criterion) return false;
+  if (verdict === "suspected_failure" || criterion.cap === "confirmed_failure") return true;
+  return meetsStrength(strength, CAP_LIFTING_STRENGTH);
+}
