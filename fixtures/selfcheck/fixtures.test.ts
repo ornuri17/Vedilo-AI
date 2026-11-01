@@ -16,7 +16,7 @@ const VIEWPORTS = [
   { width: 1280, height: 800 },
   { width: 1440, height: 900 },
 ];
-const BANNER_COLOR_DANGER = "rgb(179, 38, 30)";
+const DANGER_RED = "rgb(179, 38, 30)";
 
 let server: Server;
 let origin: string;
@@ -228,7 +228,7 @@ describe("seeded and correct fixtures", () => {
       for (const id of ["full-name", "email", "password"]) {
         expect(await attribute(page, `#${id}`, "aria-invalid")).toBeNull();
         expect(await page.locator(`#${id}-error`).isHidden()).toBe(true);
-        expect(await page.locator(`#${id}`).evaluate((element) => getComputedStyle(element).borderTopColor)).toBe(BANNER_COLOR_DANGER);
+        expect(await page.locator(`#${id}`).evaluate((element) => getComputedStyle(element).borderTopColor)).toBe(DANGER_RED);
       }
     });
   });

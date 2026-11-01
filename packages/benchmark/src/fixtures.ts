@@ -107,12 +107,9 @@ export function validateSuite(dir: string, suite: FixtureSuite, rules: RuleRegis
 
   const ids = fixtureIds(dir);
   if (ids.length < MIN_FIXTURES) issues.push(`the suite has ${ids.length} fixtures; it needs at least ${MIN_FIXTURES}`);
-  ids.forEach((id, index) => {
-    const expectedId = `fx-${String(index + 1).padStart(2, "0")}`;
-    if (id !== expectedId && !issues.some((issue) => issue.includes("numbered"))) {
-      issues.push(`fixtures must be numbered from fx-01 with no gaps; found ${id} where ${expectedId} belongs`);
-    }
-  });
+  const numberedId = (index: number) => `fx-${String(index + 1).padStart(2, "0")}`;
+  const gap = ids.findIndex((id, index) => id !== numberedId(index));
+  if (gap >= 0) issues.push(`fixtures must be numbered from fx-01 with no gaps; found ${ids[gap]} where ${numberedId(gap)} belongs`);
   const correct = fixtures.filter((fixture) => fixture.kind === "correct").length;
   if (correct < MIN_CORRECT_FIXTURES) issues.push(`the suite has ${correct} correct fixtures; it needs at least ${MIN_CORRECT_FIXTURES}`);
 
