@@ -1,0 +1,101 @@
+// npm run bench -- <command>
+//
+//   validate                     check the rules and every fixture's expected.json
+//   score <results.json>...      score one or more runs against the fixtures
+//       --baseline <scorecard>   report regressions against an earlier scorecard (target: 0)
+//       --out <scorecard.json>   write the scorecard as JSON, for use as a later baseline
+//   lock                         freeze the fixtures by hashing every file (run when the baseline is recorded)
+//
+//   --rules, --fixtures and --targets override the default locations.
+//
+// Exit codes: 0 every measurable target passes, 1 a target fails or a check fails, 2 invalid input.
+
+import { writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { loadRules } from "@ally-ai/kb";
+import { LOCK_FILE, loadFixtures, validateSuite, writeLock } from "./fixtures.ts";
+import { readBaseline, readTargets, score } from "./metrics.ts";
+import { formatScorecard } from "./print.ts";
+import { readResults } from "./results.ts";
+
+const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+// npm runs scripts from the repository root; resolve user paths against where the command was typed.
+const userPath = (path: string) => resolve(process.env.INIT_CWD ?? process.cwd(), path);
+
+const USAGE = `Usage: npm run bench -- <validate | score <results.json>... [--baseline file] [--out file] | lock>
+Options: --rules <dir> --fixtures <dir> --targets <file>`;
+
+export function main(argv: string[]): number {
+  const { values, positionals } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: {
+      rules: { type: "string" },
+      fixtures: { type: "string" },
+      targets: { type: "string" },
+      baseline: { type: "string" },
+      out: { type: "string" },
+      help: { type: "boolean", short: "h" },
+    },
+  });
+  const [command, ...files] = positionals;
+  const rulesDir = values.rules ? userPath(values.rules) : resolve(ROOT, "kb/rules");
+  const fixturesDir = values.fixtures ? userPath(values.fixtures) : resolve(ROOT, "fixtures");
+  const targetsFile = values.targets ? userPath(values.targets) : resolve(ROOT, "packages/benchmark/targets.json");
+
+  if (values.help || !command) {
+    console.log(USAGE);
+    return values.help ? 0 : 2;
+  }
+
+  if (command === "lock") {
+    const lock = writeLock(fixturesDir);
+    console.log(`Locked ${Object.keys(lock.files).length} fixture files in ${resolve(fixturesDir, LOCK_FILE)}.`);
+    return 0;
+  }
+
+  const rules = loadRules(rulesDir);
+  const suite = loadFixtures(fixturesDir);
+
+  if (command === "validate") {
+    const issues = [...rules.issues.map((issue) => `kb/rules/${issue.file}: ${issue.message}`), ...validateSuite(fixturesDir, suite, rules.registry)];
+    if (issues.length > 0) {
+      console.error(`Found ${issues.length} problem${issues.length === 1 ? "" : "s"}:`);
+      for (const issue of issues) console.error(`  ${issue}`);
+      return 1;
+    }
+    const defects = suite.fixtures.reduce((count, fixture) => count + fixture.defects.length, 0);
+    console.log(
+      `Valid: ${rules.registry.all().length} rules, ${suite.fixtures.length} fixtures ` +
+        `(${suite.fixtures.filter((fixture) => fixture.kind === "correct").length} correct), ${defects} seeded defects; every phase 1 criterion has a failing fixture.`,
+    );
+    return 0;
+  }
+
+  if (command === "score") {
+    if (files.length === 0) {
+      console.error("score needs at least one results file.");
+      return 2;
+    }
+    if (!rules.ok || suite.issues.length > 0) {
+      console.error("The rules or fixtures are invalid; run `npm run bench -- validate`.");
+      return 2;
+    }
+    const runs = files.map((file) => readResults(userPath(file), rules.registry, suite.fixtures));
+    const baseline = values.baseline ? readBaseline(userPath(values.baseline)) : undefined;
+    const card = score(runs, suite.fixtures, readTargets(targetsFile), baseline);
+    process.stdout.write(formatScorecard(card));
+    if (values.out) writeFileSync(userPath(values.out), `${JSON.stringify(card, null, 2)}\n`);
+    if (card.invalid.length > 0) return 2;
+    return card.targets.some((target) => target.status === "fail") ? 1 : 0;
+  }
+
+  console.error(`Unknown command ${command}.\n${USAGE}`);
+  return 2;
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+  process.exitCode = main(process.argv.slice(2));
+}
