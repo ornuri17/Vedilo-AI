@@ -239,6 +239,52 @@ describe("duplicate findings", () => {
   });
 });
 
+describe("additional instances of a page-scope defect", () => {
+  // fx-11's page-level 2.4.7 defect (suspected, outline removed) reported on three controls.
+  function fx11OnControls(names: string[]) {
+    const results = perfectResults(suite, rules);
+    const fx11 = results.fixtures.find((fixture) => fixture.fixture === "fx-11")!;
+    const original = fx11.findings[0]!;
+    fx11.findings = names.map((name, index) => ({
+      ...structuredClone(original),
+      id: index === 0 ? original.id : `fx-11-f${index + 1}`,
+      element: { role: "textbox", name, semanticKey: `fx-11:textbox:${name}`, treePath: "main/form/textbox" },
+    }));
+    fx11.coverage[0]!.findingIds = fx11.findings.map((finding) => finding.id);
+    return { results, firstId: original.id };
+  }
+
+  it("counts the first matching finding as the true positive and leaves the others out of precision", () => {
+    const { results, firstId } = fx11OnControls(["Full name", "Work email", "Password"]);
+    const card = score([load(results)], suite, targets);
+    expect(card.invalid).toEqual([]);
+    expect(row(card, "2.4.7").suspectedPrecision).toEqual({ num: 1, den: 1 });
+    expect(card.suite.suspectedPrecision).toEqual({ num: 10, den: 10 });
+    expect(card.additionalInstances.map((instance) => [instance.findingId, instance.instanceOf, instance.defectId, instance.target])).toEqual([
+      ["fx-11-f2", firstId, "fx-11.d1", 'textbox "Work email"'],
+      ["fx-11-f3", firstId, "fx-11.d1", 'textbox "Password"'],
+    ]);
+    expect(card.falsePositives).toEqual([]);
+    expect(card.duplicates).toEqual([]);
+    expect(card.defects.find((defect) => defect.id === "fx-11.d1")).toMatchObject({ detectedRuns: 1 });
+    expect(formatScorecard(card)).toContain("Additional instances of page-level defects, excluded from precision (2)");
+  });
+
+  it("still counts a repeat of an additional instance's element as a duplicate", () => {
+    const { results } = fx11OnControls(["Full name", "Work email", "Password", "Work email"]);
+    const card = score([load(results)], suite, targets);
+    expect(row(card, "2.4.7").suspectedPrecision).toEqual({ num: 1, den: 2 });
+    expect(card.additionalInstances.map((instance) => instance.findingId)).toEqual(["fx-11-f2", "fx-11-f3"]);
+    expect(card.duplicates.map((duplicate) => [duplicate.findingId, duplicate.duplicateOf])).toEqual([["fx-11-f4", "fx-11-f2"]]);
+  });
+
+  it("does not apply to element-scope defects, where each listed element is its own true positive", () => {
+    const card = score([load(perfectResults(suite, rules))], suite, targets);
+    expect(row(card, "3.3.3").suspectedPrecision).toEqual({ num: 3, den: 3 });
+    expect(card.additionalInstances).toEqual([]);
+  });
+});
+
 describe("unnamed elements", () => {
   it("match only an element with the same role and text content", () => {
     const results = perfectResults(suite, rules);

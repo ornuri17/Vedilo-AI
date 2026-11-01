@@ -89,6 +89,16 @@ export function formatScorecard(card: Scorecard): string {
   );
   out.push(
     ...section(
+      `Additional instances of page-level defects, excluded from precision (${card.additionalInstances.length})`,
+      card.additionalInstances.map(
+        (instance) =>
+          `${instance.run} ${instance.fixture} ${instance.wcag} ${short(instance.verdict)}  ${instance.target}  finding ${instance.findingId}, ` +
+          `after ${instance.instanceOf} (${instance.defectId})`,
+      ),
+    ),
+  );
+  out.push(
+    ...section(
       "Verdict disagreements",
       card.defects
         .filter((defect) => defect.detectedRuns > 0 && (defect.verdicts.length !== 1 || defect.verdicts[0] !== defect.expectedVerdict))

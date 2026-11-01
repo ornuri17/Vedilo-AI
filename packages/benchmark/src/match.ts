@@ -26,6 +26,12 @@ export interface FailurePair {
    * Only the first pair per key is a true positive; duplicates count against precision.
    */
   duplicateOf?: FailurePair;
+  /**
+   * Set when this pair matches a page-scope defect that an earlier pair, with a different key, already
+   * matched: the same page-wide defect found on another element. Neither a true nor a false positive,
+   * so it is left out of precision. Points to the defect's true positive.
+   */
+  additionalInstanceOf?: FailurePair;
 }
 
 export interface DefectOutcome {
@@ -110,11 +116,21 @@ function matchFixture(fixture: ExpectedFixture, run: FixtureRun | undefined): Fi
   }
 
   // Pairs keep the results file's order, so "first" is the first finding the run reported.
+  // A repeated key is a duplicate. Otherwise a page-scope defect still has one true positive,
+  // and later pairs matching it elsewhere are additional instances.
   const firstByKey = new Map<string, FailurePair>();
+  const firstByPageDefect = new Map<ExpectedDefect, FailurePair>();
   for (const pair of pairs.filter((entry) => entry.defect)) {
-    const first = firstByKey.get(pair.key);
-    if (first) pair.duplicateOf = first;
-    else firstByKey.set(pair.key, pair);
+    const sameKey = firstByKey.get(pair.key);
+    if (sameKey) {
+      pair.duplicateOf = sameKey;
+      continue;
+    }
+    firstByKey.set(pair.key, pair);
+    if (pair.defect!.scope !== "page") continue;
+    const first = firstByPageDefect.get(pair.defect!);
+    if (first) pair.additionalInstanceOf = first;
+    else firstByPageDefect.set(pair.defect!, pair);
   }
 
   const defects = fixture.defects.map((defect): DefectOutcome => {
