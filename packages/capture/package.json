@@ -7,9 +7,13 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@ally-ai/shared": "*"
+    "@ally-ai/shared": "*",
+    "pngjs": "7.0.0"
   },
   "peerDependencies": {
     "playwright": "1.63.0"
+  },
+  "devDependencies": {
+    "@types/pngjs": "6.0.5"
   }
 }

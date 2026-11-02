@@ -245,13 +245,32 @@ export async function captureTree(page: Page): Promise<CapturedTree> {
     return { draft, entry };
   });
 
+  // Plain wrappers (unnamed, non-interactive, non-live generics) carry no meaning but churn keys and
+  // diffs when a page re-renders, so they are pruned and their children move up. A generic that has
+  // a pointer handler, focus or a live region stays (it may be a control in disguise), and so does a
+  // fixed or sticky one (it may cover focused content).
+  const isPlainWrapper = ({ draft }: (typeof drafts)[number]) =>
+    draft.role === "generic" && !draft.name.trim() && !draft.states.focusable && !draft.live &&
+    !draft.dom?.clickListener && !draft.dom?.pointerCursor && !draft.dom?.fixedOrSticky;
+  const pruned = new Set(drafts.filter(isPlainWrapper).map(({ draft }) => draft.id));
+  const entryById = new Map(drafts.map(({ entry }) => [entry.ax.nodeId, entry]));
+  const keptParent = (id: string | undefined): string | undefined => {
+    let current = id;
+    while (current !== undefined && pruned.has(current)) current = entryById.get(current)?.parent;
+    return current;
+  };
+  const survivors = drafts.filter(({ draft }) => !pruned.has(draft.id));
+  for (const { entry } of survivors) entry.parent = keptParent(entry.parent);
+  for (const { entry } of survivors) entry.children = [];
+  for (const { entry } of survivors) if (entry.parent !== undefined) entryById.get(entry.parent)!.children.push(entry.ax.nodeId);
+
   const { keyFor, treePathFor } = assignKeys(
-    drafts.map(({ draft, entry }) => ({ id: draft.id, parent: entry.parent, role: draft.role, name: draft.name, text: draft.text })),
+    survivors.map(({ draft, entry }) => ({ id: draft.id, parent: entry.parent, role: draft.role, name: draft.name, text: draft.text })),
   );
 
   const keyForBackendId = new Map<number, string>();
   const backendIdForKey = new Map<string, number>();
-  for (const { entry } of drafts) {
+  for (const { entry } of survivors) {
     const backendId = entry.ax.backendDOMNodeId;
     if (backendId === undefined) continue;
     const key = keyFor.get(entry.ax.nodeId)!;
@@ -273,7 +292,7 @@ export async function captureTree(page: Page): Promise<CapturedTree> {
   const order: string[] = [];
   let rootKey = "";
   let focusedKey = "";
-  for (const { draft, entry } of drafts) {
+  for (const { draft, entry } of survivors) {
     const key = keyFor.get(draft.id)!;
     const { id: _id, ...rest } = draft;
     const node: A11yNode = {

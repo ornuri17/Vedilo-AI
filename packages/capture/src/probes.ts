@@ -3,6 +3,7 @@
 // read; nothing is dispatched from page scripts.
 
 import type { Page } from "playwright";
+import { PNG } from "pngjs";
 import type { Bounds, EvidenceRef, FocusStyle, ProbeResult, TreeDiff } from "@ally-ai/shared";
 import { callWithObjects, cdpSession, release, resolveNodes } from "./cdp.ts";
 import { diffSnapshots, hasStateChange } from "./diff.ts";
@@ -31,6 +32,7 @@ const STYLE_FN = `function () {
     },
     rect: [r.left, r.top, r.width, r.height],
     viewport: [innerWidth, innerHeight],
+    scroll: [scrollX, scrollY],
   };
 }`;
 
@@ -55,8 +57,17 @@ const OBSCURED_FN = `function () {
 
 interface StyleSample {
   style: FocusStyle;
+  /** Viewport coordinates. */
   rect: [number, number, number, number];
   viewport: [number, number];
+  scroll: [number, number];
+}
+
+interface Shot {
+  png: Buffer;
+  /** The clipped area in viewport coordinates, and the scroll it was taken at. */
+  clip: { x: number; y: number; width: number; height: number };
+  scroll: [number, number];
 }
 
 async function withObjects<T>(page: Page, backendIds: number[], run: (objectIds: (string | undefined)[]) => Promise<T>): Promise<T> {
@@ -78,7 +89,8 @@ async function styleSample(page: Page, backendId: number): Promise<StyleSample |
   });
 }
 
-async function clipShot(page: Page, sample: StyleSample): Promise<Buffer | null> {
+/** Screenshots an element's box plus the margin a focus indicator is drawn in. */
+async function clipShot(page: Page, sample: StyleSample): Promise<Shot | null> {
   const [left, top, width, height] = sample.rect;
   const [viewportWidth, viewportHeight] = sample.viewport;
   const x = Math.max(0, Math.floor(left - OUTLINE_MARGIN));
@@ -86,7 +98,39 @@ async function clipShot(page: Page, sample: StyleSample): Promise<Buffer | null>
   const right = Math.min(viewportWidth, Math.ceil(left + width + OUTLINE_MARGIN));
   const bottom = Math.min(viewportHeight, Math.ceil(top + height + OUTLINE_MARGIN));
   if (right <= x || bottom <= y) return null;
-  return page.screenshot({ clip: { x, y, width: right - x, height: bottom - y }, caret: "hide", animations: "disabled" });
+  const clip = { x, y, width: right - x, height: bottom - y };
+  const png = await page.screenshot({ clip, caret: "hide", animations: "disabled" });
+  return { png, clip, scroll: sample.scroll };
+}
+
+/**
+ * Whether two shots of the same element differ, ignoring the area around `mask` (the element that
+ * has focus during the unfocused shot, whose own indicator may reach into the margin). Null when
+ * the shots can't be compared: different scroll or different size.
+ */
+export function shotsDiffer(focused: Shot, unfocused: Shot, mask?: [number, number, number, number]): boolean | null {
+  if (focused.scroll[0] !== unfocused.scroll[0] || focused.scroll[1] !== unfocused.scroll[1]) return null;
+  const a = PNG.sync.read(focused.png);
+  const b = PNG.sync.read(unfocused.png);
+  if (a.width !== b.width || a.height !== b.height) return null;
+  const scale = a.width / focused.clip.width;
+  const masked = (px: number, py: number) => {
+    if (!mask) return false;
+    const vx = unfocused.clip.x + px / scale;
+    const vy = unfocused.clip.y + py / scale;
+    const [left, top, width, height] = mask;
+    return vx >= left - OUTLINE_MARGIN && vx <= left + width + OUTLINE_MARGIN && vy >= top - OUTLINE_MARGIN && vy <= top + height + OUTLINE_MARGIN;
+  };
+  for (let py = 0; py < a.height; py++) {
+    for (let px = 0; px < a.width; px++) {
+      if (masked(px, py)) continue;
+      const offset = (py * a.width + px) * 4;
+      if (a.data[offset] !== b.data[offset] || a.data[offset + 1] !== b.data[offset + 1] || a.data[offset + 2] !== b.data[offset + 2] || a.data[offset + 3] !== b.data[offset + 3]) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 const sameStyle = (a: FocusStyle, b: FocusStyle) => (Object.keys(a) as (keyof FocusStyle)[]).every((name) => a[name] === b[name]);
@@ -130,19 +174,20 @@ export async function keyboardTraversal(page: Page, { maxStops = 60, evidence }:
   const stops: TabSequence["stops"] = [];
   const focusStyles: FocusStyleProbe[] = [];
   const obscuredProbes: ObscuredProbe[] = [];
-  let pending: { key: string; backendId: number; focused: StyleSample; shot: Buffer | null } | null = null;
+  let pending: { key: string; backendId: number; focused: StyleSample; shot: Shot | null } | null = null;
   let cycled = false;
 
-  const finishPending = async () => {
+  // Called after Tab has moved focus on: the pending stop is now unfocused. `nowFocused` is the
+  // element that has focus at that moment, masked out of the comparison.
+  const finishPending = async (nowFocused: StyleSample | null) => {
     if (!pending) return;
     const unfocused = await styleSample(page, pending.backendId);
     if (unfocused) {
       const shot = await clipShot(page, unfocused);
-      const comparable = shot !== null && pending.shot !== null && shot.length > 0;
       const refs: EvidenceRef[] = [];
       if (evidence && pending.shot && shot) {
-        refs.push(await evidence.put("screenshot", `focus-${pending.key}-focused.png`, pending.shot));
-        refs.push(await evidence.put("screenshot", `focus-${pending.key}-unfocused.png`, shot));
+        refs.push(await evidence.put("screenshot", `focus-${pending.key}-focused.png`, pending.shot.png));
+        refs.push(await evidence.put("screenshot", `focus-${pending.key}-unfocused.png`, shot.png));
       }
       focusStyles.push({
         kind: "focus-style",
@@ -150,7 +195,7 @@ export async function keyboardTraversal(page: Page, { maxStops = 60, evidence }:
         unfocused: unfocused.style,
         focused: pending.focused.style,
         styleChanged: !sameStyle(unfocused.style, pending.focused.style),
-        screenshotChanged: comparable ? !shot!.equals(pending.shot!) : null,
+        screenshotChanged: shot && pending.shot ? shotsDiffer(pending.shot, shot, nowFocused?.rect) : null,
         evidence: refs,
       });
     }
@@ -161,8 +206,9 @@ export async function keyboardTraversal(page: Page, { maxStops = 60, evidence }:
   while (presses < maxStops) {
     await page.keyboard.press("Tab");
     presses++;
-    await finishPending();
     const backendId = await focusedBackendId(page);
+    const focused = backendId === null ? null : await styleSample(page, backendId);
+    await finishPending(focused);
     if (backendId === null) {
       cycled = stops.length > 0;
       break; // focus left the page's sequence
@@ -181,14 +227,14 @@ export async function keyboardTraversal(page: Page, { maxStops = 60, evidence }:
     const bounds = tree.snapshot.nodes[key]?.bounds;
     if (bounds) stop.bounds = bounds;
     stops.push(stop);
-    const focused = await styleSample(page, backendId);
     if (focused) pending = { key, backendId, focused, shot: await clipShot(page, focused) };
     const cover = await obscured(page, tree, key, backendId);
     if (cover) obscuredProbes.push(cover);
   }
   if (pending) {
     await page.keyboard.press("Tab");
-    await finishPending();
+    const backendId = await focusedBackendId(page);
+    await finishPending(backendId === null ? null : await styleSample(page, backendId));
   }
   return {
     tree,

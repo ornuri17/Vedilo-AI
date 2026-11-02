@@ -6,7 +6,7 @@ import type { A11ySnapshot } from "@ally-ai/shared";
 
 const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 // Six to eight digits standing alone, the usual shape of a one-time code. Years and short numbers stay.
-const CODE = /(?<![\d.,-])\d{6,8}(?![\d.,-])/g;
+const CODE = /(?<![\d.,-])\d{6,8}(?![\d,-]|\.\d)/g;
 // JSON Web Tokens, and long opaque strings of letters, digits, - and _ that contain a digit.
 const JWT = /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/g;
 const OPAQUE = /\b(?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{32,}\b/g;
