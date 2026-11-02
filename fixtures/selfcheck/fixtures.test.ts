@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadFixtures, sameElement, startFixtureServer, type ExpectedElement, type FixtureServer } from "@ally-ai/benchmark";
+import { captureStep, type CapturedTree } from "@ally-ai/capture";
 
 const FIXTURES_DIR = fileURLToPath(new URL("..", import.meta.url));
 const VIEWPORTS = [
@@ -538,6 +539,51 @@ describe("SPA re-render fixtures", () => {
       await page.keyboard.press("Enter");
       expect(await isFocused(page, "#next")).toBe(true);
       expect(await text(page, "#form-alert")).toBe("There are 2 problems with your details.");
+    });
+  });
+});
+
+describe("semantic keys on the SPA re-render fixtures", () => {
+  const CONTROLS = new Set(["textbox", "checkbox", "button", "form", "alert", "status"]);
+  const controlKeys = (tree: CapturedTree) =>
+    Object.values(tree.snapshot.nodes)
+      .filter((node) => CONTROLS.has(node.role))
+      .map((node) => `${node.role}|${node.name}|${node.key}`)
+      .sort();
+  const roleOf = (tree: CapturedTree, key: string) => tree.snapshot.nodes[key]!.role;
+
+  for (const id of ["fx-21", "fx-22"]) {
+    it(`${id}: a submit that replaces every node keeps every control's key, and the diff shows only the errors`, async () => {
+      await withFixture(id, async (page) => {
+        expect(await tabTo(page, "button[type=submit]")).toBe(true);
+        const step = await captureStep(page, () => page.keyboard.press("Enter"));
+        expect(controlKeys(step.after)).toEqual(controlKeys(step.before));
+        expect(step.diff.removed).toEqual([]);
+        expect(step.diff.added.map((key) => roleOf(step.after, key)).sort()).toEqual([
+          "StaticText", "StaticText", "StaticText", "StaticText", "paragraph", "paragraph", "paragraph",
+        ]);
+        expect(step.diff.liveRegionChanges.map((change) => change.text)).toEqual(["There are 3 problems with your details."]);
+        expect(step.diff.focus.to).toBe(step.diff.focus.from);
+        const invalidated = step.diff.changed.filter((change) => change.fields.includes("states.invalid")).map((change) => step.after.snapshot.nodes[change.key]!.name);
+        expect(invalidated.sort()).toEqual(["Full name", "Password", "Work email"]);
+        const described = step.diff.changed.filter((change) => change.fields.includes("description"));
+        expect(described.length).toBe(id === "fx-21" ? 3 : 0);
+      });
+    });
+  }
+
+  it("fx-23: the step change removes step 1's controls, adds step 2's, and leaves focus on the document", async () => {
+    await withFixture("fx-23", async (page) => {
+      expect(await tabTo(page, "#email")).toBe(true);
+      await page.keyboard.type("ada@example.com");
+      await page.keyboard.press("Tab");
+      await page.keyboard.type("engine1843");
+      const step = await captureStep(page, () => page.keyboard.press("Enter"));
+      const names = (keys: string[], tree: CapturedTree) =>
+        keys.map((key) => tree.snapshot.nodes[key]!).filter((node) => CONTROLS.has(node.role)).map((node) => node.name).sort();
+      expect(names(step.diff.removed, step.before)).toEqual(["Next", "Password", "Work email"]);
+      expect(names(step.diff.added, step.after)).toEqual(["Create account", "Email me product tips (optional)", "Full name", "Terms of Service"]);
+      expect(step.after.snapshot.focusedKey).toBe(step.after.snapshot.rootKey);
     });
   });
 });
