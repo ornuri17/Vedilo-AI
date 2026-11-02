@@ -1,0 +1,233 @@
+// Generic observation builders: each performs one kind of step with trusted input and returns an
+// Observation (the contract in packages/shared) with its evidence stored. They decide nothing about
+// what to test or what counts as a failure; the harness (and later the executor) chooses targets,
+// and judgment's checks read the observations.
+
+import type { Page } from "playwright";
+import type { EvidenceRef, Environment, Observation, ProbeResult, StepAction } from "@ally-ai/shared";
+import { diffSnapshots, hasStateChange } from "./diff.ts";
+import type { EvidenceStore } from "./evidence.ts";
+import { focusByKeyboard } from "./focus.ts";
+import { fieldStates, fieldStyleProbes, keyboardTraversal, pasteProbe, pointerProbe, summaryLinkProbe, trapProbe } from "./probes.ts";
+import { captureStep } from "./provider.ts";
+import { targetRefFor } from "./resolve.ts";
+import { captureTree, type CapturedTree } from "./snapshot.ts";
+import { readingStream } from "./walker.ts";
+
+export interface ObserveContext {
+  runId: string;
+  flowId: string;
+  scenario: string;
+  evidence: EvidenceStore;
+  environment: Environment;
+  /** Steps taken so far in this flow; each builder advances it. */
+  steps: number;
+}
+
+export interface Observed {
+  observation: Observation;
+  /** The tree after the step, for choosing the next target. */
+  tree: CapturedTree;
+}
+
+const FIELD_ROLES = new Set(["textbox", "searchbox", "combobox", "spinbutton", "checkbox", "radio"]);
+
+function nextStepId(context: ObserveContext): string {
+  context.steps += 1;
+  return `s${context.steps}`;
+}
+
+function observation(context: ObserveContext, stepId: string, intent: string, browser: Observation["browser"], action?: StepAction, target?: Observation["context"]["target"]): Observation {
+  const result: Observation = {
+    context: { runId: context.runId, flowId: context.flowId, stepId, scenario: context.scenario, intent, timestamp: new Date().toISOString() },
+    browser,
+    assistiveTechnology: { utterances: [] },
+    environment: context.environment,
+  };
+  if (action) result.context.action = action;
+  if (target) result.context.target = target;
+  return result;
+}
+
+async function storeStep(context: ObserveContext, stepId: string, before: CapturedTree | undefined, after: CapturedTree): Promise<EvidenceRef[]> {
+  const prefix = `${context.flowId}-${stepId}`;
+  const refs = [await context.evidence.putSnapshot(`${prefix}-after.json`, after.snapshot)];
+  if (before) {
+    refs.unshift(await context.evidence.putSnapshot(`${prefix}-before.json`, before.snapshot));
+    refs.push(await context.evidence.putJson("tree_diff", `${prefix}-diff.json`, diffSnapshots(before.snapshot, after.snapshot)));
+  }
+  return refs;
+}
+
+/** Form fields in the tree, in document order. */
+export function fieldKeys(tree: CapturedTree): string[] {
+  return tree.snapshot.order.filter((key) => {
+    const node = tree.snapshot.nodes[key]!;
+    return FIELD_ROLES.has(node.role) && node.bounds !== undefined && !node.states.disabled;
+  });
+}
+
+/** Inspects the view as it is: snapshot and reading stream. */
+export async function observeView(page: Page, context: ObserveContext, intent = "inspect the view"): Promise<Observed> {
+  const stepId = nextStepId(context);
+  const tree = await captureTree(page);
+  const reading = readingStream(tree.snapshot);
+  const evidence = await storeStep(context, stepId, undefined, tree);
+  evidence.push(await context.evidence.putJson("reading_stream", `${context.flowId}-${stepId}-reading.json`, reading));
+  return { observation: observation(context, stepId, intent, { after: tree.snapshot, reading, probes: [], evidence }), tree };
+}
+
+/** Tabs through the whole page: tab sequence, focus styles and obscured focus. */
+export async function observeTraversal(page: Page, context: ObserveContext): Promise<Observed> {
+  const stepId = nextStepId(context);
+  const traversal = await keyboardTraversal(page, { evidence: context.evidence });
+  const evidence = await storeStep(context, stepId, undefined, traversal.tree);
+  const probes: ProbeResult[] = [traversal.sequence, ...traversal.focusStyles, ...traversal.obscured];
+  return {
+    observation: observation(context, stepId, "move through the page with Tab", { after: traversal.tree.snapshot, probes, evidence }, { type: "keyboard", keys: ["Tab"] }),
+    tree: traversal.tree,
+  };
+}
+
+/** Reaches each field with Tab and types its value; paste is probed first on the fields listed. */
+export async function observeFill(page: Page, context: ObserveContext, fields: { key: string; value: string }[], { pasteInto = [] as string[] } = {}): Promise<Observed> {
+  const stepId = nextStepId(context);
+  let tree = await captureTree(page);
+  const before = tree;
+  const probes: ProbeResult[] = [];
+  for (const field of fields) {
+    if (pasteInto.includes(field.key)) {
+      probes.push(await pasteProbe(page, tree, field.key));
+      tree = await captureTree(page);
+    }
+    const attempt = await focusByKeyboard(page, field.key, tree);
+    tree = attempt.tree;
+    probes.push({ kind: "keyboard-reach", key: field.key, reached: attempt.reached, presses: attempt.presses });
+    if (!attempt.reached) continue;
+    const node = tree.snapshot.nodes[field.key];
+    if (node?.role === "checkbox" || node?.role === "radio") {
+      if (field.value && !node.states.checked) await page.keyboard.press("Space");
+    } else {
+      await page.keyboard.press("ControlOrMeta+A");
+      await page.keyboard.press("Backspace");
+      if (field.value) await page.keyboard.type(field.value);
+    }
+  }
+  const after = await captureTree(page);
+  const evidence = await storeStep(context, stepId, before, after);
+  const browser: Observation["browser"] = { before: before.snapshot, after: after.snapshot, diff: diffSnapshots(before.snapshot, after.snapshot), probes, evidence };
+  return { observation: observation(context, stepId, "fill the form by keyboard", browser, { type: "type" }), tree: after };
+}
+
+/**
+ * Activates `targetKey`. It is reached with Tab and pressed with Enter. When Tab can't reach it,
+ * Enter in `implicitFrom` (a form field) is tried, and the pointer only after that. Records the
+ * reach, how the activation happened, the fields' appearance and validity around it, and any
+ * error-summary links that point at fields.
+ */
+export async function observeActivation(
+  page: Page,
+  context: ObserveContext,
+  targetKey: string,
+  { tree: given, implicitFrom, intent = "activate the control" }: { tree?: CapturedTree; implicitFrom?: string; intent?: string } = {},
+): Promise<Observed> {
+  const stepId = nextStepId(context);
+  const before = given ?? (await captureTree(page));
+  const fields = fieldKeys(before);
+  const statesBefore = await fieldStates(page, before, fields);
+  const target = targetRefFor(before.snapshot, targetKey);
+  const probes: ProbeResult[] = [];
+  const attempt = await focusByKeyboard(page, targetKey, before);
+  probes.push({ kind: "keyboard-reach", key: targetKey, reached: attempt.reached, presses: attempt.presses });
+
+  let after: CapturedTree;
+  let action: StepAction;
+  let settle: Observation["browser"]["settle"];
+  if (attempt.reached) {
+    const step = await captureStep(page, () => page.keyboard.press("Enter"), { before: attempt.tree });
+    probes.push({ kind: "activation", key: targetKey, via: "keyboard", stateChanged: hasStateChange(step.diff) });
+    ({ after, settle } = step);
+    action = { type: "keyboard", keys: ["Enter"] };
+  } else {
+    let changed = false;
+    after = attempt.tree;
+    action = { type: "keyboard", keys: ["Enter"] };
+    if (implicitFrom) {
+      const field = await focusByKeyboard(page, implicitFrom, attempt.tree);
+      if (field.reached) {
+        const step = await captureStep(page, () => page.keyboard.press("Enter"), { before: field.tree });
+        changed = hasStateChange(step.diff);
+        probes.push({ kind: "activation", key: targetKey, via: "implicit-submit", stateChanged: changed });
+        ({ after, settle } = step);
+      }
+    }
+    if (!changed) {
+      const pointer = await pointerProbe(page, after, targetKey);
+      probes.push({ kind: "pointer", key: targetKey, stateChanged: pointer.stateChanged, diff: pointer.diff });
+      probes.push({ kind: "activation", key: targetKey, via: "pointer", stateChanged: pointer.stateChanged });
+      after = pointer.after;
+      action = { type: "pointer" };
+    }
+  }
+  probes.push(...fieldStyleProbes(statesBefore, await fieldStates(page, after, fields)));
+
+  const evidence = await storeStep(context, stepId, before, after);
+  const diff = diffSnapshots(before.snapshot, after.snapshot);
+  const browser: Observation["browser"] = { before: before.snapshot, after: after.snapshot, diff, probes, evidence };
+  if (settle) browser.settle = settle;
+  const observed = observation(context, stepId, intent, browser, action, target);
+
+  // Error-summary links: links the step added whose #fragment names a field. Activating them
+  // changes the page, so it happens after the step's own evidence is recorded.
+  const fieldById = new Map(fields.map((key) => [after.snapshot.nodes[key]?.dom?.attributes.id, key] as const).filter(([id]) => id));
+  for (const key of diff.added) {
+    const node = after.snapshot.nodes[key]!;
+    const fragment = node.role === "link" ? node.dom?.attributes.href : undefined;
+    const fieldKey = fragment?.startsWith("#") ? fieldById.get(fragment.slice(1)) : undefined;
+    if (fieldKey) probes.push(await summaryLinkProbe(page, after, key, fieldKey));
+  }
+  return { observation: observed, tree: after };
+}
+
+/** Clicks a candidate with the real pointer in the current state and records what changed. */
+export async function observePointer(page: Page, context: ObserveContext, key: string, tree?: CapturedTree): Promise<Observed> {
+  const stepId = nextStepId(context);
+  const before = tree ?? (await captureTree(page));
+  const pointer = await pointerProbe(page, before, key);
+  const evidence = await storeStep(context, stepId, before, pointer.after);
+  const browser: Observation["browser"] = {
+    before: before.snapshot,
+    after: pointer.after.snapshot,
+    diff: pointer.diff,
+    probes: [{ kind: "pointer", key, stateChanged: pointer.stateChanged, diff: pointer.diff }],
+    evidence,
+  };
+  return { observation: observation(context, stepId, "activate the element with the pointer", browser, { type: "pointer" }, targetRefFor(before.snapshot, key)), tree: pointer.after };
+}
+
+const DIALOG_ROLES = new Set(["dialog", "alertdialog"]);
+
+/**
+ * Activates `openerKey` by keyboard. If a dialog opened, tries to leave it with the trap probe.
+ * Returns null when no dialog appeared, so nothing is recorded for buttons that open nothing.
+ */
+export async function observeDialog(page: Page, context: ObserveContext, openerKey: string, tree?: CapturedTree): Promise<Observed | null> {
+  const before = tree ?? (await captureTree(page));
+  const attempt = await focusByKeyboard(page, openerKey, before);
+  if (!attempt.reached) return null;
+  const step = await captureStep(page, () => page.keyboard.press("Enter"), { before: attempt.tree });
+  const dialogKey = step.diff.added.find((key) => DIALOG_ROLES.has(step.after.snapshot.nodes[key]!.role) || step.after.snapshot.nodes[key]!.states.modal);
+  if (!dialogKey) return null;
+  const stepId = nextStepId(context);
+  const evidence = await storeStep(context, stepId, before, step.after);
+  const trap = await trapProbe(page, step.after, dialogKey);
+  const browser: Observation["browser"] = {
+    before: before.snapshot,
+    after: step.after.snapshot,
+    diff: step.diff,
+    settle: step.settle,
+    probes: [{ kind: "activation", key: openerKey, via: "keyboard", stateChanged: true }, trap],
+    evidence,
+  };
+  return { observation: observation(context, stepId, "open the dialog and try to leave it", browser, { type: "keyboard", keys: ["Enter"] }, targetRefFor(before.snapshot, openerKey)), tree: step.after };
+}
