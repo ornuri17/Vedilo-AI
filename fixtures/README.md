@@ -16,7 +16,7 @@ Synthetic sign-up pages for a fictional product, Brightlane. Each is seeded with
 | fx-10 | seeded | CSS reorders fields, so instructions read after the submit button | Suspected 1.3.2 |
 | fx-11 | seeded | Focus outline removed with no replacement | Suspected 2.4.7 |
 | fx-12 | correct | Custom box-shadow focus style | No findings |
-| fx-13 | seeded | Sticky cookie banner covers the focused controls | Confirmed 2.4.11 |
+| fx-13 | seeded | Sticky cookie banner covers the focused controls (the form's last three, and the footer links once Tab scrolls to them) | Confirmed 2.4.11 |
 | fx-14 | seeded | Paste blocked on password; autocomplete off on email | Confirmed 1.3.5; suspected 3.3.8 |
 | fx-15 | correct | Slow but correct: validation takes 2.5 s, then announces | No findings after the settle retry |
 | fx-16 | seeded | CAPTCHA before submit | Test failure (captcha); no findings |
@@ -74,6 +74,24 @@ The entries above are abbreviated.
 - `npm run bench -- validate` checks every `expected.json` against the rules and the phase 1 scope. It also checks that every criterion has a failing fixture, that every rule is exercised by at least one fixture, and that `kb/rules/coverage.json` is current. After adding or changing an `expected.json`, run `npm run bench -- coverage` and commit the regenerated file.
 - `npm run test:fixtures` loads every page in Chromium. It checks that each element named in `expected.json` exists with that role and name in the CDP tree, and that each seeded defect really behaves as described. This includes fx-13's coverage at 1280×800 and 1440×900.
 
+## The harness
+
+`harness/` runs the agent's generic scenarios on every page: `npm run fixtures:run -- --viewport 1280x800 --out runs/<id>/results.json [--only <ids>]`. It enumerates the fixture directories, serves only their pages, discovers targets from each page's accessibility snapshot, and writes a results file for `npm run bench -- score`. It never reads `expected.json` and holds no per-fixture logic; `harness/test/generic.test.ts` fails if its source names a fixture, mentions `expected.json` or uses the expected-data loaders. Its scenarios, in order, each on a freshly loaded page:
+
+1. **initial-state:** the snapshot and reading stream. Elements presented as controls without a control's role are clicked with the pointer, each on a fresh page.
+2. **keyboard-traversal:** the tab sequence, focus styles and obscured focus.
+3. **fill-form:** every field in the main form reached with Tab and filled by purpose. Paste is probed first on password and one-time-code fields.
+4. **empty-submit, invalid-submit, valid-submit:**
+   - The submit control is the form's submit button, otherwise its last activatable element, resolved by role and name.
+   - Ambiguous or missing is a test failure. Disabled parks the flow.
+   - The control is activated by keyboard, then by Enter in the last text field, then by the pointer.
+   - A valid submit that replaces the fields with new ones is recorded as **next-step**, and the next view is filled and submitted.
+5. **open-dialog:** every other uniquely named button on a fresh page. A dialog it opens gets the trap probe.
+
+The milestone 2 measurement is in `benchmarks/m2/`.
+
 ## Freezing
 
-Fixtures are frozen once the benchmark baseline is recorded: add new ones, never edit old ones. When the baseline is recorded, run `npm run bench -- lock`, which writes `fixtures.lock.json` with a hash of every fixture file. From then on `validate` fails if a locked file changes or disappears. Until the baseline exists, fixtures can still be corrected, for example when capture in milestone 2 reports a role or name differently.
+Fixtures are frozen: add new ones, never edit old ones. The baseline was recorded at the end of milestone 2 (`benchmarks/m2/`), and `npm run bench -- lock` wrote `fixtures.lock.json` with a hash of every file in every fixture directory. `validate` fails if a locked file changes or disappears. New fixtures are allowed and are added to the lock by running `lock` again. The harness and the self-checks are test code, not fixtures, and aren't locked.
+
+One correction was made before the lock: fx-13's `expected.json` listed only the three form controls under the cookie banner. The milestone 2 measurement found that the three footer links are also fully covered once Tab scrolls the page to its end, which fails 2.4.11 under the same rule. They were added, and the self-check now verifies them.

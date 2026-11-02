@@ -165,5 +165,7 @@ describe("the fixture lock", () => {
       "fx-03/index.html changed after the fixtures were locked; add a new fixture instead",
       "fx-04/expected.json is locked but missing; frozen fixtures are never removed",
     ]);
+    // Re-locking can't be used to accept the edit.
+    expect(() => writeLock(copy.dir)).toThrow(/refusing to re-lock over changed fixtures:\nfx-03\/index.html changed/);
   });
 });

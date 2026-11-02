@@ -6,6 +6,25 @@ Status: approved, with these answers:
 2. **Visual error marking, as recommended, with a refinement.** A field counts as visually marked in error only when the style change coincides with the field being invalid: `validity.valid` is false, or the field is required and empty. A check-test page has a valid field that gets a green border after submit, and it must not be flagged.
 3. **Raw results files are committed** under `benchmarks/m2/`.
 
+## Outcome
+
+Built and measured. Every measurable exit-bar target passes on both viewports (`benchmarks/m2/README.md`). These are the places where the build departs from or adds to this plan. Each one is open to review:
+
+- **Status messages (decision 1, extended).** An unannounced message is inconclusive when another message in the same update was announced *by a live region or by a focus move*. Read literally, decision 1 covers only live regions. fx-05 needs the extension: its error summary takes focus and its inline errors are unlinked. Without it, the inline errors would be suspected on a correct fixture.
+- **Status messages, three more readings** (decision 0006, items 3 to 5):
+  - focus on the first field in error passes the whole set of field errors, which is the rule's accepted implementation
+  - text in a view that replaced the form's fields is inconclusive
+  - a message in a live region added in the same step is inconclusive
+- **Submit discovery.** When a form has no submit button, the fallback is its *last activatable element* in document order, a button or an element presented as one. The plan said the last button, then a clickable element. The difference matters on pages with a `type="button"` control before a scripted submit div.
+- **next-step.** The valid-submit step that replaces the fields is relabelled `next-step`. The final view's submit stays in `valid-submit`.
+- **fx-13's ground truth** gained the three footer links, before the lock (`fixtures/README.md`, "Freezing"). The first measurement found that the banner fully covers them too.
+- **Capture fixes found by the measurement:**
+  - the scroll is restored for unfocused shots
+  - unpainted outline properties are ignored
+  - a field restyle counts as a response to an activation
+  - the activation probe records the implicit-submit field
+- **Re-locking** now refuses while a locked file has changed, so `bench -- lock` can only add fixtures.
+
 ## Context
 
 PR A (#3) merged capture: snapshots with semantic keys, diffs, settle, target resolution, probes, the Browse Mode walker and scrubbed evidence storage. It also merged 24 fixtures (6 correct, 22 seeded defects) and judgment-only rules with a derived coverage index. Nothing turns observations into findings yet.

@@ -1,0 +1,77 @@
+# @ally-ai/judgment
+
+The deterministic half of judgment (architecture brief, "Judgment"; decision 0006). It turns a run's observations into findings and coverage. It never decides what counts as a failure: each check implements one versioned rule from `kb/rules/`, and every finding goes through `validateFinding` before it leaves.
+
+```ts
+import { CHECKS, NOT_TESTED, judge } from "@ally-ai/judgment";
+const { findings, coverage, results } = judge({ runId, observations, checks: CHECKS, rules, severity, notTested: NOT_TESTED });
+```
+
+- **A check** (`src/checks/`) declares the rule id and version it implements and the verdicts it may emit. `judge` throws if a check emits a verdict it didn't declare, cites a criterion outside its rule, or emits a failure verdict its rule doesn't define. A unit test checks every check's declared verdicts against its rule's `requiredEvidence`.
+- **Applies or not.** When a rule's `appliesWhen` or `preconditions` don't hold, the check returns nothing. When they hold but the evidence doesn't settle the verdict, it returns `inconclusive`, never a guess.
+- **Folding, coverage, severity and validation** are in `src/judge.ts` and decision 0006.
+- **Not tested.** `rule.labels.descriptive` (2.4.6) and `rule.forms.error-suggestion` (3.3.3) need the LLM pass (milestone 4). They are reported as `not_tested` coverage.
+
+## The checks against their rules
+
+Each check file comments every `requiredEvidence` line where the code tests it. Below, *pass*, *confirmed*, *suspected* and *inconclusive* mean the check's verdict, and the rule text is quoted where it settles a choice.
+
+### forms
+
+| Rule (v1) | Applies to | Verdicts |
+| --- | --- | --- |
+| `label-present` (1.3.1, 3.3.2) | Visible, enabled text inputs, selects, checkboxes and radios, once per run. | **Confirmed** when the name comes from nothing, a placeholder or a title. **Pass** for a `<label>` or `aria-labelledby`. `aria-label` passes only when the visible text just before or after the input in the tree repeats it (the accepted implementation), otherwise **inconclusive**. Any other name source is **inconclusive**. |
+| `instructions-reachable` (1.3.1, 3.3.2) | Fields with an accessible description. | **Pass** only. Instruction text that isn't associated can't be attributed to an input deterministically, so the rule doesn't apply to it until milestone 4. |
+| `error-described-in-text` (3.3.1) | Each field a submit left in error. | **Pass** when text identifies the field: its description, errormessage or name changed, text placed right after it in the reading stream or naming it, or a summary link pointing to its id. **Confirmed** when the submit added no text at all. **Suspected** when text was added but none identifies the field. |
+| `error-associated` (1.3.1) | Fields in error with visible error text attributed to them by position or wording. | **Pass** when that text is in the field's description or errormessage, or a summary link moves focus to the field. **Confirmed** otherwise. **Inconclusive** when the submit added text that can't be attributed to one field. |
+| `input-purpose` (1.3.5) | Text-entry fields whose purpose is recognisable from their type and label (`src/checks/purpose.ts`, from WCAG 2.2 section 7's input purposes), never from `autocomplete`, which is what's being judged. | **Pass** when the autocomplete field token is one the purpose accepts. **Confirmed** for no token, `off`, or the wrong token. **Inconclusive** when type and label disagree. No recognisable purpose: the rule doesn't apply. |
+| `redundant-entry` (3.3.7) | A step that removed or added fields, which makes it a later step of the same process. | **Suspected** when a later field asks for the purpose of an earlier filled one, is empty and nothing offers the earlier value. **Pass** when it is pre-filled or offered, or when nothing is asked again. Passwords are excluded, so confirming a new password doesn't count. A later field with the same label in the same place keeps the earlier field's semantic key, so it shows up as that field's value being emptied, and is treated as asked again. |
+
+**A field in error** (PR B plan, decision 2) is one that is `aria-invalid`, or one that is marked visually *and* invalid by its own constraints. Marked visually means its border colour, width or style, or its background, changed during the submit. Invalid means `validity.valid` is false, or it is required and empty. Outline and box-shadow are ignored because they double as focus indicators. A valid field that gets a green border after submit is never in error; a check test pins this. Results that rest on visual marking carry the assumption and a confidence of 0.7.
+
+### controls
+
+| Rule (v1) | Applies to | Verdicts |
+| --- | --- | --- |
+| `accessible-name` (4.1.2) | Visible, enabled elements with an interactive role, once per run. A generic element presented as a control is `role-exposed`'s concern. | **Confirmed** when the name is empty. **Pass** otherwise, since placeholder and title names are accepted. |
+| `role-exposed` (4.1.2) | `roleExposedCandidates`: a non-interactive role with a click signal or a pointer cursor, outside any native control, and holding no controls (an element that holds controls is a container that delegates events, such as a framework's root). | **Confirmed** when a real pointer click changes the page (confidence 0.95 with a click signal, 0.8 with only a pointer cursor). **Suspected** when it has a click signal but the click changes nothing observable. **Pass** for an element with a click signal that exposes an interactive role. **Inconclusive** for a candidate with a click signal that was never clicked. |
+
+### keyboard
+
+| Rule (v1) | Applies to | Verdicts |
+| --- | --- | --- |
+| `operable` (2.1.1) | Each element a step had to reach by keyboard: every field filled, and every submit control. | **Pass** for a native control reached with Tab whose Enter changed the page (a change in a field's appearance counts). **Inconclusive** for a custom control reached by keyboard, because pass needs keyboard and pointer to be compared, and for a native one whose Enter changed nothing. When Tab can't reach the target: if Enter in a field completed the step, the target isn't needed and the rule doesn't apply. **Confirmed** when only the pointer performs the step, and for a required field Tab can't reach. Both carry `blocksKeyboardCompletion`, which escalates severity to critical. **Inconclusive** when the pointer doesn't change the page either. |
+| `no-trap` (2.1.2) | Each dialog a button opened, after the trap probe. | **Pass** when Tab, Shift+Tab, Escape, or Enter or Space on a control inside moves focus out or closes it. **Confirmed** when nothing does and no visible text inside names another key (escalated to critical). **Inconclusive** when such text exists, or when focus wasn't inside to begin with. |
+
+### focus
+
+| Rule (v1) | Applies to | Verdicts |
+| --- | --- | --- |
+| `order` (2.4.3) | The tab sequence, and focus after a keyboard action on a submit or dialog opener. Where a pointer click leaves focus is the pointer's doing, so steps the pointer performed are left out. Results are page-wide. | Sequence: **suspected** when a positive-tabindex stop is reached before a stop earlier in the page, or when landmarks are first reached in a different order from the page's (the footer before the form). **Inconclusive** when a stop has no on-screen position. **Pass** otherwise. After an action: **suspected** when focus falls to the document because the action removed the focused element. **Pass** when focus stays on the control acted on, moves to the first field in error, or moves into content the action added (an error summary, a dialog). **Inconclusive** for any other destination, since judging whether it is "unrelated to the action" is semantic. |
+| `visible` (2.4.7) | Each focus-style probe from the traversal. | **Suspected** when neither the computed style nor the screenshot changed. **Pass** when both changed. **Inconclusive** when only one changed, or when the screenshots couldn't be compared (`screenshotChanged: null`). Null is no evidence either way and is never a pass; a unit test runs it through `judge` and checks the finding and the coverage entry. |
+| `not-obscured` (2.4.11) | Each obscured probe from the traversal of a freshly loaded view, so no overlay was opened by the user, when the view shows fixed or sticky content. The overlay's own controls are skipped. | **Confirmed** when every sampled point is covered and the cover is opaque. **Inconclusive** when it is fully covered by something translucent. **Pass** when any point isn't covered. |
+
+### reading, auth and status
+
+| Rule (v1) | Applies to | Verdicts |
+| --- | --- | --- |
+| `reading.meaningful-sequence` (1.3.2) | Each control's description, errormessage, `aria-labelledby` label, and a native label read apart from it, once per pair. | **Suspected** when that text is read after a control (its own, or the action after it) but shown above it on screen. **Pass** otherwise. **Inconclusive** when a position is missing. |
+| `auth.paste-allowed` (3.3.8) | Password and one-time-code inputs, by type, label or autocomplete token. | **Pass** when pasted text appears. **Suspected** when paste leaves the input unchanged. **Inconclusive** without a clipboard. |
+| `status.message-announced` (4.1.3) | Submit steps. A message is the visible text the step added or changed, grouped by the outermost content the step added around it, or by its container when only the text is new. Results are page-wide. | See below. |
+
+**Status messages, operationally.** Rule v1 doesn't say what to do with several messages in one update, so these readings were adopted and are recorded in decision 0006:
+
+1. **Pass** for a message inside a live region or status-like role that existed before the message, for one focus moved to or into, and for one in the description of the control focus moved to.
+2. **Pass** for every field's error when focus moves to the first field in error and that field's description holds its error. This is the rule's accepted implementation, applied to the set of field errors.
+3. **Inconclusive** for a message whose live region was added in the same step, because ARIA22's container must exist before the message.
+4. **Inconclusive** for an unannounced message when another message in the same update was announced, by a live region or a focus move. This is decision 1 of the PR B plan, extended from live regions to focus moves, which leave the same question open.
+5. **Inconclusive** for unannounced text when the submit replaced the form's fields with new ones. v1 doesn't say whether a new view's text is a status message.
+6. **Suspected** otherwise: no live region or status-like role around the message, and focus didn't move to it or to a control it describes.
+
+On the benchmark these readings account for 40 of each run's 42 inconclusive coverage entries (`benchmarks/m2/README.md`). A v2 rule that settles them needs W3C citations fetched in a session that can reach w3.org.
+
+## Tests
+
+- `test/*.browser.test.ts`: every check on small inline pages written from its rule, never from fixtures, driven through the real capture probes and observation builders. Every verdict a check can emit is covered, and every page's observations are also judged with all the checks, so `validateFinding` runs on every finding.
+- `test/checks.test.ts`: the check contract, the null focus comparison, mixed focus evidence, a missing clipboard, visual error marking, and which activation counts as the one acted on.
+- `test/judge.test.ts`: folding, coverage, severity escalation, stable ids and contract violations.

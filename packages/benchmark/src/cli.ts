@@ -52,9 +52,14 @@ export function main(argv: string[]): number {
   }
 
   if (command === "lock") {
-    const lock = writeLock(fixturesDir);
-    console.log(`Locked ${Object.keys(lock.files).length} fixture files in ${resolve(fixturesDir, LOCK_FILE)}.`);
-    return 0;
+    try {
+      const lock = writeLock(fixturesDir);
+      console.log(`Locked ${Object.keys(lock.files).length} fixture files in ${resolve(fixturesDir, LOCK_FILE)}.`);
+      return 0;
+    } catch (error) {
+      console.error((error as Error).message);
+      return 1;
+    }
   }
 
   const rules = loadRules(rulesDir);
