@@ -22,4 +22,3 @@ limitations:
   - whether a message is specific enough is a semantic judgment, so phase 1 caps it at suspected
   - cannot detect the exception for suggestions that would jeopardize security or purpose
 minEvidenceStrength: browser_interaction
-fixtures: [fx-19]

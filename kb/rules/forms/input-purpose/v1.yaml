@@ -21,4 +21,3 @@ inconclusiveWhen:
 limitations:
   - identifying the purpose from the label is a semantic step; when it is uncertain the result is inconclusive, never a failure
 minEvidenceStrength: dom
-fixtures: [fx-14]

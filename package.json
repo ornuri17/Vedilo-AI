@@ -11,7 +11,8 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "test:fixtures": "vitest run --config vitest.fixtures.config.ts",
+    "test:browser": "vitest run --config vitest.browser.config.ts",
+    "test:fixtures": "vitest run --config vitest.browser.config.ts fixtures/selfcheck",
     "bench": "tsx packages/benchmark/src/cli.ts"
   },
   "devDependencies": {

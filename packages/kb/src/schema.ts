@@ -8,7 +8,6 @@ const nonEmptyString = z.string().refine((value) => value.trim().length > 0, "mu
 const conditions = z.array(nonEmptyString).min(1, "list at least one condition");
 
 export const RULE_ID_PATTERN = /^rule\.([a-z0-9]+(?:-[a-z0-9]+)*)\.([a-z0-9]+(?:-[a-z0-9]+)*)$/;
-export const FIXTURE_ID_PATTERN = /^fx-\d{2}$/;
 
 export const ruleSchema = z.strictObject({
   id: z.string().regex(RULE_ID_PATTERN, "must look like rule.<area>.<name>"),
@@ -30,7 +29,6 @@ export const ruleSchema = z.strictObject({
   inconclusiveWhen: z.array(nonEmptyString),
   limitations: z.array(nonEmptyString),
   minEvidenceStrength: z.enum(EVIDENCE_STRENGTHS),
-  fixtures: z.array(z.string().regex(FIXTURE_ID_PATTERN, "must look like fx-NN")).min(1, "a rule must name the fixtures that test it"),
 });
 
 // A parsed rule must be usable wherever shared expects a Rule.

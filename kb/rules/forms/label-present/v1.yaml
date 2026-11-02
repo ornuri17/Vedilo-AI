@@ -24,4 +24,3 @@ inconclusiveWhen:
 limitations:
   - judges labels in the tree and DOM; does not show what NVDA announced on focus
 minEvidenceStrength: dom
-fixtures: [fx-02]

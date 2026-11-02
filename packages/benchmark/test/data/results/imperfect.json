@@ -1816,6 +1816,416 @@
           ]
         }
       ]
+    },
+    {
+      "fixture": "fx-21",
+      "flows": [
+        {
+          "flowId": "fx-21-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-21-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-21-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-21-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "3.3.1",
+          "ruleId": "rule.forms.error-described-in-text",
+          "scenario": "empty-submit",
+          "outcome": "pass",
+          "findingIds": []
+        },
+        {
+          "wcag": "1.3.1",
+          "ruleId": "rule.forms.error-associated",
+          "scenario": "empty-submit",
+          "outcome": "pass",
+          "findingIds": []
+        },
+        {
+          "wcag": "4.1.3",
+          "ruleId": "rule.status.message-announced",
+          "scenario": "empty-submit",
+          "outcome": "pass",
+          "findingIds": []
+        },
+        {
+          "wcag": "2.4.3",
+          "ruleId": "rule.focus.order",
+          "scenario": "empty-submit",
+          "outcome": "pass",
+          "findingIds": []
+        }
+      ]
+    },
+    {
+      "fixture": "fx-22",
+      "flows": [
+        {
+          "flowId": "fx-22-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-22-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-22-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-22-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-22-f1",
+          "runId": "run_imperfect",
+          "flowId": "fx-22-empty-submit",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.forms.error-associated",
+            "version": 1
+          },
+          "wcag": [
+            "1.3.1"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "textbox",
+            "name": "Full name",
+            "semanticKey": "fx-22:textbox:Full name",
+            "treePath": "main/textbox"
+          },
+          "expected": "the error text is part of the field's accessible name or description, or is referenced by aria-errormessage while the field has aria-invalid=\"true\"",
+          "observed": "Each submit replaces every node of the form. The new fields have aria-invalid and visible error text under them, but aria-describedby doesn't point to it.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-22/fx-22-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "judges relationships in the tree; does not show whether NVDA reads the description when the field gets focus"
+          ],
+          "severity": "moderate"
+        },
+        {
+          "id": "fx-22-f2",
+          "runId": "run_imperfect",
+          "flowId": "fx-22-empty-submit",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.forms.error-associated",
+            "version": 1
+          },
+          "wcag": [
+            "1.3.1"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "textbox",
+            "name": "Work email",
+            "semanticKey": "fx-22:textbox:Work email",
+            "treePath": "main/textbox"
+          },
+          "expected": "the error text is part of the field's accessible name or description, or is referenced by aria-errormessage while the field has aria-invalid=\"true\"",
+          "observed": "Each submit replaces every node of the form. The new fields have aria-invalid and visible error text under them, but aria-describedby doesn't point to it.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-22/fx-22-f2.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "judges relationships in the tree; does not show whether NVDA reads the description when the field gets focus"
+          ],
+          "severity": "moderate"
+        },
+        {
+          "id": "fx-22-f3",
+          "runId": "run_imperfect",
+          "flowId": "fx-22-empty-submit",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.forms.error-associated",
+            "version": 1
+          },
+          "wcag": [
+            "1.3.1"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "textbox",
+            "name": "Password",
+            "semanticKey": "fx-22:textbox:Password",
+            "treePath": "main/textbox"
+          },
+          "expected": "the error text is part of the field's accessible name or description, or is referenced by aria-errormessage while the field has aria-invalid=\"true\"",
+          "observed": "Each submit replaces every node of the form. The new fields have aria-invalid and visible error text under them, but aria-describedby doesn't point to it.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-22/fx-22-f3.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "judges relationships in the tree; does not show whether NVDA reads the description when the field gets focus"
+          ],
+          "severity": "moderate"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "1.3.1",
+          "ruleId": "rule.forms.error-associated",
+          "scenario": "empty-submit",
+          "outcome": "confirmed_failure",
+          "findingIds": [
+            "fx-22-f1",
+            "fx-22-f2",
+            "fx-22-f3"
+          ]
+        },
+        {
+          "wcag": "3.3.1",
+          "ruleId": "rule.forms.error-described-in-text",
+          "scenario": "empty-submit",
+          "outcome": "pass",
+          "findingIds": []
+        }
+      ]
+    },
+    {
+      "fixture": "fx-23",
+      "flows": [
+        {
+          "flowId": "fx-23-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-23-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-23-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-23-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-23-next-step",
+          "scenario": "next-step",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-23-f1",
+          "runId": "run_imperfect",
+          "flowId": "fx-23-next-step",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.focus.order",
+            "version": 1
+          },
+          "wcag": [
+            "2.4.3"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "expected": "the tab sequence follows the visual reading order, and after each action focus stays on the control that was acted on or moves to the action's result",
+          "observed": "Completing step 1 re-renders the form as step 2. The focused Next button is removed and nothing takes its place, so focus falls to the document body.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-23/fx-23-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "whether an order preserves meaning is a judgment, so phase 1 caps it at suspected"
+          ],
+          "severity": "moderate"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "2.4.3",
+          "ruleId": "rule.focus.order",
+          "scenario": "next-step",
+          "outcome": "suspected_failure",
+          "findingIds": [
+            "fx-23-f1"
+          ]
+        },
+        {
+          "wcag": "3.3.7",
+          "ruleId": "rule.forms.redundant-entry",
+          "scenario": "next-step",
+          "outcome": "pass",
+          "findingIds": []
+        }
+      ]
+    },
+    {
+      "fixture": "fx-24",
+      "flows": [
+        {
+          "flowId": "fx-24-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-24-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-24-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-24-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-24-f1",
+          "runId": "run_imperfect",
+          "flowId": "fx-24-keyboard-traversal",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.keyboard.operable",
+            "version": 1
+          },
+          "wcag": [
+            "2.1.1"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "generic",
+            "name": "",
+            "semanticKey": "fx-24:generic:Create account",
+            "treePath": "main/generic",
+            "text": "Create account"
+          },
+          "expected": "the target is reached by keyboard, and keyboard activation produces the same state change as pointer activation",
+          "observed": "Create account is a div with no tabindex, so it can't be focused, and with three text inputs and no submit button, Enter in a field doesn't submit.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-24/fx-24-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "keys are sent as trusted Playwright input; NVDA's Browse Mode may handle keys differently"
+          ],
+          "severity": "critical"
+        },
+        {
+          "id": "fx-24-f2",
+          "runId": "run_imperfect",
+          "flowId": "fx-24-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.controls.role-exposed",
+            "version": 1
+          },
+          "wcag": [
+            "4.1.2"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "generic",
+            "name": "",
+            "semanticKey": "fx-24:generic:Create account",
+            "treePath": "main/generic",
+            "text": "Create account"
+          },
+          "expected": "the element exposes an interactive role that matches its behaviour (button, link, checkbox and so on)",
+          "observed": "Chromium exposes the div as generic with an empty name. It has no pointer cursor and no listener of its own: one listener on the app's root container finds the handler stored on the div and submits the form, the way React dispatches clicks.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-24/fx-24-f2.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "click handlers on an ancestor are attributed to the element under the pointer by hit testing"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "2.1.1",
+          "ruleId": "rule.keyboard.operable",
+          "scenario": "keyboard-traversal",
+          "outcome": "confirmed_failure",
+          "findingIds": [
+            "fx-24-f1"
+          ]
+        },
+        {
+          "wcag": "4.1.2",
+          "ruleId": "rule.controls.role-exposed",
+          "scenario": "initial-state",
+          "outcome": "confirmed_failure",
+          "findingIds": [
+            "fx-24-f2"
+          ]
+        }
+      ]
     }
   ]
 }

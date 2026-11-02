@@ -1,0 +1,349 @@
+// Generic probes: the measurements deterministic checks need. Each works on any page and knows
+// nothing about fixtures. All input is trusted (page.keyboard or page.mouse). Page functions only
+// read; nothing is dispatched from page scripts.
+
+import type { Page } from "playwright";
+import { PNG } from "pngjs";
+import type { Bounds, EvidenceRef, FocusStyle, ProbeResult, TreeDiff } from "@ally-ai/shared";
+import { callWithObjects, cdpSession, release, resolveNodes } from "./cdp.ts";
+import { diffSnapshots, hasStateChange } from "./diff.ts";
+import type { EvidenceStore } from "./evidence.ts";
+import { focusByKeyboard, focusedBackendId } from "./focus.ts";
+import { armSettle, waitForSettle } from "./settle.ts";
+import { captureTree, type CapturedTree } from "./snapshot.ts";
+
+type TabSequence = Extract<ProbeResult, { kind: "tab-sequence" }>;
+type FocusStyleProbe = Extract<ProbeResult, { kind: "focus-style" }>;
+type ObscuredProbe = Extract<ProbeResult, { kind: "obscured" }>;
+type TrapProbe = Extract<ProbeResult, { kind: "trap" }>;
+type PasteProbe = Extract<ProbeResult, { kind: "paste" }>;
+type PointerProbe = Extract<ProbeResult, { kind: "pointer" }>;
+
+const OUTLINE_MARGIN = 8;
+
+const STYLE_FN = `function () {
+  const style = getComputedStyle(this);
+  const r = this.getBoundingClientRect();
+  return {
+    style: {
+      outlineStyle: style.outlineStyle, outlineWidth: style.outlineWidth, outlineColor: style.outlineColor,
+      outlineOffset: style.outlineOffset, boxShadow: style.boxShadow, borderColor: style.borderColor,
+      borderWidth: style.borderWidth, backgroundColor: style.backgroundColor, textDecoration: style.textDecorationLine,
+    },
+    rect: [r.left, r.top, r.width, r.height],
+    viewport: [innerWidth, innerHeight],
+    scroll: [scrollX, scrollY],
+  };
+}`;
+
+// arguments[0] is the focused element; the rest are fixed or sticky candidates that may cover it.
+const OBSCURED_FN = `function () {
+  const [target, ...overlays] = arguments;
+  const r = target.getBoundingClientRect();
+  const xs = [r.left + 1, r.left + r.width / 2, r.right - 1];
+  const ys = [r.top + 1, r.top + r.height / 2, r.bottom - 1];
+  let sampled = 0, covered = 0;
+  const coveredBy = new Set();
+  for (const x of xs) for (const y of ys) {
+    if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+    sampled++;
+    const hit = document.elementFromPoint(x, y);
+    if (!hit || hit === target || target.contains(hit) || hit.contains(target)) continue;
+    covered++;
+    overlays.forEach((overlay, index) => { if (overlay && overlay.contains(hit)) coveredBy.add(index); });
+  }
+  return { rect: [r.left + scrollX, r.top + scrollY, r.width, r.height], sampled, covered, coveredBy: [...coveredBy] };
+}`;
+
+interface StyleSample {
+  style: FocusStyle;
+  /** Viewport coordinates. */
+  rect: [number, number, number, number];
+  viewport: [number, number];
+  scroll: [number, number];
+}
+
+interface Shot {
+  png: Buffer;
+  /** The clipped area in viewport coordinates, and the scroll it was taken at. */
+  clip: { x: number; y: number; width: number; height: number };
+  scroll: [number, number];
+}
+
+async function withObjects<T>(page: Page, backendIds: number[], run: (objectIds: (string | undefined)[]) => Promise<T>): Promise<T> {
+  const cdp = await cdpSession(page);
+  const group = `ally-probe-${Math.random().toString(36).slice(2)}`;
+  try {
+    return await run(await resolveNodes(cdp, backendIds, group));
+  } finally {
+    await release(cdp, group);
+  }
+}
+
+async function styleSample(page: Page, backendId: number): Promise<StyleSample | null> {
+  const cdp = await cdpSession(page);
+  return withObjects(page, [backendId], async ([objectId]) => {
+    if (!objectId) return null;
+    const { result } = await cdp.send("Runtime.callFunctionOn", { functionDeclaration: STYLE_FN, objectId, returnByValue: true });
+    return result.value as StyleSample;
+  });
+}
+
+/** Screenshots an element's box plus the margin a focus indicator is drawn in. */
+async function clipShot(page: Page, sample: StyleSample): Promise<Shot | null> {
+  const [left, top, width, height] = sample.rect;
+  const [viewportWidth, viewportHeight] = sample.viewport;
+  const x = Math.max(0, Math.floor(left - OUTLINE_MARGIN));
+  const y = Math.max(0, Math.floor(top - OUTLINE_MARGIN));
+  const right = Math.min(viewportWidth, Math.ceil(left + width + OUTLINE_MARGIN));
+  const bottom = Math.min(viewportHeight, Math.ceil(top + height + OUTLINE_MARGIN));
+  if (right <= x || bottom <= y) return null;
+  const clip = { x, y, width: right - x, height: bottom - y };
+  const png = await page.screenshot({ clip, caret: "hide", animations: "disabled" });
+  return { png, clip, scroll: sample.scroll };
+}
+
+/**
+ * Whether two shots of the same element differ, ignoring the area around `mask` (the element that
+ * has focus during the unfocused shot, whose own indicator may reach into the margin). Null when
+ * the shots can't be compared: different scroll or different size.
+ */
+export function shotsDiffer(focused: Shot, unfocused: Shot, mask?: [number, number, number, number]): boolean | null {
+  if (focused.scroll[0] !== unfocused.scroll[0] || focused.scroll[1] !== unfocused.scroll[1]) return null;
+  const a = PNG.sync.read(focused.png);
+  const b = PNG.sync.read(unfocused.png);
+  if (a.width !== b.width || a.height !== b.height) return null;
+  const scale = a.width / focused.clip.width;
+  const masked = (px: number, py: number) => {
+    if (!mask) return false;
+    const vx = unfocused.clip.x + px / scale;
+    const vy = unfocused.clip.y + py / scale;
+    const [left, top, width, height] = mask;
+    return vx >= left - OUTLINE_MARGIN && vx <= left + width + OUTLINE_MARGIN && vy >= top - OUTLINE_MARGIN && vy <= top + height + OUTLINE_MARGIN;
+  };
+  for (let py = 0; py < a.height; py++) {
+    for (let px = 0; px < a.width; px++) {
+      if (masked(px, py)) continue;
+      const offset = (py * a.width + px) * 4;
+      if (a.data[offset] !== b.data[offset] || a.data[offset + 1] !== b.data[offset + 1] || a.data[offset + 2] !== b.data[offset + 2] || a.data[offset + 3] !== b.data[offset + 3]) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+const sameStyle = (a: FocusStyle, b: FocusStyle) => (Object.keys(a) as (keyof FocusStyle)[]).every((name) => a[name] === b[name]);
+
+async function obscured(page: Page, tree: CapturedTree, key: string, backendId: number): Promise<ObscuredProbe | null> {
+  const overlayKeys = tree.snapshot.order.filter((candidate) => tree.snapshot.nodes[candidate]!.dom?.fixedOrSticky);
+  const overlayIds = overlayKeys.map((candidate) => tree.backendIdForKey.get(candidate) ?? -1);
+  return withObjects(page, [backendId, ...overlayIds], async ([target, ...overlays]) => {
+    if (!target) return null;
+    const cdp = await cdpSession(page);
+    const args = [target, ...overlays].map((objectId) => (objectId ? { objectId } : { value: null }));
+    const { result } = await cdp.send("Runtime.callFunctionOn", { functionDeclaration: OBSCURED_FN, objectId: target, arguments: args, returnByValue: true });
+    const value = result.value as { rect: [number, number, number, number]; sampled: number; covered: number; coveredBy: number[] };
+    const [x, y, width, height] = value.rect;
+    return {
+      kind: "obscured",
+      key,
+      bounds: { x, y, width, height },
+      sampledPoints: value.sampled,
+      coveredPoints: value.covered,
+      coveredBy: value.coveredBy.map((index) => overlayKeys[index]!),
+      fullyCovered: value.sampled > 0 && value.covered === value.sampled,
+    };
+  });
+}
+
+export interface TraversalResult {
+  tree: CapturedTree;
+  sequence: TabSequence;
+  focusStyles: FocusStyleProbe[];
+  obscured: ObscuredProbe[];
+}
+
+/**
+ * Tabs through the page from its current state, recording the tab sequence, each stop's focused
+ * and unfocused appearance (computed styles and a screenshot of its box), and whether overlays
+ * cover it. A stop's unfocused sample is taken after Tab moves focus on, at the same scroll.
+ */
+export async function keyboardTraversal(page: Page, { maxStops = 60, evidence }: { maxStops?: number; evidence?: EvidenceStore } = {}): Promise<TraversalResult> {
+  let tree = await captureTree(page);
+  const stops: TabSequence["stops"] = [];
+  const focusStyles: FocusStyleProbe[] = [];
+  const obscuredProbes: ObscuredProbe[] = [];
+  let pending: { key: string; backendId: number; focused: StyleSample; shot: Shot | null } | null = null;
+  let cycled = false;
+
+  // Called after Tab has moved focus on: the pending stop is now unfocused. `nowFocused` is the
+  // element that has focus at that moment, masked out of the comparison.
+  const finishPending = async (nowFocused: StyleSample | null) => {
+    if (!pending) return;
+    const unfocused = await styleSample(page, pending.backendId);
+    if (unfocused) {
+      const shot = await clipShot(page, unfocused);
+      const refs: EvidenceRef[] = [];
+      if (evidence && pending.shot && shot) {
+        refs.push(await evidence.put("screenshot", `focus-${pending.key}-focused.png`, pending.shot.png));
+        refs.push(await evidence.put("screenshot", `focus-${pending.key}-unfocused.png`, shot.png));
+      }
+      focusStyles.push({
+        kind: "focus-style",
+        key: pending.key,
+        unfocused: unfocused.style,
+        focused: pending.focused.style,
+        styleChanged: !sameStyle(unfocused.style, pending.focused.style),
+        screenshotChanged: shot && pending.shot ? shotsDiffer(pending.shot, shot, nowFocused?.rect) : null,
+        evidence: refs,
+      });
+    }
+    pending = null;
+  };
+
+  let presses = 0;
+  while (presses < maxStops) {
+    await page.keyboard.press("Tab");
+    presses++;
+    const backendId = await focusedBackendId(page);
+    const focused = backendId === null ? null : await styleSample(page, backendId);
+    await finishPending(focused);
+    if (backendId === null) {
+      cycled = stops.length > 0;
+      break; // focus left the page's sequence
+    }
+    let key = tree.keyForBackendId.get(backendId);
+    if (key === undefined) {
+      tree = await captureTree(page);
+      key = tree.keyForBackendId.get(backendId);
+      if (key === undefined) break;
+    }
+    if (stops.length > 0 && key === stops[0]!.key) {
+      cycled = true;
+      break;
+    }
+    const stop: TabSequence["stops"][number] = { key };
+    const bounds = tree.snapshot.nodes[key]?.bounds;
+    if (bounds) stop.bounds = bounds;
+    stops.push(stop);
+    if (focused) pending = { key, backendId, focused, shot: await clipShot(page, focused) };
+    const cover = await obscured(page, tree, key, backendId);
+    if (cover) obscuredProbes.push(cover);
+  }
+  if (pending) {
+    await page.keyboard.press("Tab");
+    const backendId = await focusedBackendId(page);
+    await finishPending(backendId === null ? null : await styleSample(page, backendId));
+  }
+  return {
+    tree,
+    sequence: { kind: "tab-sequence", stops, cycled, maxStopsReached: !cycled && presses >= maxStops },
+    focusStyles,
+    obscured: obscuredProbes,
+  };
+}
+
+const CONTAINS_FOCUS_FN = `function () {
+  const visible = this.isConnected && this.getClientRects().length > 0;
+  return { inside: visible && this.contains(document.activeElement), visible };
+}`;
+
+/**
+ * From a state where focus is inside `containerKey`, tries to leave with Tab, Shift+Tab and
+ * Escape (each up to `limit` times), then Enter and Space on each control reached inside.
+ */
+export async function trapProbe(page: Page, tree: CapturedTree, containerKey: string, { limit = 12 } = {}): Promise<TrapProbe> {
+  const backendId = tree.backendIdForKey.get(containerKey);
+  const result: TrapProbe = { kind: "trap", containerKey, trail: [], escaped: false, controlsTried: [] };
+  if (backendId === undefined) return result;
+  const cdp = await cdpSession(page);
+  const state = () =>
+    withObjects(page, [backendId], async ([objectId]) => {
+      if (!objectId) return { inside: false, visible: false };
+      const { result: value } = await cdp.send("Runtime.callFunctionOn", { functionDeclaration: CONTAINS_FOCUS_FN, objectId, returnByValue: true });
+      return value.value as { inside: boolean; visible: boolean };
+    });
+  const reached = new Set<string>();
+  const press = async (key: string): Promise<boolean> => {
+    await page.keyboard.press(key);
+    const now = await state();
+    const focused = await focusedBackendId(page);
+    const focusedKey = focused === null ? tree.snapshot.rootKey : tree.keyForBackendId.get(focused);
+    result.trail.push(`${key}:${focusedKey ?? "unknown"}${now.inside ? "" : ":outside"}`);
+    if (now.inside && focusedKey && focusedKey !== containerKey) reached.add(focusedKey);
+    if (!now.inside) {
+      result.escaped = true;
+      result.escapedWith = key;
+    }
+    return !now.inside;
+  };
+  if (!(await state()).inside) return result; // precondition: focus must start inside
+  for (const key of ["Tab", "Shift+Tab"]) {
+    for (let count = 0; count < limit; count++) if (await press(key)) return result;
+  }
+  if (await press("Escape")) return result;
+  for (const control of reached) {
+    result.controlsTried.push(control);
+    const attempt = await focusByKeyboard(page, control, tree, limit);
+    if (!attempt.reached) continue;
+    for (const key of ["Enter", "Space"]) {
+      if (await press(key)) {
+        result.escapedWith = `${key} on ${control}`;
+        return result;
+      }
+    }
+  }
+  return result;
+}
+
+/** Writes known text to the clipboard, focuses `key` by keyboard, pastes with the shortcut and checks the value. */
+export async function pasteProbe(page: Page, tree: CapturedTree, key: string): Promise<PasteProbe> {
+  const text = "Paste-check-2026";
+  const result: PasteProbe = { kind: "paste", key, clipboardAvailable: false, pasted: false };
+  try {
+    await page.evaluate((value) => navigator.clipboard.writeText(value), text);
+    result.clipboardAvailable = true;
+  } catch {
+    return result;
+  }
+  const attempt = await focusByKeyboard(page, key, tree);
+  const backendId = attempt.tree.backendIdForKey.get(key);
+  if (!attempt.reached || backendId === undefined) return result;
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("ControlOrMeta+V");
+  const value = await withObjects(page, [backendId], async ([objectId]) => {
+    if (!objectId) return "";
+    const cdp = await cdpSession(page);
+    const { result: read } = await cdp.send("Runtime.callFunctionOn", { functionDeclaration: "function () { return this.value ?? ''; }", objectId, returnByValue: true });
+    return String(read.value);
+  });
+  result.pasted = value === text;
+  return result;
+}
+
+/** Clicks the centre of `key` with the real pointer and reports whether the page state changed. */
+export async function pointerProbe(page: Page, tree: CapturedTree, key: string): Promise<PointerProbe & { after: CapturedTree }> {
+  const backendId = tree.backendIdForKey.get(key);
+  const cdp = await cdpSession(page);
+  if (backendId !== undefined) await cdp.send("DOM.scrollIntoViewIfNeeded", { backendNodeId: backendId }).catch(() => undefined);
+  const before = await captureTree(page);
+  const sample = backendId !== undefined ? await styleSample(page, backendId) : null;
+  if (!sample) {
+    const empty: TreeDiff = diffSnapshots(before.snapshot, before.snapshot);
+    return { kind: "pointer", key, stateChanged: false, diff: empty, after: before };
+  }
+  const [left, top, width, height] = sample.rect;
+  await armSettle(page);
+  await page.mouse.click(left + width / 2, top + height / 2);
+  await waitForSettle(page);
+  const after = await captureTree(page);
+  const diff = diffSnapshots(before.snapshot, after.snapshot);
+  return { kind: "pointer", key, stateChanged: hasStateChange(diff), diff, after };
+}
+
+/** Bounds of a node in document coordinates, from the tree. */
+export function boundsOf(tree: CapturedTree, key: string): Bounds | undefined {
+  return tree.snapshot.nodes[key]?.bounds;
+}

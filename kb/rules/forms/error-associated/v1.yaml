@@ -30,4 +30,3 @@ inconclusiveWhen:
 limitations:
   - judges relationships in the tree; does not show whether NVDA reads the description when the field gets focus
 minEvidenceStrength: browser_interaction
-fixtures: [fx-04, fx-05]

@@ -26,7 +26,6 @@ const errorRule: Rule = {
   inconclusiveWhen: [],
   limitations: ["says nothing about what NVDA announced"],
   minEvidenceStrength: "browser_interaction",
-  fixtures: ["fx-03"],
 };
 
 const focusVisibleRule: Rule = {

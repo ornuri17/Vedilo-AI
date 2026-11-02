@@ -23,4 +23,3 @@ inconclusiveWhen:
 limitations:
   - judges geometry and hit testing; a translucent overlay may still let a sighted user see the focused element
 minEvidenceStrength: browser_interaction
-fixtures: [fx-13]

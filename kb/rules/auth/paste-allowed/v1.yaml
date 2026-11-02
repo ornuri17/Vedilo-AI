@@ -22,4 +22,3 @@ limitations:
   - does not exercise real password managers
   - does not judge other cognitive function tests
 minEvidenceStrength: browser_interaction
-fixtures: [fx-14]

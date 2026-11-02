@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create your account · Brightlane</title>
+<style>
+  :root {
+    --ink: #1b2230;
+    --muted: #4b5567;
+    --accent: #1d5bbf;
+    --danger: #b3261e;
+    --line: #7d8799;
+    --surface: #ffffff;
+    --page: #f4f6fa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--page); }
+  header, footer { padding: 16px 24px; background: var(--surface); }
+  header { border-bottom: 1px solid #d9dee8; }
+  footer { border-top: 1px solid #d9dee8; font-size: 14px; color: var(--muted); }
+  footer ul { display: flex; gap: 16px; margin: 0 0 8px; padding: 0; list-style: none; }
+  footer p { margin: 0; }
+  .brand { margin: 0; font-size: 20px; font-weight: 700; }
+  main { max-width: 480px; margin: 32px auto; padding: 0 24px; }
+  h1 { margin: 0 0 8px; font-size: 28px; line-height: 1.2; }
+  .lead { margin: 0 0 24px; color: var(--muted); }
+  form { padding: 24px; background: var(--surface); border: 1px solid #d9dee8; border-radius: 8px; }
+  .form-note { margin: 0 0 16px; font-size: 14px; color: var(--muted); }
+  .field { margin-bottom: 20px; }
+  label { display: block; margin-bottom: 4px; font-weight: 600; }
+  input[type="text"], input[type="email"], input[type="password"] { display: block; width: 100%; padding: 10px 12px; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+  input[aria-invalid="true"] { border: 2px solid var(--danger); }
+  .hint { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
+  .error { margin: 4px 0 0; font-size: 14px; font-weight: 600; color: var(--danger); }
+  .check { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 20px; }
+  .check input { width: 18px; height: 18px; margin: 3px 0 0; }
+  .check label { margin: 0; font-weight: 400; }
+  .terms { margin: 0 0 20px; font-size: 14px; color: var(--muted); }
+  .link-button { padding: 0; font: inherit; color: var(--accent); text-decoration: underline; background: none; border: 0; cursor: pointer; }
+  .primary { display: block; width: 100%; padding: 12px; font: inherit; font-weight: 600; text-align: center; color: #fff; background: var(--accent); border: 0; border-radius: 6px; cursor: pointer; }
+  .secondary { padding: 10px 16px; font: inherit; font-weight: 600; color: var(--accent); background: var(--surface); border: 2px solid var(--accent); border-radius: 6px; cursor: pointer; }
+  a { color: var(--accent); }
+  :focus { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .alert { margin: 0 0 16px; padding: 12px; font-weight: 600; color: var(--danger); border: 2px solid var(--danger); border-radius: 6px; }
+  .alert:empty { padding: 0; margin: 0; border: 0; }
+  .status { margin: 0 0 16px; padding: 12px; font-weight: 600; color: #145c2e; background: #e6f4ea; border-radius: 6px; }
+  .status:empty { padding: 0; margin: 0; }
+  .backdrop { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(17, 24, 39, 0.6); }
+  .backdrop[hidden] { display: none; }
+  .dialog { max-width: 520px; padding: 24px; background: var(--surface); border-radius: 8px; }
+  .dialog h2 { margin: 0 0 12px; font-size: 22px; }
+  .dialog p { margin: 0 0 12px; }
+</style>
+</head>
+<body>
+<header>
+  <p class="brand">Brightlane</p>
+</header>
+<main>
+  <h1>Create your account</h1>
+  <p class="lead">Plan projects with your team. Setup takes about a minute.</p>
+  <div id="signup-status" class="status" role="status"></div>
+  <div id="form-alert" class="alert" role="alert"></div>
+  <div id="app"></div>
+</main>
+<footer>
+  <ul>
+    <li><a href="#privacy">Privacy</a></li>
+    <li><a href="#help">Help</a></li>
+    <li><a href="#contact">Contact</a></li>
+  </ul>
+  <p>© 2026 Brightlane</p>
+</footer>
+<div id="terms-backdrop" class="backdrop" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="terms-title">
+    <h2 id="terms-title">Terms of Service</h2>
+    <p>Brightlane provides project planning tools to teams. You keep ownership of the content you add.</p>
+    <p>Accounts are for one person. Keep your password private, and tell us if you think someone else has used your account.</p>
+    <p>You can close your account at any time from your settings.</p>
+    <button type="button" class="secondary" id="close-terms">Close</button>
+  </div>
+</div>
+<script>
+  const app = document.getElementById("app");
+  const formAlert = document.getElementById("form-alert");
+  const signupStatus = document.getElementById("signup-status");
+
+  const state = {
+    values: { fullName: "", email: "", password: "", tips: false },
+    errors: {},
+  };
+
+  const fields = [
+    {
+      key: "fullName",
+      id: "full-name",
+      label: "Full name",
+      type: "text",
+      autocomplete: "name",
+      hint: null,
+      check: (value) => (value.trim() ? "" : "Enter your full name."),
+    },
+    {
+      key: "email",
+      id: "email",
+      label: "Work email",
+      type: "email",
+      autocomplete: "email",
+      hint: null,
+      check: (value) => {
+        if (!value.trim()) return "Enter your work email address.";
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()) ? "" : "Enter a work email address in the format name@example.com.";
+      },
+    },
+    {
+      key: "password",
+      id: "password",
+      label: "Password",
+      type: "password",
+      autocomplete: "new-password",
+      hint: "At least 8 characters, including a number.",
+      check: (value) => {
+        if (!value) return "Enter a password.";
+        return value.length >= 8 && /\d/.test(value) ? "" : "Enter a password with at least 8 characters, including a number.";
+      },
+    },
+  ];
+
+  function element(tag, attributes = {}, children = []) {
+    const node = document.createElement(tag);
+    for (const [name, value] of Object.entries(attributes)) {
+      if (value === null || value === false) continue;
+      if (name === "text") node.textContent = value;
+      else if (name === "className") node.className = value;
+      else node.setAttribute(name, value === true ? "" : value);
+    }
+    node.append(...children);
+    return node;
+  }
+
+  function describedBy(field, error) {
+    return [field.hint ? `${field.id}-hint` : null, error ? `${field.id}-error` : null].filter(Boolean).join(" ") || null;
+  }
+
+  function buildField(field) {
+    const error = state.errors[field.key];
+    const input = element("input", {
+      id: field.id,
+      name: field.key,
+      type: field.type,
+      autocomplete: field.autocomplete,
+      required: true,
+      "aria-invalid": error ? "true" : null,
+      "aria-describedby": describedBy(field, error),
+    });
+    input.value = state.values[field.key];
+    input.addEventListener("input", () => (state.values[field.key] = input.value));
+    return element("div", { className: "field" }, [
+      element("label", { for: field.id, text: field.label }),
+      input,
+      field.hint ? element("p", { id: `${field.id}-hint`, className: "hint", text: field.hint }) : "",
+      error ? element("p", { id: `${field.id}-error`, className: "error", text: error }) : "",
+    ]);
+  }
+
+  function buildForm() {
+    const tips = element("input", { id: "tips", name: "tips", type: "checkbox", checked: state.values.tips });
+    tips.addEventListener("change", () => (state.values.tips = tips.checked));
+    const termsButton = element("button", { type: "button", className: "link-button", id: "open-terms", text: "Terms of Service" });
+    termsButton.addEventListener("click", openDialog);
+    const form = element("form", { id: "signup", novalidate: true }, [
+      element("p", { className: "form-note", text: "All fields are required." }),
+      ...fields.map(buildField),
+      element("div", { className: "check" }, [tips, element("label", { for: "tips", text: "Email me product tips (optional)" })]),
+      element("p", { className: "terms" }, ["By creating an account, you agree to the ", termsButton, "."]),
+      element("button", { type: "submit", className: "primary", id: "create-account", text: "Create account" }),
+    ]);
+    form.addEventListener("submit", onSubmit);
+    return form;
+  }
+
+  // Replaces every node of the form, then puts focus back on the element with the same id.
+  function render() {
+    const focusedId = document.activeElement && app.contains(document.activeElement) ? document.activeElement.id : null;
+    app.replaceChildren(buildForm());
+    if (focusedId) document.getElementById(focusedId)?.focus();
+  }
+
+  function onSubmit(event) {
+    event.preventDefault();
+    signupStatus.textContent = "";
+    state.errors = {};
+    for (const field of fields) {
+      const message = field.check(state.values[field.key]);
+      if (message) state.errors[field.key] = message;
+    }
+    const problems = Object.keys(state.errors).length;
+    render();
+    if (problems > 0) {
+      formAlert.textContent = problems === 1 ? "There is 1 problem with your details." : `There are ${problems} problems with your details.`;
+    } else {
+      formAlert.textContent = "";
+      signupStatus.textContent = "Check your email. We sent you a link to confirm your account.";
+    }
+  }
+
+  const termsBackdrop = document.getElementById("terms-backdrop");
+  const closeTerms = document.getElementById("close-terms");
+  const background = [document.querySelector("header"), document.querySelector("main"), document.querySelector("footer")];
+
+  function openDialog() {
+    termsBackdrop.hidden = false;
+    for (const node of background) node.inert = true;
+    closeTerms.focus();
+  }
+
+  function closeDialog() {
+    termsBackdrop.hidden = true;
+    for (const node of background) node.inert = false;
+    document.getElementById("open-terms").focus();
+  }
+
+  closeTerms.addEventListener("click", closeDialog);
+  termsBackdrop.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeDialog();
+  });
+
+  render();
+</script>
+</body>
+</html>

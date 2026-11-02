@@ -1,0 +1,137 @@
+import type { Browser } from "playwright";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { captureTree, focusByKeyboard, keyboardTraversal, pasteProbe, pointerProbe, trapProbe } from "../src/index.ts";
+import { keyOf, launch, openHtml } from "./helpers.ts";
+
+let browser: Browser;
+beforeAll(async () => (browser = await launch()));
+afterAll(async () => browser?.close());
+
+describe("keyboard traversal", () => {
+  it("records the tab sequence in order, including positive tabindex jumping ahead, and detects the cycle", async () => {
+    const { page, close } = await openHtml(browser, `
+      <main><button>One</button><button>Two</button></main>
+      <footer><a href="#x" tabindex="1">Early</a></footer>`);
+    const result = await keyboardTraversal(page);
+    const names = result.sequence.stops.map((stop) => result.tree.snapshot.nodes[stop.key]!.name);
+    expect(names).toEqual(["Early", "One", "Two"]);
+    expect(result.sequence.cycled).toBe(true);
+    expect(result.sequence.stops.every((stop) => stop.bounds !== undefined)).toBe(true);
+    await close();
+  });
+
+  it("sees a focus indicator when one exists, and none when outline is removed without replacement", async () => {
+    const { page, close } = await openHtml(browser, `
+      <style>
+        #plain:focus { outline: none; }
+        #ring:focus { outline: none; }
+        #ring:focus-visible { box-shadow: 0 0 0 3px rgb(0, 80, 200); }
+        button { border: 1px solid #333; background: #fff; padding: 8px; }
+      </style>
+      <main><button id="default">Default</button><button id="plain">Plain</button><button id="ring">Ring</button></main>`);
+    const result = await keyboardTraversal(page);
+    const byName = (name: string) => result.focusStyles.find((probe) => result.tree.snapshot.nodes[probe.key]!.name === name)!;
+    expect(byName("Default")).toMatchObject({ styleChanged: true, screenshotChanged: true });
+    expect(byName("Plain")).toMatchObject({ styleChanged: false, screenshotChanged: false });
+    expect(byName("Ring")).toMatchObject({ styleChanged: true, screenshotChanged: true });
+    await close();
+  });
+
+  it("measures whether a fixed overlay fully covers each focused control", async () => {
+    const { page, close } = await openHtml(browser, `
+      <style>body { margin: 0; } main { padding-top: 20px; } #banner { position: fixed; left: 0; right: 0; bottom: 0; height: 120px; background: #222; }</style>
+      <main>
+        <button style="position: absolute; top: 20px">Visible</button>
+        <button style="position: absolute; top: 560px">Partly</button>
+        <button style="position: absolute; top: 620px">Covered</button>
+      </main>
+      <div id="banner"><p>Cookies</p></div>`, { width: 800, height: 700 });
+    const result = await keyboardTraversal(page);
+    const byName = (name: string) => result.obscured.find((probe) => result.tree.snapshot.nodes[probe.key]!.name === name)!;
+    expect(byName("Visible")).toMatchObject({ fullyCovered: false, coveredPoints: 0 });
+    expect(byName("Covered").fullyCovered).toBe(true);
+    expect(byName("Covered").coveredBy).toHaveLength(1);
+    expect(byName("Partly").fullyCovered).toBe(false);
+    await close();
+  });
+});
+
+describe("focus by keyboard", () => {
+  it("reaches a focusable target with Tab and reports a non-focusable one as unreachable", async () => {
+    const { page, close } = await openHtml(browser, `<main><button>A</button><button>B</button><div style="cursor:pointer" onclick="void 0">C</div></main>`);
+    const tree = await captureTree(page);
+    const reached = await focusByKeyboard(page, keyOf(tree.snapshot, "button", "B"), tree);
+    expect(reached).toMatchObject({ reached: true, presses: 2 });
+    expect((await focusByKeyboard(page, keyOf(tree.snapshot, "generic", "C"), tree)).reached).toBe(false);
+    await close();
+  });
+});
+
+describe("trap probe", () => {
+  const DIALOG = (trapping: boolean) => `
+    <main><button id="open">Open</button></main>
+    <div role="dialog" aria-label="Notice" id="dialog" tabindex="-1" hidden>
+      <p>Read this.</p>
+      ${trapping ? '<span id="close">Close</span>' : '<button id="close">Close</button>'}
+    </div>
+    <script>
+      const dialog = document.getElementById("dialog");
+      document.getElementById("open").addEventListener("click", () => { dialog.hidden = false; dialog.focus(); });
+      dialog.addEventListener("keydown", (event) => {
+        ${trapping ? 'if (event.key === "Tab") event.preventDefault();' : 'if (event.key === "Escape") { dialog.hidden = true; document.getElementById("open").focus(); }'}
+      });
+    </script>`;
+
+  async function openDialog(trapping: boolean) {
+    const opened = await openHtml(browser, DIALOG(trapping));
+    await opened.page.keyboard.press("Tab");
+    await opened.page.keyboard.press("Enter");
+    return { ...opened, tree: await captureTree(opened.page) };
+  }
+
+  it("finds no way out of a dialog that swallows Tab, ignores Escape and has no focusable close control", async () => {
+    const { page, close, tree } = await openDialog(true);
+    const result = await trapProbe(page, tree, keyOf(tree.snapshot, "dialog", "Notice"), { limit: 4 });
+    expect(result).toMatchObject({ escaped: false, controlsTried: [] });
+    expect(result.trail).toHaveLength(9);
+    await close();
+  });
+
+  it("escapes a dialog that a standard key leaves", async () => {
+    const { page, close, tree } = await openDialog(false);
+    const result = await trapProbe(page, tree, keyOf(tree.snapshot, "dialog", "Notice"), { limit: 4 });
+    expect(result.escaped).toBe(true);
+    await close();
+  });
+});
+
+describe("paste probe", () => {
+  it("tells a field that accepts paste from one that blocks it", async () => {
+    const { page, close } = await openHtml(browser, `
+      <main><input aria-label="Open" id="open"><input aria-label="Blocked" id="blocked" type="password"></main>
+      <script>document.getElementById("blocked").addEventListener("paste", (event) => event.preventDefault());</script>`);
+    const tree = await captureTree(page);
+    expect(await pasteProbe(page, tree, keyOf(tree.snapshot, "textbox", "Open"))).toMatchObject({ clipboardAvailable: true, pasted: true });
+    expect(await pasteProbe(page, tree, keyOf(tree.snapshot, "textbox", "Blocked"))).toMatchObject({ clipboardAvailable: true, pasted: false });
+    await close();
+  });
+});
+
+describe("pointer probe", () => {
+  it("reports whether a real click changed the page", async () => {
+    const { page, close } = await openHtml(browser, `
+      <main>
+        <div style="cursor:pointer" id="go">Go</div>
+        <div style="cursor:pointer" id="idle" onclick="void 0">Idle</div>
+        <p id="out"></p>
+      </main>
+      <script>document.getElementById("go").addEventListener("click", () => (document.getElementById("out").textContent = "Went"));</script>`);
+    const tree = await captureTree(page);
+    const go = await pointerProbe(page, tree, keyOf(tree.snapshot, "generic", "Go"));
+    expect(go.stateChanged).toBe(true);
+    expect(go.diff.added.map((key) => go.after.snapshot.nodes[key]!.name)).toContain("Went");
+    const idle = await pointerProbe(page, go.after, keyOf(go.after.snapshot, "generic", "Idle"));
+    expect(idle.stateChanged).toBe(false);
+    await close();
+  });
+});

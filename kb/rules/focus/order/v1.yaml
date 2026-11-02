@@ -25,4 +25,3 @@ inconclusiveWhen:
 limitations:
   - whether an order preserves meaning is a judgment, so phase 1 caps it at suspected
 minEvidenceStrength: browser_interaction
-fixtures: [fx-09, fx-18]

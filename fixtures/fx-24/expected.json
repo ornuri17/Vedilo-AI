@@ -1,0 +1,32 @@
+{
+  "fixture": "fx-24",
+  "title": "Sign-up \"button\" is a div whose click is delegated to the app root",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-24.d1",
+      "wcag": "2.1.1",
+      "verdict": "confirmed_failure",
+      "rule": "rule.keyboard.operable",
+      "severity": "critical",
+      "scope": "elements",
+      "elements": [{ "role": "generic", "name": "", "text": "Create account" }],
+      "scenarios": ["keyboard-traversal", "valid-submit"],
+      "note": "Create account is a div with no tabindex, so it can't be focused, and with three text inputs and no submit button, Enter in a field doesn't submit."
+    },
+    {
+      "id": "fx-24.d2",
+      "wcag": "4.1.2",
+      "verdict": "confirmed_failure",
+      "rule": "rule.controls.role-exposed",
+      "severity": "serious",
+      "scope": "elements",
+      "elements": [{ "role": "generic", "name": "", "text": "Create account" }],
+      "scenarios": ["initial-state"],
+      "note": "Chromium exposes the div as generic with an empty name. It has no pointer cursor and no listener of its own: one listener on the app's root container finds the handler stored on the div and submits the form, the way React dispatches clicks."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

@@ -22,6 +22,6 @@
     "packages/*/test",
     "fixtures/selfcheck",
     "vitest.config.ts",
-    "vitest.fixtures.config.ts"
+    "vitest.browser.config.ts"
   ]
 }

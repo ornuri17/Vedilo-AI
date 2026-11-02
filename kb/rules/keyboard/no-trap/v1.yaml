@@ -24,4 +24,3 @@ inconclusiveWhen:
 limitations:
   - only standard keys and keys named on screen are tried; an undocumented exit key goes unnoticed
 minEvidenceStrength: browser_interaction
-fixtures: [fx-07]

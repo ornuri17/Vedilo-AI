@@ -99,8 +99,58 @@ function checkFixture(fixture: ExpectedFixture, rules: RuleRegistry): string[] {
   return issues;
 }
 
-/** Checks the whole suite. Returns every problem found; an empty list means the suite is valid. */
-export function validateSuite(dir: string, suite: FixtureSuite, rules: RuleRegistry): string[] {
+export const COVERAGE_FORMAT = "ally-ai.rule-coverage/v1";
+
+/** Which fixtures exercise each rule, derived from expected.json. Rule files hold judgment only. */
+export interface RuleCoverage {
+  format: typeof COVERAGE_FORMAT;
+  source: string;
+  rules: Record<string, { fixtures: string[]; defects: string[]; passes: string[] }>;
+}
+
+/** Builds the rule-to-fixture index. Deterministic and timestamp-free, so staleness is a plain comparison. */
+export function buildCoverage(fixtures: ExpectedFixture[]): RuleCoverage {
+  const rules: RuleCoverage["rules"] = {};
+  const entryFor = (rule: string) => (rules[rule] ??= { fixtures: [], defects: [], passes: [] });
+  for (const fixture of fixtures) {
+    for (const defect of fixture.defects) entryFor(defect.rule).defects.push(defect.id);
+    for (const pass of fixture.passes) entryFor(pass.rule).passes.push(pass.id);
+    for (const entry of [...fixture.defects, ...fixture.passes]) {
+      const coverage = entryFor(entry.rule);
+      if (!coverage.fixtures.includes(fixture.fixture)) coverage.fixtures.push(fixture.fixture);
+    }
+  }
+  const sorted = Object.fromEntries(
+    Object.keys(rules)
+      .sort()
+      .map((rule) => {
+        const { fixtures: ids, defects, passes } = rules[rule]!;
+        return [rule, { fixtures: [...ids].sort(), defects: [...defects].sort(), passes: [...passes].sort() }];
+      }),
+  );
+  return { format: COVERAGE_FORMAT, source: "generated from fixtures/*/expected.json by `npm run bench -- coverage`; do not edit", rules: sorted };
+}
+
+export const serializeCoverage = (coverage: RuleCoverage) => `${JSON.stringify(coverage, null, 2)}\n`;
+
+export function writeCoverage(file: string, fixtures: ExpectedFixture[]): RuleCoverage {
+  const coverage = buildCoverage(fixtures);
+  writeFileSync(file, serializeCoverage(coverage));
+  return coverage;
+}
+
+/** The committed index must exist and match what the fixtures say now. */
+export function checkCoverage(file: string, fixtures: ExpectedFixture[]): string[] {
+  const hint = "run `npm run bench -- coverage` and commit the result";
+  if (!existsSync(file)) return [`kb/rules/coverage.json is missing; ${hint}`];
+  return readFileSync(file, "utf8") === serializeCoverage(buildCoverage(fixtures)) ? [] : [`kb/rules/coverage.json is stale; ${hint}`];
+}
+
+/**
+ * Checks the whole suite. Returns every problem found; an empty list means the suite is valid.
+ * `coverageFile` is the committed rule-to-fixture index to check for staleness.
+ */
+export function validateSuite(dir: string, suite: FixtureSuite, rules: RuleRegistry, coverageFile: string): string[] {
   const issues = [...suite.issues];
   const { fixtures } = suite;
   for (const fixture of fixtures) issues.push(...checkPage(dir, fixture), ...checkFixture(fixture, rules));
@@ -118,23 +168,11 @@ export function validateSuite(dir: string, suite: FixtureSuite, rules: RuleRegis
     if (!failing.has(criterion.id)) issues.push(`no fixture fails ${criterion.id} ${criterion.title}`);
   }
 
-  const namedBy = new Map<string, Set<string>>();
-  for (const fixture of fixtures) {
-    for (const entry of [...fixture.defects, ...fixture.passes]) {
-      const set = namedBy.get(entry.rule) ?? new Set<string>();
-      set.add(fixture.fixture);
-      namedBy.set(entry.rule, set);
-    }
-  }
+  const coverage = buildCoverage(fixtures);
   for (const id of rules.ids()) {
-    const rule = rules.latest(id)!;
-    const listed = new Set(rule.fixtures);
-    const actual = namedBy.get(id) ?? new Set<string>();
-    const missing = [...actual].filter((fixture) => !listed.has(fixture)).sort();
-    const extra = [...listed].filter((fixture) => !actual.has(fixture)).sort();
-    if (missing.length > 0) issues.push(`${id} v${rule.version}: fixtures must list ${missing.join(", ")}, whose expected.json names this rule`);
-    if (extra.length > 0) issues.push(`${id} v${rule.version}: lists ${extra.join(", ")}, but no entry there names this rule`);
+    if (!coverage.rules[id]) issues.push(`${id} is not exercised by any fixture`);
   }
+  issues.push(...checkCoverage(coverageFile, fixtures));
 
   issues.push(...checkLock(dir));
   return issues;
