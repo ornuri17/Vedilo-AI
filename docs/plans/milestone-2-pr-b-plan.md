@@ -1,6 +1,10 @@
 # Milestone 2, PR B: deterministic checks, generic harness and measurement
 
-Status: proposed, waiting for approval.
+Status: approved, with these answers:
+
+1. **No v2 rules in PR B.** Ambiguous cases stay inconclusive. For later sessions, try `https://w3.org` without the www. From this session it is refused too: the gateway answers 403 for `w3.org:443` as for `www.w3.org:443`.
+2. **Visual error marking, as recommended, with a refinement.** A field counts as visually marked in error only when the style change coincides with the field being invalid: `validity.valid` is false, or the field is required and empty. A check-test page has a valid field that gets a green border after submit, and it must not be flagged.
+3. **Raw results files are committed** under `benchmarks/m2/`.
 
 ## Context
 
@@ -39,7 +43,7 @@ My recommendation is listed first in each item.
 ## 1. Capture additions (`packages/capture`)
 
 - **Svelte 5 delegation** (condition 4). Svelte 5 compiles delegated handlers to properties on the element and runs them from one root listener. The property is `__click` (also `__mousedown`, `__mouseup`, `__pointerdown` and `__pointerup`), holding a function, or an array whose first item is the function. This becomes a new click signal, `svelte-delegated`, with capture tests on inline pages for both shapes.
-- **Field style probe.** It reads the computed border, outline, box-shadow and background of each form field before and after a step, and records whether the field was focused at each moment. `error-described-in-text` uses it to detect visual marking (decision 2). The outline and box-shadow of a focused field are ignored, so a focus ring is never read as an error marker.
+- **Field style probe.** It reads the computed border, outline, box-shadow and background of each form field before and after a step. It also records whether the field was focused at each moment, and the field's validity after the step: `validity.valid`, and required-and-empty. `error-described-in-text` uses it to detect visual marking (decision 2). The outline and box-shadow of a focused field are ignored, so a focus ring is never read as an error marker.
 - **Summary-link probe.** After a failed submit, it looks at each link that appeared with a `#fragment` href pointing at a field. It activates the link by keyboard and records where focus landed. `error-associated` uses it for "an error summary entry … links to it and moves focus to it".
 - **Overlay opacity.** The obscured-focus probe records each covering overlay's effective opacity and background alpha. `focus.not-obscured` returns `inconclusive` when a cover isn't opaque, as the rule's `inconclusiveWhen` requires.
 
@@ -72,7 +76,7 @@ My recommendation is listed first in each item.
 | `focus.not-obscured` | Per obscured probe, for overlays present before any user action: fully covered and opaque is confirmed, partly or not covered is a pass, and a non-opaque cover is inconclusive. | confirmed, pass, inconclusive |
 | `reading.meaningful-sequence` | Suspected when a control's describing or labelling text is read after another control that it appears above on screen. Pass otherwise. | suspected, pass |
 | `forms.instructions-reachable` | Pass for describedby text present before any submit. Text that isn't associated can't be attributed to an input deterministically, so the rule doesn't apply. `confirmed` is never emitted until milestone 4. | pass |
-| `forms.error-described-in-text` | Applies when a submit leaves a field with aria-invalid or a visual marker (decision 2). Confirmed when the submit added no text at all. Suspected when text was added but nothing attributes it to the field. Pass when attributed text exists. Attribution means the field's description, its errormessage, adjacency in the reading stream, its label, or a summary entry naming the field or linking to it. | confirmed, suspected, pass |
+| `forms.error-described-in-text` | Applies when a submit leaves a field with aria-invalid, or with a visual marker: its border or background changed while it wasn't focused, and it is invalid (`validity.valid` false, or required and empty) (decision 2). Confirmed when the submit added no text at all. Suspected when text was added but nothing attributes it to the field. Pass when attributed text exists. Attribution means the field's description, its errormessage, adjacency in the reading stream, its label, or a summary entry naming the field or linking to it. | confirmed, suspected, pass |
 | `forms.error-associated` | Applies when a field is in error and visible error text is attributed to it by adjacency or wording. Confirmed when that text isn't in the field's name, description or errormessage and no summary link moves focus to the field. Pass otherwise. Inconclusive when the text can't be attributed to one field. | confirmed, pass, inconclusive |
 | `forms.input-purpose` | The purpose comes from type and label, never from `autocomplete`, using a table of WCAG input purposes. Confirmed when the token is missing, `off` or wrong. Pass when it matches. Inconclusive when signals conflict. A field with no recognisable purpose is out of scope. | confirmed, pass, inconclusive |
 | `forms.redundant-entry` | On a next-step observation: suspected when a later field asks for the same purpose as an earlier, filled field, is empty, and nothing offers the earlier value. Pass when nothing is re-asked. Confirming a new password is excluded. | suspected, pass |
