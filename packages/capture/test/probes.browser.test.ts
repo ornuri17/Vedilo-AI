@@ -1,6 +1,17 @@
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { captureTree, focusByKeyboard, keyboardTraversal, pasteProbe, pointerProbe, trapProbe } from "../src/index.ts";
+import {
+  captureStep,
+  captureTree,
+  fieldStates,
+  fieldStyleProbes,
+  focusByKeyboard,
+  keyboardTraversal,
+  pasteProbe,
+  pointerProbe,
+  summaryLinkProbe,
+  trapProbe,
+} from "../src/index.ts";
 import { keyOf, launch, openHtml } from "./helpers.ts";
 
 let browser: Browser;
@@ -52,6 +63,69 @@ describe("keyboard traversal", () => {
     expect(byName("Covered").fullyCovered).toBe(true);
     expect(byName("Covered").coveredBy).toHaveLength(1);
     expect(byName("Partly").fullyCovered).toBe(false);
+    await close();
+  });
+});
+
+describe("obscured focus opacity", () => {
+  it("calls a translucent cover not opaque, and a solid one opaque", async () => {
+    const page = (background: string) => `
+      <style>body { margin: 0; } #bar { position: fixed; left: 0; right: 0; bottom: 0; height: 200px; background: ${background}; }</style>
+      <main><button style="position: absolute; top: 560px">Covered</button></main>
+      <div id="bar"></div>`;
+    for (const [background, opaque] of [["rgb(20, 20, 20)", true], ["rgba(20, 20, 20, 0.5)", false]] as const) {
+      const { page: tab, close } = await openHtml(browser, page(background), { width: 800, height: 700 });
+      const result = await keyboardTraversal(tab);
+      expect(result.obscured[0]).toMatchObject({ fullyCovered: true, opaque });
+      await close();
+    }
+  });
+});
+
+describe("field state probe", () => {
+  it("records each field's appearance, focus and validity around a step, never its value", async () => {
+    const { page, close } = await openHtml(browser, `
+      <style>input { border: 1px solid rgb(120, 120, 120); } input.bad { border-color: rgb(200, 0, 0); }</style>
+      <form novalidate aria-label="Form">
+        <label for="a">Name</label><input id="a" required>
+        <label for="b">Email</label><input id="b" type="email" value="not-an-email">
+        <button>Send</button>
+      </form>
+      <script>
+        document.querySelector("form").addEventListener("submit", (event) => {
+          event.preventDefault();
+          document.getElementById("a").classList.add("bad");
+        });
+      </script>`);
+    const before = await captureTree(page);
+    const keys = Object.values(before.snapshot.nodes).filter((node) => node.role === "textbox").map((node) => node.key);
+    const statesBefore = await fieldStates(page, before, keys);
+    expect(await focusByKeyboard(page, Object.values(before.snapshot.nodes).find((node) => node.role === "button")!.key, before)).toMatchObject({ reached: true });
+    const step = await captureStep(page, () => page.keyboard.press("Enter"));
+    const probes = fieldStyleProbes(statesBefore, await fieldStates(page, step.after, keys));
+    const byName = (name: string) => probes.find((probe) => step.after.snapshot.nodes[probe.key]!.name === name)!;
+    expect(byName("Name")).toMatchObject({ focusedBefore: false, focusedAfter: false, validAfter: false, requiredEmptyAfter: true });
+    expect(byName("Name").after.borderColor).toBe("rgb(200, 0, 0)");
+    expect(byName("Email")).toMatchObject({ validAfter: false, requiredEmptyAfter: false });
+    expect(JSON.stringify(probes)).not.toContain("not-an-email");
+    await close();
+  });
+});
+
+describe("summary link probe", () => {
+  it("reports whether activating a summary link puts focus on the field it points at", async () => {
+    const { page, close } = await openHtml(browser, `
+      <main>
+        <ul><li><a href="#name" id="good">Enter your name</a></li><li><a href="#other" id="bad">Enter your email</a></li></ul>
+        <label for="name">Name</label><input id="name"><label for="email">Email</label><input id="email"><p id="other">Elsewhere</p>
+      </main>
+      <script>
+        document.getElementById("good").addEventListener("click", (event) => { event.preventDefault(); document.getElementById("name").focus(); });
+      </script>`);
+    const tree = await captureTree(page);
+    const key = (role: string, name: string) => Object.values(tree.snapshot.nodes).find((node) => node.role === role && node.name === name)!.key;
+    expect(await summaryLinkProbe(page, tree, key("link", "Enter your name"), key("textbox", "Name"))).toMatchObject({ reached: true, focusedTarget: true });
+    expect(await summaryLinkProbe(page, tree, key("link", "Enter your email"), key("textbox", "Email"))).toMatchObject({ reached: true, focusedTarget: false });
     await close();
   });
 });

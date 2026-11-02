@@ -4,7 +4,7 @@
 
 import type { Page } from "playwright";
 import { PNG } from "pngjs";
-import type { Bounds, EvidenceRef, FocusStyle, ProbeResult, TreeDiff } from "@ally-ai/shared";
+import type { Bounds, EvidenceRef, FieldStyle, FocusStyle, ProbeResult, TreeDiff } from "@ally-ai/shared";
 import { callWithObjects, cdpSession, release, resolveNodes } from "./cdp.ts";
 import { diffSnapshots, hasStateChange } from "./diff.ts";
 import type { EvidenceStore } from "./evidence.ts";
@@ -18,6 +18,8 @@ type ObscuredProbe = Extract<ProbeResult, { kind: "obscured" }>;
 type TrapProbe = Extract<ProbeResult, { kind: "trap" }>;
 type PasteProbe = Extract<ProbeResult, { kind: "paste" }>;
 type PointerProbe = Extract<ProbeResult, { kind: "pointer" }>;
+export type FieldStyleProbe = Extract<ProbeResult, { kind: "field-style" }>;
+export type SummaryLinkProbe = Extract<ProbeResult, { kind: "summary-link" }>;
 
 const OUTLINE_MARGIN = 8;
 
@@ -37,12 +39,30 @@ const STYLE_FN = `function () {
 }`;
 
 // arguments[0] is the focused element; the rest are fixed or sticky candidates that may cover it.
+// A cover counts as opaque only if its effective opacity is 1 and something between the hit and
+// the document paints an opaque background.
 const OBSCURED_FN = `function () {
   const [target, ...overlays] = arguments;
   const r = target.getBoundingClientRect();
   const xs = [r.left + 1, r.left + r.width / 2, r.right - 1];
   const ys = [r.top + 1, r.top + r.height / 2, r.bottom - 1];
-  let sampled = 0, covered = 0;
+  const alpha = (color) => {
+    const match = /rgba?\\(([^)]+)\\)/.exec(color);
+    if (!match) return 0;
+    const parts = match[1].split(",").map((part) => part.trim());
+    return parts.length === 4 ? Number(parts[3]) : 1;
+  };
+  const isOpaque = (hit) => {
+    let opacity = 1;
+    let background = 0;
+    for (let element = hit; element && element.nodeType === 1; element = element.parentElement) {
+      const style = getComputedStyle(element);
+      opacity *= Number(style.opacity);
+      if (background === 0 && (alpha(style.backgroundColor) >= 0.99 || style.backgroundImage !== "none")) background = 1;
+    }
+    return opacity >= 0.99 && background === 1;
+  };
+  let sampled = 0, covered = 0, opaque = true;
   const coveredBy = new Set();
   for (const x of xs) for (const y of ys) {
     if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
@@ -50,9 +70,10 @@ const OBSCURED_FN = `function () {
     const hit = document.elementFromPoint(x, y);
     if (!hit || hit === target || target.contains(hit) || hit.contains(target)) continue;
     covered++;
+    if (!isOpaque(hit)) opaque = false;
     overlays.forEach((overlay, index) => { if (overlay && overlay.contains(hit)) coveredBy.add(index); });
   }
-  return { rect: [r.left + scrollX, r.top + scrollY, r.width, r.height], sampled, covered, coveredBy: [...coveredBy] };
+  return { rect: [r.left + scrollX, r.top + scrollY, r.width, r.height], sampled, covered, coveredBy: [...coveredBy], opaque };
 }`;
 
 interface StyleSample {
@@ -143,7 +164,7 @@ async function obscured(page: Page, tree: CapturedTree, key: string, backendId: 
     const cdp = await cdpSession(page);
     const args = [target, ...overlays].map((objectId) => (objectId ? { objectId } : { value: null }));
     const { result } = await cdp.send("Runtime.callFunctionOn", { functionDeclaration: OBSCURED_FN, objectId: target, arguments: args, returnByValue: true });
-    const value = result.value as { rect: [number, number, number, number]; sampled: number; covered: number; coveredBy: number[] };
+    const value = result.value as { rect: [number, number, number, number]; sampled: number; covered: number; coveredBy: number[]; opaque: boolean };
     const [x, y, width, height] = value.rect;
     return {
       kind: "obscured",
@@ -153,6 +174,7 @@ async function obscured(page: Page, tree: CapturedTree, key: string, backendId: 
       coveredPoints: value.covered,
       coveredBy: value.coveredBy.map((index) => overlayKeys[index]!),
       fullyCovered: value.sampled > 0 && value.covered === value.sampled,
+      opaque: value.opaque,
     };
   });
 }
@@ -341,6 +363,78 @@ export async function pointerProbe(page: Page, tree: CapturedTree, key: string):
   const after = await captureTree(page);
   const diff = diffSnapshots(before.snapshot, after.snapshot);
   return { kind: "pointer", key, stateChanged: hasStateChange(diff), diff, after };
+}
+
+const FIELD_STATE_FN = `function () {
+  return Array.from(arguments).map((field) => {
+    if (!field) return null;
+    const style = getComputedStyle(field);
+    const empty = field.type === "checkbox" || field.type === "radio" ? !field.checked : !field.value;
+    return {
+      style: {
+        borderColor: style.borderColor, borderWidth: style.borderWidth, borderStyle: style.borderStyle,
+        outlineStyle: style.outlineStyle, outlineWidth: style.outlineWidth, outlineColor: style.outlineColor,
+        boxShadow: style.boxShadow, backgroundColor: style.backgroundColor,
+      },
+      focused: document.activeElement === field,
+      valid: field.validity ? field.validity.valid : null,
+      requiredEmpty: Boolean(field.required) && empty,
+    };
+  });
+}`;
+
+export interface FieldState {
+  style: FieldStyle;
+  focused: boolean;
+  valid: boolean | null;
+  requiredEmpty: boolean;
+}
+
+/** Reads each field's appearance, focus and validity. Values themselves are never returned. */
+export async function fieldStates(page: Page, tree: CapturedTree, keys: string[]): Promise<Map<string, FieldState>> {
+  const present = keys.filter((key) => tree.backendIdForKey.has(key));
+  const out = new Map<string, FieldState>();
+  if (present.length === 0) return out;
+  await withObjects(page, present.map((key) => tree.backendIdForKey.get(key)!), async (objectIds) => {
+    const usable = objectIds.flatMap((id, index) => (id ? [{ id, key: present[index]! }] : []));
+    if (usable.length === 0) return;
+    const states = await callWithObjects<(FieldState | null)[]>(await cdpSession(page), FIELD_STATE_FN, usable.map((entry) => entry.id));
+    usable.forEach((entry, index) => {
+      const state = states[index];
+      if (state) out.set(entry.key, state);
+    });
+  });
+  return out;
+}
+
+/** Pairs field states from before and after a step into field-style probe results. */
+export function fieldStyleProbes(before: Map<string, FieldState>, after: Map<string, FieldState>): FieldStyleProbe[] {
+  const probes: FieldStyleProbe[] = [];
+  for (const [key, then] of before) {
+    const now = after.get(key);
+    if (!now) continue;
+    probes.push({
+      kind: "field-style",
+      key,
+      before: then.style,
+      after: now.style,
+      focusedBefore: then.focused,
+      focusedAfter: now.focused,
+      validAfter: now.valid,
+      requiredEmptyAfter: now.requiredEmpty,
+    });
+  }
+  return probes;
+}
+
+/** Activates an error-summary link by keyboard and reports whether focus landed on its target field. */
+export async function summaryLinkProbe(page: Page, tree: CapturedTree, linkKey: string, targetKey: string): Promise<SummaryLinkProbe> {
+  const attempt = await focusByKeyboard(page, linkKey, tree);
+  if (!attempt.reached) return { kind: "summary-link", linkKey, targetKey, reached: false, focusedTarget: false };
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(100);
+  const after = await captureTree(page);
+  return { kind: "summary-link", linkKey, targetKey, reached: true, focusedTarget: after.snapshot.focusedKey === targetKey };
 }
 
 /** Bounds of a node in document coordinates, from the tree. */

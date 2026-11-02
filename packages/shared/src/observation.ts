@@ -39,8 +39,9 @@ export interface NodeStates {
  * - own-listener: a click or pointer listener registered on the element itself
  * - react-delegated: a handler React stores on the element and runs from its root listener
  * - solid-delegated: a handler Solid stores on the element and runs from its document listener
+ * - svelte-delegated: a handler Svelte 5 stores on the element and runs from its root listener
  */
-export type ClickSignal = "own-listener" | "react-delegated" | "solid-delegated";
+export type ClickSignal = "own-listener" | "react-delegated" | "solid-delegated" | "svelte-delegated";
 
 /** Allow-listed facts about the DOM element behind a node. Never values or free text. */
 export interface DomFacts {
@@ -129,6 +130,18 @@ export interface SettleResult {
   retried: boolean;
 }
 
+/** A form field's appearance, read before and after a step to see whether it was marked. */
+export interface FieldStyle {
+  borderColor: string;
+  borderWidth: string;
+  borderStyle: string;
+  outlineStyle: string;
+  outlineWidth: string;
+  outlineColor: string;
+  boxShadow: string;
+  backgroundColor: string;
+}
+
 export interface FocusStyle {
   outlineStyle: string;
   outlineWidth: string;
@@ -148,10 +161,27 @@ export type ProbeResult =
    * Null is not evidence either way: judgment must treat it as inconclusive, never as a pass.
    */
   | { kind: "focus-style"; key: string; unfocused: FocusStyle; focused: FocusStyle; styleChanged: boolean; screenshotChanged: boolean | null; evidence: EvidenceRef[] }
-  | { kind: "obscured"; key: string; bounds: Bounds; sampledPoints: number; coveredPoints: number; coveredBy: string[]; fullyCovered: boolean }
+  /** opaque is false when any covering content is translucent (opacity or background alpha below 1). */
+  | { kind: "obscured"; key: string; bounds: Bounds; sampledPoints: number; coveredPoints: number; coveredBy: string[]; fullyCovered: boolean; opaque: boolean }
   | { kind: "trap"; containerKey: string; trail: string[]; escaped: boolean; escapedWith?: string; controlsTried: string[] }
   | { kind: "paste"; key: string; clipboardAvailable: boolean; pasted: boolean }
-  | { kind: "pointer"; key: string; stateChanged: boolean; diff: TreeDiff };
+  | { kind: "pointer"; key: string; stateChanged: boolean; diff: TreeDiff }
+  /**
+   * A form field's appearance and validity around a step. validAfter is validity.valid (null when
+   * the element has no constraint validation); requiredEmptyAfter is "required and still empty".
+   */
+  | {
+      kind: "field-style";
+      key: string;
+      before: FieldStyle;
+      after: FieldStyle;
+      focusedBefore: boolean;
+      focusedAfter: boolean;
+      validAfter: boolean | null;
+      requiredEmptyAfter: boolean;
+    }
+  /** An error-summary link activated by keyboard: did focus land on the field its fragment points at? */
+  | { kind: "summary-link"; linkKey: string; targetKey: string; reached: boolean; focusedTarget: boolean };
 
 export interface TargetRef {
   role: string;
