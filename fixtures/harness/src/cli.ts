@@ -1,0 +1,75 @@
+// npm run fixtures:run -- [--viewport 1280x800] [--out runs/<id>/results.json] [--only id,id]
+//
+// Runs the generic harness on every page in the fixture suite, judges the observations with the
+// deterministic checks and writes a milestone 1 results file. Fixture directories are enumerated
+// and served page-only; the harness never reads what any page is expected to contain. Evidence
+// goes next to the results file, under evidence/<page>/ (runs/ is never committed).
+
+import { mkdirSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { chromium } from "playwright";
+import { fixtureIds, RESULTS_FORMAT, startFixtureServer } from "@ally-ai/benchmark";
+import { LocalEvidenceStore } from "@ally-ai/capture";
+import { CHECKS, judge, NOT_TESTED } from "@ally-ai/judgment";
+import { loadRules, loadSeverity } from "@ally-ai/kb";
+import type { Environment } from "@ally-ai/shared";
+import { runPage } from "./run.ts";
+
+const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+const FIXTURES_DIR = join(ROOT, "fixtures");
+
+const { values } = parseArgs({
+  options: {
+    viewport: { type: "string", default: "1280x800" },
+    out: { type: "string" },
+    only: { type: "string" },
+  },
+});
+
+const match = /^(\d+)x(\d+)$/.exec(values.viewport ?? "");
+if (!match) throw new Error(`--viewport must look like 1280x800, not ${values.viewport}`);
+const viewport = { width: Number(match[1]), height: Number(match[2]) };
+const outFile = resolve(values.out ?? join(ROOT, "runs", `run-${values.viewport}`, "results.json"));
+const runId = basename(dirname(outFile)).replace(/[^A-Za-z0-9._-]/g, "-");
+
+const loaded = loadRules(join(ROOT, "kb", "rules"));
+if (loaded.issues.length > 0) throw new Error(`the rules don't load:\n${loaded.issues.map((issue) => `${issue.file}: ${issue.message}`).join("\n")}`);
+const rules = loaded.registry;
+const severityLoad = loadSeverity(join(ROOT, "kb", "severity"), rules);
+if (!severityLoad.ok) throw new Error(`the severity map doesn't load:\n${severityLoad.issues.join("\n")}`);
+
+const only = values.only ? new Set(values.only.split(",").map((id) => id.trim())) : undefined;
+const pages = fixtureIds(FIXTURES_DIR).filter((id) => !only || only.has(id));
+
+const server = await startFixtureServer(FIXTURES_DIR);
+const browser = await chromium.launch();
+const environment: Environment = { browser: `chromium ${browser.version()}`, userAgent: "", viewport, locale: "en-US", timezone: "UTC", featureFlags: [] };
+const entries = [];
+try {
+  for (const id of pages) {
+    const started = Date.now();
+    const open = async () => {
+      const context = await browser.newContext({ viewport, locale: "en-US", timezoneId: "UTC" });
+      await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: server.origin });
+      const page = await context.newPage();
+      if (!environment.userAgent) environment.userAgent = await page.evaluate(() => navigator.userAgent);
+      await page.goto(server.pageUrl(id));
+      return { page, close: () => context.close() };
+    };
+    const evidence = new LocalEvidenceStore(join(dirname(outFile), "evidence", id), runId);
+    const pageRun = await runPage({ runId, open, evidence, environment });
+    const { findings, coverage } = judge({ runId, observations: pageRun.observations, checks: CHECKS, rules, severity: severityLoad.map, notTested: NOT_TESTED });
+    entries.push({ fixture: id, flows: pageRun.flows, findings, testFailures: pageRun.testFailures, coverage });
+    const failures = findings.filter((finding) => finding.verdict === "confirmed_failure" || finding.verdict === "suspected_failure").length;
+    console.log(`${id}: ${pageRun.observations.length} observations, ${failures} failure findings, ${pageRun.testFailures.length} test failures (${((Date.now() - started) / 1000).toFixed(1)} s)`);
+  }
+} finally {
+  await browser.close();
+  await server.close();
+}
+
+mkdirSync(dirname(outFile), { recursive: true });
+writeFileSync(outFile, `${JSON.stringify({ format: RESULTS_FORMAT, runId, fixtures: entries }, null, 2)}\n`);
+console.log(`wrote ${outFile}`);

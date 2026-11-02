@@ -21,6 +21,7 @@
     "packages/*/src",
     "packages/*/test",
     "fixtures/selfcheck",
+    "fixtures/harness",
     "vitest.config.ts",
     "vitest.browser.config.ts"
   ]

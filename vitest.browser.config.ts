@@ -4,7 +4,7 @@ import { defineConfig } from "vitest/config";
 // They run apart from the unit tests, which need no browser.
 export default defineConfig({
   test: {
-    include: ["packages/*/test/**/*.browser.test.ts", "fixtures/selfcheck/**/*.test.ts"],
+    include: ["packages/*/test/**/*.browser.test.ts", "fixtures/harness/test/**/*.browser.test.ts", "fixtures/selfcheck/**/*.test.ts"],
     testTimeout: 60_000,
     hookTimeout: 60_000,
     fileParallelism: false,
