@@ -169,7 +169,13 @@ export async function observeActivation(
       action = { type: "pointer" };
     }
   }
-  probes.push(...fieldStyleProbes(statesBefore, await fieldStates(page, after, fields)));
+  const styles = fieldStyleProbes(statesBefore, await fieldStates(page, after, fields));
+  probes.push(...styles);
+  // A field whose appearance changed is a response too, even when the tree didn't change (an error
+  // shown only by a border): it counts as a state change for the activation that caused it.
+  const restyled = styles.some((probe) => (Object.keys(probe.before) as (keyof typeof probe.before)[]).some((name) => probe.before[name] !== probe.after[name]) && !probe.focusedBefore && !probe.focusedAfter);
+  const last = probes.filter((probe) => probe.kind === "activation").at(-1);
+  if (restyled && last?.kind === "activation") last.stateChanged = true;
 
   const evidence = await storeStep(context, stepId, before, after);
   const diff = diffSnapshots(before.snapshot, after.snapshot);

@@ -70,6 +70,18 @@ describe("rule.keyboard.operable", () => {
     expect(verdicts(run(keyboardOperable, [observation]))).toEqual({ "Create account": ["pass"] });
   });
 
+  it("passes a native submit whose only response is a change to a field's border", async () => {
+    const page = await openHtml(browser, `
+      <style>input { border: 1px solid rgb(120, 120, 120); } input.bad { border: 2px solid rgb(200, 0, 0); }</style>
+      <form id="f" novalidate><label for="a">Full name</label><input id="a" required><button>Create account</button></form>
+      <script>document.getElementById("f").addEventListener("submit", (e) => { e.preventDefault(); document.getElementById("a").classList.add("bad"); });</script>`);
+    const tree = await captureTree(page.page);
+    const { observation } = await observeActivation(page.page, page.context("empty-submit"), keyOf(tree.snapshot, "button", "Create account"), { tree });
+    await page.close();
+    expect(observation.browser.diff!.changed).toEqual([]);
+    expect(verdicts(run(keyboardOperable, [observation]))).toEqual({ "Create account": ["pass"] });
+  });
+
   it("confirms a target only the pointer can activate, escalated to critical; is inconclusive for a dead target and a custom control", async () => {
     const page = await openHtml(browser, `
       <label for="a">Full name</label><input id="a">

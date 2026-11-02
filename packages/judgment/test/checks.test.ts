@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest";
 import type { FieldStyle, ProbeResult } from "@ally-ai/shared";
 import { CHECKS, judge, NOT_TESTED } from "../src/index.ts";
 import { pasteAllowed } from "../src/checks/auth.ts";
-import { focusVisible } from "../src/checks/focus.ts";
-import { erroredFields } from "../src/checks/util.ts";
+import { focusOrder, focusVisible } from "../src/checks/focus.ts";
+import { actedKey, erroredFields } from "../src/checks/util.ts";
 import { fakeObservation, fakeSnapshot, rules, severity } from "./fakes.ts";
 
 describe("the check contract", () => {
@@ -97,5 +97,36 @@ describe("visual error marking (PR B plan, decision 2)", () => {
       { key: "bad", via: "visual" },
       { key: "aria", via: "aria-invalid" },
     ]);
+  });
+});
+
+describe("the element acted on", () => {
+  const before = fakeSnapshot([
+    { key: "field", role: "textbox", name: "Full name", bounds: { x: 0, y: 0, width: 200, height: 30 } },
+    { key: "go", role: "generic", name: "", text: "Create account", bounds: { x: 0, y: 40, width: 120, height: 30 } },
+  ]);
+  const step = (probes: ProbeResult[]) =>
+    fakeObservation({
+      scenario: "empty-submit",
+      before,
+      after: before,
+      probes,
+    });
+  const withDiff = (probes: ProbeResult[]) => {
+    const observation = step(probes);
+    observation.browser.diff = { added: [], removed: [], changed: [], focus: { from: "field", to: "root" }, liveRegionChanges: [] };
+    return observation;
+  };
+
+  it("is the activation that performed the step: a failed Enter in a field followed by the pointer is the pointer's", () => {
+    const fallback: ProbeResult[] = [
+      { kind: "activation", key: "go", via: "implicit-submit", stateChanged: false, field: "field" },
+      { kind: "activation", key: "go", via: "pointer", stateChanged: true },
+    ];
+    expect(actedKey(step(fallback))).toBeUndefined();
+    // Where a click leaves focus is the pointer's doing, so focus order has nothing to judge.
+    expect(focusOrder.run([withDiff(fallback)], rules.get("rule.focus.order", 1)!)).toEqual([]);
+    expect(actedKey(step([{ kind: "activation", key: "go", via: "implicit-submit", stateChanged: true, field: "field" }]))).toBe("field");
+    expect(actedKey(step([{ kind: "activation", key: "go", via: "keyboard", stateChanged: true }]))).toBe("go");
   });
 });

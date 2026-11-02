@@ -64,11 +64,13 @@ export function streamOf(observation: Observation): ReadingStream {
 
 /**
  * The element that had focus when a step's action happened: the control activated by keyboard, or
- * the field Enter was pressed in. Undefined for pointer activations and steps without one.
+ * the field Enter was pressed in. The activation that performed the step is the last one recorded
+ * (earlier ones are fallbacks that didn't work). Undefined when the pointer performed it, and for
+ * steps without an activation.
  */
 export function actedKey(observation: Observation): string | undefined {
-  const activation = probesOf(observation, "activation").find((probe) => probe.via !== "pointer");
-  if (!activation) return undefined;
+  const activation = probesOf(observation, "activation").at(-1);
+  if (!activation || activation.via === "pointer") return undefined;
   return activation.via === "implicit-submit" ? activation.field : activation.key;
 }
 
