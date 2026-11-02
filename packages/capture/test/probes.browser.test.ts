@@ -48,6 +48,20 @@ describe("keyboard traversal", () => {
     await close();
   });
 
+  it("compares focused and unfocused shots at the same scroll when moving focus on scrolls the page", async () => {
+    const { page, close } = await openHtml(browser, `
+      <style>button { border: 1px solid #333; background: #fff; padding: 8px; } #plain:focus { outline: none; }</style>
+      <main><button id="default">Default</button><button id="plain">Plain</button></main>
+      <footer style="margin-top: 2400px"><a href="#far">Far</a></footer>`, { width: 800, height: 600 });
+    const result = await keyboardTraversal(page);
+    const byName = (name: string) => result.focusStyles.find((probe) => result.tree.snapshot.nodes[probe.key]!.name === name)!;
+    // Tab from Plain to Far scrolls the page; Plain's unfocused shot is still taken at Plain's scroll.
+    expect(byName("Default")).toMatchObject({ styleChanged: true, screenshotChanged: true });
+    expect(byName("Plain")).toMatchObject({ styleChanged: false, screenshotChanged: false });
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await close();
+  });
+
   it("measures whether a fixed overlay fully covers each focused control", async () => {
     const { page, close } = await openHtml(browser, `
       <style>body { margin: 0; } main { padding-top: 20px; } #banner { position: fixed; left: 0; right: 0; bottom: 0; height: 120px; background: #222; }</style>
