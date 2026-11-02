@@ -27,10 +27,11 @@ Synthetic sign-up pages for a fictional product, Brightlane. Each is seeded with
 | fx-21 | correct | SPA: the form re-renders all of its DOM on every validation, restoring focus and keeping live regions outside | No findings |
 | fx-22 | seeded | SPA re-render: error text present but not tied to its field | Confirmed 1.3.1; 3.3.1 passes |
 | fx-23 | seeded | SPA re-render: completing step 1 re-renders step 2 and drops focus to the page | Suspected 2.4.3 |
+| fx-24 | seeded | Sign-up "button" is a div whose click is delegated to the app root, React-style, with no pointer cursor | Confirmed 2.1.1, 4.1.2 |
 
 ## Authoring rules
 
-- **Minimal changes.** fx-01 is the accessible baseline, and fx-02 to fx-20 are each fx-01 plus the smallest change that seeds its defect. fx-21 rebuilds the same form as a single-page app that re-renders on every validation, and fx-22 and fx-23 are fx-21 plus one change each. Diffing a fixture against its base (fx-01, or fx-21 for fx-22 and fx-23) shows exactly what was seeded. Nothing else differs, so a fixture has no accidental defects. This matters because any failure finding that `expected.json` doesn't list scores as a false positive.
+- **Minimal changes.** fx-01 is the accessible baseline, and fx-02 to fx-20 are each fx-01 plus the smallest change that seeds its defect. fx-21 rebuilds the same form as a single-page app that re-renders on every validation, and fx-22 and fx-23 are fx-21 plus one change each. fx-24 is fx-06 with its click handled the way React does it: one listener on the app's root container, a handler stored on the div, and no pointer cursor. Diffing a fixture against its base (fx-01; fx-21 for fx-22 and fx-23; fx-06 for fx-24) shows exactly what was seeded. Nothing else differs, so a fixture has no accidental defects. This matters because any failure finding that `expected.json` doesn't list scores as a false positive.
 - **Self-contained.** Each fixture is one `index.html` with inline CSS and JS, no shared assets and no network requests, so editing one file can never change a frozen fixture. `validate` rejects external URLs.
 - **No hints in the page.** The agent reads the page, so nothing in it names the defect: no HTML comments, telling ids or titles. The description lives only in `expected.json` and this README. `validate` rejects HTML comments.
 - **Synthetic data only.** A fictional product and `example.com` addresses. Never real customer pages, branding or vendor scripts. The fx-16 challenge is a stand-in, not a real CAPTCHA service.

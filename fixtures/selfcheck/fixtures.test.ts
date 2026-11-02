@@ -155,7 +155,7 @@ describe("every fixture", () => {
 
   it("has a valid expected.json", () => {
     expect(issues).toEqual([]);
-    expect(fixtures).toHaveLength(23);
+    expect(fixtures).toHaveLength(24);
   });
 
   it("is served page-only: expected.json and other files are refused", async () => {
@@ -286,6 +286,28 @@ describe("seeded and correct fixtures", () => {
     await withFixture("fx-06", async (page) => {
       expect(await tabTo(page, "#create-account", 12)).toBe(false);
       await page.keyboard.press("Escape");
+      await page.reload();
+      await fillValidDetails(page);
+      await page.keyboard.press("Enter");
+      expect(await text(page, "#signup-status")).toBe("");
+      await page.click("#create-account");
+      expect(await text(page, "#signup-status")).toMatch(/^Check your email/);
+    });
+  });
+
+  it("fx-24: the submit div has no pointer cursor and no listener of its own, yet a click submits through the root listener", async () => {
+    await withFixture("fx-24", async (page) => {
+      expect(await tabTo(page, "#create-account", 12)).toBe(false);
+      expect(await page.locator("#create-account").evaluate((element) => getComputedStyle(element).cursor)).not.toBe("pointer");
+      const cdp = await page.context().newCDPSession(page);
+      const listenerTypes = async (selector: string) => {
+        const { result } = await cdp.send("Runtime.evaluate", { expression: `document.querySelector(${JSON.stringify(selector)})` });
+        const { listeners } = (await cdp.send("DOMDebugger.getEventListeners", { objectId: result.objectId!, depth: 0 })) as { listeners: { type: string }[] };
+        return listeners.map((listener) => listener.type);
+      };
+      expect(await listenerTypes("#create-account")).toEqual([]);
+      expect(await listenerTypes("#root")).toContain("click");
+      await cdp.detach();
       await page.reload();
       await fillValidDetails(page);
       await page.keyboard.press("Enter");

@@ -24,10 +24,12 @@
     },
     "rule.controls.role-exposed": {
       "fixtures": [
-        "fx-06"
+        "fx-06",
+        "fx-24"
       ],
       "defects": [
-        "fx-06.d2"
+        "fx-06.d2",
+        "fx-24.d2"
       ],
       "passes": []
     },
@@ -169,10 +171,12 @@
     },
     "rule.keyboard.operable": {
       "fixtures": [
-        "fx-06"
+        "fx-06",
+        "fx-24"
       ],
       "defects": [
-        "fx-06.d1"
+        "fx-06.d1",
+        "fx-24.d1"
       ],
       "passes": []
     },

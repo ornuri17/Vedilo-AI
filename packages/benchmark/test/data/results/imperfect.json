@@ -2106,6 +2106,126 @@
           "findingIds": []
         }
       ]
+    },
+    {
+      "fixture": "fx-24",
+      "flows": [
+        {
+          "flowId": "fx-24-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-24-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-24-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-24-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-24-f1",
+          "runId": "run_imperfect",
+          "flowId": "fx-24-keyboard-traversal",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.keyboard.operable",
+            "version": 1
+          },
+          "wcag": [
+            "2.1.1"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "generic",
+            "name": "",
+            "semanticKey": "fx-24:generic:Create account",
+            "treePath": "main/generic",
+            "text": "Create account"
+          },
+          "expected": "the target is reached by keyboard, and keyboard activation produces the same state change as pointer activation",
+          "observed": "Create account is a div with no tabindex, so it can't be focused, and with three text inputs and no submit button, Enter in a field doesn't submit.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-24/fx-24-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "keys are sent as trusted Playwright input; NVDA's Browse Mode may handle keys differently"
+          ],
+          "severity": "critical"
+        },
+        {
+          "id": "fx-24-f2",
+          "runId": "run_imperfect",
+          "flowId": "fx-24-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.controls.role-exposed",
+            "version": 1
+          },
+          "wcag": [
+            "4.1.2"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "generic",
+            "name": "",
+            "semanticKey": "fx-24:generic:Create account",
+            "treePath": "main/generic",
+            "text": "Create account"
+          },
+          "expected": "the element exposes an interactive role that matches its behaviour (button, link, checkbox and so on)",
+          "observed": "Chromium exposes the div as generic with an empty name. It has no pointer cursor and no listener of its own: one listener on the app's root container finds the handler stored on the div and submits the form, the way React dispatches clicks.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-24/fx-24-f2.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "click handlers on an ancestor are attributed to the element under the pointer by hit testing"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "2.1.1",
+          "ruleId": "rule.keyboard.operable",
+          "scenario": "keyboard-traversal",
+          "outcome": "confirmed_failure",
+          "findingIds": [
+            "fx-24-f1"
+          ]
+        },
+        {
+          "wcag": "4.1.2",
+          "ruleId": "rule.controls.role-exposed",
+          "scenario": "initial-state",
+          "outcome": "confirmed_failure",
+          "findingIds": [
+            "fx-24-f2"
+          ]
+        }
+      ]
     }
   ]
 }
