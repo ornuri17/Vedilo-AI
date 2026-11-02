@@ -181,7 +181,14 @@ export type ProbeResult =
       requiredEmptyAfter: boolean;
     }
   /** An error-summary link activated by keyboard: did focus land on the field its fragment points at? */
-  | { kind: "summary-link"; linkKey: string; targetKey: string; reached: boolean; focusedTarget: boolean };
+  | { kind: "summary-link"; linkKey: string; targetKey: string; reached: boolean; focusedTarget: boolean }
+  /** Whether a step's target was reached with Tab, and in how many presses. */
+  | { kind: "keyboard-reach"; key: string; reached: boolean; presses: number }
+  /**
+   * How a step's activation was performed and whether it changed the page. implicit-submit is Enter
+   * in a form field, tried when the target itself can't be reached by keyboard.
+   */
+  | { kind: "activation"; key: string; via: "keyboard" | "implicit-submit" | "pointer"; stateChanged: boolean };
 
 export interface TargetRef {
   role: string;
