@@ -61,7 +61,7 @@ describe("ChromeTreeProvider snapshots", () => {
     expect(node(snapshot, "textbox", "Password").dom?.attributes.type).toBe("password");
     const fake = node(snapshot, "generic", "Continue");
     expect(fake.text).toBe("Continue");
-    expect(fake.dom).toMatchObject({ tag: "div", pointerCursor: true, clickListener: true });
+    expect(fake.dom).toMatchObject({ tag: "div", pointerCursor: true, clickSignals: ["own-listener"] });
     const bar = Object.values(snapshot.nodes).find((entry) => entry.dom?.attributes.id === "bar")!;
     expect(bar.dom?.fixedOrSticky).toBe(true);
     expect(node(snapshot, "textbox", "Given name").bounds?.width).toBeGreaterThan(0);
@@ -85,6 +85,56 @@ describe("ChromeTreeProvider snapshots", () => {
     await page.keyboard.press("Tab");
     const second = await captureTree(page);
     expect(second.snapshot.focusedKey).toBe(keyOf(second.snapshot, "textbox", "Given name"));
+    await close();
+  });
+});
+
+describe("delegated click handling", () => {
+  // React 17+ attaches one listener to its root container and keeps each element's handlers on the
+  // element under __reactProps$<id>; React 16 used __reactEventHandlers$<id>. Solid attaches one
+  // listener to the document and keeps handlers on the element as $$click and similar.
+  const DELEGATED = `
+    <div id="root"><main>
+      <div id="react17">Save (React 17+)</div>
+      <div id="react16">Save (React 16)</div>
+      <div id="solid">Save (Solid)</div>
+      <div id="plain">Just text</div>
+      <div id="handmade">Save (hand-written delegation)</div>
+    </main></div>
+    <script>
+      const root = document.getElementById("root");
+      document.getElementById("react17")["__reactProps$abc123"] = { onClick: () => {}, children: "Save" };
+      document.getElementById("react16")["__reactEventHandlers$def456"] = { onMouseDown: () => {} };
+      document.getElementById("plain")["__reactProps$abc123"] = { children: "Just text" };
+      document.getElementById("solid").$$click = () => {};
+      root.addEventListener("click", (event) => {
+        for (let node = event.target; node && node !== root; node = node.parentNode) {
+          const props = node["__reactProps$abc123"];
+          if (props && props.onClick) props.onClick(event);
+        }
+      });
+      document.addEventListener("click", (event) => { if (event.target.id === "handmade") void 0; });
+    </script>`;
+
+  it("records React- and Solid-delegated handlers as click signals and keeps those elements", async () => {
+    const { page, close } = await openHtml(browser, DELEGATED);
+    const { snapshot } = await captureTree(page);
+    const byId = (id: string) => Object.values(snapshot.nodes).find((entry) => entry.dom?.attributes.id === id);
+    expect(byId("react17")?.dom?.clickSignals).toEqual(["react-delegated"]);
+    expect(byId("react16")?.dom?.clickSignals).toEqual(["react-delegated"]);
+    expect(byId("solid")?.dom?.clickSignals).toEqual(["solid-delegated"]);
+    expect(byId("react17")).toMatchObject({ role: "generic", name: "", text: "Save (React 17+)" });
+    await close();
+  });
+
+  it("prunes an element whose framework props hold no handler, and can't see hand-written delegation", async () => {
+    const { page, close } = await openHtml(browser, DELEGATED);
+    const { snapshot } = await captureTree(page);
+    const ids = Object.values(snapshot.nodes).map((entry) => entry.dom?.attributes.id);
+    expect(ids).not.toContain("plain");
+    // A document listener that keeps no per-element state can't be attributed to an element
+    // statically; this is a recorded limitation (decision 0005).
+    expect(ids).not.toContain("handmade");
     await close();
   });
 });

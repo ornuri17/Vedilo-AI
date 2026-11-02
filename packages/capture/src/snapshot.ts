@@ -4,7 +4,7 @@
 // this never uses it.
 
 import type { CDPSession, Page } from "playwright";
-import type { A11yNode, A11ySnapshot, Bounds, NameSource, NodeStates, RelationTarget } from "@ally-ai/shared";
+import type { A11yNode, A11ySnapshot, Bounds, ClickSignal, NameSource, NodeStates, RelationTarget } from "@ally-ai/shared";
 import { callWithObjects, cdpSession, release, resolveNodes } from "./cdp.ts";
 import { assignKeys, normalizeLabel } from "./keys.ts";
 
@@ -43,6 +43,10 @@ interface PageFacts {
   attrs?: Record<string, string>;
   cursor?: string;
   position?: string;
+  /** Click handlers a framework stores on the element and runs from a listener higher up. */
+  delegated?: ClickSignal[];
+  /** Set later, through CDP: a click or pointer listener registered on the element itself. */
+  ownListener?: boolean;
 }
 
 /** The snapshot plus a map from backend DOM node ids to keys, valid while the page's DOM is unchanged. */
@@ -61,9 +65,26 @@ const NATIVE_INTERACTIVE_TAGS = new Set(["a", "button", "input", "select", "text
 const POINTER_EVENTS = new Set(["click", "mousedown", "mouseup", "pointerdown", "pointerup"]);
 const TEXT_LIMIT = 500;
 
+// Delegated click handling is read from where each framework stores an element's handlers; no page
+// code is called. React (17+: __reactProps$..., 16: __reactEventHandlers$...) runs them from one
+// listener on its root container; Solid runs $$click-style handlers from one document listener.
+// Frameworks that attach real listeners to the element (Vue, Preact, Svelte, Angular) are caught by
+// the own-listener check instead.
 const PAGE_FACTS = `function () {
   const out = [];
   const allowed = ["id", "type", "autocomplete", "tabindex", "href", "role", "inputmode"];
+  const reactHandlers = ["onClick", "onClickCapture", "onMouseDown", "onMouseUp", "onPointerDown", "onPointerUp"];
+  const solidHandlers = ["$$click", "$$mousedown", "$$mouseup", "$$pointerdown", "$$pointerup"];
+  const delegated = (node) => {
+    const found = [];
+    for (const key of Object.keys(node)) {
+      if (!key.startsWith("__reactProps$") && !key.startsWith("__reactEventHandlers$")) continue;
+      const props = node[key];
+      if (props && reactHandlers.some((name) => typeof props[name] === "function")) { found.push("react-delegated"); break; }
+    }
+    if (solidHandlers.some((name) => typeof node[name] === "function")) found.push("solid-delegated");
+    return found;
+  };
   for (const node of arguments) {
     if (!node) { out.push(null); continue; }
     if (node.nodeType === Node.TEXT_NODE) {
@@ -90,6 +111,7 @@ const PAGE_FACTS = `function () {
       position: style.position,
       rect: r.width || r.height ? [r.left + scrollX, r.top + scrollY, r.width, r.height] : null,
       text: (node.textContent || "").slice(0, ${TEXT_LIMIT}),
+      delegated: delegated(node),
     });
   }
   return out;
@@ -186,7 +208,7 @@ async function pageFacts(cdp: CDPSession, backendIds: number[]): Promise<(PageFa
         if (!fact || fact.kind !== "element" || NATIVE_INTERACTIVE_TAGS.has(fact.tag ?? "")) return;
         if (fact.cursor !== "pointer" && fact.attrs?.tabindex === undefined) return;
         const { listeners } = await cdp.send("DOMDebugger.getEventListeners", { objectId: entry.id, depth: 0 });
-        (fact as PageFacts & { click?: boolean }).click = listeners.some((listener: { type: string }) => POINTER_EVENTS.has(listener.type));
+        fact.ownListener = listeners.some((listener: { type: string }) => POINTER_EVENTS.has(listener.type));
       }),
     );
     return out;
@@ -210,9 +232,9 @@ export async function captureTree(page: Page): Promise<CapturedTree> {
     const role = String(ax.role?.value ?? "unknown");
     const name = typeof ax.name?.value === "string" ? ax.name.value : "";
     const fact = ax.backendDOMNodeId !== undefined ? factFor.get(ax.backendDOMNodeId) ?? null : null;
-    const click = (fact as (PageFacts & { click?: boolean }) | null)?.click ?? false;
+    const clickSignals: ClickSignal[] = [...(fact?.ownListener ? (["own-listener"] as const) : []), ...(fact?.delegated ?? [])];
     const nodeStates = states(ax);
-    const interactive = INTERACTIVE_ROLES.has(role) || nodeStates.focusable === true || click || fact?.cursor === "pointer";
+    const interactive = INTERACTIVE_ROLES.has(role) || nodeStates.focusable === true || clickSignals.length > 0 || fact?.cursor === "pointer";
     const live = property(ax, "live")?.value;
     const draft: Omit<A11yNode, "key" | "treePath" | "parent" | "children" | "relations"> & { id: string } = {
       id: ax.nodeId,
@@ -234,7 +256,7 @@ export async function captureTree(page: Page): Promise<CapturedTree> {
         tag: fact.tag ?? "",
         attributes: fact.attrs ?? {},
         pointerCursor: fact.cursor === "pointer",
-        clickListener: click,
+        clickSignals,
         fixedOrSticky: fact.position === "fixed" || fact.position === "sticky",
       };
     }
@@ -251,7 +273,7 @@ export async function captureTree(page: Page): Promise<CapturedTree> {
   // fixed or sticky one (it may cover focused content).
   const isPlainWrapper = ({ draft }: (typeof drafts)[number]) =>
     draft.role === "generic" && !draft.name.trim() && !draft.states.focusable && !draft.live &&
-    !draft.dom?.clickListener && !draft.dom?.pointerCursor && !draft.dom?.fixedOrSticky;
+    !draft.dom?.clickSignals.length && !draft.dom?.pointerCursor && !draft.dom?.fixedOrSticky;
   const pruned = new Set(drafts.filter(isPlainWrapper).map(({ draft }) => draft.id));
   const entryById = new Map(drafts.map(({ entry }) => [entry.ax.nodeId, entry]));
   const keptParent = (id: string | undefined): string | undefined => {

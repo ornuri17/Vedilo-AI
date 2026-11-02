@@ -34,13 +34,22 @@ export interface NodeStates {
   readonly?: true;
 }
 
+/**
+ * How capture knows an element handles clicks:
+ * - own-listener: a click or pointer listener registered on the element itself
+ * - react-delegated: a handler React stores on the element and runs from its root listener
+ * - solid-delegated: a handler Solid stores on the element and runs from its document listener
+ */
+export type ClickSignal = "own-listener" | "react-delegated" | "solid-delegated";
+
 /** Allow-listed facts about the DOM element behind a node. Never values or free text. */
 export interface DomFacts {
   tag: string;
   /** Only id, type, autocomplete, tabindex, href, role and inputmode. */
   attributes: Record<string, string>;
   pointerCursor: boolean;
-  clickListener: boolean;
+  /** Every signal that shows the element handles clicks; empty when none was found. */
+  clickSignals: ClickSignal[];
   /** position: fixed or sticky on the element itself. */
   fixedOrSticky: boolean;
 }
@@ -134,6 +143,10 @@ export interface FocusStyle {
 
 export type ProbeResult =
   | { kind: "tab-sequence"; stops: { key: string; bounds?: Bounds }[]; cycled: boolean; maxStopsReached: boolean }
+  /**
+   * screenshotChanged is null when the two shots can't be compared (different scroll or size).
+   * Null is not evidence either way: judgment must treat it as inconclusive, never as a pass.
+   */
   | { kind: "focus-style"; key: string; unfocused: FocusStyle; focused: FocusStyle; styleChanged: boolean; screenshotChanged: boolean | null; evidence: EvidenceRef[] }
   | { kind: "obscured"; key: string; bounds: Bounds; sampledPoints: number; coveredPoints: number; coveredBy: string[]; fullyCovered: boolean }
   | { kind: "trap"; containerKey: string; trail: string[]; escaped: boolean; escapedWith?: string; controlsTried: string[] }

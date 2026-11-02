@@ -8,6 +8,10 @@ Status: approved with the conditions below, which override the rest of this plan
 2. **Grounded rule changes.** Every v2 rule cites a WCAG Understanding document or technique as its justification, never a fixture. Check unit tests use inline HTML written from the rules, never fixture pages.
 3. **Fixtures first.** fx-21 to fx-23 are written before any check code.
 4. **Lock at the end.** The fixture lock is written at the end of milestone 2, with scorecards under `benchmarks/m2/`.
+6. **From the PR A review:**
+   - Clickable detection handles delegated events (React-style root listeners), records which signal identified each element, and is exercised by fx-24, written before the fix.
+   - A focus-style result that is "not comparable" becomes `inconclusive` in judgment, never `pass`, enforced by a judgment unit test in PR B.
+   - v2 rules cite only W3C pages actually fetched in this session.
 5. **Judgment-only rule files.** `fixtures` is removed from the rule format, so published versions stay fully immutable. This is a one-time migration of the 18 v1 files; their judgment fields are unchanged. `validate` generates the rule-to-fixture index from `expected.json` as `kb/rules/coverage.json`, which is committed and checked for staleness. Every rule must be exercised by at least one fixture. The spec's rule format, `kb/rules/README.md` and 0004 are updated to match.
 
 ## Context

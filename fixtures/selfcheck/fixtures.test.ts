@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadFixtures, sameElement, startFixtureServer, type ExpectedElement, type FixtureServer } from "@ally-ai/benchmark";
-import { captureStep, type CapturedTree } from "@ally-ai/capture";
+import { captureStep, captureTree, resolveTarget, type CapturedTree } from "@ally-ai/capture";
 
 const FIXTURES_DIR = fileURLToPath(new URL("..", import.meta.url));
 const VIEWPORTS = [
@@ -608,4 +608,20 @@ describe("semantic keys on the SPA re-render fixtures", () => {
       expect(step.after.snapshot.focusedKey).toBe(step.after.snapshot.rootKey);
     });
   });
+});
+
+describe("clickable detection on the fixtures", () => {
+  const SUBMIT_DIV = { role: "generic", name: "", text: "Create account" };
+
+  for (const [id, signal, pointer] of [["fx-06", "own-listener", true], ["fx-24", "react-delegated", false]] as const) {
+    it(`${id}: the submit div survives wrapper pruning, recorded with the ${signal} signal, and resolves as a target`, async () => {
+      await withFixture(id, async (page) => {
+        const { snapshot } = await captureTree(page);
+        const resolution = resolveTarget(snapshot, SUBMIT_DIV);
+        expect(resolution.ok).toBe(true);
+        const node = snapshot.nodes[(resolution as { key: string }).key]!;
+        expect(node.dom).toMatchObject({ tag: "div", clickSignals: [signal], pointerCursor: pointer });
+      });
+    });
+  }
 });
