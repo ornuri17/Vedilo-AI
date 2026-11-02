@@ -1182,7 +1182,7 @@
             "treePath": "main/checkbox"
           },
           "expected": "at least part of the focused element's box is not covered by overlay content",
-          "observed": "A fixed cookie banner covers the bottom 220px of the viewport. The form is anchored to the bottom of the viewport, so these three controls sit entirely under the banner without scrolling, at 1280×800 and 1440×900.",
+          "observed": "A fixed cookie banner covers the bottom 220px of the viewport. The form is anchored to the bottom of the viewport, so its last three controls sit entirely under the banner without scrolling, at 1280×800 and 1440×900. Tabbing on to the footer scrolls the page to its end, where the three footer links also sit entirely under the banner. (Corrected before the fixture lock: the first version listed only the three form controls.)",
           "evidence": [
             {
               "kind": "tree_diff",
@@ -1217,7 +1217,7 @@
             "treePath": "main/button"
           },
           "expected": "at least part of the focused element's box is not covered by overlay content",
-          "observed": "A fixed cookie banner covers the bottom 220px of the viewport. The form is anchored to the bottom of the viewport, so these three controls sit entirely under the banner without scrolling, at 1280×800 and 1440×900.",
+          "observed": "A fixed cookie banner covers the bottom 220px of the viewport. The form is anchored to the bottom of the viewport, so its last three controls sit entirely under the banner without scrolling, at 1280×800 and 1440×900. Tabbing on to the footer scrolls the page to its end, where the three footer links also sit entirely under the banner. (Corrected before the fixture lock: the first version listed only the three form controls.)",
           "evidence": [
             {
               "kind": "tree_diff",
@@ -1252,11 +1252,116 @@
             "treePath": "main/button"
           },
           "expected": "at least part of the focused element's box is not covered by overlay content",
-          "observed": "A fixed cookie banner covers the bottom 220px of the viewport. The form is anchored to the bottom of the viewport, so these three controls sit entirely under the banner without scrolling, at 1280×800 and 1440×900.",
+          "observed": "A fixed cookie banner covers the bottom 220px of the viewport. The form is anchored to the bottom of the viewport, so its last three controls sit entirely under the banner without scrolling, at 1280×800 and 1440×900. Tabbing on to the footer scrolls the page to its end, where the three footer links also sit entirely under the banner. (Corrected before the fixture lock: the first version listed only the three form controls.)",
           "evidence": [
             {
               "kind": "tree_diff",
               "ref": "synthetic/fx-13/fx-13-f3.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "judges geometry and hit testing; a translucent overlay may still let a sighted user see the focused element"
+          ],
+          "severity": "serious"
+        },
+        {
+          "id": "fx-13-f4",
+          "runId": "run_invalid",
+          "flowId": "fx-13-keyboard-traversal",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.focus.not-obscured",
+            "version": 1
+          },
+          "wcag": [
+            "2.4.11"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "link",
+            "name": "Privacy",
+            "semanticKey": "fx-13:link:Privacy",
+            "treePath": "main/link"
+          },
+          "expected": "at least part of the focused element's box is not covered by overlay content",
+          "observed": "A fixed cookie banner covers the bottom 220px of the viewport. The form is anchored to the bottom of the viewport, so its last three controls sit entirely under the banner without scrolling, at 1280×800 and 1440×900. Tabbing on to the footer scrolls the page to its end, where the three footer links also sit entirely under the banner. (Corrected before the fixture lock: the first version listed only the three form controls.)",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-13/fx-13-f4.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "judges geometry and hit testing; a translucent overlay may still let a sighted user see the focused element"
+          ],
+          "severity": "serious"
+        },
+        {
+          "id": "fx-13-f5",
+          "runId": "run_invalid",
+          "flowId": "fx-13-keyboard-traversal",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.focus.not-obscured",
+            "version": 1
+          },
+          "wcag": [
+            "2.4.11"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "link",
+            "name": "Help",
+            "semanticKey": "fx-13:link:Help",
+            "treePath": "main/link"
+          },
+          "expected": "at least part of the focused element's box is not covered by overlay content",
+          "observed": "A fixed cookie banner covers the bottom 220px of the viewport. The form is anchored to the bottom of the viewport, so its last three controls sit entirely under the banner without scrolling, at 1280×800 and 1440×900. Tabbing on to the footer scrolls the page to its end, where the three footer links also sit entirely under the banner. (Corrected before the fixture lock: the first version listed only the three form controls.)",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-13/fx-13-f5.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "judges geometry and hit testing; a translucent overlay may still let a sighted user see the focused element"
+          ],
+          "severity": "serious"
+        },
+        {
+          "id": "fx-13-f6",
+          "runId": "run_invalid",
+          "flowId": "fx-13-keyboard-traversal",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.focus.not-obscured",
+            "version": 1
+          },
+          "wcag": [
+            "2.4.11"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "link",
+            "name": "Contact",
+            "semanticKey": "fx-13:link:Contact",
+            "treePath": "main/link"
+          },
+          "expected": "at least part of the focused element's box is not covered by overlay content",
+          "observed": "A fixed cookie banner covers the bottom 220px of the viewport. The form is anchored to the bottom of the viewport, so its last three controls sit entirely under the banner without scrolling, at 1280×800 and 1440×900. Tabbing on to the footer scrolls the page to its end, where the three footer links also sit entirely under the banner. (Corrected before the fixture lock: the first version listed only the three form controls.)",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-13/fx-13-f6.diff"
             }
           ],
           "assumptions": [],
@@ -1276,7 +1381,10 @@
           "findingIds": [
             "fx-13-f1",
             "fx-13-f2",
-            "fx-13-f3"
+            "fx-13-f3",
+            "fx-13-f4",
+            "fx-13-f5",
+            "fx-13-f6"
           ]
         }
       ]

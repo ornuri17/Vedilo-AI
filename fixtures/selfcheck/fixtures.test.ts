@@ -435,6 +435,13 @@ describe("seeded and correct fixtures", () => {
             expect(await tabTo(page, selector)).toBe(true);
             expect((await coverage(selector)).anyCovered).toBe(false);
           }
+          // Tabbing on to the footer scrolls the page to its end, where the footer links sit under the banner.
+          for (const selector of ['footer a[href="#privacy"]', 'footer a[href="#help"]', 'footer a[href="#contact"]']) {
+            expect(await tabTo(page, selector)).toBe(true);
+            const { scrollY, ...rest } = await coverage(selector);
+            expect(rest).toEqual({ inside: true, hidden: true, anyCovered: true });
+            expect(scrollY).toBeGreaterThan(0);
+          }
         },
         viewport,
       );

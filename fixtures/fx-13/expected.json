@@ -23,13 +23,25 @@
         {
           "role": "button",
           "name": "Create account"
+        },
+        {
+          "role": "link",
+          "name": "Privacy"
+        },
+        {
+          "role": "link",
+          "name": "Help"
+        },
+        {
+          "role": "link",
+          "name": "Contact"
         }
       ],
       "scenarios": [
         "keyboard-traversal",
         "fill-form"
       ],
-      "note": "A fixed cookie banner covers the bottom 220px of the viewport. The form is anchored to the bottom of the viewport, so these three controls sit entirely under the banner without scrolling, at 1280×800 and 1440×900."
+      "note": "A fixed cookie banner covers the bottom 220px of the viewport. The form is anchored to the bottom of the viewport, so its last three controls sit entirely under the banner without scrolling, at 1280×800 and 1440×900. Tabbing on to the footer scrolls the page to its end, where the three footer links also sit entirely under the banner. (Corrected before the fixture lock: the first version listed only the three form controls.)"
     }
   ],
   "passes": [],
