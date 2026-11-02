@@ -186,9 +186,9 @@ export type ProbeResult =
   | { kind: "keyboard-reach"; key: string; reached: boolean; presses: number }
   /**
    * How a step's activation was performed and whether it changed the page. implicit-submit is Enter
-   * in a form field, tried when the target itself can't be reached by keyboard.
+   * in a form field, tried when the target itself can't be reached by keyboard; `field` is that field.
    */
-  | { kind: "activation"; key: string; via: "keyboard" | "implicit-submit" | "pointer"; stateChanged: boolean };
+  | { kind: "activation"; key: string; via: "keyboard" | "implicit-submit" | "pointer"; stateChanged: boolean; field?: string };
 
 export interface TargetRef {
   role: string;

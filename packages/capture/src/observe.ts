@@ -157,7 +157,7 @@ export async function observeActivation(
       if (field.reached) {
         const step = await captureStep(page, () => page.keyboard.press("Enter"), { before: field.tree });
         changed = hasStateChange(step.diff);
-        probes.push({ kind: "activation", key: targetKey, via: "implicit-submit", stateChanged: changed });
+        probes.push({ kind: "activation", key: targetKey, via: "implicit-submit", stateChanged: changed, field: implicitFrom });
         ({ after, settle } = step);
       }
     }
