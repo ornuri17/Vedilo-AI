@@ -59,16 +59,19 @@ Each check file comments every `requiredEvidence` line where the code tests it. 
 | `auth.paste-allowed` (3.3.8) | Password and one-time-code inputs, by type, label or autocomplete token. | **Pass** when pasted text appears. **Suspected** when paste leaves the input unchanged. **Inconclusive** without a clipboard. |
 | `status.message-announced` (4.1.3) | Submit steps. A message is the visible text the step added or changed, grouped by the outermost content the step added around it, or by its container when only the text is new. Results are page-wide. | See below. |
 
-**Status messages, operationally.** Rule v1 doesn't say what to do with several messages in one update, so these readings were adopted and are recorded in decision 0006:
+**Status messages, operationally** (decision 0006). Each message gets the first verdict that applies:
 
-1. **Pass** for a message inside a live region or status-like role that existed before the message, for one focus moved to or into, and for one in the description of the control focus moved to.
-2. **Pass** for every field's error when focus moves to the first field in error and that field's description holds its error. This is the rule's accepted implementation, applied to the set of field errors.
-3. **Inconclusive** for a message whose live region was added in the same step, because ARIA22's container must exist before the message.
-4. **Inconclusive** for an unannounced message when another message in the same update was announced, by a live region or a focus move. This is decision 1 of the PR B plan, extended from live regions to focus moves, which leave the same question open.
-5. **Inconclusive** for unannounced text when the submit replaced the form's fields with new ones. v1 doesn't say whether a new view's text is a status message.
-6. **Suspected** otherwise: no live region or status-like role around the message, and focus didn't move to it or to a control it describes.
+1. **Pass** when focus moved to the message or into it, or to a control whose description holds it. These are v1's pass evidence, and 4.1.3 covers only messages not given focus.
+2. **Pass** for every other message in an update that moved focus this way. For example, an error summary takes focus while unlinked inline errors appear: the update is announced by the focus move. Focus on the first field in error, whose description holds its error, is the rule's accepted implementation and passes the same way.
+3. **Pass** for a message inside a live region or status-like role that existed before the message.
+4. **Inconclusive** where v1 doesn't decide:
+   - **The live region was added in the same step as its message.** v1's pass line wants the message inside a live region "when it changes", and its accepted implementation wants a container that exists before the message.
+   - **Another message in the same update changed inside a live region, and this one didn't** (decision 1 of the PR B plan). An example is an alert counting the errors with unlinked inline errors beside it. v1 doesn't say whether that update is one message, which the live region announced, or several, in which case the inline errors would be suspected.
+   - **The submit replaced the form's fields with new ones.** v1 doesn't say whether a new view's text is a status message.
+   - **No message appeared** within the settle budget, even after the retry. This is v1's own `inconclusiveWhen`.
+5. **Suspected** otherwise: no live region or status-like role is around the message, and focus didn't move to it or to a control it describes.
 
-On the benchmark these readings account for 40 of each run's 42 inconclusive coverage entries (`benchmarks/m2/README.md`). A v2 rule that settles them needs W3C citations fetched in a session that can reach w3.org.
+The per-criterion inconclusive rates are in `benchmarks/m2/README.md`. A v2 rule that settles the remaining cases needs W3C citations fetched in a session that can reach w3.org.
 
 ## Tests
 
