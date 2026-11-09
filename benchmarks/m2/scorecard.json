@@ -413,7 +413,7 @@
         "den": 2
       },
       "inconclusive": {
-        "num": 80,
+        "num": 78,
         "den": 132
       },
       "stability": {
@@ -473,7 +473,7 @@
       "suspected": 0
     },
     "inconclusiveRate": {
-      "num": 84,
+      "num": 82,
       "den": 1320
     },
     "flowCompletion": {
@@ -497,7 +497,7 @@
       "num": 40,
       "den": 40
     },
-    "regressions": null
+    "regressions": 0
   },
   "targets": [
     {
@@ -575,8 +575,8 @@
     {
       "id": "inconclusiveRateMax",
       "label": "Inconclusive rate",
-      "value": 0.06363636363636363,
-      "display": "84/1320 6.4%",
+      "value": 0.06212121212121212,
+      "display": "82/1320 6.2%",
       "target": "≤ 10.0%",
       "status": "pass"
     },
@@ -591,10 +591,10 @@
     {
       "id": "regressionsMax",
       "label": "Regressions against the baseline",
-      "value": null,
-      "display": "n/a",
+      "value": 0,
+      "display": "0",
       "target": "≤ 0",
-      "status": "n/a"
+      "status": "pass"
     }
   ],
   "defects": [

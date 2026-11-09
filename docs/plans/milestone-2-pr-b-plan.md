@@ -10,7 +10,7 @@ Status: approved, with these answers:
 
 Built and measured. Every measurable exit-bar target passes on both viewports (`benchmarks/m2/README.md`). These are the places where the build departs from or adds to this plan. Each one is open to review:
 
-- **Status messages (decision 1, extended).** An unannounced message is inconclusive when another message in the same update was announced *by a live region or by a focus move*. Read literally, decision 1 covers only live regions. fx-05 needs the extension: its error summary takes focus and its inline errors are unlinked. Without it, the inline errors would be suspected on a correct fixture.
+- **Status messages (decision 1, extended).** An unannounced message was inconclusive when another message in the same update was announced *by a live region or by a focus move*. Read literally, decision 1 covers only live regions. *Settled in review of #4:* a focus move is a pass under v1, so the focus-move case now passes (decision 0006, reading 2). The claim made here at the time, that fx-05 needed the extension, was wrong. fx-05 never shows inline errors, so it passed either way. The extension changed only fx-20's next-step.
 - **Status messages, three more readings** (decision 0006, items 3 to 5):
   - focus on the first field in error passes the whole set of field errors, which is the rule's accepted implementation
   - text in a view that replaced the form's fields is inconclusive

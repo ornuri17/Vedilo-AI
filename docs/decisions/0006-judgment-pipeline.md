@@ -21,7 +21,12 @@ Date: 2026-11-02 · Status: accepted with PR B (#4); amended 2026-11-09 (status 
 - **Validation.** Every finding goes through `validateFinding` before `judge` returns. An invalid finding is a programming error and throws, so it can't reach a report.
 - **Readings of v1 adopted in PR B.** These put the rules' words into practice without adding meaning. Each is stated in the check's comments and in the package README:
   1. **Error marked visually** (PR B plan, decision 2): a border or background change during the submit, on a field that is invalid by its own constraints (`validity.valid` false, or required and empty). Outline and box-shadow don't count.
-  2. **A focus move is a pass** (amended in review of PR B). v1's pass evidence lists "focus moved to the message, or to a control whose description holds it", and 4.1.3 covers only messages not given focus. So when a submit moves focus that way for one of its messages, every message in that update passes. Examples are an error summary that takes focus beside unlinked inline errors (fx-05), and focus on the first field in error, whose description holds its error (fx-09, the rule's accepted implementation). PR B had made the other messages in such an update inconclusive.
+  2. **A focus move is a pass** (amended in review of PR B). v1's pass evidence lists "focus moved to the message, or to a control whose description holds it", and 4.1.3 covers only messages not given focus. So when a submit moves focus that way for one of its messages, every message in that update passes. Examples:
+     - a step change that moves focus to the new step's heading, whose other new text then passes too (fx-20)
+     - an error summary that takes focus beside unlinked inline errors
+     - focus on the first field in error, whose description holds its error (fx-09, the rule's accepted implementation)
+
+     PR B had made the other messages in such an update inconclusive.
   3. **Several messages, one announced by a live region** (PR B plan, decision 1): an unannounced message is inconclusive when another message in the same update changed inside a live region. An example is an alert counting the errors with unlinked inline errors beside it. v1 doesn't say whether that update is one message or several. If it is one, the live region announced it. If it is several, the inline errors are suspected.
   4. **New views:** when a submit replaces the form's fields, its unannounced text is inconclusive for 4.1.3, because v1 doesn't say whether a new view is a status message.
   5. **A live region added with its message** is inconclusive, unless rule 2 applies. v1's pass line wants the message inside a live region "when it changes", and its accepted implementation wants a container that exists before the message (as ARIA22 does).
@@ -30,12 +35,15 @@ Date: 2026-11-02 · Status: accepted with PR B (#4); amended 2026-11-09 (status 
 
 **Why.** The core invariant (decision 0001) puts the definition of failure in the rules, so judgment must be traceable line by line to rule text and must refuse to guess. Folding stops the same defect being counted once per scenario. Validating at the boundary keeps the evidence contract in code, not in prompts. The v1 readings are recorded here so a reviewer can reject any one of them. Each can be replaced by a v2 rule that cites W3C sources fetched in a session that can reach w3.org. This session couldn't, so PR B has no v2 rules.
 
-**Results.** On the 24 fixtures at 1280×800 and 1440×900 (`benchmarks/m2/`), every measurable target passes:
+**Results.** On the 24 fixtures at 1280×800 and 1440×900 (`benchmarks/m2/`, re-scored after the amendment), every measurable target passes:
 
 - confirmed precision 100% and suspected precision 100%
 - recall 20/22 per run; the misses are fx-17's 2.4.6 and fx-19's 3.3.3, which wait for the LLM pass
 - no false positives on the correct fixtures
 - stability and reproducibility 100%
-- inconclusive rate 6.4%, of which 4.1.3's readings 2 and 4 account for 6.1 points
+- inconclusive rate 6.2%
+- no regressions against the PR B scorecard
+
+Decision 1 (reading 3) accounts for 5.8 points of the 6.2%. `benchmarks/m2/README.md` gives the rate for each criterion.
 
 fx-16's expected `captcha` test failure isn't reported yet. The harness parks its flows because the submit control is disabled; CAPTCHA detection is milestone 3.
