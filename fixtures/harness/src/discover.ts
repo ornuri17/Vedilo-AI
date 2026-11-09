@@ -51,7 +51,11 @@ const isSubmitButton = (node: A11yNode) => {
 /**
  * The control that submits the container: its last submit button; otherwise its last activatable
  * element in document order, a button or an element presented as one (PR B plan, harness step 4).
- * Disabled controls count: resolving one reports it as disabled rather than missing.
+ * Only controls inside the container count, so with a form, nothing outside the form is ever
+ * chosen: a form with nothing activatable inside has no submit control (a target_not_found test
+ * failure). A button outside its form that names it with the form attribute isn't seen, since
+ * capture doesn't record that attribute. Disabled controls count: resolving one reports it as
+ * disabled rather than missing.
  */
 export function submitControl(snapshot: A11ySnapshot, containerKey: string): string | undefined {
   const inside = (key: string) => isWithin(snapshot, key, containerKey) && isVisible(snapshot.nodes[key]!);

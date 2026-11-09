@@ -56,6 +56,21 @@ describe("submit discovery", () => {
       <form><label for="a">Full name</label><input id="a"><button type="button">Send</button></form>`)).toBe("Send");
   });
 
+  it("only considers controls inside the form, even when activatable elements follow it", async () => {
+    const after = `
+      <button type="button">Chat with us</button>
+      <div id="outside" style="cursor: pointer">Get the app</div>
+      <script>document.getElementById("outside").addEventListener("click", () => {});</script>`;
+    expect(await discoveredSubmit(`
+      <form><label for="a">Full name</label><input id="a"><button type="button">Send</button></form>${after}`)).toBe("Send");
+    expect(await discoveredSubmit(`
+      <form><label for="a">Full name</label><input id="a">
+      <div id="go" style="cursor: pointer">Sign up</div></form>${after}
+      <script>document.getElementById("go").addEventListener("click", () => {});</script>`)).toBe("Sign up");
+    // Nothing activatable inside: nothing is found, rather than a control borrowed from outside.
+    expect(await discoveredSubmit(`<form><label for="a">Full name</label><input id="a"></form>${after}`)).toBeUndefined();
+  });
+
   it("works in the form with the most fields, not in a search box elsewhere", async () => {
     expect(await discoveredSubmit(`
       <header><form role="search"><label for="q">Search</label><input id="q"><button>Go</button></form></header>
@@ -139,6 +154,14 @@ describe("runPage", () => {
     expect(step.browser.diff!.added.some((key) => step.browser.after.nodes[key]!.name === "Full name")).toBe(true);
     const finalSubmit = pageRun.observations.filter((observation) => observation.context.scenario === "valid-submit").at(-1)!;
     expect(finalSubmit.context.target).toMatchObject({ role: "button", name: "Create account" });
+  });
+
+  it("reports a form with nothing to submit it as target_not_found, even with buttons after the form", async () => {
+    const pageRun = await run(`
+      <main><form novalidate><label for="a">Full name</label><input id="a" autocomplete="name"></form></main>
+      <footer><button type="button">Chat with us</button></footer>`);
+    expect(status(pageRun)).toMatchObject({ "empty-submit": "test_failure", "invalid-submit": "test_failure", "valid-submit": "test_failure" });
+    expect(pageRun.testFailures.map((failure) => failure.reason)).toEqual(["target_not_found", "target_not_found", "target_not_found"]);
   });
 
   it("reports a page with nothing to submit as target_not_found and skips fill-form", async () => {
