@@ -1,6 +1,6 @@
 # Milestone 2: Capture and deterministic checks, build plan
 
-Status: approved with the conditions below, which override the rest of this plan where they differ.
+Status: approved with the conditions below, which override the rest of this plan where they differ. Built in PR A (#3, capture) and PR B (checks, harness, measurement and the fixture lock; see `milestone-2-pr-b-plan.md`, "Outcome"). Condition 2's v2 rules are deferred: no session so far could fetch W3C pages.
 
 ## Conditions of approval
 

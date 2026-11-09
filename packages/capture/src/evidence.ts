@@ -47,3 +47,31 @@ export class LocalEvidenceStore implements EvidenceStore {
     return this.write("tree_diff", name, `${JSON.stringify(scrubSnapshot(snapshot), null, 2)}\n`);
   }
 }
+
+/** Keeps scrubbed evidence in memory, for tests. The same scrubbing applies as on disk. */
+export class MemoryEvidenceStore implements EvidenceStore {
+  readonly runId: string;
+  readonly items = new Map<string, string | Uint8Array>();
+
+  constructor(runId: string) {
+    this.runId = runId;
+  }
+
+  private keep(kind: EvidenceRef["kind"], name: string, content: string | Uint8Array): EvidenceRef {
+    const ref = `${this.runId}/${kind}/${name}`;
+    this.items.set(ref, content);
+    return { kind, ref };
+  }
+
+  async put(kind: EvidenceRef["kind"], name: string, content: string | Uint8Array): Promise<EvidenceRef> {
+    return this.keep(kind, name, typeof content === "string" ? scrubText(content) : content);
+  }
+
+  async putJson(kind: EvidenceRef["kind"], name: string, value: unknown): Promise<EvidenceRef> {
+    return this.keep(kind, name, JSON.stringify(scrubJson(value)));
+  }
+
+  async putSnapshot(name: string, snapshot: A11ySnapshot): Promise<EvidenceRef> {
+    return this.keep("tree_diff", name, JSON.stringify(scrubSnapshot(snapshot)));
+  }
+}

@@ -1,9 +1,9 @@
 import { cpSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadRules } from "@ally-ai/kb";
-import { loadFixtures } from "../src/fixtures.ts";
+import { LOCK_FILE, loadFixtures } from "../src/fixtures.ts";
 import { readTargets } from "../src/metrics.ts";
 import { parseResults } from "../src/results.ts";
 import type { ResultsFile } from "./synthetic.ts";
@@ -23,6 +23,9 @@ export const load = (results: ResultsFile | unknown, source = "results.json") =>
 /** A throwaway copy of the fixtures directory, for tests that break it on purpose. */
 export function copyFixtures(): { dir: string; cleanup(): void } {
   const dir = mkdtempSync(join(tmpdir(), "ally-fixtures-"));
-  cpSync(FIXTURES_DIR, dir, { recursive: true, filter: (source) => !source.includes("selfcheck") });
+  // Pages and expected files only: the self-checks and harness are test code, and the repository's
+  // lock is left out so tests can edit copies freely (the lock's own test writes a fresh one).
+  const skip = (source: string) => /[\\/](selfcheck|harness)([\\/]|$)/.test(source) || basename(source) === LOCK_FILE;
+  cpSync(FIXTURES_DIR, dir, { recursive: true, filter: (source) => !skip(source) });
   return { dir, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
 }

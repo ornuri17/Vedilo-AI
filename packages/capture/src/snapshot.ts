@@ -67,7 +67,9 @@ const TEXT_LIMIT = 500;
 
 // Delegated click handling is read from where each framework stores an element's handlers; no page
 // code is called. React (17+: __reactProps$..., 16: __reactEventHandlers$...) runs them from one
-// listener on its root container; Solid runs $$click-style handlers from one document listener.
+// listener on its root container; Solid runs $$click-style handlers from one document listener;
+// Svelte 5 runs __click-style handlers (a function, or an array whose first item is the function)
+// from one root listener.
 // Frameworks that attach real listeners to the element (Vue, Preact, Svelte, Angular) are caught by
 // the own-listener check instead.
 const PAGE_FACTS = `function () {
@@ -75,6 +77,8 @@ const PAGE_FACTS = `function () {
   const allowed = ["id", "type", "autocomplete", "tabindex", "href", "role", "inputmode"];
   const reactHandlers = ["onClick", "onClickCapture", "onMouseDown", "onMouseUp", "onPointerDown", "onPointerUp"];
   const solidHandlers = ["$$click", "$$mousedown", "$$mouseup", "$$pointerdown", "$$pointerup"];
+  const svelteHandlers = ["__click", "__mousedown", "__mouseup", "__pointerdown", "__pointerup"];
+  const isHandler = (value) => typeof value === "function" || (Array.isArray(value) && typeof value[0] === "function");
   const delegated = (node) => {
     const found = [];
     for (const key of Object.keys(node)) {
@@ -83,6 +87,7 @@ const PAGE_FACTS = `function () {
       if (props && reactHandlers.some((name) => typeof props[name] === "function")) { found.push("react-delegated"); break; }
     }
     if (solidHandlers.some((name) => typeof node[name] === "function")) found.push("solid-delegated");
+    if (svelteHandlers.some((name) => isHandler(node[name]))) found.push("svelte-delegated");
     return found;
   };
   for (const node of arguments) {

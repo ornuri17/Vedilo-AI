@@ -127,6 +127,24 @@ describe("delegated click handling", () => {
     await close();
   });
 
+  it("records Svelte 5 delegated handlers, stored as a function or as an array headed by one", async () => {
+    // Svelte 5 compiles delegated events to element.__click (and __mousedown and so on), holding the
+    // handler or [handler, ...args], and runs them from one listener on the root.
+    const { page, close } = await openHtml(browser, `
+      <main><div id="fn">Save (function)</div><div id="arr">Save (array)</div><div id="junk">Not a handler</div></main>
+      <script>
+        document.getElementById("fn").__click = () => {};
+        document.getElementById("arr").__click = [(event, id) => {}, 42];
+        document.getElementById("junk").__click = "not a function";
+      </script>`);
+    const { snapshot } = await captureTree(page);
+    const byId = (id: string) => Object.values(snapshot.nodes).find((entry) => entry.dom?.attributes.id === id);
+    expect(byId("fn")?.dom?.clickSignals).toEqual(["svelte-delegated"]);
+    expect(byId("arr")?.dom?.clickSignals).toEqual(["svelte-delegated"]);
+    expect(byId("junk")).toBeUndefined();
+    await close();
+  });
+
   it("prunes an element whose framework props hold no handler, and can't see hand-written delegation", async () => {
     const { page, close } = await openHtml(browser, DELEGATED);
     const { snapshot } = await captureTree(page);

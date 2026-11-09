@@ -1,0 +1,149 @@
+// The generic harness on inline pages: submit discovery and its fallbacks, test failures for a
+// submit control that doesn't resolve, parking for a disabled one, dialog discovery and next-step
+// detection. The pages are written from the harness's own rules, not copied from fixtures.
+
+import { chromium, type Browser } from "playwright";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { captureTree, MemoryEvidenceStore } from "@ally-ai/capture";
+import { primaryContainer, submitControl } from "../src/discover.ts";
+import { runPage, type PageRun } from "../src/run.ts";
+
+const ORIGIN = "https://harness.test";
+const VIEWPORT = { width: 1000, height: 700 };
+const ENVIRONMENT = { browser: "chromium", userAgent: "test", viewport: VIEWPORT, locale: "en-US", timezone: "UTC", featureFlags: [] };
+
+let browser: Browser;
+beforeAll(async () => (browser = await chromium.launch()));
+afterAll(async () => browser?.close());
+
+const wrap = (body: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Test page</title></head><body>${body}</body></html>`;
+
+async function openPage(body: string) {
+  const context = await browser.newContext({ viewport: VIEWPORT });
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: ORIGIN });
+  const page = await context.newPage();
+  await page.route(`${ORIGIN}/**`, (route) => route.fulfill({ status: 200, contentType: "text/html", body: wrap(body) }));
+  await page.goto(`${ORIGIN}/`);
+  return { page, close: () => context.close() };
+}
+
+function run(body: string): Promise<PageRun> {
+  return runPage({ runId: "run_harness_test", open: () => openPage(body), evidence: new MemoryEvidenceStore("run_harness_test"), environment: ENVIRONMENT });
+}
+
+async function discoveredSubmit(body: string): Promise<string | undefined> {
+  const { page, close } = await openPage(body);
+  const { snapshot } = await captureTree(page);
+  await close();
+  const key = submitControl(snapshot, primaryContainer(snapshot));
+  return key ? snapshot.nodes[key]!.name || snapshot.nodes[key]!.text : undefined;
+}
+
+const status = (pageRun: PageRun) => Object.fromEntries(pageRun.flows.map((flow) => [flow.flowId, flow.status]));
+
+describe("submit discovery", () => {
+  it("takes the form's submit button, even when other buttons follow it", async () => {
+    expect(await discoveredSubmit(`
+      <form><label for="a">Full name</label><input id="a"><button>Create account</button><button type="button">Help</button></form>`)).toBe("Create account");
+  });
+
+  it("falls back to the last activatable element: a button, or an element presented as one", async () => {
+    expect(await discoveredSubmit(`
+      <form><label for="a">Full name</label><input id="a"><button type="button">Show terms</button>
+      <div id="go" style="cursor: pointer">Sign up</div></form>
+      <script>document.getElementById("go").addEventListener("click", () => {});</script>`)).toBe("Sign up");
+    expect(await discoveredSubmit(`
+      <form><label for="a">Full name</label><input id="a"><button type="button">Send</button></form>`)).toBe("Send");
+  });
+
+  it("works in the form with the most fields, not in a search box elsewhere", async () => {
+    expect(await discoveredSubmit(`
+      <header><form role="search"><label for="q">Search</label><input id="q"><button>Go</button></form></header>
+      <main><form><label for="a">Full name</label><input id="a"><label for="b">Work email</label><input id="b" type="email"><button>Join</button></form></main>`)).toBe("Join");
+  });
+});
+
+describe("runPage", () => {
+  const FORM = (button: string, extra = "") => `
+    <main>
+      <form id="f" novalidate>
+        <label for="a">Full name</label><input id="a" autocomplete="name" required>
+        <label for="b">Password</label><input id="b" type="password" autocomplete="new-password" required>
+        ${button}
+      </form>
+      ${extra}
+    </main>
+    <div id="msg" role="status"></div>
+    <script>document.getElementById("f").addEventListener("submit", (e) => { e.preventDefault(); document.getElementById("msg").textContent = "Submitted."; });</script>`;
+
+  it("runs every scenario in order on an ordinary form, and probes paste on the password", async () => {
+    const pageRun = await run(FORM("<button>Create account</button>"));
+    expect(pageRun.flows.map((flow) => flow.scenario)).toEqual(["initial-state", "keyboard-traversal", "fill-form", "empty-submit", "invalid-submit", "valid-submit"]);
+    expect(Object.values(status(pageRun))).toEqual(Array(6).fill("completed"));
+    expect(pageRun.testFailures).toEqual([]);
+    const fill = pageRun.observations.find((observation) => observation.context.scenario === "fill-form")!;
+    expect(fill.browser.probes.filter((probe) => probe.kind === "paste")).toHaveLength(1);
+    const submits = pageRun.observations.filter((observation) => observation.context.scenario.endsWith("-submit"));
+    expect(submits.map((observation) => observation.browser.probes.find((probe) => probe.kind === "activation"))).toEqual(
+      Array(3).fill(expect.objectContaining({ via: "keyboard", stateChanged: true })),
+    );
+  });
+
+  it("reports an ambiguous submit control as a test failure, never a finding", async () => {
+    const pageRun = await run(FORM("<button>Continue</button>", `<section aria-label="Work account"><button type="button">Continue</button></section>`));
+    expect(status(pageRun)).toMatchObject({ "empty-submit": "test_failure", "invalid-submit": "test_failure", "valid-submit": "test_failure" });
+    expect(pageRun.testFailures.map((failure) => failure.reason)).toEqual(["ambiguous_target", "ambiguous_target", "ambiguous_target"]);
+    expect(pageRun.testFailures.every((failure) => failure.evidence.length === 1)).toBe(true);
+  });
+
+  it("parks the submit flows when the submit control is disabled", async () => {
+    const pageRun = await run(FORM("<button disabled>Create account</button>"));
+    expect(status(pageRun)).toMatchObject({ "empty-submit": "parked", "invalid-submit": "parked", "valid-submit": "parked" });
+    expect(pageRun.testFailures).toEqual([]);
+  });
+
+  it("opens dialogs from the other buttons and runs the trap probe; a button that opens nothing adds no observation", async () => {
+    const pageRun = await run(FORM("<button>Create account</button>", `
+      <button id="open" type="button">Open help</button><button type="button">Do nothing</button>
+      <div id="d" role="dialog" aria-label="Help" hidden><p>Help text.</p><button id="close" type="button">Close</button></div>
+      <script>
+        const $ = (id) => document.getElementById(id);
+        $("open").addEventListener("click", () => { $("d").hidden = false; $("close").focus(); });
+        $("close").addEventListener("click", () => { $("d").hidden = true; $("open").focus(); });
+      </script>`));
+    const dialogs = pageRun.observations.filter((observation) => observation.context.scenario === "open-dialog");
+    expect(dialogs).toHaveLength(1);
+    expect(dialogs[0]!.browser.probes).toContainEqual(expect.objectContaining({ kind: "trap", escaped: true }));
+    expect(status(pageRun)["open-dialog"]).toBe("completed");
+  });
+
+  it("records a valid submit that replaces the fields as next-step, then fills and submits the next view", async () => {
+    const pageRun = await run(`
+      <form id="one" novalidate aria-label="Sign-in details">
+        <label for="e">Email address</label><input id="e" type="email" autocomplete="email">
+        <button>Continue</button>
+      </form>
+      <form id="two" novalidate hidden aria-label="About you">
+        <label for="n">Full name</label><input id="n" autocomplete="name">
+        <button>Create account</button>
+      </form>
+      <div id="msg" role="status"></div>
+      <script>
+        const $ = (id) => document.getElementById(id);
+        $("one").addEventListener("submit", (e) => { e.preventDefault(); if (!$("e").value.includes("@") || !$("e").value.includes(".")) return; $("one").hidden = true; $("two").hidden = false; $("n").focus(); });
+        $("two").addEventListener("submit", (e) => { e.preventDefault(); $("msg").textContent = "Account created."; });
+      </script>`);
+    expect(status(pageRun)).toMatchObject({ "valid-submit": "completed", "next-step": "completed" });
+    const step = pageRun.observations.find((observation) => observation.context.scenario === "next-step")!;
+    expect(step.context.flowId).toBe("next-step");
+    expect(step.browser.diff!.added.some((key) => step.browser.after.nodes[key]!.name === "Full name")).toBe(true);
+    const finalSubmit = pageRun.observations.filter((observation) => observation.context.scenario === "valid-submit").at(-1)!;
+    expect(finalSubmit.context.target).toMatchObject({ role: "button", name: "Create account" });
+  });
+
+  it("reports a page with nothing to submit as target_not_found and skips fill-form", async () => {
+    const pageRun = await run(`<main><h1>Welcome</h1><p>Nothing to fill in.</p></main>`);
+    expect(pageRun.flows.map((flow) => flow.scenario)).not.toContain("fill-form");
+    expect(pageRun.testFailures.map((failure) => failure.reason)).toEqual(["target_not_found", "target_not_found", "target_not_found"]);
+  });
+});

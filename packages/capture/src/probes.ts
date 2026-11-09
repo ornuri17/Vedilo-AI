@@ -4,7 +4,7 @@
 
 import type { Page } from "playwright";
 import { PNG } from "pngjs";
-import type { Bounds, EvidenceRef, FocusStyle, ProbeResult, TreeDiff } from "@ally-ai/shared";
+import type { Bounds, EvidenceRef, FieldStyle, FocusStyle, ProbeResult, TreeDiff } from "@ally-ai/shared";
 import { callWithObjects, cdpSession, release, resolveNodes } from "./cdp.ts";
 import { diffSnapshots, hasStateChange } from "./diff.ts";
 import type { EvidenceStore } from "./evidence.ts";
@@ -18,6 +18,8 @@ type ObscuredProbe = Extract<ProbeResult, { kind: "obscured" }>;
 type TrapProbe = Extract<ProbeResult, { kind: "trap" }>;
 type PasteProbe = Extract<ProbeResult, { kind: "paste" }>;
 type PointerProbe = Extract<ProbeResult, { kind: "pointer" }>;
+export type FieldStyleProbe = Extract<ProbeResult, { kind: "field-style" }>;
+export type SummaryLinkProbe = Extract<ProbeResult, { kind: "summary-link" }>;
 
 const OUTLINE_MARGIN = 8;
 
@@ -37,12 +39,30 @@ const STYLE_FN = `function () {
 }`;
 
 // arguments[0] is the focused element; the rest are fixed or sticky candidates that may cover it.
+// A cover counts as opaque only if its effective opacity is 1 and something between the hit and
+// the document paints an opaque background.
 const OBSCURED_FN = `function () {
   const [target, ...overlays] = arguments;
   const r = target.getBoundingClientRect();
   const xs = [r.left + 1, r.left + r.width / 2, r.right - 1];
   const ys = [r.top + 1, r.top + r.height / 2, r.bottom - 1];
-  let sampled = 0, covered = 0;
+  const alpha = (color) => {
+    const match = /rgba?\\(([^)]+)\\)/.exec(color);
+    if (!match) return 0;
+    const parts = match[1].split(",").map((part) => part.trim());
+    return parts.length === 4 ? Number(parts[3]) : 1;
+  };
+  const isOpaque = (hit) => {
+    let opacity = 1;
+    let background = 0;
+    for (let element = hit; element && element.nodeType === 1; element = element.parentElement) {
+      const style = getComputedStyle(element);
+      opacity *= Number(style.opacity);
+      if (background === 0 && (alpha(style.backgroundColor) >= 0.99 || style.backgroundImage !== "none")) background = 1;
+    }
+    return opacity >= 0.99 && background === 1;
+  };
+  let sampled = 0, covered = 0, opaque = true;
   const coveredBy = new Set();
   for (const x of xs) for (const y of ys) {
     if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
@@ -50,9 +70,10 @@ const OBSCURED_FN = `function () {
     const hit = document.elementFromPoint(x, y);
     if (!hit || hit === target || target.contains(hit) || hit.contains(target)) continue;
     covered++;
+    if (!isOpaque(hit)) opaque = false;
     overlays.forEach((overlay, index) => { if (overlay && overlay.contains(hit)) coveredBy.add(index); });
   }
-  return { rect: [r.left + scrollX, r.top + scrollY, r.width, r.height], sampled, covered, coveredBy: [...coveredBy] };
+  return { rect: [r.left + scrollX, r.top + scrollY, r.width, r.height], sampled, covered, coveredBy: [...coveredBy], opaque };
 }`;
 
 interface StyleSample {
@@ -133,7 +154,31 @@ export function shotsDiffer(focused: Shot, unfocused: Shot, mask?: [number, numb
   return false;
 }
 
-const sameStyle = (a: FocusStyle, b: FocusStyle) => (Object.keys(a) as (keyof FocusStyle)[]).every((name) => a[name] === b[name]);
+/**
+ * An outline whose style is none isn't painted, so its width, colour and offset can't make the
+ * focused and unfocused states look different (CSS UI 4: outline-width computes to 0 when the
+ * style is none). Browsers still change those on focus, so they are left out of the comparison.
+ */
+function paintedFocusStyle(style: FocusStyle): FocusStyle {
+  return style.outlineStyle === "none" ? { ...style, outlineWidth: "0px", outlineColor: "", outlineOffset: "" } : style;
+}
+
+/** True when two samples of an element's focus-related styles would paint the same. */
+export function sameFocusStyle(a: FocusStyle, b: FocusStyle): boolean {
+  const left = paintedFocusStyle(a);
+  const right = paintedFocusStyle(b);
+  return (Object.keys(left) as (keyof FocusStyle)[]).every((name) => left[name] === right[name]);
+}
+
+/** Scrolls without animation and waits a frame. A measurement step, not input: focus doesn't move. */
+async function scrollTo(page: Page, [x, y]: [number, number]): Promise<void> {
+  await page.evaluate(([left, top]) => {
+    window.scrollTo({ left, top, behavior: "instant" });
+    return new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+  }, [x, y] as [number, number]);
+}
+
+const sameScroll = (a: [number, number], b: [number, number]) => a[0] === b[0] && a[1] === b[1];
 
 async function obscured(page: Page, tree: CapturedTree, key: string, backendId: number): Promise<ObscuredProbe | null> {
   const overlayKeys = tree.snapshot.order.filter((candidate) => tree.snapshot.nodes[candidate]!.dom?.fixedOrSticky);
@@ -143,7 +188,7 @@ async function obscured(page: Page, tree: CapturedTree, key: string, backendId: 
     const cdp = await cdpSession(page);
     const args = [target, ...overlays].map((objectId) => (objectId ? { objectId } : { value: null }));
     const { result } = await cdp.send("Runtime.callFunctionOn", { functionDeclaration: OBSCURED_FN, objectId: target, arguments: args, returnByValue: true });
-    const value = result.value as { rect: [number, number, number, number]; sampled: number; covered: number; coveredBy: number[] };
+    const value = result.value as { rect: [number, number, number, number]; sampled: number; covered: number; coveredBy: number[]; opaque: boolean };
     const [x, y, width, height] = value.rect;
     return {
       kind: "obscured",
@@ -153,6 +198,7 @@ async function obscured(page: Page, tree: CapturedTree, key: string, backendId: 
       coveredPoints: value.covered,
       coveredBy: value.coveredBy.map((index) => overlayKeys[index]!),
       fullyCovered: value.sampled > 0 && value.covered === value.sampled,
+      opaque: value.opaque,
     };
   });
 }
@@ -177,11 +223,18 @@ export async function keyboardTraversal(page: Page, { maxStops = 60, evidence }:
   let pending: { key: string; backendId: number; focused: StyleSample; shot: Shot | null } | null = null;
   let cycled = false;
 
-  // Called after Tab has moved focus on: the pending stop is now unfocused. `nowFocused` is the
-  // element that has focus at that moment, masked out of the comparison.
-  const finishPending = async (nowFocused: StyleSample | null) => {
+  // Called after Tab has moved focus on: the pending stop is now unfocused. `nowFocusedId` is the
+  // element that has focus at that moment, masked out of the comparison. When moving focus
+  // scrolled the page, the scroll of the focused shot is restored for the unfocused one, then put back.
+  const finishPending = async (nowFocusedId: number | null) => {
     if (!pending) return;
-    const unfocused = await styleSample(page, pending.backendId);
+    let unfocused = await styleSample(page, pending.backendId);
+    const moved = unfocused && pending.shot && !sameScroll(unfocused.scroll, pending.shot.scroll) ? unfocused.scroll : null;
+    if (moved && pending.shot) {
+      await scrollTo(page, pending.shot.scroll);
+      unfocused = await styleSample(page, pending.backendId);
+    }
+    const nowFocused = nowFocusedId === null ? null : await styleSample(page, nowFocusedId);
     if (unfocused) {
       const shot = await clipShot(page, unfocused);
       const refs: EvidenceRef[] = [];
@@ -194,11 +247,12 @@ export async function keyboardTraversal(page: Page, { maxStops = 60, evidence }:
         key: pending.key,
         unfocused: unfocused.style,
         focused: pending.focused.style,
-        styleChanged: !sameStyle(unfocused.style, pending.focused.style),
+        styleChanged: !sameFocusStyle(unfocused.style, pending.focused.style),
         screenshotChanged: shot && pending.shot ? shotsDiffer(pending.shot, shot, nowFocused?.rect) : null,
         evidence: refs,
       });
     }
+    if (moved) await scrollTo(page, moved);
     pending = null;
   };
 
@@ -207,8 +261,8 @@ export async function keyboardTraversal(page: Page, { maxStops = 60, evidence }:
     await page.keyboard.press("Tab");
     presses++;
     const backendId = await focusedBackendId(page);
+    await finishPending(backendId);
     const focused = backendId === null ? null : await styleSample(page, backendId);
-    await finishPending(focused);
     if (backendId === null) {
       cycled = stops.length > 0;
       break; // focus left the page's sequence
@@ -233,8 +287,7 @@ export async function keyboardTraversal(page: Page, { maxStops = 60, evidence }:
   }
   if (pending) {
     await page.keyboard.press("Tab");
-    const backendId = await focusedBackendId(page);
-    await finishPending(backendId === null ? null : await styleSample(page, backendId));
+    await finishPending(await focusedBackendId(page));
   }
   return {
     tree,
@@ -341,6 +394,78 @@ export async function pointerProbe(page: Page, tree: CapturedTree, key: string):
   const after = await captureTree(page);
   const diff = diffSnapshots(before.snapshot, after.snapshot);
   return { kind: "pointer", key, stateChanged: hasStateChange(diff), diff, after };
+}
+
+const FIELD_STATE_FN = `function () {
+  return Array.from(arguments).map((field) => {
+    if (!field) return null;
+    const style = getComputedStyle(field);
+    const empty = field.type === "checkbox" || field.type === "radio" ? !field.checked : !field.value;
+    return {
+      style: {
+        borderColor: style.borderColor, borderWidth: style.borderWidth, borderStyle: style.borderStyle,
+        outlineStyle: style.outlineStyle, outlineWidth: style.outlineWidth, outlineColor: style.outlineColor,
+        boxShadow: style.boxShadow, backgroundColor: style.backgroundColor,
+      },
+      focused: document.activeElement === field,
+      valid: field.validity ? field.validity.valid : null,
+      requiredEmpty: Boolean(field.required) && empty,
+    };
+  });
+}`;
+
+export interface FieldState {
+  style: FieldStyle;
+  focused: boolean;
+  valid: boolean | null;
+  requiredEmpty: boolean;
+}
+
+/** Reads each field's appearance, focus and validity. Values themselves are never returned. */
+export async function fieldStates(page: Page, tree: CapturedTree, keys: string[]): Promise<Map<string, FieldState>> {
+  const present = keys.filter((key) => tree.backendIdForKey.has(key));
+  const out = new Map<string, FieldState>();
+  if (present.length === 0) return out;
+  await withObjects(page, present.map((key) => tree.backendIdForKey.get(key)!), async (objectIds) => {
+    const usable = objectIds.flatMap((id, index) => (id ? [{ id, key: present[index]! }] : []));
+    if (usable.length === 0) return;
+    const states = await callWithObjects<(FieldState | null)[]>(await cdpSession(page), FIELD_STATE_FN, usable.map((entry) => entry.id));
+    usable.forEach((entry, index) => {
+      const state = states[index];
+      if (state) out.set(entry.key, state);
+    });
+  });
+  return out;
+}
+
+/** Pairs field states from before and after a step into field-style probe results. */
+export function fieldStyleProbes(before: Map<string, FieldState>, after: Map<string, FieldState>): FieldStyleProbe[] {
+  const probes: FieldStyleProbe[] = [];
+  for (const [key, then] of before) {
+    const now = after.get(key);
+    if (!now) continue;
+    probes.push({
+      kind: "field-style",
+      key,
+      before: then.style,
+      after: now.style,
+      focusedBefore: then.focused,
+      focusedAfter: now.focused,
+      validAfter: now.valid,
+      requiredEmptyAfter: now.requiredEmpty,
+    });
+  }
+  return probes;
+}
+
+/** Activates an error-summary link by keyboard and reports whether focus landed on its target field. */
+export async function summaryLinkProbe(page: Page, tree: CapturedTree, linkKey: string, targetKey: string): Promise<SummaryLinkProbe> {
+  const attempt = await focusByKeyboard(page, linkKey, tree);
+  if (!attempt.reached) return { kind: "summary-link", linkKey, targetKey, reached: false, focusedTarget: false };
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(100);
+  const after = await captureTree(page);
+  return { kind: "summary-link", linkKey, targetKey, reached: true, focusedTarget: after.snapshot.focusedKey === targetKey };
 }
 
 /** Bounds of a node in document coordinates, from the tree. */

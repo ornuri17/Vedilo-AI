@@ -131,14 +131,14 @@ describe("several runs", () => {
     expect(row(card, "4.1.3").recall).toEqual({ num: 1, den: 2 });
     expect(row(card, "4.1.3").stability).toEqual({ num: 4, den: 5 });
     expect(card.suite.verdictStability).toEqual({ num: 40, den: 41 });
-    expect(card.suite.reproducibility).toEqual({ num: 37, den: 38 });
+    expect(card.suite.reproducibility).toEqual({ num: 40, den: 41 });
     expect(card.defects.find((defect) => defect.id === "fx-08.d1")).toMatchObject({ runs: 2, detectedRuns: 1 });
   });
 
   it("is stable across identical runs", () => {
     const twice = score([load(perfectResults(suite, rules)), load(perfectResults(suite, rules, "run_again"))], suite, targets);
     expect(twice.suite.verdictStability).toEqual({ num: 41, den: 41 });
-    expect(twice.suite.reproducibility).toEqual({ num: 38, den: 38 });
+    expect(twice.suite.reproducibility).toEqual({ num: 41, den: 41 });
     expect(status(twice)).toMatchObject({ verdictStabilityMin: "pass", reproducibilityMin: "pass" });
   });
 });
@@ -218,7 +218,7 @@ describe("duplicate findings", () => {
   it("counts only the first finding per pair key as a true positive", () => {
     expect(card.invalid).toEqual([]);
     expect(row(card, "1.3.5").confirmedPrecision).toEqual({ num: 1, den: 3 });
-    expect(card.suite.confirmedPrecision).toEqual({ num: 27, den: 29 });
+    expect(card.suite.confirmedPrecision).toEqual({ num: 30, den: 32 });
     expect(status(card).confirmedPrecisionMin).toBe("fail");
   });
 
@@ -236,7 +236,7 @@ describe("duplicate findings", () => {
   it("judges duplicates within each run, not across runs", () => {
     const twice = score([load(perfectResults(suite, rules)), load(perfectResults(suite, rules, "run_again"))], suite, targets);
     expect(twice.duplicates).toEqual([]);
-    expect(twice.suite.confirmedPrecision).toEqual({ num: 54, den: 54 });
+    expect(twice.suite.confirmedPrecision).toEqual({ num: 60, den: 60 });
   });
 });
 

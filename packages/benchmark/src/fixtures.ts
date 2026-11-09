@@ -197,7 +197,13 @@ interface FixtureLock {
 }
 
 /** Records a hash of every fixture file. Run when the baseline is recorded; from then on fixtures are frozen. */
+/**
+ * Writes the lock over every fixture file. Re-locking only adds new fixtures: it refuses while a
+ * locked file has changed or disappeared, so it can't be used to accept an edit to a frozen one.
+ */
 export function writeLock(dir: string, now = new Date()): FixtureLock {
+  const issues = checkLock(dir);
+  if (issues.length > 0) throw new Error(`refusing to re-lock over changed fixtures:\n${issues.join("\n")}`);
   const lock: FixtureLock = {
     format: "ally-ai.fixtures-lock/v1",
     lockedAt: now.toISOString(),

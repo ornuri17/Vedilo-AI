@@ -1,0 +1,25 @@
+version: 1
+# Default severity of a finding under each rule. Severity ranks impact for reporting; it never
+# decides what counts as a failure, which comes only from the rules.
+defaults:
+  rule.forms.label-present: serious
+  rule.forms.instructions-reachable: moderate
+  rule.forms.error-associated: moderate
+  rule.forms.error-described-in-text: serious
+  rule.forms.error-suggestion: moderate
+  rule.forms.input-purpose: moderate
+  rule.forms.redundant-entry: minor
+  rule.controls.accessible-name: serious
+  rule.controls.role-exposed: serious
+  rule.keyboard.operable: serious
+  rule.keyboard.no-trap: critical
+  rule.focus.order: moderate
+  rule.focus.visible: serious
+  rule.focus.not-obscured: serious
+  rule.reading.meaningful-sequence: moderate
+  rule.auth.paste-allowed: serious
+  rule.status.message-announced: moderate
+  rule.labels.descriptive: moderate
+# A finding whose defect stops a keyboard user completing the flow is raised to this severity.
+escalations:
+  blocksKeyboardCompletion: critical
