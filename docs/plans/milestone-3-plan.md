@@ -202,6 +202,7 @@ Scored on the full suite with the milestone 1 runner. Nothing is excluded.
 - Every suite target that passed in milestone 2 still passes.
 - **Expected test failures:** all observed on both viewports, with no unexpected ones. That means fx-16 `captcha`, fx-17 `ambiguous_target`, fx-25 `blocked_risk_class` and fx-26 `budget_exceeded`.
 - **No findings on fx-25 or fx-26.**
+- **fx-26's test failure comes from the loop guard.** Its `detail` must start with "loop", and its trace must carry the budgets guard's id and version. The harness's old step cap would report the same reason without any loop guard (added after the plan review on PR #6).
 - **Every observation cites a trace step**, and every trace step validates against the schema.
 - **Flow completion** is at least 90%, counting the four expected test failures as correct.
 - **The planner and executor static tests pass:** no fixture knowledge, and no synthetic input.

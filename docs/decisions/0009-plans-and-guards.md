@@ -15,7 +15,9 @@ Date: 2026-12-17 · Status: accepted with the milestone 3 plan (`docs/plans/mile
   - `NO_STOP_CONDITION`, `UNKNOWN_STOP_STEP`
   - `SELECTOR_IN_TARGET`, `TARGET_REQUIRED`
   - `PLAN_TOO_LARGE`
-- **Approval binds to a hash.** `PlanApproval` holds the SHA-256 of the plan's canonical JSON, and the fingerprint of every plan target as it resolved on the initial view. An edited plan, or a view whose targets no longer resolve to the same keys, voids the approval. Benchmark runs record approvals of kind `fixture`.
+- **Approval binds to a hash.** `PlanApproval` holds the SHA-256 of the plan's canonical JSON, and the fingerprint of every plan target as it resolved on the initial view. An edited plan, or a view whose targets no longer resolve to the same keys, voids the approval.
+  - The fingerprint covers only the initial view. Targets of view-level steps on later views are approved as steps, through the plan hash, but not as elements. They are resolved live under the same uniqueness rule and risk floor, and the trace records each one.
+  - Benchmark runs record approvals of kind `fixture`. The executor accepts those only for pages on a loopback address, which is where the fixture server runs.
 - **View-level steps** (added during the build; Or chose this option on 2026-12-17). Some views exist only after an earlier step, such as step 2 of a sign-up, so no plan written from the first view can name their targets. Two actions cover them:
   - `fill-view` fills the current view's fields by purpose
   - `submit-view` activates the current view's submit control
@@ -24,7 +26,9 @@ Date: 2026-12-17 · Status: accepted with the milestone 3 plan (`docs/plans/mile
 - **Guards are versioned files that can't produce findings.** They live at `kb/guards/<name>/v<N>.yaml`, and `loadGuards` in `packages/kb` loads them. The loader refuses verdict fields (`requiredEvidence`, `verdict`, `wcag`, `minEvidenceStrength`), unknown keys and invalid patterns. There are three guards:
   - **risk floor:** a word list over activated controls' names. The stricter of the declared and inferred class wins.
   - **auth walls:** the CAPTCHA services' documented loader URLs and widget classes, text asking for an object-recognition or transcription test, and an off-origin password page for SSO. Each signal cites a source fetched in the session that added it. No pattern was written from a fixture page.
-  - **budgets:** steps, wall time, LLM calls, loop repeats, the settle retry factor and plan size.
+    - fx-16's own challenge loads no provider script, so only the text signal catches it.
+    - Once authorization records exist (milestone 6), the SSO check must exempt the redirect origins the customer approved.
+  - **budgets:** steps, wall time, LLM calls, loop repeats, the settle retry factor and plan size. v1 is sized for the fixture suite, and the live run needs a v2.
 - **Deviation tiers, deterministic.** Without an LLM, tier 0 is only what role-and-name resolution absorbs: an element that moved, or a view that re-rendered with the same semantic keys. Tier 1 waits for milestone 4 or 5, and everything else is tier 2, which parks the flow. The executor never dismisses an overlay on its own. In fx-13 the banner is the defect.
 - **No checkpoints yet.** A parked flow records its reason, step and trace. Storage-state checkpoints hold cookies, which the data-hygiene rules require to be scrubbed, so they wait for milestone 6's restricted raw-evidence store.
 

@@ -2,7 +2,8 @@ id: guard.budgets
 version: 1
 description: >-
   Upper bounds per flow and per plan. A plan may lower them, never raise them. Exceeding one is a
-  budget_exceeded test failure.
+  budget_exceeded test failure. Sized for the fixture suite: the live run needs a v2 set from the
+  target's authorization record (milestone 6).
 perFlow:
   maxSteps: 20
   maxWallMs: 120000
