@@ -213,7 +213,7 @@ Scored on the full suite with the milestone 1 runner. Nothing is excluded.
 
 ## 10. Docs
 
-- **Decision 0008:** the plan schema, why expectations name rules, the deterministic tier scheme, guards as versioned files that can't produce findings, and the deferral of checkpoints.
+- **Decision 0009:** the plan schema, why expectations name rules, the deterministic tier scheme, guards as versioned files that can't produce findings, and the deferral of checkpoints. (0007 and 0008 came with PR #5.)
 - `packages/executor/README.md`, and `kb/guards/README.md` with the guard file format.
 - The brief's plan schema example updated to rule references, with a note pointing at 0008.
 - README updates.
@@ -227,7 +227,7 @@ Two PRs, so the plan contract can be reviewed before the executor builds on it:
    - the `kb/guards/` files, their loader and tests
    - the reference planner emitting plans, with the harness still running them, so nothing changes in scoring yet
    - fx-25 and fx-26 with self-checks
-   - decision 0008
+   - decision 0009
 2. **PR B, executor.**
    - the step loop, actuator, focus establishment, guards and traces
    - the harness's control loop removed
