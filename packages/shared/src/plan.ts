@@ -37,7 +37,14 @@ export type PlanAction =
   | { type: "keyboard"; keys: string[] }
   | { type: "type"; value: ValueSource }
   | { type: "pointer" }
-  | { type: "probe"; probe: ProbeName };
+  | { type: "probe"; probe: ProbeName }
+  /**
+   * View-level actions, for views that only exist after an earlier step (a later step of a
+   * multi-step form). Their targets are found on the live view by generic discovery, must resolve
+   * uniquely like any target, and are recorded in the trace. Values come by purpose.
+   */
+  | { type: "fill-view"; variant: "valid" | "invalid"; pasteProbe?: boolean }
+  | { type: "submit-view" };
 
 /** The closed vocabulary of pre- and postconditions, each decided in code over snapshots. */
 export type Condition =
@@ -86,6 +93,11 @@ export interface PlanFlow {
   allowedSensitiveActions: RiskClass[];
   stop: StopCondition;
   steps: PlanStep[];
+  /**
+   * Steps run each time a step replaces the view's fields with new ones (the next step of a
+   * multi-step form), until the flow's stop condition, a budget or the loop guard ends it.
+   */
+  onNewView?: PlanStep[];
 }
 
 export interface Plan {
@@ -127,6 +139,8 @@ const actionSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("type"), value: valueSourceSchema }),
   z.strictObject({ type: z.literal("pointer") }),
   z.strictObject({ type: z.literal("probe"), probe: z.enum(PROBES) }),
+  z.strictObject({ type: z.literal("fill-view"), variant: z.enum(["valid", "invalid"]), pasteProbe: z.boolean().optional() }),
+  z.strictObject({ type: z.literal("submit-view") }),
 ]);
 
 const conditionSchema = z.discriminatedUnion("kind", [
@@ -175,6 +189,7 @@ const flowSchema = z.strictObject({
   allowedSensitiveActions: z.array(riskSchema),
   stop: stopSchema.optional(),
   steps: z.array(stepSchema).min(1),
+  onNewView: z.array(stepSchema).min(1).optional(),
 });
 
 export const planSchema = z.strictObject({
@@ -283,13 +298,16 @@ export function validatePlan(input: unknown, rules: RuleLookup, limits: PlanLimi
     const flowPath = `flows.${f}`;
     if (flowIds.has(flow.id)) add("DUPLICATE_ID", `${flowPath}.id`, `flow id ${flow.id} is used twice`);
     flowIds.add(flow.id);
-    if (flow.steps.length > limits.maxStepsPerFlow) {
-      add("PLAN_TOO_LARGE", `${flowPath}.steps`, `${flow.steps.length} steps, more than the limit of ${limits.maxStepsPerFlow}`);
-    }
     if (!flow.stop) add("NO_STOP_CONDITION", `${flowPath}.stop`, "every flow must say when it is complete");
     const stepIds = new Set<string>();
-    for (const [s, step] of flow.steps.entries()) {
-      const stepPath = `${flowPath}.steps.${s}`;
+    const allSteps = [
+      ...flow.steps.map((step, s) => ({ step, stepPath: `${flowPath}.steps.${s}` })),
+      ...(flow.onNewView ?? []).map((step, s) => ({ step, stepPath: `${flowPath}.onNewView.${s}` })),
+    ];
+    if (allSteps.length > limits.maxStepsPerFlow) {
+      add("PLAN_TOO_LARGE", `${flowPath}.steps`, `${allSteps.length} steps, more than the limit of ${limits.maxStepsPerFlow}`);
+    }
+    for (const { step, stepPath } of allSteps) {
       if (stepIds.has(step.id)) add("DUPLICATE_ID", `${stepPath}.id`, `step id ${step.id} is used twice in flow ${flow.id}`);
       stepIds.add(step.id);
 
@@ -300,7 +318,7 @@ export function validatePlan(input: unknown, rules: RuleLookup, limits: PlanLimi
       }
 
       const needsTarget = step.action.type === "type" || step.action.type === "pointer" || step.action.type === "keyboard"
-        || step.action.probe === "pointer-activation" || step.action.probe === "trap";
+        || (step.action.type === "probe" && (step.action.probe === "pointer-activation" || step.action.probe === "trap"));
       if (needsTarget && !step.target) add("TARGET_REQUIRED", `${stepPath}.target`, `a ${step.action.type} step needs a target`);
 
       const targets: { path: string; target: TargetRef }[] = [];

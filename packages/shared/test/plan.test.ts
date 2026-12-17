@@ -155,6 +155,17 @@ describe("validatePlan", () => {
     expect(codes(untargeted)).toContain("TARGET_REQUIRED");
   });
 
+  it("accepts view-level steps without a target, for views that appear later", () => {
+    const multi = plan();
+    multi.flows[0]!.onNewView = [
+      { id: "v1", intent: "Fill the new view's fields", action: { type: "fill-view", variant: "valid" }, risk: "type", pre: [], post: [], settleBudgetMs: 1000, expect: [] },
+      { id: "v2", intent: "Submit the new view", action: { type: "submit-view" }, risk: "submit", pre: [], post: [], settleBudgetMs: 1500, expect: [] },
+    ];
+    expect(codes(multi)).toEqual([]);
+    multi.flows[0]!.onNewView[1]!.id = "s1";
+    expect(codes(multi)).toContain("DUPLICATE_ID");
+  });
+
   it("caps the plan's size", () => {
     const big = plan();
     for (let i = 2; i <= 21; i++) big.flows[0]!.steps.push({ ...structuredClone(big.flows[0]!.steps[0]!), id: `s${i}` });

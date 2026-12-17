@@ -1,0 +1,14 @@
+{
+  "name": "@ally-ai/discovery",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@ally-ai/capture": "*",
+    "@ally-ai/judgment": "*",
+    "@ally-ai/shared": "*"
+  }
+}

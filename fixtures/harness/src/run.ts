@@ -21,8 +21,7 @@ import {
 import { roleExposedCandidates } from "@ally-ai/judgment";
 import type { A11ySnapshot, Environment, Observation, TargetRef, TestFailure } from "@ally-ai/shared";
 import type { Flow } from "@ally-ai/benchmark";
-import { dialogOpeners, fieldsIn, implicitSubmitField, primaryContainer, replacedFields, submitControl } from "./discover.ts";
-import { isAuthField, valueFor } from "./values.ts";
+import { dialogOpeners, fieldsIn, implicitSubmitField, isAuthField, primaryContainer, replacedFields, submitControl, valueFor } from "@ally-ai/discovery";
 
 export interface PageSession {
   page: Page;

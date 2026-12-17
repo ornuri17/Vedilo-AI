@@ -2,6 +2,16 @@
 
 Status: approved as is on 2026-12-17, with every recommendation under "Decisions for you". Items marked **(guess)** were assumptions when the plan was written; the approval accepts them. PR #5 merged the same day, so the comparison baseline is main after #5.
 
+## Outcome, PR A
+
+Built: the plan schema and `validatePlan`, approval with fingerprint, the `kb/guards/` files and loader, fx-25 and fx-26 with self-checks, the reference planner, and decision 0009. The harness still runs the scenarios itself, so scoring doesn't change until PR B. These are the places where PR A departs from or adds to this plan. Each one is open to review:
+
+- **View-level steps** (`fill-view`, `submit-view`, and a flow's `onNewView`). Step 2 of a sign-up only exists after step 1 is submitted, so a plan written from the first view can't name its targets. Their targets are resolved on the live view by generic discovery. This was asked as a decision on 2026-12-17 and built on the recommended option, which is decision 0009's "View-level steps".
+- **`packages/discovery`** now holds the view discovery and the generated values, moved from the harness. The executor needs them at run time. The generic-source test now covers the harness, discovery and the executor.
+- **fx-25 and fx-26 are `seeded`, not `correct`.** `validate` keeps test failures off correct fixtures, as with fx-16. Neither lists a defect, so any finding on them counts as a false positive. The suite has 26 fixtures, 6 of them correct.
+- **Auth-wall phrases are narrower than decision 5's examples.** "Verify you are human" and "I'm not a robot" aren't in any page this session could fetch, so they're left out. The patterns cite WCAG Understanding 3.3.8's object-recognition and transcription tests, plus the providers' documented loaders and widget classes. Those were fetched with WebFetch; `curl` is still refused for w3.org.
+- **Plan size counts `onNewView` steps** toward `maxStepsPerFlow`.
+
 ## Context
 
 Milestone 2 gave the agent eyes and deterministic judgment: capture, semantic keys, diffs, settle, probes, the Browse Mode walker and the checks. A reference harness under `fixtures/harness/` drives every fixture through the same generic scenarios. It stands in for the executor and discovery, and every measurable exit-bar target passes on both viewports (`benchmarks/m2/README.md`).

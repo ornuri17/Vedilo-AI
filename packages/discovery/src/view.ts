@@ -1,5 +1,7 @@
-// Discovery: what the harness acts on, found from the accessibility snapshot alone. Nothing here
-// knows which page it is looking at; every page gets the same rules (milestone 2 condition 1).
+// View discovery: what a flow acts on in the current view, found from the accessibility snapshot
+// alone. Nothing here knows which page it is looking at; every page gets the same rules. The
+// reference planner uses it to build plans, and the executor uses it to resolve view-level steps
+// (fill-view, submit-view) on views that appear only after an earlier step.
 
 import type { A11yNode, A11ySnapshot, TargetRef } from "@ally-ai/shared";
 import { targetRefFor } from "@ally-ai/capture";

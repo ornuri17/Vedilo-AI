@@ -53,4 +53,4 @@ docs/          specs and decision records
 
 ## Current milestone
 
-Milestone 1, **Oracle and benchmark**: rule format, the verdict and evidence schema, the 20 fixtures with `expected.json`, and a benchmark runner that scores results against them. See `docs/poc-spec.md`.
+Milestone 3, **Constrained executor**: plan schema with risk classes and pre- and postconditions, unique target resolution, focus establishment, trusted input, settle budgets, guards and traces. See `docs/plans/milestone-3-plan.md` and decision 0009.
