@@ -37,5 +37,19 @@ jobs:
         run: |
           npm run fixtures:run -- --viewport 1280x800 --out runs/ci-1280x800/results.json
           npm run fixtures:run -- --viewport 1440x900 --out runs/ci-1440x900/results.json
+      # A PR must not move the bar it is judged by: on a PR, the baseline and the targets
+      # come from the base branch, not from the PR's own checkout.
+      - name: Take the baseline and targets from the base branch
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git fetch --depth=1 origin "$BASE_REF"
+            git show FETCH_HEAD:benchmarks/m2/scorecard.json > "$RUNNER_TEMP/baseline.json"
+            git show FETCH_HEAD:packages/benchmark/targets.json > "$RUNNER_TEMP/targets.json"
+          else
+            cp benchmarks/m2/scorecard.json "$RUNNER_TEMP/baseline.json"
+            cp packages/benchmark/targets.json "$RUNNER_TEMP/targets.json"
+          fi
       - name: Score against the baseline (fails on a missed target or any regression)
-        run: npm run bench -- score runs/ci-1280x800/results.json runs/ci-1440x900/results.json --baseline benchmarks/m2/scorecard.json
+        run: npm run bench -- score runs/ci-1280x800/results.json runs/ci-1440x900/results.json --baseline "$RUNNER_TEMP/baseline.json" --targets "$RUNNER_TEMP/targets.json"
