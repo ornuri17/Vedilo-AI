@@ -1,0 +1,40 @@
+# CI: the checks the merge gate requires (spec "Autonomy and merging" in ornuri17/nuri-agents).
+# The benchmark job is CLAUDE.md's rule that every change passes the full fixture suite
+# with zero regressions against the recorded baseline.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:browser
+      - name: Validate rules and fixtures
+        run: npm run bench -- validate
+      - name: Run the fixture suite at both viewports
+        run: |
+          npm run fixtures:run -- --viewport 1280x800 --out runs/ci-1280x800/results.json
+          npm run fixtures:run -- --viewport 1440x900 --out runs/ci-1440x900/results.json
+      - name: Score against the baseline (fails on a missed target or any regression)
+        run: npm run bench -- score runs/ci-1280x800/results.json runs/ci-1440x900/results.json --baseline benchmarks/m2/scorecard.json
