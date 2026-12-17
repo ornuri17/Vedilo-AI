@@ -27,7 +27,7 @@ Date: 2026-11-02 · Status: accepted with PR B (#4); amended 2026-11-09 (status 
      - focus on the first field in error, whose description holds its error (fx-09, the rule's accepted implementation)
 
      PR B had made the other messages in such an update inconclusive.
-  3. **Several messages, one announced by a live region** (PR B plan, decision 1): an unannounced message is inconclusive when another message in the same update changed inside a live region. An example is an alert counting the errors with unlinked inline errors beside it. v1 doesn't say whether that update is one message or several. If it is one, the live region announced it. If it is several, the inline errors are suspected.
+  3. **Several messages, one announced by a live region** (PR B plan, decision 1): an unannounced message is inconclusive when another message in the same update changed inside a live region. An example is an alert counting the errors with unlinked inline errors beside it. v1 doesn't say whether that update is one message or several. If it is one, the live region announced it. If it is several, the inline errors are suspected. Superseded for error text at fields in error by `rule.status.message-announced` v2 (decision 0008).
   4. **New views:** when a submit replaces the form's fields, its unannounced text is inconclusive for 4.1.3, because v1 doesn't say whether a new view is a status message.
   5. **A live region added with its message** is inconclusive, unless rule 2 applies. v1's pass line wants the message inside a live region "when it changes", and its accepted implementation wants a container that exists before the message (as ARIA22 does).
   6. **The element acted on** is the one the activation that performed the step was on. When the pointer performed it after keyboard fallbacks failed, focus order has nothing to judge, because the click put focus where it is.
@@ -44,6 +44,6 @@ Date: 2026-11-02 · Status: accepted with PR B (#4); amended 2026-11-09 (status 
 - inconclusive rate 6.2%
 - no regressions against the PR B scorecard
 
-Decision 1 (reading 3) accounts for 5.8 points of the 6.2%. `benchmarks/m2/README.md` gives the rate for each criterion.
+Decision 1 (reading 3) accounted for 5.8 points of the 6.2%. With v2 (decision 0008) the suite rate is 0.5%. `benchmarks/m2/README.md` gives the rate for each criterion.
 
 fx-16's expected `captcha` test failure isn't reported yet. The harness parks its flows because the submit control is disabled; CAPTCHA detection is milestone 3.

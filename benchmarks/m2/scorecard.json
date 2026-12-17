@@ -413,7 +413,7 @@
         "den": 2
       },
       "inconclusive": {
-        "num": 78,
+        "num": 2,
         "den": 132
       },
       "stability": {
@@ -473,7 +473,7 @@
       "suspected": 0
     },
     "inconclusiveRate": {
-      "num": 82,
+      "num": 6,
       "den": 1320
     },
     "flowCompletion": {
@@ -575,8 +575,8 @@
     {
       "id": "inconclusiveRateMax",
       "label": "Inconclusive rate",
-      "value": 0.06212121212121212,
-      "display": "82/1320 6.2%",
+      "value": 0.004545454545454545,
+      "display": "6/1320 0.5%",
       "target": "≤ 10.0%",
       "status": "pass"
     },

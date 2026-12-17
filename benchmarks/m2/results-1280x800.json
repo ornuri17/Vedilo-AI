@@ -41,84 +41,7 @@
           "status": "completed"
         }
       ],
-      "findings": [
-        {
-          "id": "m2-1280x800-3228475d70d2",
-          "runId": "m2-1280x800",
-          "flowId": "empty-submit",
-          "stepId": "s1",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter your full name.\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
-        },
-        {
-          "id": "m2-1280x800-2f31083d6af6",
-          "runId": "m2-1280x800",
-          "flowId": "invalid-submit",
-          "stepId": "s2",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter a work email address in the format [email].\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
-        }
-      ],
+      "findings": [],
       "testFailures": [],
       "coverage": [
         {
@@ -307,14 +230,14 @@
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "empty-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "invalid-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
@@ -580,82 +503,6 @@
             "uses Chromium's accessible name computation; other browsers and NVDA may compute names differently"
           ],
           "severity": "serious"
-        },
-        {
-          "id": "m2-1280x800-3228475d70d2",
-          "runId": "m2-1280x800",
-          "flowId": "empty-submit",
-          "stepId": "s1",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter your full name.\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
-        },
-        {
-          "id": "m2-1280x800-2f31083d6af6",
-          "runId": "m2-1280x800",
-          "flowId": "invalid-submit",
-          "stepId": "s2",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter a work email address in the format [email].\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
         }
       ],
       "testFailures": [],
@@ -858,14 +705,14 @@
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "empty-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "invalid-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
@@ -1456,82 +1303,6 @@
             "judges relationships in the tree; does not show whether NVDA reads the description when the field gets focus"
           ],
           "severity": "moderate"
-        },
-        {
-          "id": "m2-1280x800-3228475d70d2",
-          "runId": "m2-1280x800",
-          "flowId": "empty-submit",
-          "stepId": "s1",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter your full name.\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
-        },
-        {
-          "id": "m2-1280x800-2f31083d6af6",
-          "runId": "m2-1280x800",
-          "flowId": "invalid-submit",
-          "stepId": "s2",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter a work email address in the format [email].\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
         }
       ],
       "testFailures": [],
@@ -1715,14 +1486,14 @@
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "empty-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "invalid-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
@@ -2162,82 +1933,6 @@
             "keys are sent as trusted Playwright input; NVDA's Browse Mode may handle keys differently"
           ],
           "severity": "critical"
-        },
-        {
-          "id": "m2-1280x800-3228475d70d2",
-          "runId": "m2-1280x800",
-          "flowId": "empty-submit",
-          "stepId": "s1",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter your full name.\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
-        },
-        {
-          "id": "m2-1280x800-2f31083d6af6",
-          "runId": "m2-1280x800",
-          "flowId": "invalid-submit",
-          "stepId": "s2",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter a work email address in the format [email].\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
         }
       ],
       "testFailures": [],
@@ -2415,14 +2110,14 @@
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "empty-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "invalid-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
@@ -2576,82 +2271,6 @@
             "only standard keys and keys named on screen are tried; an undocumented exit key goes unnoticed"
           ],
           "severity": "critical"
-        },
-        {
-          "id": "m2-1280x800-3228475d70d2",
-          "runId": "m2-1280x800",
-          "flowId": "empty-submit",
-          "stepId": "s1",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter your full name.\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
-        },
-        {
-          "id": "m2-1280x800-2f31083d6af6",
-          "runId": "m2-1280x800",
-          "flowId": "invalid-submit",
-          "stepId": "s2",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter a work email address in the format [email].\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
         }
       ],
       "testFailures": [],
@@ -2844,14 +2463,14 @@
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "empty-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "invalid-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
@@ -2918,89 +2537,13 @@
       ],
       "findings": [
         {
-          "id": "m2-1280x800-3228475d70d2",
-          "runId": "m2-1280x800",
-          "flowId": "empty-submit",
-          "stepId": "s1",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter your full name.\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
-        },
-        {
-          "id": "m2-1280x800-2f31083d6af6",
-          "runId": "m2-1280x800",
-          "flowId": "invalid-submit",
-          "stepId": "s2",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter a work email address in the format [email].\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
-        },
-        {
           "id": "m2-1280x800-ce29bdc83e3a",
           "runId": "m2-1280x800",
           "flowId": "valid-submit",
           "stepId": "s2",
           "rule": {
             "id": "rule.status.message-announced",
-            "version": 1
+            "version": 2
           },
           "wcag": [
             "4.1.3"
@@ -3008,7 +2551,7 @@
           "verdict": "suspected_failure",
           "evidenceStrength": "dom",
           "ruleApplicationConfidence": 0.7,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
+          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it; or the message is error text for a field the update left in an error state, and another message in the same update changed inside a live region that existed before the update",
           "observed": "\"Check your email. We sent you a link to confirm your account.\" appeared outside any live region, and focus didn't move to it or to a control it describes",
           "evidence": [
             {
@@ -3029,7 +2572,8 @@
           ],
           "limitations": [
             "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
+            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected",
+            "the inline-error pass does not check what the announced message says, only that it changed in a live region during an update that left fields in error"
           ],
           "severity": "moderate"
         }
@@ -3222,14 +2766,14 @@
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "empty-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "invalid-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
@@ -3599,82 +3143,6 @@
             "whether a reordering changes meaning is a judgment, so phase 1 caps it at suspected"
           ],
           "severity": "moderate"
-        },
-        {
-          "id": "m2-1280x800-3228475d70d2",
-          "runId": "m2-1280x800",
-          "flowId": "empty-submit",
-          "stepId": "s1",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter your full name.\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
-        },
-        {
-          "id": "m2-1280x800-2f31083d6af6",
-          "runId": "m2-1280x800",
-          "flowId": "invalid-submit",
-          "stepId": "s2",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter a work email address in the format [email].\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
         }
       ],
       "testFailures": [],
@@ -3867,14 +3335,14 @@
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "empty-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "invalid-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
@@ -4326,82 +3794,6 @@
             "a style change can exist without being perceivable, so phase 1 caps it at suspected"
           ],
           "severity": "serious"
-        },
-        {
-          "id": "m2-1280x800-3228475d70d2",
-          "runId": "m2-1280x800",
-          "flowId": "empty-submit",
-          "stepId": "s1",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter your full name.\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
-        },
-        {
-          "id": "m2-1280x800-2f31083d6af6",
-          "runId": "m2-1280x800",
-          "flowId": "invalid-submit",
-          "stepId": "s2",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter a work email address in the format [email].\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
         }
       ],
       "testFailures": [],
@@ -4602,14 +3994,14 @@
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "empty-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "invalid-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
@@ -4674,84 +4066,7 @@
           "status": "completed"
         }
       ],
-      "findings": [
-        {
-          "id": "m2-1280x800-3228475d70d2",
-          "runId": "m2-1280x800",
-          "flowId": "empty-submit",
-          "stepId": "s1",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter your full name.\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
-        },
-        {
-          "id": "m2-1280x800-2f31083d6af6",
-          "runId": "m2-1280x800",
-          "flowId": "invalid-submit",
-          "stepId": "s2",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter a work email address in the format [email].\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
-        }
-      ],
+      "findings": [],
       "testFailures": [],
       "coverage": [
         {
@@ -4940,14 +4255,14 @@
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "empty-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "invalid-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
@@ -5480,82 +4795,6 @@
             "judges geometry and hit testing; a translucent overlay may still let a sighted user see the focused element"
           ],
           "severity": "serious"
-        },
-        {
-          "id": "m2-1280x800-3228475d70d2",
-          "runId": "m2-1280x800",
-          "flowId": "empty-submit",
-          "stepId": "s1",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter your full name.\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
-        },
-        {
-          "id": "m2-1280x800-2f31083d6af6",
-          "runId": "m2-1280x800",
-          "flowId": "invalid-submit",
-          "stepId": "s2",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter a work email address in the format [email].\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
         }
       ],
       "testFailures": [],
@@ -5760,14 +4999,14 @@
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "empty-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "invalid-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
@@ -5917,82 +5156,6 @@
             "does not judge other cognitive function tests"
           ],
           "severity": "serious"
-        },
-        {
-          "id": "m2-1280x800-3228475d70d2",
-          "runId": "m2-1280x800",
-          "flowId": "empty-submit",
-          "stepId": "s1",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter your full name.\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
-        },
-        {
-          "id": "m2-1280x800-2f31083d6af6",
-          "runId": "m2-1280x800",
-          "flowId": "invalid-submit",
-          "stepId": "s2",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter a work email address in the format [email].\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
         }
       ],
       "testFailures": [],
@@ -6187,14 +5350,14 @@
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "empty-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "invalid-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
@@ -6259,84 +5422,7 @@
           "status": "completed"
         }
       ],
-      "findings": [
-        {
-          "id": "m2-1280x800-3228475d70d2",
-          "runId": "m2-1280x800",
-          "flowId": "empty-submit",
-          "stepId": "s1",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter your full name.\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
-        },
-        {
-          "id": "m2-1280x800-2f31083d6af6",
-          "runId": "m2-1280x800",
-          "flowId": "invalid-submit",
-          "stepId": "s2",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter a work email address in the format [email].\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
-        }
-      ],
+      "findings": [],
       "testFailures": [],
       "coverage": [
         {
@@ -6525,14 +5611,14 @@
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "empty-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "invalid-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
@@ -6978,82 +6064,6 @@
             "whether an order preserves meaning is a judgment, so phase 1 caps it at suspected"
           ],
           "severity": "moderate"
-        },
-        {
-          "id": "m2-1280x800-3228475d70d2",
-          "runId": "m2-1280x800",
-          "flowId": "empty-submit",
-          "stepId": "s1",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter your full name.\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
-        },
-        {
-          "id": "m2-1280x800-2f31083d6af6",
-          "runId": "m2-1280x800",
-          "flowId": "invalid-submit",
-          "stepId": "s2",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter a work email address in the format [email].\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
         }
       ],
       "testFailures": [],
@@ -7246,14 +6256,14 @@
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "empty-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "invalid-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
@@ -7318,84 +6328,7 @@
           "status": "completed"
         }
       ],
-      "findings": [
-        {
-          "id": "m2-1280x800-3228475d70d2",
-          "runId": "m2-1280x800",
-          "flowId": "empty-submit",
-          "stepId": "s1",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Invalid input\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
-        },
-        {
-          "id": "m2-1280x800-2f31083d6af6",
-          "runId": "m2-1280x800",
-          "flowId": "invalid-submit",
-          "stepId": "s2",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Invalid input\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
-        }
-      ],
+      "findings": [],
       "testFailures": [],
       "coverage": [
         {
@@ -7577,14 +6510,14 @@
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "empty-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "invalid-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
@@ -7695,82 +6628,6 @@
             "browser autofill is not counted as making the earlier value available"
           ],
           "severity": "minor"
-        },
-        {
-          "id": "m2-1280x800-3228475d70d2",
-          "runId": "m2-1280x800",
-          "flowId": "empty-submit",
-          "stepId": "s1",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter your email address.\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
-        },
-        {
-          "id": "m2-1280x800-2f31083d6af6",
-          "runId": "m2-1280x800",
-          "flowId": "invalid-submit",
-          "stepId": "s2",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter an email address in the format [email].\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
         }
       ],
       "testFailures": [],
@@ -7991,14 +6848,14 @@
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "empty-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "invalid-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
@@ -8070,84 +6927,7 @@
           "status": "completed"
         }
       ],
-      "findings": [
-        {
-          "id": "m2-1280x800-3228475d70d2",
-          "runId": "m2-1280x800",
-          "flowId": "empty-submit",
-          "stepId": "s1",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter your full name.\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
-        },
-        {
-          "id": "m2-1280x800-2f31083d6af6",
-          "runId": "m2-1280x800",
-          "flowId": "invalid-submit",
-          "stepId": "s2",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter a work email address in the format [email].\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
-        }
-      ],
+      "findings": [],
       "testFailures": [],
       "coverage": [
         {
@@ -8336,14 +7116,14 @@
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "empty-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "invalid-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
@@ -8561,82 +7341,6 @@
             "judges relationships in the tree; does not show whether NVDA reads the description when the field gets focus"
           ],
           "severity": "moderate"
-        },
-        {
-          "id": "m2-1280x800-3228475d70d2",
-          "runId": "m2-1280x800",
-          "flowId": "empty-submit",
-          "stepId": "s1",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter your full name.\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
-        },
-        {
-          "id": "m2-1280x800-2f31083d6af6",
-          "runId": "m2-1280x800",
-          "flowId": "invalid-submit",
-          "stepId": "s2",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter a work email address in the format [email].\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
         }
       ],
       "testFailures": [],
@@ -8820,14 +7524,14 @@
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "empty-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "invalid-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
@@ -8931,89 +7635,13 @@
           "severity": "moderate"
         },
         {
-          "id": "m2-1280x800-3228475d70d2",
-          "runId": "m2-1280x800",
-          "flowId": "empty-submit",
-          "stepId": "s1",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter your work email address.\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
-        },
-        {
-          "id": "m2-1280x800-2f31083d6af6",
-          "runId": "m2-1280x800",
-          "flowId": "invalid-submit",
-          "stepId": "s2",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter a work email address in the format [email].\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
-        },
-        {
           "id": "m2-1280x800-d95e192686d6",
           "runId": "m2-1280x800",
           "flowId": "next-step",
           "stepId": "s2",
           "rule": {
             "id": "rule.status.message-announced",
-            "version": 1
+            "version": 2
           },
           "wcag": [
             "4.1.3"
@@ -9021,8 +7649,8 @@
           "verdict": "inconclusive",
           "evidenceStrength": "dom",
           "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Step 2 of 2: About you\" appeared outside any live region, and focus didn't move to it or to a control it describes; the submit replaced the form's fields, and v1 doesn't say whether a new view's text is a status message",
+          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it; or the message is error text for a field the update left in an error state, and another message in the same update changed inside a live region that existed before the update",
+          "observed": "\"Step 2 of 2: About you\" appeared outside any live region, and focus didn't move to it or to a control it describes; the submit replaced the form's fields, and the rule doesn't say whether a new view's text is a status message",
           "evidence": [
             {
               "kind": "tree_diff",
@@ -9040,7 +7668,8 @@
           "assumptions": [],
           "limitations": [
             "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
+            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected",
+            "the inline-error pass does not check what the announced message says, only that it changed in a live region during an update that left fields in error"
           ],
           "severity": "moderate"
         }
@@ -9263,14 +7892,14 @@
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "empty-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "invalid-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
@@ -9456,82 +8085,6 @@
             "keys are sent as trusted Playwright input; NVDA's Browse Mode may handle keys differently"
           ],
           "severity": "critical"
-        },
-        {
-          "id": "m2-1280x800-3228475d70d2",
-          "runId": "m2-1280x800",
-          "flowId": "empty-submit",
-          "stepId": "s1",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter your full name.\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/empty-submit-s1-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
-        },
-        {
-          "id": "m2-1280x800-2f31083d6af6",
-          "runId": "m2-1280x800",
-          "flowId": "invalid-submit",
-          "stepId": "s2",
-          "rule": {
-            "id": "rule.status.message-announced",
-            "version": 1
-          },
-          "wcag": [
-            "4.1.3"
-          ],
-          "verdict": "inconclusive",
-          "evidenceStrength": "dom",
-          "ruleApplicationConfidence": 1,
-          "expected": "the message is inside a live region, or has a status, alert, log or progressbar role, when it changes; or focus moved to the message, or to a control whose description holds it",
-          "observed": "\"Enter a work email address in the format [email].\" appeared outside any live region, and focus didn't move to it or to a control it describes; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several",
-          "evidence": [
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-before.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-after.json"
-            },
-            {
-              "kind": "tree_diff",
-              "ref": "m2-1280x800/tree_diff/invalid-submit-s2-diff.json"
-            }
-          ],
-          "assumptions": [],
-          "limitations": [
-            "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
-          ],
-          "severity": "moderate"
         }
       ],
       "testFailures": [],
@@ -9709,14 +8262,14 @@
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "empty-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {
           "wcag": "4.1.3",
           "ruleId": "rule.status.message-announced",
           "scenario": "invalid-submit",
-          "outcome": "inconclusive",
+          "outcome": "pass",
           "findingIds": []
         },
         {

@@ -17,7 +17,7 @@ Criterion                                  Cap        Defects  Recall      Confi
 3.3.7 Redundant Entry                      suspected  1        2/2 100.0%  –                    2/2 100.0%           0/4 0.0%      2/2 100.0%
 3.3.8 Accessible Authentication (Minimum)  suspected  1        2/2 100.0%  –                    2/2 100.0%           0/48 0.0%     24/24 100.0%
 4.1.2 Name, Role, Value                    confirmed  3        6/6 100.0%  6/6 100.0%           –                    2/104 1.9%    52/52 100.0%
-4.1.3 Status Messages                      suspected  1        2/2 100.0%  –                    2/2 100.0%           78/132 59.1%  66/66 100.0%
+4.1.3 Status Messages                      suspected  1        2/2 100.0%  –                    2/2 100.0%           2/132 1.5%    66/66 100.0%
 
 Suite metrics against targets (proposed in docs/poc-spec.md)
 Metric                                                          Value           Target   Status
@@ -30,7 +30,7 @@ Confirmed false positives on correct fixtures                   0               
 Suspected false positives on correct fixtures                   0               ≤ 2      PASS
 Verdict stability                                               708/708 100.0%  ≥ 95.0%  PASS
 Reproducibility                                                 45/45 100.0%    ≥ 95.0%  PASS
-Inconclusive rate                                               82/1320 6.2%    ≤ 10.0%  PASS
+Inconclusive rate                                               6/1320 0.5%     ≤ 10.0%  PASS
 Flow completion                                                 330/336 98.2%   ≥ 90.0%  PASS
 Regressions against the baseline                                0               ≤ 0      PASS
 Not measured on fixtures: human interventions, recall against the vendor, cost and duration (live run).

@@ -1,15 +1,18 @@
-// Check for rule.status.message-announced v1 (4.1.3). Comments map requiredEvidence lines to code.
+// Check for rule.status.message-announced v2 (4.1.3). Comments map requiredEvidence lines to code.
 //
-// How v1 is applied (decision 0006, "Status messages"):
+// How v2 is applied (decision 0006, "Status messages"; v2's inline-error pass is decision 0008):
 // - A message is the visible text a submit added or changed, grouped by the outermost content the
 //   step added around it (or by its container, when only the text itself is new).
 // - Only submit steps are judged: they are the actions whose outcome a status message reports.
 // - A focus move is a pass. v1's pass evidence lists "focus moved to the message, or to a control
 //   whose description holds it", and 4.1.3 covers only messages not given focus. When an update
 //   moves focus that way for one of its messages, its other messages pass too.
-// - Inconclusive only where v1 doesn't decide:
-//   - another message in the same update sits in a live region but this one doesn't (decision 1 of
-//     the PR B plan): v1 doesn't say whether the update is one message or several
+// - Inline error text passes when another message in the same update changed inside a live region
+//   that existed before it, and the text is attributed to a field the update left in error (v2's
+//   third pass line, from W3C's "5 errors on page" example and ARIA19).
+// - Inconclusive only where the rule doesn't decide:
+//   - another message in the same update sits in a live region but this one doesn't, and this one
+//     isn't error text for an errored field: whether the update is one message or several is open
 //   - the submit replaced the form's fields: v1 doesn't say whether a new view's text is a message
 //   - the live region was added together with the message: v1's pass line wants the message inside a
 //     live region "when it changes", and its accepted implementation a container that exists before
@@ -18,7 +21,7 @@
 import type { A11ySnapshot, Observation } from "@ally-ai/shared";
 import { scrubText } from "@ally-ai/capture";
 import type { Check, CheckResult } from "../types.ts";
-import { actedKey, ancestors, FIELD_ROLES, isVisible, isWithin, LIVE_ROLES, result, submitAttempts } from "./util.ts";
+import { actedKey, ancestors, attributedField, erroredFields, FIELD_ROLES, isVisible, isWithin, LIVE_ROLES, result, submitAttempts } from "./util.ts";
 
 interface Message {
   container: string;
@@ -59,10 +62,10 @@ function liveRootOf(snapshot: A11ySnapshot, key: string): string | undefined {
 
 const textOf = (snapshot: A11ySnapshot, message: Message) => scrubText(message.texts.map((key) => snapshot.nodes[key]!.name).join(" ")).slice(0, 120);
 
-/** rule.status.message-announced v1. Page-wide results, one per message. */
+/** rule.status.message-announced v2. Page-wide results, one per message. */
 export const messageAnnounced: Check = {
   ruleId: "rule.status.message-announced",
-  ruleVersion: 1,
+  ruleVersion: 2,
   emits: ["suspected_failure", "pass", "inconclusive"],
   run(observations, rule) {
     const out: CheckResult[] = [];
@@ -109,6 +112,11 @@ export const messageAnnounced: Check = {
 
       const byFocus = readings.some((reading) => reading.kind === "pass" && reading.via === "focus");
       const byLiveRegion = readings.some((reading) => reading.kind === "pass" && reading.via === "live") || diff.liveRegionChanges.some((change) => change.text.trim() !== "" && !added.has(change.root));
+      // Inline error text: attributed to a field the update left in error, by position or wording,
+      // or held in that field's description or error message.
+      const errored = erroredFields(observation).map((field) => field.key);
+      const isFieldError = (message: Message) =>
+        message.texts.some((key) => attributedField(observation, after.nodes[key]!, errored) !== undefined || errored.some((field) => describedKeys(field).some((target) => isWithin(after, key, target))));
       const focusLabel = focusTarget ? `${focusTarget.role} "${focusTarget.name || focusTarget.text || ""}"` : "";
       for (const reading of readings) {
         const base = { observation, strength: "dom" as const };
@@ -117,13 +125,17 @@ export const messageAnnounced: Check = {
         } else if (byFocus) {
           // pass: the update moved focus to one of its messages, or to a control whose description holds
           // one, which v1's pass evidence accepts; 4.1.3 covers only messages not given focus.
-          out.push(result(this, rule, { ...base, verdict: "pass", observed: `${reading.observed}, but the same update moved focus to ${focusLabel}, which announces it under v1` }));
+          out.push(result(this, rule, { ...base, verdict: "pass", observed: `${reading.observed}, but the same update moved focus to ${focusLabel}, which announces it under the rule` }));
         } else if (reading.kind === "live-added") {
-          out.push(result(this, rule, { ...base, verdict: "inconclusive", observed: `${reading.observed}; v1 wants the message inside a live region when it changes, and its accepted implementation a container that exists before it` }));
+          out.push(result(this, rule, { ...base, verdict: "inconclusive", observed: `${reading.observed}; the rule wants the message inside a live region when it changes, and its accepted implementation a container that exists before it` }));
+        } else if (byLiveRegion && reading.kind === "unannounced" && isFieldError(messages[readings.indexOf(reading)]!)) {
+          // pass: error text for a field the update left in error, while another message in the same
+          // update changed inside a live region that existed before it.
+          out.push(result(this, rule, { ...base, verdict: "pass", observed: `${reading.observed}, but it is error text for a field in error and the same update announced a message in a live region that existed before it` }));
         } else if (byLiveRegion) {
-          out.push(result(this, rule, { ...base, verdict: "inconclusive", observed: `${reading.observed}; another message in the same update changed inside a live region, and v1 doesn't say whether the update is one message or several` }));
+          out.push(result(this, rule, { ...base, verdict: "inconclusive", observed: `${reading.observed}; another message in the same update changed inside a live region, and the text isn't error text for a field in error, and the rule doesn't say whether the update is one message or several` }));
         } else if (viewChanged) {
-          out.push(result(this, rule, { ...base, verdict: "inconclusive", observed: `${reading.observed}; the submit replaced the form's fields, and v1 doesn't say whether a new view's text is a status message` }));
+          out.push(result(this, rule, { ...base, verdict: "inconclusive", observed: `${reading.observed}; the submit replaced the form's fields, and the rule doesn't say whether a new view's text is a status message` }));
         } else {
           // suspected: no status, alert, log or progressbar role or aria-live around the message, and
           // focus didn't move to it or to a control whose description holds it.

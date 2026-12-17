@@ -1,6 +1,6 @@
 # Milestone 2 benchmark
 
-The measurement that closes milestone 2: the generic harness and the deterministic checks on all 24 fixtures, at two viewports, scored together by the milestone 1 runner. It is the baseline the fixture lock records. The files are the re-score made after review of PR B (#4), which changed one reading of `status.message-announced` v1 (below). That re-score was scored with the PR B scorecard as its baseline and shows no regressions.
+The measurement that closes milestone 2: the generic harness and the deterministic checks on all 24 fixtures, at two viewports, scored together by the milestone 1 runner. It is the baseline the fixture lock records. The files are the latest re-score, made with `status.message-announced` v2 (decision 0008) and scored with PR #5's scorecard as its baseline. It shows no regressions, nor did the earlier re-score after review of PR B (#4), both below.
 
 | File | Contents |
 | --- | --- |
@@ -26,10 +26,10 @@ Each viewport takes about two minutes. Evidence (snapshots, diffs, screenshots) 
 | Correct fixtures: 0 confirmed and ≤ 2 suspected false positives | 0 and 0 |
 | All in-scope seeded defects detected | 20/22 per run. The misses are fx-17's 2.4.6 and fx-19's 3.3.3, which need the LLM pass (milestone 4) |
 | Floor criteria (1.3.1 and 4.1.2, 3 defects each) ≥ 80% | 100% each |
-| Inconclusive rate ≤ 10% | 6.2% (82 of 1,320 coverage entries); per criterion below |
+| Inconclusive rate ≤ 10% | 0.5% (6 of 1,320 coverage entries); per criterion below |
 | Stability and reproducibility across viewports ≥ 95% | 100% and 100% |
 | Flow completion ≥ 90% | 98.2%; the incomplete flows are fx-16's three parked submits |
-| Regressions against the PR B scorecard | 0 |
+| Regressions against the PR B scorecard, and against PR #5's | 0 and 0 |
 
 fx-16's expected `captcha` test failure isn't reported: the harness parks the flows because the submit control is disabled, and CAPTCHA detection is milestone 3. This is the allowed miss.
 
@@ -37,32 +37,31 @@ fx-16's expected `captcha` test failure isn't reported: the harness parks the fl
 
 Coverage entries are one per fixture, criterion, rule and scenario, pooled over both viewports. Entries with outcome `not_tested` are left out.
 
-| Criterion | Entries | Inconclusive (PR B) | Inconclusive (now) | Why |
-| --- | --- | --- | --- | --- |
-| 1.3.1 Info and Relationships | 184 | 0 | 0 | |
-| 1.3.2 Meaningful Sequence | 114 | 0 | 0 | |
-| 1.3.5 Identify Input Purpose | 52 | 0 | 0 | |
-| 2.1.1 Keyboard | 184 | 0 | 0 | |
-| 2.1.2 No Keyboard Trap | 44 | 0 | 0 | |
-| 2.4.3 Focus Order | 216 | 0 | 0 | |
-| 2.4.6 Headings and Labels | – | – | – | not tested until the LLM pass |
-| 2.4.7 Focus Visible | 48 | 2 (4.2%) | 2 (4.2%) | fx-13, both runs. The controls under the cookie banner change style when focused, but their screenshots can't change because the banner covers them |
-| 2.4.11 Focus Not Obscured | 2 | 0 | 0 | |
-| 3.3.1 Error Identification | 88 | 0 | 0 | |
-| 3.3.2 Labels or Instructions | 100 | 0 | 0 | |
-| 3.3.3 Error Suggestion | – | – | – | not tested until the LLM pass |
-| 3.3.7 Redundant Entry | 4 | 0 | 0 | |
-| 3.3.8 Accessible Authentication | 48 | 0 | 0 | |
-| 4.1.2 Name, Role, Value | 104 | 2 (1.9%) | 2 (1.9%) | fx-07, both runs. The dialog's close control is a clickable span that was never clicked; the harness only clicks candidates in the initial state |
-| **4.1.3 Status Messages** | 132 | **80 (60.6%)** | **78 (59.1%)** | See below |
-| **Suite** | 1,320 | 84 (6.4%) | 82 (6.2%) | |
+| Criterion | Entries | Inconclusive (PR B) | Inconclusive (PR #5, v1) | Inconclusive (now, v2) | Why |
+| --- | --- | --- | --- | --- | --- |
+| 1.3.1 Info and Relationships | 184 | 0 | 0 | 0 | |
+| 1.3.2 Meaningful Sequence | 114 | 0 | 0 | 0 | |
+| 1.3.5 Identify Input Purpose | 52 | 0 | 0 | 0 | |
+| 2.1.1 Keyboard | 184 | 0 | 0 | 0 | |
+| 2.1.2 No Keyboard Trap | 44 | 0 | 0 | 0 | |
+| 2.4.3 Focus Order | 216 | 0 | 0 | 0 | |
+| 2.4.6 Headings and Labels | – | – | – | – | not tested until the LLM pass |
+| 2.4.7 Focus Visible | 48 | 2 (4.2%) | 2 (4.2%) | 2 (4.2%) | fx-13, both runs. The controls under the cookie banner change style when focused, but their screenshots can't change because the banner covers them |
+| 2.4.11 Focus Not Obscured | 2 | 0 | 0 | 0 | |
+| 3.3.1 Error Identification | 88 | 0 | 0 | 0 | |
+| 3.3.2 Labels or Instructions | 100 | 0 | 0 | 0 | |
+| 3.3.3 Error Suggestion | – | – | – | – | not tested until the LLM pass |
+| 3.3.7 Redundant Entry | 4 | 0 | 0 | 0 | |
+| 3.3.8 Accessible Authentication | 48 | 0 | 0 | 0 | |
+| 4.1.2 Name, Role, Value | 104 | 2 (1.9%) | 2 (1.9%) | 2 (1.9%) | fx-07, both runs. The dialog's close control is a clickable span that was never clicked; the harness only clicks candidates in the initial state |
+| **4.1.3 Status Messages** | 132 | **80 (60.6%)** | **78 (59.1%)** | **2 (1.5%)** | See below |
+| **Suite** | 1,320 | 84 (6.4%) | 82 (6.2%) | **6 (0.5%)** | |
 
-4.1.3 is inconclusive in 39 of its 66 entries per run, all where v1 doesn't decide (decision 0006):
+4.1.3 is inconclusive in 1 of its 66 entries per run: fx-23's step change replaces the fields and drops focus to the page, and the rule doesn't say whether a new view's text is a status message. Focus order flags that same step as suspected 2.4.3, as expected.
 
-- **38 are decision 1.** These are the empty and invalid submits of the 19 fixtures built on the baseline's design: a `role=alert` that counts the errors, beside inline errors outside any live region. v1 doesn't say whether that update is one message, which the alert announced, or several, in which case the inline errors are suspected.
-- **1 is a new view.** fx-23's step change replaces the fields and drops focus to the page. v1 doesn't say whether a new view's text is a status message. Focus order flags that same step as suspected 2.4.3, as expected.
+## Re-score with `status.message-announced` v2
 
-The other 6 inconclusive entries across both runs are 0.5% of the suite.
+v2 (decision 0008) passes inline error text at fields in error when another message in the same update changed inside a live region that existed before it. Under v1 these were decision 1's 38 inconclusive entries per run: the empty and invalid submits of the 19 fixtures built on the baseline's design, a `role=alert` counting the errors beside inline errors outside any live region. All of them now pass. Scored with PR #5's scorecard as baseline, there are 0 regressions, fx-08's seeded 4.1.3 defect is still detected, and the suite inconclusive rate goes from 6.2% to 0.5%.
 
 ## Re-score after review of PR B
 

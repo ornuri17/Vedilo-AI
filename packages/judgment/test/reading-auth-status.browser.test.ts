@@ -82,14 +82,25 @@ describe("rule.status.message-announced", () => {
     expect(await submittedVerdicts(formPage(`<div id="msg"></div>`, `$("msg").textContent = "Account created.";`))).toEqual({ page: ["suspected_failure"] });
   });
 
-  it("passes the alert and leaves inline errors inconclusive when only the alert is live (decision 1)", async () => {
+  it("passes inline errors at fields in error when an alert in the same update announces them (v2)", async () => {
     const verdict = await submittedVerdicts(formPage(`<div id="alert" role="alert"></div>`, `showError("a", "Enter your full name."); showError("b", "Enter your work email."); $("alert").textContent = "There are 2 problems.";`));
-    expect(verdict.page!.sort()).toEqual(["inconclusive", "inconclusive", "pass"]);
+    expect(verdict.page).toEqual(["pass", "pass", "pass"]);
+  });
+
+  it("passes unlinked inline errors placed after their invalid fields when an alert announces the errors (v2)", async () => {
+    const unlinked = (id: string, text: string) => `$("${id}-error").textContent = "${text}"; $("${id}-error").hidden = false; $("${id}").setAttribute("aria-invalid", "true");`;
+    const verdict = await submittedVerdicts(formPage(`<div id="alert" role="alert"></div>`, `${unlinked("a", "Enter your full name.")} ${unlinked("b", "Enter your work email.")} $("alert").textContent = "There are 2 problems.";`));
+    expect(verdict.page).toEqual(["pass", "pass", "pass"]);
+  });
+
+  it("stays inconclusive for unannounced text beside an alert when no field is in error (decision 1)", async () => {
+    const verdict = await submittedVerdicts(formPage(`<div id="alert" role="alert"></div><div id="note"></div>`, `$("note").textContent = "Your draft was saved."; $("alert").textContent = "Something went wrong.";`));
+    expect(verdict.page!.sort()).toEqual(["inconclusive", "pass"]);
   });
 
   it("passes every message in an update that moves focus to one of them: a focused summary with unlinked inline errors", async () => {
     // The inline errors aren't in a live region and aren't described by their fields; focus moves to
-    // the summary. v1's pass evidence accepts the focus move, and 4.1.3 covers only messages not given focus.
+    // the summary. the rule's pass evidence accepts the focus move, and 4.1.3 covers only messages not given focus.
     const unlinked = (id: string, text: string) => `$("${id}-error").textContent = "${text}"; $("${id}-error").hidden = false; $("${id}").setAttribute("aria-invalid", "true");`;
     const verdict = await submittedVerdicts(formPage(`<div id="slot"></div>`, `
       ${unlinked("a", "Enter your full name.")} ${unlinked("b", "Enter your work email.")}
