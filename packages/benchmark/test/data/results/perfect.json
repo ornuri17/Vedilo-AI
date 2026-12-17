@@ -861,7 +861,7 @@
           "stepId": "s1",
           "rule": {
             "id": "rule.status.message-announced",
-            "version": 1
+            "version": 2
           },
           "wcag": [
             "4.1.3"
@@ -880,7 +880,8 @@
           "assumptions": [],
           "limitations": [
             "DOM evidence only; does not show what NVDA announced, which phase 2 adds",
-            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected"
+            "whether text is a genuine status message is a judgment, so phase 1 caps it at suspected",
+            "the inline-error pass does not check what the announced message says, only that it changed in a live region during an update that left fields in error"
           ],
           "severity": "moderate"
         }

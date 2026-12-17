@@ -22,6 +22,7 @@ The agent decides **where and when** to test. It never decides **what counts as 
 ## Benchmark discipline
 
 - `fixtures/` holds the benchmark pages and their `expected.json`. Fixtures are frozen once the baseline is recorded: add new ones, never edit old ones.
+- The fixtures are locked (`fixtures/fixtures.lock.json`, since the milestone 2 baseline). If agent output suggests the ground truth is wrong, record the corrected truth in a new fixture, never an edit. It needs a self-check that establishes the fact from the page itself (not with the agent's capture or judgment code) and an entry in the log of `docs/decisions/0007-ground-truth-changes.md`.
 - Every change to rules, judgment or discovery must pass the full fixture suite with zero regressions.
 - Pass targets are in `docs/poc-spec.md`. Don't loosen a target to make a change pass.
 
