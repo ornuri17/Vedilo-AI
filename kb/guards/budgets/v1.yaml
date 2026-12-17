@@ -1,0 +1,20 @@
+id: guard.budgets
+version: 1
+description: >-
+  Upper bounds per flow and per plan. A plan may lower them, never raise them. Exceeding one is a
+  budget_exceeded test failure.
+perFlow:
+  maxSteps: 20
+  maxWallMs: 120000
+  maxLlmCalls: 0
+loop:
+  # The same state fingerprint (URL plus a hash of the tree's semantic keys) seen this many times.
+  maxRepeats: 3
+settle:
+  # A retry budget may be at most this multiple of the step's settle budget.
+  maxRetryFactor: 3
+plan:
+  maxFlows: 40
+  maxStepsPerFlow: 20
+justification:
+  - docs/plans/milestone-3-plan.md, decision 8 (approved 2026-12-17)
