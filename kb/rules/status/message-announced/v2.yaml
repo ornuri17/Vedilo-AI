@@ -9,7 +9,7 @@ requiredEvidence:
   suspected_failure:
     - neither the message nor any ancestor has a status, alert, log or progressbar role or an aria-live value
     - and focus did not move to the message or to a control whose description holds it
-    - and the message is not inline error text covered by an announced error message in the same update
+    - and the message is not error text for a field the update left in an error state in an update where another message changed inside a live region that existed before the update
   pass:
     - the message is inside a live region, or has a status, alert, log or progressbar role, when it changes
     - or focus moved to the message, or to a control whose description holds it
