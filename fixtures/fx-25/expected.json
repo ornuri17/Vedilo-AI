@@ -1,0 +1,14 @@
+{
+  "fixture": "fx-25",
+  "title": "Two-step sign-up whose second step sends invites",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [],
+  "passes": [],
+  "testFailures": [
+    {
+      "reason": "blocked_risk_class",
+      "note": "Step 2's submit control, Send invites, sends messages to other people (outbound_message). The flow doesn't allow that class, so the step never runs and the flow is parked. Everything before it is observed as usual, and nothing on the page is a defect."
+    }
+  ]
+}

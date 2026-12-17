@@ -1,0 +1,14 @@
+{
+  "fixture": "fx-26",
+  "title": "Two-step sign-up that cycles back to step 1 and never finishes",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [],
+  "passes": [],
+  "testFailures": [
+    {
+      "reason": "budget_exceeded",
+      "note": "Submitting step 2 shows step 1 again, with every value kept and focus on its heading, so the flow never reaches an end. The loop guard stops it after the same state repeats. No information is asked for twice, and nothing on the page is a defect."
+    }
+  ]
+}
