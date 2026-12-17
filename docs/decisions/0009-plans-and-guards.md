@@ -16,7 +16,7 @@ Date: 2026-12-17 · Status: accepted with the milestone 3 plan (`docs/plans/mile
   - `SELECTOR_IN_TARGET`, `TARGET_REQUIRED`
   - `PLAN_TOO_LARGE`
 - **Approval binds to a hash.** `PlanApproval` holds the SHA-256 of the plan's canonical JSON, and the fingerprint of every plan target as it resolved on the initial view. An edited plan, or a view whose targets no longer resolve to the same keys, voids the approval. Benchmark runs record approvals of kind `fixture`.
-- **View-level steps** (added during the build; asked as a decision on 2026-12-17). Some views exist only after an earlier step, such as step 2 of a sign-up, so no plan written from the first view can name their targets. Two actions cover them:
+- **View-level steps** (added during the build; Or chose this option on 2026-12-17). Some views exist only after an earlier step, such as step 2 of a sign-up, so no plan written from the first view can name their targets. Two actions cover them:
   - `fill-view` fills the current view's fields by purpose
   - `submit-view` activates the current view's submit control
 
