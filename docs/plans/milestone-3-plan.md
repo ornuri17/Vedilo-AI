@@ -1,6 +1,6 @@
 # Milestone 3: Constrained executor, build plan
 
-Status: draft for your review. Nothing is built yet. Items marked **(guess)** are my assumptions, not something the brief or spec settles. Each one is also listed under "Decisions for you", so you can confirm or change it in one pass.
+Status: approved as is on 2026-12-17, with every recommendation under "Decisions for you". Items marked **(guess)** were assumptions when the plan was written; the approval accepts them. PR #5 merged the same day, so the comparison baseline is main after #5.
 
 ## Context
 
@@ -20,7 +20,7 @@ Out of scope:
 
 ## Dependency on PR #5
 
-PR #5 (focus move passes 4.1.3, decision 0007) is still open. It changes the 4.1.3 numbers that milestone 3 must not regress. I recommend you decide it before milestone 3's measurement starts. Milestone 3 then compares against main as it stands after that decision, re-measured once, and those scorecards become `benchmarks/m3/baseline-before.json`.
+PR #5 (focus move passes 4.1.3, decision 0007) merged on 2026-12-17. It changed the 4.1.3 numbers that milestone 3 must not regress. Milestone 3 compares against main as it stands after #5, re-measured once, and those scorecards become `benchmarks/m3/baseline-before.json`.
 
 ## Decisions for you
 
