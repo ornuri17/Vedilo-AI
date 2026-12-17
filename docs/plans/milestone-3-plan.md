@@ -12,6 +12,18 @@ Built: the plan schema and `validatePlan`, approval with fingerprint, the `kb/gu
 - **Auth-wall phrases are narrower than decision 5's examples.** "Verify you are human" and "I'm not a robot" aren't in any page this session could fetch, so they're left out. The patterns cite WCAG Understanding 3.3.8's object-recognition and transcription tests, plus the providers' documented loaders and widget classes. Those were fetched with WebFetch; `curl` is still refused for w3.org.
 - **Plan size counts `onNewView` steps** toward `maxStepsPerFlow`.
 
+## Outcome, PR B
+
+Built and measured. The executor runs every benchmark page through the reference planner's plans under guards. On both viewports there are 0 regressions against main after #5, all 8 expected test failures are observed with none unexpected, and flow completion is 100% (`benchmarks/m3/README.md`). Decision 0009's "Executor (PR B)" section lists where the build departs from this plan. In short:
+
+- guard stops are `test_failure`, not `parked`
+- auth walls are checked only before steps that type or submit
+- focus is moved by Tab only, because a full cycle reaches everything
+- input stays in capture's builders, behind the executor's gates
+- every step's observation is kept
+- there is one trace file per step
+- planning submits whenever a view has fields or a submit control. A page with no form gets no submit flows, where the milestone 2 harness reported three `target_not_found`.
+
 ## Context
 
 Milestone 2 gave the agent eyes and deterministic judgment: capture, semantic keys, diffs, settle, probes, the Browse Mode walker and the checks. A reference harness under `fixtures/harness/` drives every fixture through the same generic scenarios. It stands in for the executor and discovery, and every measurable exit-bar target passes on both viewports (`benchmarks/m2/README.md`).

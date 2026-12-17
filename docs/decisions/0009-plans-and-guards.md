@@ -1,6 +1,6 @@
 # 0009 — Plans and guards
 
-Date: 2026-12-17 · Status: accepted with the milestone 3 plan (`docs/plans/milestone-3-plan.md`); built in milestone 3 PR A
+Date: 2026-12-17 · Status: accepted with the milestone 3 plan (`docs/plans/milestone-3-plan.md`); built in milestone 3 PR A and PR B
 
 **Decision.** The executor runs only approved, validated plans. Plans say where and when to act, and guards say when to stop. Neither one decides what counts as an accessibility failure.
 
@@ -31,6 +31,15 @@ Date: 2026-12-17 · Status: accepted with the milestone 3 plan (`docs/plans/mile
   - **budgets:** steps, wall time, LLM calls, loop repeats, the settle retry factor and plan size. v1 is sized for the fixture suite, and the live run needs a v2.
 - **Deviation tiers, deterministic.** Without an LLM, tier 0 is only what role-and-name resolution absorbs: an element that moved, or a view that re-rendered with the same semantic keys. Tier 1 waits for milestone 4 or 5, and everything else is tier 2, which parks the flow. The executor never dismisses an overlay on its own. In fx-13 the banner is the defect.
 - **No checkpoints yet.** A parked flow records its reason, step and trace. Storage-state checkpoints hold cookies, which the data-hygiene rules require to be scrubbed, so they wait for milestone 6's restricted raw-evidence store.
+
+**Executor (PR B).** `packages/executor` runs the plans (see its README). These are the choices made while building it:
+
+- **Guard stops are test failures.** A flow stopped by a guard has status `test_failure` with a `TestFailure`, which the benchmark counts as complete when the reason is the expected one. `parked` stays for a disabled target and for dependents, as in milestone 2. Resume from a checkpoint is milestone 6.
+- **Auth walls are checked only before steps that type or submit.** Reading a view and tabbing through it don't act on a security control, so they still run on a page with a CAPTCHA. On fx-16, the fill and submit flows and the activation of the challenge's own image tiles stop as `captcha`.
+- **Focus by Tab only.** Capture's `focusByKeyboard` tabs through a full cycle of the view's focusable elements plus five presses. A full cycle reaches everything in the tab sequence, so the Shift+Tab pass the plan mentioned adds nothing.
+- **Input stays in capture.** Capture's observation builders already send all input through `page.keyboard` and `page.mouse`. The executor gates them (resolution, risk, guards) rather than duplicating them, and a static test covers both packages.
+- **Every step is recorded.** The milestone 2 harness discarded the fill observations of the submit flows. The executor keeps every step's observation, and records each pointer candidate and dialog opener as its own flow on a fresh page.
+- **One trace file per step**, rather than one JSONL file per flow, so each observation can cite its own trace.
 
 **Fixtures.** fx-25 (a step 2 that sends invites → `blocked_risk_class`) and fx-26 (a step 2 that cycles back to step 1 → `budget_exceeded` by the loop guard) exercise the guards. Both are fx-20 without its redundant email. Their `kind` is `seeded`, like fx-16, because `validate` keeps test failures off correct fixtures. Neither lists a defect, so any finding on them scores as a false positive.
 

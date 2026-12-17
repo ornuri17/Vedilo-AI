@@ -1,0 +1,429 @@
+// The constrained executor (milestone 3 plan, section 2; architecture brief, "Execution"). It runs
+// an approved, validated plan flow by flow, each in a fresh browser context, under guards, and
+// writes a trace per step. It returns observations, test failures and traces. It judges nothing:
+// judgment turns the observations into findings, under the versioned rules alone.
+//
+// All input reaches the page through capture's observation builders, which use page.keyboard and
+// page.mouse only. This module never sends input of its own (a static test enforces it).
+
+import type { Page } from "playwright";
+import {
+  captureTree,
+  focusByKeyboard,
+  captureStep,
+  observeActivation,
+  observeDialog,
+  observeFill,
+  observePointer,
+  observeTraversal,
+  observeView,
+  pageResources,
+  resolveTarget,
+  targetRefFor,
+  type CapturedTree,
+  type EvidenceStore,
+  type Observed,
+  type ObserveContext,
+} from "@ally-ai/capture";
+import { fieldsIn, generatedValue, implicitSubmitField, isAuthField, primaryContainer, replacedFields, submitControl, valueFor } from "@ally-ai/discovery";
+import type { Guards } from "@ally-ai/kb";
+import {
+  approvalMatches,
+  type Environment,
+  type Observation,
+  type PlanApproval,
+  type PlanFlow,
+  type PlanStep,
+  type Scenario,
+  type TargetRef,
+  type TestFailure,
+  type TraceStep,
+  type ValidPlan,
+} from "@ally-ai/shared";
+import { evaluate, noFields } from "./conditions.ts";
+import { authWall, budget, LoopGuard, originOf, riskFor, settleBudgets, stateFingerprint, type Stop } from "./guards.ts";
+
+export interface PageSession {
+  page: Page;
+  close(): Promise<void>;
+}
+
+export interface ExecutorDeps {
+  runId: string;
+  /** Opens the page under test, freshly loaded, in a new browser context. */
+  open(): Promise<PageSession>;
+  evidence: EvidenceStore;
+  environment: Environment;
+  guards: Guards;
+  /** Tests on inline pages only: accept a fixture approval for a page off the loopback fixture server. */
+  allowFixtureApprovals?: boolean;
+}
+
+export interface ExecutedFlow {
+  flowId: string;
+  scenario: Scenario;
+  status: "completed" | "test_failure" | "parked";
+}
+
+export interface PlanRun {
+  flows: ExecutedFlow[];
+  observations: Observation[];
+  testFailures: TestFailure[];
+  traces: TraceStep[];
+}
+
+/** Steps that send an activation to the page, after which the view's state is fingerprinted. */
+const ACTIVATES = (step: PlanStep) =>
+  step.action.type === "submit-view" || step.action.type === "keyboard" || step.action.type === "pointer" ||
+  (step.action.type === "probe" && (step.action.probe === "pointer-activation" || step.action.probe === "trap"));
+
+/** Runs every flow of an approved plan. Refuses a plan whose approval doesn't bind to it. */
+export async function runPlan(plan: ValidPlan, approval: PlanApproval, deps: ExecutorDeps): Promise<PlanRun> {
+  const bound = approvalMatches(plan, approval);
+  if (!bound.ok) throw new Error(`refusing to run plan ${plan.planId}: ${bound.reason}`);
+  if (approval.kind === "fixture" && !deps.allowFixtureApprovals && !isLoopback(plan.target.url)) {
+    throw new Error(`refusing to run plan ${plan.planId}: a fixture approval only covers pages on the fixture server`);
+  }
+  const run: PlanRun = { flows: [], observations: [], testFailures: [], traces: [] };
+  const planOrigin = originOf(plan.target.url);
+
+  // Material change since approval: every fingerprinted target must still resolve to the same key.
+  const changed = await materialChange(approval, deps);
+  if (changed) {
+    for (const flow of plan.flows) {
+      run.testFailures.push({ runId: deps.runId, flowId: flow.id, stepId: "s0", reason: "site_changed", detail: `the approval is void: ${changed}`, evidence: [] });
+      run.flows.push({ flowId: flow.id, scenario: flow.scenario, status: "test_failure" });
+    }
+    return run;
+  }
+
+  const ended = new Map<string, ExecutedFlow["status"]>();
+  for (const flow of plan.flows) {
+    const blockedBy = flow.dependsOn.find((id) => ended.get(id) !== "completed");
+    if (blockedBy) {
+      // Parked together with the flow it depends on (architecture brief, "Parking and resume").
+      run.flows.push({ flowId: flow.id, scenario: flow.scenario, status: "parked" });
+      ended.set(flow.id, "parked");
+      continue;
+    }
+    const status = await runFlow(plan, flow, planOrigin, deps, run);
+    ended.set(flow.id, status);
+  }
+  return run;
+}
+
+function isLoopback(url: string): boolean {
+  try {
+    const host = new URL(url).hostname;
+    return host === "localhost" || host === "[::1]" || /^127\.\d+\.\d+\.\d+$/.test(host);
+  } catch {
+    return false;
+  }
+}
+
+async function materialChange(approval: PlanApproval, deps: ExecutorDeps): Promise<string | undefined> {
+  if (approval.fingerprint.length === 0) return undefined;
+  const session = await deps.open();
+  try {
+    const { snapshot } = await captureTree(session.page);
+    for (const entry of approval.fingerprint) {
+      const resolution = resolveTarget(snapshot, entry.target);
+      const label = `${entry.target.role} "${entry.target.name || entry.target.text || ""}"`;
+      if (!resolution.ok) return `${label} no longer resolves (${resolution.reason})`;
+      if (resolution.key !== entry.key) return `${label} resolves to a different element than at approval`;
+    }
+    return undefined;
+  } finally {
+    await session.close();
+  }
+}
+
+interface StepResult {
+  stop?: Stop & { park?: boolean };
+  /** The step replaced the view's fields with new ones (the next step of a multi-step form). */
+  newView?: boolean;
+}
+
+async function runFlow(plan: ValidPlan, flow: PlanFlow, planOrigin: string, deps: ExecutorDeps, run: PlanRun): Promise<ExecutedFlow["status"]> {
+  const { runId, evidence, environment, guards } = deps;
+  const context: ObserveContext = { runId, flowId: flow.id, scenario: flow.scenario, evidence, environment, steps: 0 };
+  const record = (flowId: string, scenario: Scenario, status: ExecutedFlow["status"]) => {
+    const existing = run.flows.find((entry) => entry.flowId === flowId);
+    if (existing) existing.status = status;
+    else run.flows.push({ flowId, scenario, status });
+  };
+  const session = await deps.open();
+  const startedAt = Date.now();
+  const loop = new LoopGuard(guards);
+  let llmCalls = 0;
+  let executed = 0;
+  try {
+    let tree = await captureTree(session.page);
+    loop.record(stateFingerprint(session.page.url(), tree.snapshot));
+    const pending: PlanStep[] = [...flow.steps];
+    let previousPostFailed = false;
+    while (pending.length > 0) {
+      const step = pending.shift()!;
+      const stepStarted = Date.now();
+      const trace: TraceStep = {
+        runId, planId: plan.planId, flowId: flow.id, stepId: "", planStepId: step.id, intent: step.intent,
+        action: step.action, risk: { declared: step.risk, effective: step.risk, allowed: [] }, guards: [], pre: [], post: [],
+        evidence: [], deviation: null, outcome: "ran", timings: { startedAt: new Date(stepStarted).toISOString(), elapsedMs: 0 }, reasoning: [], llmCalls,
+      };
+      if (step.target) trace.target = step.target;
+      const finishTrace = async (observation?: Observation) => {
+        trace.stepId = observation?.context.stepId ?? `s${context.steps}`;
+        trace.timings.elapsedMs = Date.now() - stepStarted;
+        trace.llmCalls = llmCalls;
+        const ref = await evidence.putJson("trace_step", `${flow.id}-${trace.stepId}-${step.id}-trace.json`, trace);
+        if (observation) observation.browser.evidence.push(ref);
+        run.traces.push(trace);
+        return ref;
+      };
+      const fail = async (stop: Stop, park = false) => {
+        context.steps += 1;
+        const stepId = `s${context.steps}`;
+        trace.outcome = "stopped";
+        trace.deviation = { tier: 2, reason: stop.detail };
+        const refs = [await evidence.putSnapshot(`${flow.id}-${stepId}-blocked.json`, tree.snapshot)];
+        refs.push(await finishTrace());
+        if (park) {
+          record(flow.id, flow.scenario, "parked");
+          return "parked" as const;
+        }
+        run.testFailures.push({ runId, flowId: flow.id, stepId, reason: stop.reason, detail: stop.detail, evidence: refs });
+        record(flow.id, flow.scenario, "test_failure");
+        return "test_failure" as const;
+      };
+
+      // 1. Budgets.
+      const budgetCheck = budget(guards, { steps: executed, startedAt, llmCalls });
+      trace.guards.push(budgetCheck.decision);
+      if (budgetCheck.stop) return await fail(budgetCheck.stop);
+
+      // 2. Preconditions.
+      trace.pre = evaluate(step.pre, { view: tree.snapshot, url: session.page.url(), planOrigin });
+      if (trace.pre.some((entry) => !entry.held)) {
+        if (previousPostFailed) {
+          // The previous step didn't reach its expected state, so the product likely stopped the
+          // flow. The flow is complete; judgment decides from the observations whether that is a finding.
+          trace.outcome = "skipped";
+          trace.reasoning.push("a precondition failed after the previous step's postcondition failed; the flow ends here");
+          await finishTrace();
+          break;
+        }
+        return await fail({ reason: "site_changed", detail: `a precondition of step ${step.id} doesn't hold on the live view` });
+      }
+
+      // 3. Auth walls, before any step that types or submits. Steps that only read still run.
+      if (step.risk !== "read") {
+        const resources = await pageResources(session.page, guards.authWalls.captcha.containerClasses);
+        const wall = authWall(guards, tree.snapshot, resources, planOrigin);
+        trace.guards.push(wall.decision);
+        if (wall.stop) return await fail(wall.stop);
+      }
+
+      // 4. Resolve the target: the plan's, or the live view's for view-level steps.
+      const resolved = resolveStep(step, tree);
+      trace.resolution = resolved.trace;
+      if (resolved.viewTargets) trace.viewTargets = resolved.viewTargets;
+      trace.reasoning.push(resolved.reasoning);
+      if (resolved.stop) return await fail(resolved.stop, resolved.stop.park);
+      const node = resolved.key ? tree.snapshot.nodes[resolved.key] : undefined;
+
+      // 5. Risk: declared, and inferred from the control being activated. The stricter one wins.
+      const riskCheck = riskFor(guards, flow, step.risk, ACTIVATES(step) && node ? { role: node.role, name: node.name || node.text || "" } : undefined);
+      trace.risk = riskCheck.risk;
+      trace.guards.push(riskCheck.decision);
+      if (riskCheck.stop) return await fail(riskCheck.stop);
+
+      // 6. Act, settle and observe, through capture's trusted-input builders.
+      const before = tree;
+      const observed = await act(session.page, context, flow, step, resolved, tree, guards);
+      executed += 1;
+      if (!observed) {
+        trace.outcome = "skipped";
+        trace.reasoning.push("the step produced nothing to observe (no dialog opened)");
+        await finishTrace();
+        continue;
+      }
+      tree = observed.tree;
+      const observation = observed.observation;
+      trace.focus = focusOf(observation);
+      if (observation.browser.settle) trace.settle = observation.browser.settle;
+      trace.evidence = [...observation.browser.evidence];
+
+      // 7. Postconditions, and whether the step moved the flow to a new view of fields.
+      trace.post = evaluate(step.post, { before: before.snapshot, view: tree.snapshot, url: session.page.url(), planOrigin });
+      previousPostFailed = trace.post.some((entry) => !entry.held);
+      let newView = false;
+      if (step.action.type === "submit-view" && flow.onNewView && replacedFields(before.snapshot, tree.snapshot)) {
+        // The submit led to the next step of the form: it is recorded under the next-step scenario.
+        newView = true;
+        observation.context.scenario = "next-step";
+        observation.context.flowId = "next-step";
+        record("next-step", "next-step", "completed");
+        trace.reasoning.push("the submit replaced the view's fields: recorded as next-step, and the flow's onNewView steps follow");
+      }
+      // 8. Loop detection, after every step that activated something. The step's own
+      //    observation is kept; the flow stops after it, cited by the same trace.
+      if (ACTIVATES(step)) {
+        const loopCheck = loop.record(stateFingerprint(session.page.url(), tree.snapshot));
+        trace.guards.push(loopCheck.decision);
+        if (loopCheck.stop) {
+          trace.outcome = "stopped";
+          trace.deviation = { tier: 2, reason: loopCheck.stop.detail };
+          run.observations.push(observation);
+          const ref = await finishTrace(observation);
+          run.testFailures.push({ runId, flowId: flow.id, stepId: observation.context.stepId, reason: loopCheck.stop.reason, detail: loopCheck.stop.detail, evidence: [ref] });
+          record(flow.id, flow.scenario, "test_failure");
+          return "test_failure";
+        }
+      }
+      run.observations.push(observation);
+      await finishTrace(observation);
+
+      // 9. Stop condition, then the next view's steps.
+      if (flow.stop.kind === "after-step" && flow.stop.step === step.id) break;
+      if (flow.stop.kind === "no-fields" && noFields(tree.snapshot)) break;
+      if (flow.stop.kind === "dialog-open" && evaluate([{ kind: "dialog-open" }], { view: tree.snapshot, url: session.page.url(), planOrigin })[0]!.held) break;
+      if (newView) pending.unshift(...flow.onNewView!);
+    }
+    record(flow.id, flow.scenario, "completed");
+    return "completed";
+  } catch (error) {
+    context.steps += 1;
+    const detail = `the ${flow.scenario} flow stopped: ${(error as Error).message.split("\n")[0]}`;
+    run.testFailures.push({ runId, flowId: flow.id, stepId: `s${context.steps}`, reason: "environment_error", detail, evidence: [] });
+    record(flow.id, flow.scenario, "test_failure");
+    return "test_failure";
+  } finally {
+    await session.close();
+  }
+}
+
+interface Resolved {
+  key?: string;
+  /** For fill-view: the fields to fill, in document order. */
+  fields?: string[];
+  implicitFrom?: string;
+  viewTargets?: TargetRef[];
+  trace: NonNullable<TraceStep["resolution"]>;
+  reasoning: string;
+  stop?: Stop & { park?: boolean };
+}
+
+function resolveStep(step: PlanStep, tree: CapturedTree): Resolved {
+  const { snapshot } = tree;
+  const byRef = (target: TargetRef, what: string): Resolved => {
+    const resolution = resolveTarget(snapshot, target);
+    const label = `${what} ${target.role} "${target.name || target.text || ""}"`;
+    if (resolution.ok) {
+      const node = snapshot.nodes[resolution.key]!;
+      return { key: resolution.key, trace: { key: resolution.key, treePath: node.treePath, matches: 1, outcome: "resolved" }, reasoning: `resolved ${label} by role and name, 1 match` };
+    }
+    const trace = { matches: resolution.matches.length, outcome: resolution.reason };
+    if (resolution.reason === "target_disabled") {
+      // Parked, not failed: the step can't run until something else enables the control.
+      return { trace, reasoning: `${label} is disabled`, stop: { reason: "target_not_found", detail: `${label} is disabled`, park: true } };
+    }
+    return { trace, reasoning: `${label} resolves to ${resolution.matches.length} elements`, stop: { reason: resolution.reason, detail: `${label} resolves to ${resolution.matches.length} elements` } };
+  };
+
+  switch (step.action.type) {
+    case "fill-view": {
+      const fields = fieldsIn(snapshot, primaryContainer(snapshot));
+      return {
+        fields,
+        viewTargets: fields.map((key) => targetRefFor(snapshot, key)),
+        trace: { matches: fields.length, outcome: "view-level" },
+        reasoning: `found ${fields.length} fields on the live view`,
+      };
+    }
+    case "submit-view": {
+      const container = primaryContainer(snapshot);
+      const submitKey = submitControl(snapshot, container);
+      if (!submitKey) {
+        return { trace: { matches: 0, outcome: "target_not_found" }, reasoning: "no submit control on the live view", stop: { reason: "target_not_found", detail: "no control that submits the form was found" } };
+      }
+      const target = targetRefFor(snapshot, submitKey);
+      const resolved = byRef(target, "the submit control");
+      if (resolved.key) {
+        resolved.viewTargets = [target];
+        const implicitFrom = implicitSubmitField(snapshot, container);
+        if (implicitFrom) resolved.implicitFrom = implicitFrom;
+      }
+      return resolved;
+    }
+    default:
+      return step.target ? byRef(step.target, "the target") : { trace: { matches: 0, outcome: "view-level" }, reasoning: "the step acts on the whole view" };
+  }
+}
+
+async function act(page: Page, context: ObserveContext, flow: PlanFlow, step: PlanStep, resolved: Resolved, tree: CapturedTree, guards: Guards): Promise<Observed | null> {
+  const settle = settleBudgets(guards, step);
+  const action = step.action;
+  switch (action.type) {
+    case "probe":
+      switch (action.probe) {
+        case "browse-walk":
+          return observeView(page, context);
+        case "tab-sequence":
+          return observeTraversal(page, context);
+        case "pointer-activation":
+          return observePointer(page, context, resolved.key!, tree);
+        case "trap":
+          return observeDialog(page, context, resolved.key!, tree, settle);
+        case "paste":
+          return observeFill(page, context, [{ key: resolved.key!, value: "" }], { pasteInto: [resolved.key!] });
+      }
+      break;
+    case "fill-view": {
+      const fields = resolved.fields ?? [];
+      const entries = fields.map((key) => ({ key, value: valueFor(tree.snapshot.nodes[key]!, action.variant) }));
+      const pasteInto = action.pasteProbe ? fields.filter((key) => isAuthField(tree.snapshot.nodes[key]!)) : [];
+      return observeFill(page, context, entries, { pasteInto });
+    }
+    case "submit-view": {
+      const options = { tree, intent: `submit the form (${flow.scenario})`, settle, pointerFallback: step.pointerFallback ?? false };
+      return observeActivation(page, context, resolved.key!, resolved.implicitFrom ? { ...options, implicitFrom: resolved.implicitFrom } : options);
+    }
+    case "type": {
+      if (!("generated" in action.value)) throw new Error("secret references need the secrets store (milestone 6)");
+      const value = generatedValue(action.value.generated.purpose, action.value.generated.variant);
+      return observeFill(page, context, [{ key: resolved.key!, value }]);
+    }
+    case "pointer":
+      return observePointer(page, context, resolved.key!, tree);
+    case "keyboard": {
+      if (action.keys.length === 1 && action.keys[0] === "Enter") {
+        return observeActivation(page, context, resolved.key!, { tree, intent: step.intent, settle, pointerFallback: step.pointerFallback ?? false });
+      }
+      // Other keys: focus the target by keyboard, confirm it landed, then press the keys in order.
+      const attempt = await focusByKeyboard(page, resolved.key!, tree);
+      if (!attempt.reached) throw new Error(`the target can't be reached by keyboard, so ${action.keys.join("+")} wasn't sent`);
+      const captured = await captureStep(page, async () => {
+        for (const key of action.keys) await page.keyboard.press(key);
+      }, { ...settle, before: attempt.tree });
+      return observeView(page, context, step.intent).then((view) => {
+        view.observation.browser.before = captured.before.snapshot;
+        view.observation.browser.diff = captured.diff;
+        view.observation.browser.settle = captured.settle;
+        view.observation.context.action = { type: "keyboard", keys: action.keys };
+        return view;
+      });
+    }
+  }
+  return null;
+}
+
+function focusOf(observation: Observation): TraceStep["focus"] {
+  const activation = observation.browser.probes.filter((probe) => probe.kind === "activation").at(-1);
+  const reach = observation.browser.probes.filter((probe) => probe.kind === "keyboard-reach").at(-1);
+  if (activation?.kind === "activation") {
+    return { method: activation.via, landed: activation.via !== "pointer", ...(reach?.kind === "keyboard-reach" ? { presses: reach.presses } : {}) };
+  }
+  if (reach?.kind === "keyboard-reach") return { method: "keyboard", presses: reach.presses, landed: reach.reached };
+  if (observation.context.action?.type === "pointer") return { method: "pointer", landed: false };
+  return { method: "none", landed: false };
+}

@@ -7,21 +7,24 @@ An autonomous accessibility testing agent. Give it a product URL; it explores th
 - Decisions: [docs/decisions/](docs/decisions/)
 - Working notes for Claude Code: [CLAUDE.md](CLAUDE.md)
 
-Status: milestone 1 (oracle and benchmark) done. Milestone 2 (capture and deterministic checks) is built and measured, in review: on the 24 fixtures every measurable target passes ([benchmarks/m2](benchmarks/m2/README.md)), and the fixtures are locked. Plans: [milestone 1](docs/plans/milestone-1-plan.md), [milestone 2](docs/plans/milestone-2-plan.md), [milestone 2 PR B](docs/plans/milestone-2-pr-b-plan.md).
+Status: milestones 1 and 2 are done. Milestone 3 (constrained executor) is built and measured, in review: on the 26 fixtures there are 0 regressions, every expected test failure is reported and every measurable target passes ([benchmarks/m3](benchmarks/m3/README.md)). Plans: [milestone 1](docs/plans/milestone-1-plan.md), [milestone 2](docs/plans/milestone-2-plan.md), [milestone 2 PR B](docs/plans/milestone-2-pr-b-plan.md), [milestone 3](docs/plans/milestone-3-plan.md).
 
 ## What's here
 
 | Path | Contents |
 | --- | --- |
-| `packages/shared` | The verdict and evidence contract (`Finding`, `TestFailure`, `CoverageEntry`), the observation contract (`A11ySnapshot`, `Observation`), the phase 1 criteria and their caps, and `validateFinding`, which enforces the schema's rules in code |
+| `packages/shared` | The verdict and evidence contract (`Finding`, `TestFailure`, `CoverageEntry`), the observation contract (`A11ySnapshot`, `Observation`), the plan schema with `validatePlan` and the trace (`TraceStep`), the phase 1 criteria and their caps, and `validateFinding`, which enforces the schema's rules in code |
 | `packages/capture` | `ChromeTreeProvider`, semantic keys, diffs, settle, target resolution, probes, the Browse Mode walker and scrubbed evidence storage ([decision 0005](docs/decisions/0005-capture-and-observation.md)) |
 | `packages/judgment` | The deterministic checks, one per rule version, and the pipeline that folds their results into validated findings and coverage ([README](packages/judgment/README.md), [decision 0006](docs/decisions/0006-judgment-pipeline.md)) |
-| `packages/kb` | Loads and validates rule files and the severity map |
+| `packages/kb` | Loads and validates rule files, the severity map and the guards (`kb/guards`) |
+| `packages/discovery` | Generic view discovery (fields, submit control, dialog openers) and generated values by purpose |
+| `packages/executor` | The constrained executor: runs approved plans under guards and writes a trace per step ([README](packages/executor/README.md), [decision 0009](docs/decisions/0009-plans-and-guards.md)) |
 | `kb/rules` | The 18 versioned rules: the only place that decides what counts as a failure ([format](kb/rules/README.md)), plus the derived rule-to-fixture index `coverage.json` |
 | `kb/severity` | The versioned severity map: a default per rule and the keyboard-blocking escalation ([README](kb/severity/README.md)) |
-| `fixtures` | 24 locked benchmark pages with `expected.json` and Chromium self-checks, and the generic harness that runs the agent's scenarios on them ([index](fixtures/README.md)) |
+| `fixtures` | 26 locked benchmark pages with `expected.json` and Chromium self-checks, the reference planner, and the harness that runs its plans through the executor ([index](fixtures/README.md)) |
 | `packages/benchmark` | Validates the suite, serves fixture pages for runs, and scores results files against the suite, per criterion and against the spec's targets |
 | `benchmarks/m2` | The milestone 2 measurement: raw results at two viewports, the scorecard and the report |
+| `benchmarks/m3` | The milestone 3 measurement, and the baseline it was compared with |
 
 ## Development
 
@@ -31,7 +34,7 @@ Node.js 22.12 or later.
 npm install
 npm run typecheck
 npm test                     # unit tests, no browser
-npm run test:browser         # capture, judgment and harness tests on inline pages, and fixture self-checks, in Chromium
+npm run test:browser         # capture, judgment, executor and harness tests on inline pages, and fixture self-checks, in Chromium
 npm run test:fixtures        # fixture self-checks only
 npm run fixtures:run -- --viewport 1280x800 --out runs/<id>/results.json [--only fx-01,fx-02]
 npm run bench -- validate    # rules, fixtures and the rule coverage index

@@ -1,0 +1,196 @@
+// The executor on small inline pages written from the milestone 3 plan, never from fixtures: the
+// approval gate, material change, target resolution, the guards, view-level steps, the loop stop,
+// and traces. Every outcome here is a test failure, a parked flow or an observation, never a finding.
+
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium, type Browser } from "playwright";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { MemoryEvidenceStore } from "@ally-ai/capture";
+import { loadGuards, loadRules, type Guards } from "@ally-ai/kb";
+import { planHash, validatePlan, type Plan, type PlanApproval, type PlanFlow, type PlanStep, type ValidPlan } from "@ally-ai/shared";
+import { runPlan, type PlanRun } from "../src/index.ts";
+
+const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+const rules = loadRules(join(ROOT, "kb/rules")).registry;
+const loadedGuards = loadGuards(join(ROOT, "kb/guards"));
+if (!loadedGuards.ok) throw new Error(loadedGuards.issues.join("\n"));
+const guards: Guards = loadedGuards.guards;
+
+const APP = "https://app.test";
+const VIEWPORT = { width: 1000, height: 700 };
+const ENVIRONMENT = { browser: "chromium", userAgent: "test", viewport: VIEWPORT, locale: "en-US", timezone: "UTC", featureFlags: [] };
+
+let browser: Browser;
+beforeAll(async () => (browser = await chromium.launch()));
+afterAll(async () => browser?.close());
+
+const wrap = (body: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Test page</title></head><body>${body}</body></html>`;
+
+function opener(body: string, url = `${APP}/`) {
+  return async () => {
+    const context = await browser.newContext({ viewport: VIEWPORT });
+    const page = await context.newPage();
+    await page.route("**/*", (route) => route.fulfill({ status: 200, contentType: "text/html", body: wrap(body) }));
+    await page.goto(url);
+    return { page, close: () => context.close() };
+  };
+}
+
+const step = (id: string, fields: Partial<PlanStep> & Pick<PlanStep, "action" | "risk">): PlanStep => ({ id, intent: `step ${id}`, pre: [], post: [], settleBudgetMs: 500, retryBudgetMs: 500, expect: [], ...fields });
+const flow = (id: string, steps: PlanStep[], extra: Partial<PlanFlow> = {}): PlanFlow => ({ id, scenario: "valid-submit", goal: `flow ${id}`, dependsOn: [], allowedSensitiveActions: [], stop: { kind: "all-steps" }, steps, ...extra });
+
+function plan(flows: PlanFlow[], url = `${APP}/`): ValidPlan {
+  const candidate: Plan = { format: "ally-ai.plan/v1", planId: "plan_executor_test", target: { url, classification: "form", confidence: 1 }, source: "reference-planner", createdAt: "2026-12-17T00:00:00Z", flows };
+  const validation = validatePlan(candidate, rules);
+  if (!validation.ok) throw new Error(JSON.stringify(validation.issues));
+  return validation.value;
+}
+
+const approve = (value: Plan, fingerprint: PlanApproval["fingerprint"] = []): PlanApproval => ({ planHash: planHash(value), kind: "fixture", approvedBy: "test", approvedAt: "2026-12-17T00:00:00Z", fingerprint });
+
+async function execute(body: string, flows: PlanFlow[], options: { guards?: Guards; url?: string; planUrl?: string; fingerprint?: PlanApproval["fingerprint"] } = {}) {
+  const value = plan(flows, options.planUrl ?? options.url ?? `${APP}/`);
+  const evidence = new MemoryEvidenceStore("run_executor_test");
+  const run = await runPlan(value, approve(value, options.fingerprint), { runId: "run_executor_test", open: opener(body, options.url), evidence, environment: ENVIRONMENT, guards: options.guards ?? guards, allowFixtureApprovals: true });
+  return { run, evidence };
+}
+
+const status = (run: PlanRun) => Object.fromEntries(run.flows.map((entry) => [entry.flowId, entry.status]));
+const reasons = (run: PlanRun) => run.testFailures.map((failure) => `${failure.flowId}:${failure.reason}`);
+
+const FORM = `<main><form onsubmit="event.preventDefault(); document.getElementById('done').textContent = 'Thanks, all done.'">
+  <label for="e">Work email</label><input id="e" type="email" autocomplete="email">
+  <label for="p">Password</label><input id="p" type="password" autocomplete="new-password">
+  <button>SUBMIT_NAME</button></form><p id="done" role="status"></p></main>`;
+const form = (name: string, extra = "") => FORM.replace("SUBMIT_NAME", name).replace("</main>", `${extra}</main>`);
+const fillAndSubmit = [step("s1", { action: { type: "fill-view", variant: "valid" }, risk: "type" }), step("s2", { action: { type: "submit-view" }, risk: "submit" })];
+
+describe("approval", () => {
+  it("refuses a plan whose approval is for another version", async () => {
+    const value = plan([flow("f", fillAndSubmit)]);
+    const approval = { ...approve(value), planHash: "0".repeat(64) };
+    await expect(runPlan(value, approval, { runId: "r", open: opener(form("Create account")), evidence: new MemoryEvidenceStore("r"), environment: ENVIRONMENT, guards })).rejects.toThrow(/different version/);
+  });
+
+  it("accepts a fixture approval only for pages on the loopback fixture server", async () => {
+    const value = plan([flow("f", fillAndSubmit)]);
+    await expect(runPlan(value, approve(value), { runId: "r", open: opener(form("Create account")), evidence: new MemoryEvidenceStore("r"), environment: ENVIRONMENT, guards })).rejects.toThrow(/fixture server/);
+  });
+
+  it("voids the approval when a fingerprinted target changed, and runs nothing", async () => {
+    const { run } = await execute(form("Create account"), [flow("f", fillAndSubmit)], { fingerprint: [{ target: { role: "button", name: "Create account" }, key: "not-the-key" }] });
+    expect(reasons(run)).toEqual(["f:site_changed"]);
+    expect(run.observations).toEqual([]);
+  });
+});
+
+describe("the step loop", () => {
+  it("fills and submits a form by keyboard, with a trace for every step", async () => {
+    const { run, evidence } = await execute(form("Create account"), [flow("f", fillAndSubmit)]);
+    expect(status(run)).toEqual({ f: "completed" });
+    expect(run.observations.map((observation) => observation.context.action?.type)).toEqual(["type", "keyboard"]);
+    for (const observation of run.observations) expect(observation.browser.evidence.some((ref) => ref.kind === "trace_step")).toBe(true);
+    expect(run.traces.map((trace) => [trace.planStepId, trace.outcome])).toEqual([["s1", "ran"], ["s2", "ran"]]);
+    expect(run.traces[1]!.resolution).toMatchObject({ outcome: "resolved", matches: 1 });
+    expect(run.traces[1]!.focus).toMatchObject({ method: "keyboard", landed: true });
+    expect(run.traces[0]!.viewTargets).toEqual([{ role: "textbox", name: "Work email" }, { role: "textbox", name: "Password" }]);
+    // Traces record value sources, never the values typed.
+    const traces = [...evidence.items].filter(([ref]) => ref.includes("/trace_step/")).map(([, content]) => String(content)).join("\n");
+    expect(traces).not.toMatch(/Correct-horse|sam\.lee/);
+  });
+
+  it("stops on a target that resolves to two elements", async () => {
+    const { run } = await execute(form("Continue", `<button>Continue</button>`), [flow("f", [step("s1", { action: { type: "keyboard", keys: ["Enter"] }, risk: "submit", target: { role: "button", name: "Continue" } })])]);
+    expect(reasons(run)).toEqual(["f:ambiguous_target"]);
+  });
+
+  it("parks a flow whose target is disabled, and the flows that depend on it", async () => {
+    const body = form("Create account").replace("<button>", "<button disabled>");
+    const { run } = await execute(body, [flow("f", fillAndSubmit), flow("g", fillAndSubmit, { dependsOn: ["f"] })]);
+    expect(status(run)).toEqual({ f: "parked", g: "parked" });
+    expect(run.testFailures).toEqual([]);
+  });
+
+  it("uses the pointer only when the step allows it", async () => {
+    const body = `<main><form onsubmit="event.preventDefault()"><label for="a">Full name</label><input id="a"><div id="go" onclick="document.getElementById('s').textContent='Sent'" style="cursor:pointer">Create account</div></form><p id="s" role="status"></p></main>`;
+    const strict = await execute(body, [flow("f", [step("s1", { action: { type: "submit-view" }, risk: "submit" })])]);
+    const activation = (run: PlanRun) => run.observations[0]!.browser.probes.filter((probe) => probe.kind === "activation").map((probe) => probe.kind === "activation" && probe.via);
+    expect(activation(strict.run)).not.toContain("pointer");
+    const loose = await execute(body, [flow("f", [step("s1", { action: { type: "submit-view" }, risk: "submit", pointerFallback: true })])]);
+    expect(activation(loose.run)).toContain("pointer");
+  });
+
+  it("runs onNewView steps for each new view of fields, and records the submit that led there as next-step", async () => {
+    const body = `<main>
+      <form id="one" onsubmit="event.preventDefault(); this.hidden = true; document.getElementById('two').hidden = false; document.getElementById('t2').focus()">
+        <label for="e">Work email</label><input id="e" type="email" autocomplete="email"><button>Next</button></form>
+      <form id="two" hidden onsubmit="event.preventDefault(); document.getElementById('done').textContent = 'Welcome aboard.'">
+        <h2 id="t2" tabindex="-1">About you</h2><label for="n">Full name</label><input id="n" autocomplete="name"><button>Create account</button></form>
+      <p id="done" role="status"></p></main>`;
+    const multi = flow("f", fillAndSubmit, { onNewView: [step("n1", { action: { type: "fill-view", variant: "valid" }, risk: "type" }), step("n2", { action: { type: "submit-view" }, risk: "submit" })] });
+    const { run } = await execute(body, [multi]);
+    expect(status(run)).toEqual({ "next-step": "completed", f: "completed" });
+    expect(run.observations.map((observation) => observation.context.scenario)).toEqual(["valid-submit", "next-step", "valid-submit", "valid-submit"]);
+    expect(run.traces.map((trace) => trace.planStepId)).toEqual(["s1", "s2", "n1", "n2"]);
+  });
+});
+
+describe("guards", () => {
+  it("blocks a control whose name makes it an outbound message, unless the flow allows it", async () => {
+    const blocked = await execute(form("Send invitations"), [flow("f", fillAndSubmit)]);
+    expect(reasons(blocked.run)).toEqual(["f:blocked_risk_class"]);
+    expect(blocked.run.traces.at(-1)!.risk).toMatchObject({ declared: "submit", inferred: "outbound_message", effective: "outbound_message" });
+
+    const allowed = await execute(form("Send invitations"), [flow("f", fillAndSubmit, { allowedSensitiveActions: ["outbound_message"] })]);
+    expect(status(allowed.run)).toEqual({ f: "completed" });
+  });
+
+  it("never activates a delete control, whatever the plan says", async () => {
+    const { run } = await execute(form("Delete account"), [flow("f", fillAndSubmit)]);
+    expect(reasons(run)).toEqual(["f:blocked_risk_class"]);
+  });
+
+  it("stops typing at a documented CAPTCHA widget, but still reads the view", async () => {
+    const body = form("Create account", `<div class="h-captcha" data-sitekey="test"></div>`);
+    const { run } = await execute(body, [flow("read", [step("s1", { action: { type: "probe", probe: "browse-walk" }, risk: "read" })], { scenario: "initial-state" }), flow("f", fillAndSubmit)]);
+    expect(status(run)).toEqual({ read: "completed", f: "test_failure" });
+    expect(reasons(run)).toEqual(["f:captcha"]);
+  });
+
+  it("stops at text asking for a transcription test", async () => {
+    const body = form("Create account", `<fieldset><legend>Security check</legend><p>Type the characters you see in the image.</p><label for="c">Characters</label><input id="c"></fieldset>`);
+    const { run } = await execute(body, [flow("f", fillAndSubmit)]);
+    expect(reasons(run)).toEqual(["f:captcha"]);
+  });
+
+  it("stops at a password page on another origin (SSO)", async () => {
+    const body = `<main><form><label for="u">Username</label><input id="u"><label for="p">Password</label><input id="p" type="password"><button>Sign in</button></form></main>`;
+    const { run } = await execute(body, [flow("f", fillAndSubmit)], { url: "https://idp.test/login", planUrl: `${APP}/` });
+    expect(reasons(run)).toEqual(["f:sso"]);
+  });
+
+  it("stops a flow that keeps returning to the same view", async () => {
+    const body = `<main>
+      <form id="one" onsubmit="event.preventDefault(); this.hidden = true; document.getElementById('two').hidden = false">
+        <label for="e">Work email</label><input id="e" type="email" autocomplete="email"><button>Next</button></form>
+      <form id="two" hidden onsubmit="event.preventDefault(); this.hidden = true; document.getElementById('one').hidden = false">
+        <label for="n">Full name</label><input id="n" autocomplete="name"><button>Create account</button></form></main>`;
+    const multi = flow("f", fillAndSubmit, { onNewView: [step("n1", { action: { type: "fill-view", variant: "valid" }, risk: "type" }), step("n2", { action: { type: "submit-view" }, risk: "submit" })] });
+    const { run } = await execute(body, [multi]);
+    expect(reasons(run)).toEqual(["f:budget_exceeded"]);
+    expect(run.testFailures[0]!.detail).toMatch(/^loop/);
+    // The stop is the loop guard's, recorded with its id and version on the trace it cites.
+    const stopped = run.traces.filter((trace) => trace.outcome === "stopped");
+    expect(stopped).toHaveLength(1);
+    expect(stopped[0]!.guards.filter((decision) => decision.result === "stop")).toEqual([expect.objectContaining({ guard: "guard.budgets", version: 1 })]);
+    expect(run.testFailures[0]!.evidence).toEqual([expect.objectContaining({ kind: "trace_step" })]);
+  });
+
+  it("stops a flow that runs out of steps", async () => {
+    const tight: Guards = { ...guards, budgets: { ...guards.budgets, perFlow: { ...guards.budgets.perFlow, maxSteps: 1 } } };
+    const { run } = await execute(form("Create account"), [flow("f", fillAndSubmit)], { guards: tight });
+    expect(reasons(run)).toEqual(["f:budget_exceeded"]);
+    expect(run.observations).toHaveLength(1);
+  });
+});

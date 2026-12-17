@@ -1,0 +1,63 @@
+Ally AI benchmark: 2 runs (m3-1280x800, m3-1440x900)
+
+Per criterion
+Criterion                                  Cap        Defects  Recall      Confirmed precision  Suspected precision  Inconclusive  Stability
+1.3.1 Info and Relationships               confirmed  3        6/6 100.0%  20/20 100.0%         –                    0/204 0.0%    102/102 100.0%
+1.3.2 Meaningful Sequence                  suspected  1        2/2 100.0%  –                    2/2 100.0%           0/126 0.0%    63/63 100.0%
+1.3.5 Identify Input Purpose               confirmed  1        2/2 100.0%  2/2 100.0%           –                    0/58 0.0%     29/29 100.0%
+2.1.1 Keyboard                             confirmed  2        4/4 100.0%  4/4 100.0%           –                    0/206 0.0%    103/103 100.0%
+2.1.2 No Keyboard Trap                     confirmed  1        2/2 100.0%  2/2 100.0%           –                    0/42 0.0%     21/21 100.0%
+2.4.3 Focus Order                          suspected  2        4/4 100.0%  –                    4/4 100.0%           0/230 0.0%    115/115 100.0%
+2.4.6 Headings and Labels                  suspected  1        0/2 0.0%    –                    –                    –             26/26 100.0%
+2.4.7 Focus Visible                        suspected  1        2/2 100.0%  –                    2/2 100.0%           2/52 3.8%     26/26 100.0%
+2.4.11 Focus Not Obscured (Minimum)        confirmed  1        2/2 100.0%  12/12 100.0%         –                    0/2 0.0%      1/1 100.0%
+3.3.1 Error Identification                 confirmed  1        2/2 100.0%  6/6 100.0%           –                    0/96 0.0%     48/48 100.0%
+3.3.2 Labels or Instructions               confirmed  1        2/2 100.0%  8/8 100.0%           –                    0/112 0.0%    56/56 100.0%
+3.3.3 Error Suggestion                     suspected  1        0/2 0.0%    –                    –                    –             26/26 100.0%
+3.3.7 Redundant Entry                      suspected  1        2/2 100.0%  –                    2/2 100.0%           0/6 0.0%      3/3 100.0%
+3.3.8 Accessible Authentication (Minimum)  suspected  1        2/2 100.0%  –                    2/2 100.0%           0/50 0.0%     25/25 100.0%
+4.1.2 Name, Role, Value                    confirmed  3        6/6 100.0%  6/6 100.0%           –                    2/110 1.8%    55/55 100.0%
+4.1.3 Status Messages                      suspected  1        2/2 100.0%  –                    2/2 100.0%           2/144 1.4%    72/72 100.0%
+
+Suite metrics against targets (proposed in docs/poc-spec.md)
+Metric                                                          Value           Target   Status
+Precision of confirmed failures                                 60/60 100.0%    ≥ 95.0%  PASS
+Precision of suspected failures                                 14/14 100.0%    ≥ 70.0%  PASS
+Recall of seeded defects                                        40/44 90.9%     ≥ 90.0%  PASS
+Lowest per-criterion recall, criteria with ≥ 3 defects (1.3.1)  6/6 100.0%      ≥ 80.0%  PASS
+Recall of critical and serious defects                          24/24 100.0%    ≥ 95.0%  PASS
+Confirmed false positives on correct fixtures                   0               ≤ 0      PASS
+Suspected false positives on correct fixtures                   0               ≤ 2      PASS
+Verdict stability                                               771/771 100.0%  ≥ 95.0%  PASS
+Reproducibility                                                 45/45 100.0%    ≥ 95.0%  PASS
+Inconclusive rate                                               6/1438 0.4%     ≤ 10.0%  PASS
+Flow completion                                                 392/392 100.0%  ≥ 90.0%  PASS
+Regressions against the baseline                                0               ≤ 0      PASS
+Not measured on fixtures: human interventions, recall against the vendor, cost and duration (live run).
+
+Diagnostics
+  Verdict agreement: 40/40 100.0% of detected defects got exactly the expected verdict
+  Expected test failures observed: 8/8 100.0%; unexpected test failures: 0
+  Recall below 80.0% on criteria with fewer than 3 seeded defects (not held to the floor): 2.4.6 0/2 0.0%, 3.3.3 0/2 0.0%
+
+Missed defects (2)
+  fx-17.d1  2.4.6 suspected, moderate: detected in 0 of 2 runs
+  fx-19.d1  3.3.3 suspected, moderate: detected in 0 of 2 runs
+
+Additional instances of page-level defects, excluded from precision (16)
+  m3-1280x800 fx-11 2.4.7 suspected  textbox "Work email"  finding m3-1280x800-249d928b07a3, after m3-1280x800-429eb7fb24ab (fx-11.d1)
+  m3-1280x800 fx-11 2.4.7 suspected  textbox "Password"  finding m3-1280x800-e9c227df38aa, after m3-1280x800-429eb7fb24ab (fx-11.d1)
+  m3-1280x800 fx-11 2.4.7 suspected  checkbox "Email me product tips (optional)"  finding m3-1280x800-a48068d91875, after m3-1280x800-429eb7fb24ab (fx-11.d1)
+  m3-1280x800 fx-11 2.4.7 suspected  button "Terms of Service"  finding m3-1280x800-7cd45e095598, after m3-1280x800-429eb7fb24ab (fx-11.d1)
+  m3-1280x800 fx-11 2.4.7 suspected  button "Create account"  finding m3-1280x800-d9f3a77bc09f, after m3-1280x800-429eb7fb24ab (fx-11.d1)
+  m3-1280x800 fx-11 2.4.7 suspected  link "Privacy"  finding m3-1280x800-10db8a43b0e7, after m3-1280x800-429eb7fb24ab (fx-11.d1)
+  m3-1280x800 fx-11 2.4.7 suspected  link "Help"  finding m3-1280x800-5aeaa978a6ba, after m3-1280x800-429eb7fb24ab (fx-11.d1)
+  m3-1280x800 fx-11 2.4.7 suspected  link "Contact"  finding m3-1280x800-777236904e96, after m3-1280x800-429eb7fb24ab (fx-11.d1)
+  m3-1440x900 fx-11 2.4.7 suspected  textbox "Work email"  finding m3-1440x900-249d928b07a3, after m3-1440x900-429eb7fb24ab (fx-11.d1)
+  m3-1440x900 fx-11 2.4.7 suspected  textbox "Password"  finding m3-1440x900-e9c227df38aa, after m3-1440x900-429eb7fb24ab (fx-11.d1)
+  m3-1440x900 fx-11 2.4.7 suspected  checkbox "Email me product tips (optional)"  finding m3-1440x900-a48068d91875, after m3-1440x900-429eb7fb24ab (fx-11.d1)
+  m3-1440x900 fx-11 2.4.7 suspected  button "Terms of Service"  finding m3-1440x900-7cd45e095598, after m3-1440x900-429eb7fb24ab (fx-11.d1)
+  m3-1440x900 fx-11 2.4.7 suspected  button "Create account"  finding m3-1440x900-d9f3a77bc09f, after m3-1440x900-429eb7fb24ab (fx-11.d1)
+  m3-1440x900 fx-11 2.4.7 suspected  link "Privacy"  finding m3-1440x900-10db8a43b0e7, after m3-1440x900-429eb7fb24ab (fx-11.d1)
+  m3-1440x900 fx-11 2.4.7 suspected  link "Help"  finding m3-1440x900-5aeaa978a6ba, after m3-1440x900-429eb7fb24ab (fx-11.d1)
+  m3-1440x900 fx-11 2.4.7 suspected  link "Contact"  finding m3-1440x900-777236904e96, after m3-1440x900-429eb7fb24ab (fx-11.d1)
