@@ -215,7 +215,7 @@ Scored on the full suite with the milestone 1 runner. Nothing is excluded.
 
 - **Decision 0009:** the plan schema, why expectations name rules, the deterministic tier scheme, guards as versioned files that can't produce findings, and the deferral of checkpoints. (0007 and 0008 came with PR #5.)
 - `packages/executor/README.md`, and `kb/guards/README.md` with the guard file format.
-- The brief's plan schema example updated to rule references, with a note pointing at 0008.
+- The brief's plan schema example updated to rule references, with a note pointing at 0009.
 - README updates.
 
 ## Delivery
