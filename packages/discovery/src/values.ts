@@ -56,3 +56,10 @@ export function valueFor(node: A11yNode, kind: "valid" | "invalid"): string {
   if (kind === "invalid" && purpose && INVALID[purpose]) return INVALID[purpose];
   return (purpose && VALID[purpose]) || FALLBACK;
 }
+
+/** The generated value for a purpose, for a plan's `{ generated: { purpose, variant } }` value source. */
+export function generatedValue(purpose: string, variant: "valid" | "invalid" | "empty"): string {
+  if (variant === "empty") return "";
+  if (variant === "invalid" && INVALID[purpose]) return INVALID[purpose];
+  return VALID[purpose] ?? FALLBACK;
+}

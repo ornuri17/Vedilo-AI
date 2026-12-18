@@ -83,9 +83,10 @@ export function planFor(snapshot: A11ySnapshot, options: PlannerOptions): Plan {
   //    control's role, activated with the pointer on a fresh page.
   flows.push(flow("initial-state", "initial-state", "Read the view as loaded", [step("s1", "initial-state", { intent: "Read the view and its reading order", action: { type: "probe", probe: "browse-walk" }, risk: "read" })]));
   roleExposedCandidates(snapshot)
+    .map((node) => targetRefFor(snapshot, node.key))
+    .filter((target) => resolveTarget(snapshot, target).ok)
     .slice(0, maxPointerCandidates)
-    .forEach((node, index) => {
-      const target = targetRefFor(snapshot, node.key);
+    .forEach((target, index) => {
       flows.push(
         flow(`initial-state-pointer-${index + 1}`, "initial-state", "Activate an element presented as a control with the pointer", [
           step("s1", "initial-state", {
@@ -108,9 +109,11 @@ export function planFor(snapshot: A11ySnapshot, options: PlannerOptions): Plan {
     flows.push(flow("fill-form", "fill-form", "Fill every field by keyboard", [step("s1", "fill-form", { intent: "Fill the form by keyboard, probing paste on secret fields", action: { type: "fill-view", variant: "valid", pasteProbe: true }, risk: "type" })]));
   }
 
-  if (submitKey) {
-    // 4. Submits. A valid submit that replaces the fields moves to the next step of the form,
-    //    which is filled and submitted in turn until the form stops asking.
+  if (submitKey || hasFields) {
+    // 4. Submits, planned whenever the view has fields or a submit control. With fields and no
+    //    control, the executor reports target_not_found: the form can't be submitted. A valid
+    //    submit that replaces the fields moves to the next step of the form, which is filled and
+    //    submitted in turn until the form stops asking.
     const submit = (id: string, scenario: Scenario, intent: string) => step(id, scenario, { intent, action: { type: "submit-view" }, risk: "submit", pointerFallback: true });
     flows.push(flow("empty-submit", "empty-submit", "Submit the form with every field empty", [submit("s1", "empty-submit", "Submit the form with every field empty")]));
     if (hasFields) {

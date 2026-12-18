@@ -1,6 +1,6 @@
 {
   "format": "ally-ai.fixtures-lock/v1",
-  "lockedAt": "2026-11-03T08:24:29.915Z",
+  "lockedAt": "2026-12-17T14:33:04.930Z",
   "files": {
     "fx-01/expected.json": "a7772c7912339cbb34d0e19fb961939e731f18b3096136efc9d6987f451442ba",
     "fx-01/index.html": "f4da8cc580d78a9fe9387f1f1e5df042fd08b147fe9544d244cb0ddadc004251",
@@ -49,6 +49,10 @@
     "fx-23/expected.json": "8ba4211c1cb51bfd9c8da30fb1ee1458cf79d20b70947c0672fc4665bc5755d4",
     "fx-23/index.html": "d766880e7a2baac90132780288dc7c4c856c4ec7e06bcd27d7c88d0417988972",
     "fx-24/expected.json": "4beac4212ecd6f54d5ead3113d9801a3504a9c394a96f58d0efa746229c86056",
-    "fx-24/index.html": "fdbe72a5b4ae1515f8cbadebc0f4c681e1308de5fa48c1bb89605346141118cf"
+    "fx-24/index.html": "fdbe72a5b4ae1515f8cbadebc0f4c681e1308de5fa48c1bb89605346141118cf",
+    "fx-25/expected.json": "ac6d688b520e1c6ceda4f1e20d76f4ebc653efc0e7b00dd0729e57457dba1eea",
+    "fx-25/index.html": "e15298d9a8fc1c9394617755b96fc20af4f1f75c01dfd5c3b4cb0de9dee2d444",
+    "fx-26/expected.json": "08039a37f9e3b8fcb564eebe023c81e725be9c8d1c44d376d46a6920a691a632",
+    "fx-26/index.html": "4e27362658469477919ee94824b99854dc373f4bea503eafe0a70c5431c2e1af"
   }
 }

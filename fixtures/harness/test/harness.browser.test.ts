@@ -1,6 +1,7 @@
-// The generic harness on inline pages: submit discovery and its fallbacks, test failures for a
-// submit control that doesn't resolve, parking for a disabled one, dialog discovery and next-step
-// detection. The pages are written from the harness's own rules, not copied from fixtures.
+// The generic harness on inline pages: submit discovery and its fallbacks, and, through the
+// reference planner and the executor, test failures for a submit control that doesn't resolve,
+// parking for a disabled one, dialog discovery and next-step detection. The pages are written from
+// the harness's own rules, not copied from fixtures.
 
 import { chromium, type Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -28,7 +29,7 @@ async function openPage(body: string) {
 }
 
 function run(body: string): Promise<PageRun> {
-  return runPage({ runId: "run_harness_test", open: () => openPage(body), evidence: new MemoryEvidenceStore("run_harness_test"), environment: ENVIRONMENT });
+  return runPage({ runId: "run_harness_test", open: () => openPage(body), evidence: new MemoryEvidenceStore("run_harness_test"), environment: ENVIRONMENT, allowFixtureApprovals: true });
 }
 
 async function discoveredSubmit(body: string): Promise<string | undefined> {
@@ -98,7 +99,7 @@ describe("runPage", () => {
     expect(pageRun.testFailures).toEqual([]);
     const fill = pageRun.observations.find((observation) => observation.context.scenario === "fill-form")!;
     expect(fill.browser.probes.filter((probe) => probe.kind === "paste")).toHaveLength(1);
-    const submits = pageRun.observations.filter((observation) => observation.context.scenario.endsWith("-submit"));
+    const submits = pageRun.observations.filter((observation) => observation.context.scenario.endsWith("-submit") && observation.context.action?.type !== "type");
     expect(submits.map((observation) => observation.browser.probes.find((probe) => probe.kind === "activation"))).toEqual(
       Array(3).fill(expect.objectContaining({ via: "keyboard", stateChanged: true })),
     );
@@ -108,7 +109,7 @@ describe("runPage", () => {
     const pageRun = await run(FORM("<button>Continue</button>", `<section aria-label="Work account"><button type="button">Continue</button></section>`));
     expect(status(pageRun)).toMatchObject({ "empty-submit": "test_failure", "invalid-submit": "test_failure", "valid-submit": "test_failure" });
     expect(pageRun.testFailures.map((failure) => failure.reason)).toEqual(["ambiguous_target", "ambiguous_target", "ambiguous_target"]);
-    expect(pageRun.testFailures.every((failure) => failure.evidence.length === 1)).toBe(true);
+    expect(pageRun.testFailures.every((failure) => failure.evidence.map((ref) => ref.kind).join() === "tree_diff,trace_step")).toBe(true);
   });
 
   it("parks the submit flows when the submit control is disabled", async () => {
@@ -129,7 +130,8 @@ describe("runPage", () => {
     const dialogs = pageRun.observations.filter((observation) => observation.context.scenario === "open-dialog");
     expect(dialogs).toHaveLength(1);
     expect(dialogs[0]!.browser.probes).toContainEqual(expect.objectContaining({ kind: "trap", escaped: true }));
-    expect(status(pageRun)["open-dialog"]).toBe("completed");
+    // Each other button is its own flow on a fresh page; the one that opens nothing ends with no observation.
+    expect(pageRun.flows.filter((flow) => flow.scenario === "open-dialog").map((flow) => flow.status)).toEqual(["completed", "completed"]);
   });
 
   it("records a valid submit that replaces the fields as next-step, then fills and submits the next view", async () => {
@@ -164,9 +166,9 @@ describe("runPage", () => {
     expect(pageRun.testFailures.map((failure) => failure.reason)).toEqual(["target_not_found", "target_not_found", "target_not_found"]);
   });
 
-  it("reports a page with nothing to submit as target_not_found and skips fill-form", async () => {
+  it("plans no fill or submit flows for a page with no form, so nothing fails", async () => {
     const pageRun = await run(`<main><h1>Welcome</h1><p>Nothing to fill in.</p></main>`);
-    expect(pageRun.flows.map((flow) => flow.scenario)).not.toContain("fill-form");
-    expect(pageRun.testFailures.map((failure) => failure.reason)).toEqual(["target_not_found", "target_not_found", "target_not_found"]);
+    expect(pageRun.flows.map((flow) => flow.scenario)).toEqual(["initial-state", "keyboard-traversal"]);
+    expect(pageRun.testFailures).toEqual([]);
   });
 });

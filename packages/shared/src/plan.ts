@@ -25,6 +25,25 @@ export function stricterRisk(a: RiskClass, b: RiskClass): RiskClass {
   return riskRank(a) >= riskRank(b) ? a : b;
 }
 
+/**
+ * The least risk an action carries, whatever the plan declares: typing is `type`, and anything that
+ * activates a control can submit a form. The executor takes the stricter of this, the declared
+ * class and the class inferred from the control's name; validatePlan rejects a step declared below it.
+ */
+export function actionRiskFloor(action: PlanAction): RiskClass {
+  switch (action.type) {
+    case "type":
+    case "fill-view":
+      return "type";
+    case "submit-view":
+    case "keyboard":
+    case "pointer":
+      return "submit";
+    case "probe":
+      return action.probe === "trap" || action.probe === "pointer-activation" ? "submit" : action.probe === "paste" ? "type" : "read";
+  }
+}
+
 /** The milestone 2 probes, run as plan steps. */
 export const PROBES = ["tab-sequence", "trap", "paste", "pointer-activation", "browse-walk"] as const;
 export type ProbeName = (typeof PROBES)[number];
@@ -218,6 +237,7 @@ export type PlanIssueCode =
   | "WCAG_NOT_IN_RULE"
   | "RISK_NOT_ALLOWED"
   | "RISK_NEVER_ALLOWED"
+  | "RISK_BELOW_ACTION"
   | "LITERAL_SECRET"
   | "NO_STOP_CONDITION"
   | "UNKNOWN_STOP_STEP"
@@ -311,6 +331,10 @@ export function validatePlan(input: unknown, rules: RuleLookup, limits: PlanLimi
       if (stepIds.has(step.id)) add("DUPLICATE_ID", `${stepPath}.id`, `step id ${step.id} is used twice in flow ${flow.id}`);
       stepIds.add(step.id);
 
+      const floor = actionRiskFloor(step.action);
+      if (riskRank(step.risk) < riskRank(floor)) {
+        add("RISK_BELOW_ACTION", `${stepPath}.risk`, `a ${step.action.type} step carries at least ${floor} risk, but is declared ${step.risk}`);
+      }
       if (NEVER_RISKS.includes(step.risk)) {
         add("RISK_NEVER_ALLOWED", `${stepPath}.risk`, `${step.risk} is never allowed during the POC`);
       } else if (!DEFAULT_RISKS.includes(step.risk) && !flow.allowedSensitiveActions.includes(step.risk)) {

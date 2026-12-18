@@ -60,6 +60,9 @@ try {
     };
     const evidence = new LocalEvidenceStore(join(dirname(outFile), "evidence", id), runId);
     const pageRun = await runPage({ runId, open, evidence, environment });
+    // The plan and its approval, kept beside the evidence for review. Neither holds typed values.
+    mkdirSync(join(dirname(outFile), "plans"), { recursive: true });
+    writeFileSync(join(dirname(outFile), "plans", `${id}.json`), `${JSON.stringify({ plan: pageRun.plan, approval: pageRun.approval }, null, 2)}\n`);
     const { findings, coverage } = judge({ runId, observations: pageRun.observations, checks: CHECKS, rules, severity: severityLoad.map, notTested: NOT_TESTED });
     entries.push({ fixture: id, flows: pageRun.flows, findings, testFailures: pageRun.testFailures, coverage });
     const failures = findings.filter((finding) => finding.verdict === "confirmed_failure" || finding.verdict === "suspected_failure").length;

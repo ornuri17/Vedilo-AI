@@ -5,3 +5,4 @@ export * from "./validate.ts";
 export * from "./observation.ts";
 export * from "./scenarios.ts";
 export * from "./plan.ts";
+export * from "./trace.ts";

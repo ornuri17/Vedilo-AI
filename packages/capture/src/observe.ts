@@ -24,6 +24,12 @@ export interface ObserveContext {
   steps: number;
 }
 
+/** A step's settle budgets; the defaults are settle's own. */
+export interface SettleBudgets {
+  budgetMs?: number;
+  retryBudgetMs?: number;
+}
+
 export interface Observed {
   observation: Observation;
   /** The tree after the step, for choosing the next target. */
@@ -129,7 +135,13 @@ export async function observeActivation(
   page: Page,
   context: ObserveContext,
   targetKey: string,
-  { tree: given, implicitFrom, intent = "activate the control" }: { tree?: CapturedTree; implicitFrom?: string; intent?: string } = {},
+  {
+    tree: given,
+    implicitFrom,
+    intent = "activate the control",
+    settle: budgets = {},
+    pointerFallback = true,
+  }: { tree?: CapturedTree; implicitFrom?: string; intent?: string; settle?: SettleBudgets; pointerFallback?: boolean } = {},
 ): Promise<Observed> {
   const stepId = nextStepId(context);
   const before = given ?? (await captureTree(page));
@@ -144,7 +156,7 @@ export async function observeActivation(
   let action: StepAction;
   let settle: Observation["browser"]["settle"];
   if (attempt.reached) {
-    const step = await captureStep(page, () => page.keyboard.press("Enter"), { before: attempt.tree });
+    const step = await captureStep(page, () => page.keyboard.press("Enter"), { ...budgets, before: attempt.tree });
     probes.push({ kind: "activation", key: targetKey, via: "keyboard", stateChanged: hasStateChange(step.diff) });
     ({ after, settle } = step);
     action = { type: "keyboard", keys: ["Enter"] };
@@ -155,13 +167,13 @@ export async function observeActivation(
     if (implicitFrom) {
       const field = await focusByKeyboard(page, implicitFrom, attempt.tree);
       if (field.reached) {
-        const step = await captureStep(page, () => page.keyboard.press("Enter"), { before: field.tree });
+        const step = await captureStep(page, () => page.keyboard.press("Enter"), { ...budgets, before: field.tree });
         changed = hasStateChange(step.diff);
         probes.push({ kind: "activation", key: targetKey, via: "implicit-submit", stateChanged: changed, field: implicitFrom });
         ({ after, settle } = step);
       }
     }
-    if (!changed) {
+    if (!changed && pointerFallback) {
       const pointer = await pointerProbe(page, after, targetKey);
       probes.push({ kind: "pointer", key: targetKey, stateChanged: pointer.stateChanged, diff: pointer.diff });
       probes.push({ kind: "activation", key: targetKey, via: "pointer", stateChanged: pointer.stateChanged });
@@ -217,11 +229,11 @@ const DIALOG_ROLES = new Set(["dialog", "alertdialog"]);
  * Activates `openerKey` by keyboard. If a dialog opened, tries to leave it with the trap probe.
  * Returns null when no dialog appeared, so nothing is recorded for buttons that open nothing.
  */
-export async function observeDialog(page: Page, context: ObserveContext, openerKey: string, tree?: CapturedTree): Promise<Observed | null> {
+export async function observeDialog(page: Page, context: ObserveContext, openerKey: string, tree?: CapturedTree, budgets: SettleBudgets = {}): Promise<Observed | null> {
   const before = tree ?? (await captureTree(page));
   const attempt = await focusByKeyboard(page, openerKey, before);
   if (!attempt.reached) return null;
-  const step = await captureStep(page, () => page.keyboard.press("Enter"), { before: attempt.tree });
+  const step = await captureStep(page, () => page.keyboard.press("Enter"), { ...budgets, before: attempt.tree });
   const dialogKey = step.diff.added.find((key) => DIALOG_ROLES.has(step.after.snapshot.nodes[key]!.role) || step.after.snapshot.nodes[key]!.states.modal);
   if (!dialogKey) return null;
   const stepId = nextStepId(context);
