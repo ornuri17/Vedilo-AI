@@ -163,7 +163,11 @@ function matchFixture(fixture: ExpectedFixture, run: FixtureRun | undefined): Fi
     counted:
       flow.status === "completed" ||
       (flow.status === "test_failure" &&
-        testFailures.some((testFailure) => testFailure.flowId === flow.flowId && expectedReasons.has(testFailure.reason))),
+        // A follow-up flow ("<parent>/next-step") ends with its parent, so the parent's test failure covers it.
+        testFailures.some(
+          (testFailure) =>
+            (testFailure.flowId === flow.flowId || flow.flowId.startsWith(`${testFailure.flowId}/`)) && expectedReasons.has(testFailure.reason),
+        )),
   }));
 
   return { fixture, ran: run !== undefined, pairs, defects, passes, expectedTestFailures, unexpectedTestFailures, flows, run };
