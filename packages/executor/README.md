@@ -6,16 +6,16 @@ The constrained executor (milestone 3; decision 0009). `runPlan(plan, approval, 
 
 For each flow, in a fresh browser context:
 
-1. **Budgets.** Steps, wall time and LLM calls (`kb/guards/budgets`). The LLM budget is 0 in milestone 3.
+1. **Budgets.** Steps, wall time and LLM calls (`kb/guards/budgets`). The LLM budget is 0 in milestone 3. Wall time is checked before each step, so one step can run past `maxWallMs` by up to its settle and retry budget.
 2. **Preconditions** on the live view.
-3. **Auth walls**, before any step that types or submits. These are CAPTCHA services' loaders and widgets, text asking for a CAPTCHA's test, or a password page on another origin (`kb/guards/auth-walls`). Steps that only read the view still run.
+3. **Auth walls**, before any step that types or submits, judged on the stricter of the declared risk and the risk the action carries (typing is `type`, activating is `submit`). These are CAPTCHA services' loaders and widgets, text asking for a CAPTCHA's test, or a password page on another origin (`kb/guards/auth-walls`). Steps that only read the view still run.
 4. **Target resolution** by role and accessible name. Exactly one visible, enabled match is required:
    - none is `target_not_found`
    - more than one is `ambiguous_target`
    - matches that are all disabled park the flow
 
    View-level steps (`fill-view`, `submit-view`) find their targets on the live view with `packages/discovery`, and the trace lists them.
-5. **Risk.** The stricter of the plan's declared class and the class inferred from the activated control's name (`kb/guards/risk`) must be allowed for the flow. `delete` and `pay` never are.
+5. **Risk.** The strictest of three classes must be allowed for the flow: the plan's declared class, the class the action carries, and the class inferred from the activated control's name (`kb/guards/risk`). `delete` and `pay` never are. `validatePlan` also rejects a step declared below its action's class.
 6. **Act** through capture's observation builders. Focus is moved by Tab and confirmed on the target's semantic key before Enter. The pointer is used only when the step sets `pointerFallback`.
 7. **Settle**, within the step's budget and a retry capped by the budgets guard.
 8. **Postconditions**, recorded in the trace and never a finding.
@@ -29,7 +29,7 @@ Before any flow runs, the approval must bind to the plan's hash, and every finge
 | Outcome | Flow status | Counted as a finding |
 | --- | --- | --- |
 | Reached its stop condition | `completed` | no; judgment reads the observations |
-| A guard or resolution stopped it | `test_failure`, with a `TestFailure` | never |
+| A guard or resolution stopped it, or the environment failed | `test_failure`, with a `TestFailure` that cites the last view and the step's trace | never |
 | Disabled target, or a dependency didn't complete | `parked` | never |
 
 ## Traces

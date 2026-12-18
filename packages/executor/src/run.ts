@@ -29,6 +29,7 @@ import { fieldsIn, generatedValue, implicitSubmitField, isAuthField, primaryCont
 import type { Guards } from "@ally-ai/kb";
 import {
   approvalMatches,
+  type A11ySnapshot,
   type Environment,
   type Observation,
   type PlanApproval,
@@ -90,8 +91,9 @@ export async function runPlan(plan: ValidPlan, approval: PlanApproval, deps: Exe
   // Material change since approval: every fingerprinted target must still resolve to the same key.
   const changed = await materialChange(approval, deps);
   if (changed) {
+    const refs = changed.snapshot ? [await deps.evidence.putSnapshot("plan-s0-site-changed.json", changed.snapshot)] : [];
     for (const flow of plan.flows) {
-      run.testFailures.push({ runId: deps.runId, flowId: flow.id, stepId: "s0", reason: "site_changed", detail: `the approval is void: ${changed}`, evidence: [] });
+      run.testFailures.push({ runId: deps.runId, flowId: flow.id, stepId: "s0", reason: "site_changed", detail: `the approval is void: ${changed.reason}`, evidence: refs });
       run.flows.push({ flowId: flow.id, scenario: flow.scenario, status: "test_failure" });
     }
     return run;
@@ -121,7 +123,7 @@ function isLoopback(url: string): boolean {
   }
 }
 
-async function materialChange(approval: PlanApproval, deps: ExecutorDeps): Promise<string | undefined> {
+async function materialChange(approval: PlanApproval, deps: ExecutorDeps): Promise<{ reason: string; snapshot?: A11ySnapshot } | undefined> {
   if (approval.fingerprint.length === 0) return undefined;
   const session = await deps.open();
   try {
@@ -129,8 +131,8 @@ async function materialChange(approval: PlanApproval, deps: ExecutorDeps): Promi
     for (const entry of approval.fingerprint) {
       const resolution = resolveTarget(snapshot, entry.target);
       const label = `${entry.target.role} "${entry.target.name || entry.target.text || ""}"`;
-      if (!resolution.ok) return `${label} no longer resolves (${resolution.reason})`;
-      if (resolution.key !== entry.key) return `${label} resolves to a different element than at approval`;
+      if (!resolution.ok) return { reason: `${label} no longer resolves (${resolution.reason})`, snapshot };
+      if (resolution.key !== entry.key) return { reason: `${label} resolves to a different element than at approval`, snapshot };
     }
     return undefined;
   } finally {
@@ -157,8 +159,12 @@ async function runFlow(plan: ValidPlan, flow: PlanFlow, planOrigin: string, deps
   const loop = new LoopGuard(guards);
   let llmCalls = 0;
   let executed = 0;
+  // Kept outside the loop, so a stop on the error path still leaves a trace and the last view.
+  let lastTree: CapturedTree | undefined;
+  let currentTrace: TraceStep | undefined;
   try {
     let tree = await captureTree(session.page);
+    lastTree = tree;
     loop.record(stateFingerprint(session.page.url(), tree.snapshot));
     const pending: PlanStep[] = [...flow.steps];
     let previousPostFailed = false;
@@ -171,6 +177,8 @@ async function runFlow(plan: ValidPlan, flow: PlanFlow, planOrigin: string, deps
         evidence: [], deviation: null, outcome: "ran", timings: { startedAt: new Date(stepStarted).toISOString(), elapsedMs: 0 }, reasoning: [], llmCalls,
       };
       if (step.target) trace.target = step.target;
+      currentTrace = trace;
+      lastTree = tree;
       const finishTrace = async (observation?: Observation) => {
         trace.stepId = observation?.context.stepId ?? `s${context.steps}`;
         trace.timings.elapsedMs = Date.now() - stepStarted;
@@ -215,8 +223,10 @@ async function runFlow(plan: ValidPlan, flow: PlanFlow, planOrigin: string, deps
         return await fail({ reason: "site_changed", detail: `a precondition of step ${step.id} doesn't hold on the live view` });
       }
 
-      // 3. Auth walls, before any step that types or submits. Steps that only read still run.
-      if (step.risk !== "read") {
+      // 3. Auth walls, before any step that types or submits, judged on the stricter of the
+      //    declared risk and the risk the action carries. Steps that only read still run.
+      const actionRisk = riskFor(guards, flow, step.risk, step.action).risk.effective;
+      if (actionRisk !== "read") {
         const resources = await pageResources(session.page, guards.authWalls.captcha.containerClasses);
         const wall = authWall(guards, tree.snapshot, resources, planOrigin);
         trace.guards.push(wall.decision);
@@ -232,7 +242,7 @@ async function runFlow(plan: ValidPlan, flow: PlanFlow, planOrigin: string, deps
       const node = resolved.key ? tree.snapshot.nodes[resolved.key] : undefined;
 
       // 5. Risk: declared, and inferred from the control being activated. The stricter one wins.
-      const riskCheck = riskFor(guards, flow, step.risk, ACTIVATES(step) && node ? { role: node.role, name: node.name || node.text || "" } : undefined);
+      const riskCheck = riskFor(guards, flow, step.risk, step.action, ACTIVATES(step) && node ? { role: node.role, name: node.name || node.text || "" } : undefined);
       trace.risk = riskCheck.risk;
       trace.guards.push(riskCheck.decision);
       if (riskCheck.stop) return await fail(riskCheck.stop);
@@ -248,6 +258,7 @@ async function runFlow(plan: ValidPlan, flow: PlanFlow, planOrigin: string, deps
         continue;
       }
       tree = observed.tree;
+      lastTree = tree;
       const observation = observed.observation;
       trace.focus = focusOf(observation);
       if (observation.browser.settle) trace.settle = observation.browser.settle;
@@ -293,8 +304,21 @@ async function runFlow(plan: ValidPlan, flow: PlanFlow, planOrigin: string, deps
     return "completed";
   } catch (error) {
     context.steps += 1;
+    const stepId = `s${context.steps}`;
     const detail = `the ${flow.scenario} flow stopped: ${(error as Error).message.split("\n")[0]}`;
-    run.testFailures.push({ runId, flowId: flow.id, stepId: `s${context.steps}`, reason: "environment_error", detail, evidence: [] });
+    const refs = [];
+    try {
+      if (lastTree) refs.push(await evidence.putSnapshot(`${flow.id}-${stepId}-error.json`, lastTree.snapshot));
+      if (currentTrace && !run.traces.includes(currentTrace)) {
+        Object.assign(currentTrace, { stepId, outcome: "stopped", deviation: { tier: 2, reason: detail } });
+        currentTrace.reasoning.push("the environment failed during the step");
+        refs.push(await evidence.putJson("trace_step", `${flow.id}-${stepId}-${currentTrace.planStepId}-trace.json`, currentTrace));
+        run.traces.push(currentTrace);
+      }
+    } catch {
+      // The evidence store failed too; the test failure is still reported without it.
+    }
+    run.testFailures.push({ runId, flowId: flow.id, stepId, reason: "environment_error", detail, evidence: refs });
     record(flow.id, flow.scenario, "test_failure");
     return "test_failure";
   } finally {

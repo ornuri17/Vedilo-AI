@@ -81,6 +81,7 @@ describe("approval", () => {
   it("voids the approval when a fingerprinted target changed, and runs nothing", async () => {
     const { run } = await execute(form("Create account"), [flow("f", fillAndSubmit)], { fingerprint: [{ target: { role: "button", name: "Create account" }, key: "not-the-key" }] });
     expect(reasons(run)).toEqual(["f:site_changed"]);
+    expect(run.testFailures[0]!.evidence).toEqual([expect.objectContaining({ kind: "tree_diff" })]);
     expect(run.observations).toEqual([]);
   });
 });
@@ -156,6 +157,19 @@ describe("guards", () => {
     const { run } = await execute(body, [flow("read", [step("s1", { action: { type: "probe", probe: "browse-walk" }, risk: "read" })], { scenario: "initial-state" }), flow("f", fillAndSubmit)]);
     expect(status(run)).toEqual({ read: "completed", f: "test_failure" });
     expect(reasons(run)).toEqual(["f:captcha"]);
+  });
+
+  it("gates the auth wall on the risk the action carries, not only on what the plan declares", async () => {
+    // A plan that declares a typing step as read is rejected by validatePlan; the executor holds
+    // the line on its own all the same, so the guard doesn't depend on who wrote the plan.
+    const body = form("Create account", `<div class="h-captcha" data-sitekey="test"></div>`);
+    const underDeclared = { ...fillAndSubmit[0]!, risk: "read" as const };
+    const candidate: Plan = { format: "ally-ai.plan/v1", planId: "plan_under_declared", target: { url: `${APP}/`, classification: "form", confidence: 1 }, source: "reference-planner", createdAt: "2026-12-18T00:00:00Z", flows: [flow("f", [underDeclared])] };
+    expect(validatePlan(candidate, rules)).toMatchObject({ ok: false, issues: [expect.objectContaining({ code: "RISK_BELOW_ACTION" })] });
+    const evidence = new MemoryEvidenceStore("run_executor_test");
+    const run = await runPlan(candidate as ValidPlan, approve(candidate), { runId: "run_executor_test", open: opener(body), evidence, environment: ENVIRONMENT, guards, allowFixtureApprovals: true });
+    expect(reasons(run)).toEqual(["f:captcha"]);
+    expect(run.observations).toEqual([]);
   });
 
   it("stops at text asking for a transcription test", async () => {

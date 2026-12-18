@@ -4,7 +4,7 @@
 
 import { createHash } from "node:crypto";
 import type { Guards } from "@ally-ai/kb";
-import { DEFAULT_RISKS, NEVER_RISKS, stricterRisk, type A11ySnapshot, type GuardDecision, type PlanFlow, type RiskClass, type TestFailure } from "@ally-ai/shared";
+import { actionRiskFloor, DEFAULT_RISKS, NEVER_RISKS, stricterRisk, type A11ySnapshot, type GuardDecision, type PlanAction, type PlanFlow, type RiskClass, type TestFailure } from "@ally-ai/shared";
 import type { PageResources } from "@ally-ai/capture";
 
 export interface Stop {
@@ -57,17 +57,25 @@ export function allowedRisks(flow: PlanFlow): RiskClass[] {
   return [...new Set([...DEFAULT_RISKS, ...flow.allowedSensitiveActions])].filter((risk) => !NEVER_RISKS.includes(risk));
 }
 
-/** The risk floor: the stricter of the declared class and the one inferred from the control's name. */
-export function riskFor(guards: Guards, flow: PlanFlow, declared: RiskClass, target?: { role: string; name: string }) {
-  const inferred = target ? guards.risk.floorFor(target.role, target.name) : undefined;
-  const effective = inferred ? stricterRisk(declared, inferred) : declared;
+/**
+ * The risk floor: the stricter of the declared class, the class the action carries (typing is
+ * type, activating is submit), and the class inferred from the activated control's name. Without
+ * `target`, only the declared class and the action count: that is the floor before resolution.
+ */
+export function riskFor(guards: Guards, flow: PlanFlow, declared: RiskClass, action: PlanAction, target?: { role: string; name: string }) {
+  const fromAction = actionRiskFloor(action);
+  const fromName = target ? guards.risk.floorFor(target.role, target.name) : undefined;
+  let effective = stricterRisk(declared, fromAction);
+  if (fromName) effective = stricterRisk(effective, fromName);
+  const inferred = fromName ? stricterRisk(fromAction, fromName) : fromAction;
   const allowed = allowedRisks(flow);
   const ok = allowed.includes(effective);
   const decision: GuardDecision = { guard: guards.risk.id, version: guards.risk.version, result: ok ? "pass" : "stop" };
-  const risk = { declared, effective, allowed, ...(inferred ? { inferred } : {}) };
+  const risk = { declared, effective, allowed, inferred };
   if (ok) return { decision, risk };
   const name = target ? ` ${target.role} "${target.name}"` : "";
-  const detail = `activating${name} is ${effective}${inferred && inferred !== declared ? ` (inferred from its name; the plan declared ${declared})` : ""}, which the flow doesn't allow`;
+  const why = effective === declared ? "" : fromName && effective === fromName ? ` (inferred from its name; the plan declared ${declared})` : ` (carried by the ${action.type} action; the plan declared ${declared})`;
+  const detail = `activating${name} is ${effective}${why}, which the flow doesn't allow`;
   return { decision: { ...decision, detail }, risk, stop: { reason: "blocked_risk_class" as const, detail } };
 }
 

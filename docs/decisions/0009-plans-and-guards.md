@@ -34,6 +34,12 @@ Date: 2026-12-17 · Status: accepted with the milestone 3 plan (`docs/plans/mile
 
 **Executor (PR B).** `packages/executor` runs the plans (see its README). These are the choices made while building it:
 
+- **Risk has three sources** (added after the review of PR #8). The effective class is the strictest of three:
+  - the plan's declared class
+  - the class the action carries (`actionRiskFloor`: typing is `type`, anything that activates is `submit`)
+  - the class inferred from the control's name
+
+  The auth-wall gate uses the first two before resolution, so a plan that under-declares a step can't type into a CAPTCHA. `validatePlan` also rejects such a plan (`RISK_BELOW_ACTION`).
 - **Guard stops are test failures.** A flow stopped by a guard has status `test_failure` with a `TestFailure`, which the benchmark counts as complete when the reason is the expected one. `parked` stays for a disabled target and for dependents, as in milestone 2. Resume from a checkpoint is milestone 6.
 - **Auth walls are checked only before steps that type or submit.** Reading a view and tabbing through it don't act on a security control, so they still run on a page with a CAPTCHA. On fx-16, the fill and submit flows and the activation of the challenge's own image tiles stop as `captcha`.
 - **Focus by Tab only.** Capture's `focusByKeyboard` tabs through a full cycle of the view's focusable elements plus five presses. A full cycle reaches everything in the tab sequence, so the Shift+Tab pass the plan mentioned adds nothing.

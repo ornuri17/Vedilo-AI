@@ -127,6 +127,16 @@ describe("validatePlan", () => {
     expect(codes(pay)).toContain("RISK_NEVER_ALLOWED");
   });
 
+  it("rejects a step declared below the risk its action carries", () => {
+    const typing = plan();
+    typing.flows[0]!.steps[0]!.action = { type: "fill-view", variant: "valid" };
+    typing.flows[0]!.steps[0]!.risk = "read";
+    expect(codes(typing)).toContain("RISK_BELOW_ACTION");
+    const submitting = plan();
+    submitting.flows[0]!.steps[0]!.risk = "type";
+    expect(codes(submitting)).toContain("RISK_BELOW_ACTION");
+  });
+
   it("rejects email addresses and codes written into the plan", () => {
     const bad = plan();
     bad.flows[0]!.goal = "Sign up as sam@example.com";
