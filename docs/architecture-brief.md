@@ -142,9 +142,9 @@ An illustrative step (element names are examples, not monday.com's real labels):
           "settleBudgetMs": 1500,
           "risk": "submit",
           "expect": [
-            { "check": "focus-on", "target": { "role": "textbox", "name": "Email" }, "wcag": "2.4.3", "source": "pattern.forms.signup.empty-submit" },
-            { "check": "error-linked", "target": { "role": "textbox", "name": "Email" }, "wcag": "3.3.1", "source": "pattern.forms.validation" },
-            { "check": "status-announced", "wcag": "4.1.3", "source": "pattern.forms.validation" }
+            { "rule": { "id": "rule.focus.order", "version": 1 }, "target": { "role": "textbox", "name": "Email" }, "wcag": "2.4.3", "source": "pattern.forms.signup.empty-submit" },
+            { "rule": { "id": "rule.forms.error-described-in-text", "version": 1 }, "target": { "role": "textbox", "name": "Email" }, "wcag": "3.3.1", "source": "pattern.forms.validation" },
+            { "rule": { "id": "rule.status.message-announced", "version": 2 }, "wcag": "4.1.3", "source": "pattern.forms.validation" }
           ]
         }
       ]
@@ -160,7 +160,7 @@ An illustrative step (element names are examples, not monday.com's real labels):
 | `flow.allowedSensitiveActions` | Destructive actions the customer approved for this flow |
 | `step.target` | Element by role and accessible name, never a CSS selector |
 | `step.action` | Keyboard by default; pointer only when the step requires it |
-| `step.expect` | Rule references with their WCAG criterion |
+| `step.expect` | Rule references (id and version) with their WCAG criterion; validation rejects a version that doesn't exist ([decision 0009](decisions/0009-plans-and-guards.md)) |
 | `expect.source` | Knowledge base entry the expectation came from, for outcome tracking |
 | `step.risk` | Action-risk class: read, type, submit, account change, outbound message, delete or pay |
 | `step.pre, step.post` | State required before acting, and the state transition the step expects |

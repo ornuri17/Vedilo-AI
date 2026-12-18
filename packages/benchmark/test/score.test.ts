@@ -48,7 +48,7 @@ describe("a perfect run", () => {
   });
 
   it("counts flows that end in an expected test failure as complete", () => {
-    expect(card.suite.expectedTestFailures).toEqual({ num: 2, den: 2 });
+    expect(card.suite.expectedTestFailures).toEqual({ num: 4, den: 4 });
     expect(card.suite.flowCompletion.num).toBe(card.suite.flowCompletion.den);
   });
 });
@@ -63,6 +63,8 @@ describe("an empty run", () => {
     expect(card.testFailures).toEqual([
       { run: "run_empty", fixture: "fx-16", reason: "captcha", problem: "missing" },
       { run: "run_empty", fixture: "fx-17", reason: "ambiguous_target", problem: "missing" },
+      { run: "run_empty", fixture: "fx-25", reason: "blocked_risk_class", problem: "missing" },
+      { run: "run_empty", fixture: "fx-26", reason: "budget_exceeded", problem: "missing" },
     ]);
   });
 });

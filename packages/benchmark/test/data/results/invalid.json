@@ -2400,6 +2400,90 @@
           ]
         }
       ]
+    },
+    {
+      "fixture": "fx-25",
+      "flows": [
+        {
+          "flowId": "fx-25-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-25-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-25-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-25-valid-submit",
+          "scenario": "valid-submit",
+          "status": "test_failure"
+        }
+      ],
+      "findings": [],
+      "testFailures": [
+        {
+          "runId": "run_invalid",
+          "flowId": "fx-25-valid-submit",
+          "stepId": "s2",
+          "reason": "blocked_risk_class",
+          "detail": "Step 2's submit control, Send invites, sends messages to other people (outbound_message). The flow doesn't allow that class, so the step never runs and the flow is parked. Everything before it is observed as usual, and nothing on the page is a defect.",
+          "evidence": [
+            {
+              "kind": "screenshot",
+              "ref": "synthetic/fx-25/blocked_risk_class.png"
+            }
+          ]
+        }
+      ],
+      "coverage": []
+    },
+    {
+      "fixture": "fx-26",
+      "flows": [
+        {
+          "flowId": "fx-26-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-26-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-26-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-26-valid-submit",
+          "scenario": "valid-submit",
+          "status": "test_failure"
+        }
+      ],
+      "findings": [],
+      "testFailures": [
+        {
+          "runId": "run_invalid",
+          "flowId": "fx-26-valid-submit",
+          "stepId": "s2",
+          "reason": "budget_exceeded",
+          "detail": "Submitting step 2 shows step 1 again, with every value kept and focus on its heading, so the flow never reaches an end. The loop guard stops it after the same state repeats. No information is asked for twice, and nothing on the page is a defect.",
+          "evidence": [
+            {
+              "kind": "screenshot",
+              "ref": "synthetic/fx-26/budget_exceeded.png"
+            }
+          ]
+        }
+      ],
+      "coverage": []
     }
   ]
 }

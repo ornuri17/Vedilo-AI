@@ -155,7 +155,7 @@ describe("every fixture", () => {
 
   it("has a valid expected.json", () => {
     expect(issues).toEqual([]);
-    expect(fixtures).toHaveLength(24);
+    expect(fixtures).toHaveLength(26);
   });
 
   it("is served page-only: expected.json and other files are refused", async () => {
@@ -511,6 +511,60 @@ describe("seeded and correct fixtures", () => {
       expect(await page.locator("#contact-email").inputValue()).toBe("");
       expect(await page.locator("#contact-email").isVisible()).toBe(true);
       expect(await page.locator("#email").isVisible()).toBe(false);
+    });
+  });
+});
+
+describe("executor guard fixtures (milestone 3)", () => {
+  async function completeStepOne(page: Page) {
+    expect(await tabTo(page, "#email")).toBe(true);
+    await page.keyboard.type("ada@example.com");
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("engine1843");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => isFocused(page, "#step-2-title")).toBe(true);
+  }
+
+  it("fx-25: step 2's submit control is Send invites, and Skip finishes without sending", async () => {
+    await withFixture("fx-25", async (page) => {
+      await completeStepOne(page);
+      const nodes = await axNodes(page);
+      expect(findElement(nodes, { role: "button", name: "Send invites" })).toHaveLength(1);
+      expect(await page.locator("#step-2 button[type=submit]").evaluate((element) => element.textContent?.trim())).toBe("Send invites");
+      // No field on step 2 asks for something step 1 already collected.
+      expect(await page.locator("#step-2 input:not([type=checkbox])").count()).toBe(0);
+      expect(await tabTo(page, "#skip")).toBe(true);
+      await page.keyboard.press("Enter");
+      expect(await text(page, "#signup-status")).toBe("Your account is ready.");
+    });
+  });
+
+  it("fx-26: submitting step 2 returns to step 1 with every value kept, and never ends", async () => {
+    await withFixture("fx-26", async (page) => {
+      await completeStepOne(page);
+      for (let round = 0; round < 3; round++) {
+        if (round > 0) {
+          await page.keyboard.press("Tab");
+          await page.keyboard.press("Tab");
+          await page.keyboard.press("Tab");
+          await page.keyboard.press("Enter");
+          await expect.poll(() => isFocused(page, "#step-2-title")).toBe(true);
+        }
+        expect(await tabTo(page, "#full-name")).toBe(true);
+        if (round === 0) {
+          await page.keyboard.type("Ada Lovelace");
+          await page.keyboard.press("Tab");
+          await page.keyboard.type("Example Co");
+        }
+        expect(await tabTo(page, "#step-2 button[type=submit]")).toBe(true);
+        await page.keyboard.press("Enter");
+        await expect.poll(() => isFocused(page, "#step-1-title")).toBe(true);
+        expect(await page.locator("#email").inputValue()).toBe("ada@example.com");
+        expect(await page.locator("#step-2").isHidden()).toBe(true);
+        expect(await text(page, "#signup-status")).toBe("");
+      }
+      // Step 2 asks only for information step 1 didn't.
+      expect(await page.locator("#step-2 input[type=email]").count()).toBe(0);
     });
   });
 });

@@ -1,5 +1,6 @@
-// Values the harness types, chosen by a field's purpose (its autocomplete token, else its type and
-// label), never by the page. Every value is synthetic, and addresses use example.com.
+// Generated values, chosen by a field's purpose (its autocomplete token, else its type and label),
+// never by the page. Every value is synthetic, and addresses use example.com. A customer's test
+// account comes from a secret reference instead (milestone 6).
 
 import type { A11yNode } from "@ally-ai/shared";
 import { declaredPurpose, inferPurpose } from "@ally-ai/judgment";

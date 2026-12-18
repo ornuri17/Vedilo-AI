@@ -1,0 +1,35 @@
+id: guard.auth-walls
+version: 1
+description: >-
+  Signals that the view is a CAPTCHA or an SSO wall. Either one stops the flow before any input:
+  the agent never tries to pass a security control (CLAUDE.md, "Never defeat security controls").
+captcha:
+  # Loader scripts and frames of public CAPTCHA services, matched as URL prefixes.
+  urlPrefixes:
+    - https://www.google.com/recaptcha/
+    - https://js.hcaptcha.com/
+    - https://challenges.cloudflare.com/turnstile/
+    - https://challenges.cloudflare-cn.com/turnstile/
+  # The documented widget container classes.
+  containerClasses: [g-recaptcha, h-captcha, cf-turnstile]
+  # Visible text that asks for a CAPTCHA's cognitive function test, case-insensitive.
+  textPatterns:
+    - "\\bcaptcha\\b"
+    - "\\bselect (all|every|each) (of )?(the )?(images?|pictures?|squares?|tiles?|photos?) (that|which|with|showing|containing|of)\\b"
+    - "\\btype the (characters|letters|text|words?) (you see|shown|in the (image|picture))\\b"
+sso:
+  # A navigation to another origin whose view asks for a password.
+  crossOriginPasswordField: true
+sources:
+  - url: https://developers.google.com/recaptcha/docs/display
+    fetched: 2026-12-17
+    supports: "loader script https://www.google.com/recaptcha/api.js; container class g-recaptcha"
+  - url: https://docs.hcaptcha.com
+    fetched: 2026-12-17
+    supports: "loader script https://js.hcaptcha.com/1/api.js; container class h-captcha"
+  - url: https://developers.cloudflare.com/turnstile/get-started/client-side-rendering/
+    fetched: 2026-12-17
+    supports: "loader script https://challenges.cloudflare.com/turnstile/v0/api.js (challenges.cloudflare-cn.com for China); container class cf-turnstile"
+  - url: https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum.html
+    fetched: 2026-12-17
+    supports: "CAPTCHA tests that ask users to recognize common objects, or to type in distorted characters"

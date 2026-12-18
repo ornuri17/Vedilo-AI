@@ -1,0 +1,30 @@
+id: guard.risk
+version: 1
+description: >-
+  A floor on an activation's risk class, inferred from the activated control's accessible name.
+  The executor compares it with the class the plan declares, and the stricter one wins. Matching is
+  case-insensitive, on the normalized name of a button, link or menu item being activated.
+appliesToRoles: [button, link, menuitem]
+classes:
+  account_change:
+    - "\\bchange (my |your )?(password|email|e-mail)\\b"
+    - "\\bupdate (my |your )?(email|e-mail)\\b"
+    - "\\bdeactivate\\b"
+  outbound_message:
+    - "\\binvit(e|es|ation|ations)\\b"
+    - "\\bshare\\b"
+    - "\\bsend (a |the )?(message|invite|invites|invitation|invitations)\\b"
+  delete:
+    - "\\bdelete\\b"
+    - "\\bremove\\b"
+    - "\\berase\\b"
+    - "\\bclose (my |your )?account\\b"
+  pay:
+    - "\\bpay\\b"
+    - "\\bpurchase\\b"
+    - "\\bbuy\\b"
+    - "\\bcheckout\\b"
+    - "\\bplace (the |my )?order\\b"
+    - "\\bsubscribe\\b"
+justification:
+  - docs/plans/milestone-3-plan.md, decision 4 (approved 2026-12-17)

@@ -5,7 +5,7 @@
 import { chromium, type Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { captureTree, MemoryEvidenceStore } from "@ally-ai/capture";
-import { primaryContainer, submitControl } from "../src/discover.ts";
+import { primaryContainer, submitControl } from "@ally-ai/discovery";
 import { runPage, type PageRun } from "../src/run.ts";
 
 const ORIGIN = "https://harness.test";
