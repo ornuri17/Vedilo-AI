@@ -150,9 +150,9 @@ describe("runPage", () => {
         $("one").addEventListener("submit", (e) => { e.preventDefault(); if (!$("e").value.includes("@") || !$("e").value.includes(".")) return; $("one").hidden = true; $("two").hidden = false; $("n").focus(); });
         $("two").addEventListener("submit", (e) => { e.preventDefault(); $("msg").textContent = "Account created."; });
       </script>`);
-    expect(status(pageRun)).toMatchObject({ "valid-submit": "completed", "next-step": "completed" });
+    expect(status(pageRun)).toMatchObject({ "valid-submit": "completed", "valid-submit/next-step": "completed" });
     const step = pageRun.observations.find((observation) => observation.context.scenario === "next-step")!;
-    expect(step.context.flowId).toBe("next-step");
+    expect(step.context.flowId).toBe("valid-submit/next-step");
     expect(step.browser.diff!.added.some((key) => step.browser.after.nodes[key]!.name === "Full name")).toBe(true);
     const finalSubmit = pageRun.observations.filter((observation) => observation.context.scenario === "valid-submit").at(-1)!;
     expect(finalSubmit.context.target).toMatchObject({ role: "button", name: "Create account" });
