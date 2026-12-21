@@ -9,8 +9,10 @@ on:
     branches: [main]
 
 concurrency:
-  group: ci-${{ github.ref }}
-  # Cancel superseded PR runs only: every main commit keeps its own result (post-merge CI watch).
+  # One group per PR, so a new push cancels the old run. On main every commit gets its own
+  # group: a shared group would still cancel a pending run when a newer one queues, and the
+  # post-merge CI watch needs each merge commit's result.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
