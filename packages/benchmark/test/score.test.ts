@@ -51,6 +51,16 @@ describe("a perfect run", () => {
     expect(card.suite.expectedTestFailures).toEqual({ num: 4, den: 4 });
     expect(card.suite.flowCompletion.num).toBe(card.suite.flowCompletion.den);
   });
+
+  it("counts a follow-up flow as complete only when its parent's test failure is expected", () => {
+    const results = perfectResults(suite, rules);
+    const blocked = results.fixtures.find((fixture) => fixture.flows.some((flow) => flow.status === "test_failure"))!;
+    const parent = blocked.flows.find((flow) => flow.status === "test_failure")!;
+    blocked.flows.push({ flowId: `${parent.flowId}/next-step`, scenario: "next-step", status: "test_failure" });
+    blocked.flows.push({ flowId: `${parent.flowId}-other/next-step`, scenario: "next-step", status: "test_failure" });
+    const followed = score([load(results)], suite, targets);
+    expect(followed.suite.flowCompletion.den - followed.suite.flowCompletion.num).toBe(1);
+  });
 });
 
 describe("an empty run", () => {

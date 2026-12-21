@@ -1,5 +1,7 @@
 # Milestone 3 benchmark
 
+CI scores every pull request against this directory's `scorecard.json`, taken from the base branch, with the targets in `packages/benchmark/targets.json` (see `.github/workflows/ci.yml`). A PR fails on a missed target or any regression.
+
 This measurement closes milestone 3. The reference planner writes a plan for each of the 26 fixtures, and the executor runs it under guards at two viewports. Judgment and the milestone 1 runner then score both viewports together. The comparison baseline is main after PR #5, measured with the milestone 2 harness on the same 26 fixtures just before the executor replaced it.
 
 | File | Contents |

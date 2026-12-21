@@ -131,9 +131,21 @@ describe("the step loop", () => {
       <p id="done" role="status"></p></main>`;
     const multi = flow("f", fillAndSubmit, { onNewView: [step("n1", { action: { type: "fill-view", variant: "valid" }, risk: "type" }), step("n2", { action: { type: "submit-view" }, risk: "submit" })] });
     const { run } = await execute(body, [multi]);
-    expect(status(run)).toEqual({ "next-step": "completed", f: "completed" });
+    expect(status(run)).toEqual({ "f/next-step": "completed", f: "completed" });
     expect(run.observations.map((observation) => observation.context.scenario)).toEqual(["valid-submit", "next-step", "valid-submit", "valid-submit"]);
     expect(run.traces.map((trace) => trace.planStepId)).toEqual(["s1", "s2", "n1", "n2"]);
+  });
+
+  it("gives each follow-up its parent's id, and doesn't count it complete when the parent fails", async () => {
+    const body = `<main>
+      <form id="one" onsubmit="event.preventDefault(); this.hidden = true; document.getElementById('two').hidden = false; document.getElementById('t2').focus()">
+        <label for="e">Work email</label><input id="e" type="email" autocomplete="email"><button>Next</button></form>
+      <form id="two" hidden onsubmit="event.preventDefault()">
+        <h2 id="t2" tabindex="-1">About you</h2><label for="n">Full name</label><input id="n" autocomplete="name"><button>Continue</button><button>Continue</button></form></main>`;
+    const next = [step("n1", { action: { type: "keyboard", keys: ["Enter"] }, risk: "submit", target: { role: "button", name: "Continue" } })];
+    const { run } = await execute(body, [flow("f", fillAndSubmit, { onNewView: next }), flow("g", fillAndSubmit, { onNewView: next })]);
+    expect(status(run)).toEqual({ f: "test_failure", "f/next-step": "test_failure", g: "test_failure", "g/next-step": "test_failure" });
+    expect(reasons(run)).toEqual(["f:ambiguous_target", "g:ambiguous_target"]);
   });
 });
 

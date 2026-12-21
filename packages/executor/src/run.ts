@@ -149,10 +149,14 @@ interface StepResult {
 async function runFlow(plan: ValidPlan, flow: PlanFlow, planOrigin: string, deps: ExecutorDeps, run: PlanRun): Promise<ExecutedFlow["status"]> {
   const { runId, evidence, environment, guards } = deps;
   const context: ObserveContext = { runId, flowId: flow.id, scenario: flow.scenario, evidence, environment, steps: 0 };
+  // A follow-up flow (the next step of a multi-step form) has its own id under this flow's,
+  // and ends with this flow: it isn't complete while the flow it belongs to failed or parked.
+  const followUps = new Set<string>();
   const record = (flowId: string, scenario: Scenario, status: ExecutedFlow["status"]) => {
     const existing = run.flows.find((entry) => entry.flowId === flowId);
     if (existing) existing.status = status;
     else run.flows.push({ flowId, scenario, status });
+    if (flowId === flow.id) for (const id of followUps) record(id, "next-step", status);
   };
   const session = await deps.open();
   const startedAt = Date.now();
@@ -272,8 +276,10 @@ async function runFlow(plan: ValidPlan, flow: PlanFlow, planOrigin: string, deps
         // The submit led to the next step of the form: it is recorded under the next-step scenario.
         newView = true;
         observation.context.scenario = "next-step";
-        observation.context.flowId = "next-step";
-        record("next-step", "next-step", "completed");
+        const followUp = `${flow.id}/next-step`;
+        observation.context.flowId = followUp;
+        followUps.add(followUp);
+        record(followUp, "next-step", "completed");
         trace.reasoning.push("the submit replaced the view's fields: recorded as next-step, and the flow's onNewView steps follow");
       }
       // 8. Loop detection, after every step that activated something. The step's own
