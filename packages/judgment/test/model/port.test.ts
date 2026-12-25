@@ -219,6 +219,13 @@ describe("limits and the ledger", () => {
 });
 
 describe("scrubbing", () => {
+  it("leaves question ids alone, even when one looks like a code", () => {
+    const ids = ["q1234567", "482913"];
+    const scrubbed = scrubRequest(request({ questions: ids.map((id) => ({ id, text: "Does it meet?" })) }));
+    expect(scrubbed.questions.map((question) => question.id)).toEqual(ids);
+  });
+
+
   const EMAIL = "jane.doe@secret-corp.example";
   const PASSWORD = "Hunter2!correct-horse";
   const CODE = "482913";

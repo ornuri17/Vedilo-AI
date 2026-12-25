@@ -1,12 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { cliArgs, createCliProvider, parseCliOutput } from "../../src/model/cli-provider.ts";
+import { PAID_BACKEND_VARS, cliArgs, createCliProvider, parseCliOutput } from "../../src/model/cli-provider.ts";
 import { answerJsonSchema } from "../../src/model/schema.ts";
 import { envelope, fakeClaude, goodPayload, request } from "./helpers.ts";
 
 const schema = answerJsonSchema(request().questions);
 const options = (fake: { command: string; env: NodeJS.ProcessEnv }, extra = {}) => ({ command: fake.command, env: fake.env, maxBudgetUsd: 0.25, timeoutMs: 5000, ...extra });
-const logged = (file: string) => JSON.parse(readFileSync(file, "utf8")) as { argv: string[]; stdin: string; cwd: string; cwdFiles: string[] };
+const logged = (file: string) => JSON.parse(readFileSync(file, "utf8")) as { argv: string[]; stdin: string; cwd: string; cwdFiles: string[]; envNames: string[] };
 
 describe("the CLI provider, against a fake claude process", () => {
   it("passes exactly the documented flags, the prompt on stdin, and runs in an empty temp directory", () => {
@@ -36,6 +36,25 @@ describe("the CLI provider, against a fake claude process", () => {
     expect(call.cwdFiles).toEqual([]);
     expect(call.cwd).toMatch(/ally-model-/);
     expect(existsSync(call.cwd)).toBe(false); // removed afterwards
+  });
+
+  it("never passes a variable that would bill an API or another paid backend, even when the parent and the options set it", () => {
+    const fake = fakeClaude();
+    fake.config({ stdout: envelope(goodPayload()) });
+    const saved = Object.fromEntries(PAID_BACKEND_VARS.map((name) => [name, process.env[name]]));
+    for (const name of PAID_BACKEND_VARS) process.env[name] = "from-parent";
+    try {
+      createCliProvider(options(fake, { env: { ...fake.env, ANTHROPIC_API_KEY: "from-options" } })).complete("p", schema);
+    } finally {
+      for (const name of PAID_BACKEND_VARS) {
+        if (saved[name] === undefined) delete process.env[name];
+        else process.env[name] = saved[name];
+      }
+    }
+    const { envNames } = logged(fake.log);
+    for (const name of PAID_BACKEND_VARS) expect(envNames).not.toContain(name);
+    expect(envNames).toContain("FAKE_CLAUDE_LOG"); // the rest of the environment still reaches it
+    expect(envNames).toContain("PATH");
   });
 
   it("builds argv from the arguments alone", () => {

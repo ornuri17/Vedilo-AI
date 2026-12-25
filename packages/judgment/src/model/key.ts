@@ -43,7 +43,9 @@ export function scrubRequest(request: ModelRequest): ScrubbedRequest {
     questions: request.questions.map((question) => ({ id: question.id, text: question.text })),
     input: request.input,
   };
-  return scrubJson(maskSecrets(copy) as typeof copy);
+  const scrubbed = scrubJson(maskSecrets(copy) as typeof copy);
+  // Ids are code's, and a check looks its answers up by them: a code-like id must not come back masked.
+  return { ...scrubbed, questions: request.questions.map((question, index) => ({ id: question.id, text: scrubbed.questions[index]!.text })) };
 }
 
 /** JSON with sorted object keys, so the same data always serializes the same. */

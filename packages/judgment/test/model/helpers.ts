@@ -60,7 +60,7 @@ export function fakeClaude(): FakeClaude {
     `#!/usr/bin/env node
 const fs = require("fs");
 const stdin = fs.readFileSync(0, "utf8");
-fs.writeFileSync(process.env.FAKE_CLAUDE_LOG, JSON.stringify({ argv: process.argv.slice(2), stdin, cwd: process.cwd(), cwdFiles: fs.readdirSync(process.cwd()) }));
+fs.writeFileSync(process.env.FAKE_CLAUDE_LOG, JSON.stringify({ argv: process.argv.slice(2), stdin, cwd: process.cwd(), cwdFiles: fs.readdirSync(process.cwd()), envNames: Object.keys(process.env) }));
 const config = JSON.parse(fs.readFileSync(process.env.FAKE_CLAUDE_CONFIG, "utf8"));
 const finish = () => { if (config.stderr) process.stderr.write(config.stderr); process.stdout.write(config.stdout ?? ""); process.exit(config.exit ?? 0); };
 if (config.sleepMs) setTimeout(finish, config.sleepMs); else finish();

@@ -41,6 +41,32 @@ export function cliArgs(modelId: string, schema: object, maxBudgetUsd: number): 
   ];
 }
 
+/**
+ * Variables that make `claude -p` bill an API account or another paid backend instead of the owner's
+ * plan (decision 0010: never a paid API). `-p` uses ANTHROPIC_API_KEY whenever it is set, so these are
+ * removed from the child's environment, whatever the recorder's shell or the options hold.
+ */
+export const PAID_BACKEND_VARS = [
+  "ANTHROPIC_API_KEY",
+  "ANTHROPIC_AUTH_TOKEN",
+  "ANTHROPIC_BASE_URL",
+  "CLAUDE_CODE_USE_BEDROCK",
+  "CLAUDE_CODE_USE_VERTEX",
+  "CLAUDE_CODE_USE_FOUNDRY",
+  "ANTHROPIC_BEDROCK_BASE_URL",
+  "ANTHROPIC_VERTEX_BASE_URL",
+  "ANTHROPIC_FOUNDRY_API_KEY",
+  "ANTHROPIC_FOUNDRY_BASE_URL",
+  "ANTHROPIC_FOUNDRY_RESOURCE",
+  "AWS_BEARER_TOKEN_BEDROCK",
+] as const;
+
+export function childEnv(parent: NodeJS.ProcessEnv, extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
+  const env = { ...parent, ...extra };
+  for (const name of PAID_BACKEND_VARS) delete env[name];
+  return env;
+}
+
 const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0);
 
 function usageFrom(envelope: Record<string, unknown>): ModelUsage {
@@ -95,7 +121,7 @@ export function createCliProvider(options: CliProviderOptions): ModelProvider {
           timeout: options.timeoutMs,
           killSignal: "SIGKILL",
           maxBuffer: 16 * 1024 * 1024,
-          env: { ...process.env, ...options.env },
+          env: childEnv(process.env, options.env),
         });
         if (run.error) {
           const code = (run.error as NodeJS.ErrnoException).code;

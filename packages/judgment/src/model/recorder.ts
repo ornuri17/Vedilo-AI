@@ -48,14 +48,18 @@ export function runRecord(options: RecordOptions): RecordReport {
     const port = options.makePort();
     if (options.check) {
       // `check` never writes: a job with no cassette is an error, not a recording.
-      const live = port.sample(job.request);
       const recorded = port.recorded(job.request);
-      if (!recorded.ok) lines.push({ label: job.label, status: "error", detail: `no cassette to check against: ${recorded.error.message}` });
-      else if (!live.ok) lines.push({ label: job.label, status: "error", detail: live.error.message });
-      else {
-        const before = verdictsOf(recorded.answer);
-        const after = verdictsOf(live.answer);
-        lines.push(before === after ? { label: job.label, status: "same", detail: after } : { label: job.label, status: "drift", detail: `recorded ${before}; live ${after}` });
+      if (!recorded.ok) {
+        // Nothing to compare against, so no paid live call either.
+        lines.push({ label: job.label, status: "error", detail: `no cassette to check against: ${recorded.error.message}` });
+      } else {
+        const live = port.sample(job.request);
+        if (!live.ok) lines.push({ label: job.label, status: "error", detail: live.error.message });
+        else {
+          const before = verdictsOf(recorded.answer);
+          const after = verdictsOf(live.answer);
+          lines.push(before === after ? { label: job.label, status: "same", detail: after } : { label: job.label, status: "drift", detail: `recorded ${before}; live ${after}` });
+        }
       }
     } else {
       const first = port.ask(job.request);

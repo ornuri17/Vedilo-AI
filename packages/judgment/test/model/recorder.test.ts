@@ -53,7 +53,11 @@ describe("judge:record", () => {
     const stability = new StabilityStore(folder());
     const jobs = [{ label: "demo", request: request() }];
     const recorder = () => createModelPort({ mode: "record", limits: LIMITS, provider: fakeProvider([answer("meets")]), cassettes });
-    expect(runRecord({ makePort: recorder, jobs, repeat: 0, check: true, stability }).lines[0]).toMatchObject({ status: "error", detail: expect.stringContaining("no cassette") });
+    const noCassette = fakeProvider([answer("meets")]);
+    const unrecorded = () => createModelPort({ mode: "record", limits: LIMITS, provider: noCassette, cassettes });
+    const missing = runRecord({ makePort: unrecorded, jobs, repeat: 0, check: true, stability });
+    expect(missing.lines[0]).toMatchObject({ status: "error", detail: expect.stringContaining("no cassette") });
+    expect(noCassette.prompts).toHaveLength(0); // no paid live call for a job with nothing to compare
     runRecord({ makePort: recorder, jobs, repeat: 0, check: false, stability });
 
     const same = runRecord({ makePort: recorder, jobs, repeat: 0, check: true, stability });
