@@ -1,14 +1,14 @@
 // Checks for the forms rules. Each check's comments map the rule's requiredEvidence lines to code.
 
-import type { A11yNode, A11ySnapshot, Observation } from "@ally-ai/shared";
+import type { A11yNode, A11ySnapshot } from "@ally-ai/shared";
 import { probesOf } from "../judge.ts";
 import type { Check, CheckResult } from "../types.ts";
 import { autocompleteToken, declaredPurpose, inferPurpose, PURPOSE_TOKENS } from "./purpose.ts";
 import {
   addedTexts,
-  attributedField,
   describe,
   erroredFields,
+  errorTextFor,
   FIELD_ROLES,
   firstSightings,
   isVisible,
@@ -78,10 +78,6 @@ export const instructionsReachable: Check = {
     return out;
   },
 };
-
-function errorTextFor(observation: Observation, fieldKey: string, fields: string[]): A11yNode[] {
-  return addedTexts(observation).filter((text) => attributedField(observation, text, fields) === fieldKey);
-}
 
 const VISUAL_ASSUMPTION =
   "the field is marked in error visually: its border or background changed during the submit and it is invalid by its own constraints";

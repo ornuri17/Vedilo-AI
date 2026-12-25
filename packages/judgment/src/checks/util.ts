@@ -139,6 +139,11 @@ export function attributedField(observation: Observation, text: A11yNode, fields
   return named.length === 1 ? named[0] : undefined;
 }
 
+/** The static text a submit added that is attributed to one field (see `attributedField`). Empty when there is none. */
+export function errorTextFor(observation: Observation, fieldKey: string, fields: string[]): A11yNode[] {
+  return addedTexts(observation).filter((text) => attributedField(observation, text, fields) === fieldKey);
+}
+
 export interface ResultInput {
   observation: Observation;
   verdict: ResultVerdict;
