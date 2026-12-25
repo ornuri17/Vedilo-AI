@@ -100,3 +100,43 @@ describe("the auth-wall signals", () => {
     }
   });
 });
+
+describe("the model budget", () => {
+  it("loads, and stays under the spec's 80 model calls per flow", () => {
+    const { model, budgets } = loaded();
+    expect(model).toMatchObject({ id: "guard.model-budget", version: 1 });
+    expect(model.perRun.maxCalls).toBeGreaterThan(0);
+    expect(model.perRun.maxCalls).toBeLessThanOrEqual(80);
+    expect(model.perCall.maxQuestions).toBeGreaterThan(0);
+    expect(model.perCall.maxInputBytes).toBeGreaterThan(0);
+    // Budgets v1 is unchanged: no executor flow may call a model.
+    expect(budgets).toMatchObject({ version: 1, perFlow: { maxLlmCalls: 0 } });
+  });
+
+  it("is refused above the spec's cap, with an unknown key, or with a verdict field", () => {
+    const dir = copy();
+    const file = join(dir, "model/v1.yaml");
+    const text = readFileSync(file, "utf8");
+    writeFileSync(file, text.replace("maxCalls: 60", "maxCalls: 81"));
+    let result = loadGuards(dir);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.issues.join("\n")).toMatch(/model\/v1\.yaml: perRun\.maxCalls: is above the spec's 80/);
+
+    writeFileSync(file, `${text}extra: 1\n`);
+    result = loadGuards(dir);
+    expect(result.ok).toBe(false);
+
+    writeFileSync(file, `${text}verdict: confirmed\n`);
+    result = loadGuards(dir);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.issues.join("\n")).toMatch(/can't decide a verdict/);
+  });
+
+  it("is required: a guard folder with no model guard fails to load", () => {
+    const dir = copy();
+    rmSync(join(dir, "model"), { recursive: true });
+    const result = loadGuards(dir);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.issues.join("\n")).toMatch(/model: missing/);
+  });
+});

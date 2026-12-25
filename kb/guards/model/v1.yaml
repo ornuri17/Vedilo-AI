@@ -1,0 +1,22 @@
+id: guard.model-budget
+version: 1
+description: >-
+  Upper bounds on the model port (packages/judgment/src/model): calls per run, questions per call,
+  the size of the quoted input, and the spend and time of one live call. Exceeding one gives the
+  check an inconclusive result, never a guess, and never a finding. Budgets v1 keeps
+  perFlow.maxLlmCalls at 0, so no executor limit is raised; this guard bounds judgment, which asks
+  after the flow has run. A run is one port, one judge() invocation over one flow's observations.
+perRun:
+  # Under the spec's maxLlmCallsPerFlow of 80 (docs/poc-spec.md); the loader refuses a value above it.
+  # Replayed calls count too, so a replay run has the same cap as a recording.
+  maxCalls: 60
+perCall:
+  maxQuestions: 40
+  # Bytes of the scrubbed input as JSON.
+  maxInputBytes: 32768
+  # Passed to the CLI as --max-budget-usd.
+  maxCostUsd: 0.5
+  timeoutMs: 180000
+justification:
+  - docs/plans/milestone-3-plan.md (budgets) and the milestone 4 technical plan on issue 12, decision "a separate model-budget guard"
+  - docs/decisions/0010-model-port-and-cassettes.md

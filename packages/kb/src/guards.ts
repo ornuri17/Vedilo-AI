@@ -55,6 +55,23 @@ const budgetsSchema = z.strictObject({
   justification: z.array(z.string()).min(1),
 });
 
+/** The spec's maxLlmCallsPerFlow (docs/poc-spec.md). A model-budget guard can lower it, never raise it. */
+export const SPEC_MAX_LLM_CALLS_PER_FLOW = 80;
+
+const modelBudgetSchema = z.strictObject({
+  id: z.literal("guard.model-budget"),
+  version: z.number().int().positive(),
+  description: z.string(),
+  perRun: z.strictObject({ maxCalls: z.number().int().positive().max(SPEC_MAX_LLM_CALLS_PER_FLOW, "is above the spec's 80 model calls per flow") }),
+  perCall: z.strictObject({
+    maxQuestions: z.number().int().positive(),
+    maxInputBytes: z.number().int().positive(),
+    maxCostUsd: z.number().positive(),
+    timeoutMs: z.number().int().positive(),
+  }),
+  justification: z.array(z.string()).min(1),
+});
+
 export interface RiskGuard {
   id: "guard.risk";
   version: number;
@@ -72,10 +89,14 @@ export type AuthWallGuard = z.infer<typeof authWallsSchema> & {
 
 export type BudgetGuard = z.infer<typeof budgetsSchema>;
 
+/** Bounds on the model port. Like every guard it can only stop a call; it never decides a verdict. */
+export type ModelBudgetGuard = z.infer<typeof modelBudgetSchema>;
+
 export interface Guards {
   risk: RiskGuard;
   authWalls: AuthWallGuard;
   budgets: BudgetGuard;
+  model: ModelBudgetGuard;
 }
 
 export type GuardLoad = { ok: true; guards: Guards } | { ok: false; issues: string[] };
@@ -135,14 +156,15 @@ const normalize = (text: string) => text.replace(/\s+/g, " ").trim().toLowerCase
 /** Loads the highest version of each guard under `dir` (kb/guards). */
 export function loadGuards(dir: string): GuardLoad {
   const issues: string[] = [];
-  const known = new Set(["risk", "auth-walls", "budgets"]);
+  const known = new Set(["risk", "auth-walls", "budgets", "model"]);
   for (const entry of readdirSync(dir)) {
     if (statSync(join(dir, entry)).isDirectory() && !known.has(entry)) issues.push(`${join(dir, entry)}: unknown guard`);
   }
   const risk = load(join(dir, "risk"), riskGuardSchema, issues);
   const authWalls = load(join(dir, "auth-walls"), authWallsSchema, issues);
   const budgets = load(join(dir, "budgets"), budgetsSchema, issues);
-  if (!risk || !authWalls || !budgets || issues.length > 0) return { ok: false, issues };
+  const model = load(join(dir, "model"), modelBudgetSchema, issues);
+  if (!risk || !authWalls || !budgets || !model || issues.length > 0) return { ok: false, issues };
 
   const riskPatterns = RISK_CLASSES.map((riskClass) => ({
     risk: riskClass,
@@ -172,6 +194,7 @@ export function loadGuards(dir: string): GuardLoad {
         matchesCaptchaUrl: (url) => authWalls.captcha.urlPrefixes.some((prefix) => url.startsWith(prefix)),
       },
       budgets,
+      model,
     },
   };
 }

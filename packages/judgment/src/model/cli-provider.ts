@@ -1,0 +1,119 @@
+// The only file that may import child_process or run a model: the Claude Code CLI on the owner's
+// existing plan (decision 0010), with every tool off, so a hostile page can't make the model act.
+
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { ModelProvider, ModelUsage, ProviderResult } from "./types.ts";
+
+export const DEFAULT_MODEL_ID = "claude-opus-5-5";
+
+export interface CliProviderOptions {
+  /** The executable. Tests point it at a fake. */
+  command?: string;
+  modelId?: string;
+  /** A per-call spend cap, passed as --max-budget-usd. */
+  maxBudgetUsd: number;
+  timeoutMs: number;
+  /** Extra environment for the child, for tests. */
+  env?: NodeJS.ProcessEnv;
+}
+
+/** Every flag was checked against `claude --help` (CLI 2.1.332). The prompt goes on stdin, so it is neither in argv nor limited by its size. */
+export function cliArgs(modelId: string, schema: object, maxBudgetUsd: number): string[] {
+  return [
+    "-p",
+    "--output-format",
+    "json",
+    "--json-schema",
+    JSON.stringify(schema),
+    "--model",
+    modelId,
+    "--tools",
+    "",
+    "--strict-mcp-config",
+    "--no-session-persistence",
+    "--setting-sources",
+    "",
+    "--max-budget-usd",
+    String(maxBudgetUsd),
+  ];
+}
+
+const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0);
+
+function usageFrom(envelope: Record<string, unknown>): ModelUsage {
+  const usage = (envelope["usage"] ?? {}) as Record<string, unknown>;
+  return {
+    inputTokens: num(usage["input_tokens"]),
+    outputTokens: num(usage["output_tokens"]),
+    cacheReadTokens: num(usage["cache_read_input_tokens"]),
+    cacheCreationTokens: num(usage["cache_creation_input_tokens"]),
+    costUsd: num(envelope["total_cost_usd"]),
+  };
+}
+
+const clip = (text: string) => (text.length > 300 ? `${text.slice(0, 300)}…` : text);
+
+/** Reads the CLI's one JSON result. The payload is `structured_output` when present, else `result`. */
+export function parseCliOutput(stdout: string): ProviderResult {
+  let envelope: Record<string, unknown>;
+  try {
+    envelope = JSON.parse(stdout) as Record<string, unknown>;
+  } catch {
+    return { ok: false, kind: "bad_response", message: `claude printed output that is not JSON: ${clip(stdout)}` };
+  }
+  if (!envelope || typeof envelope !== "object" || Array.isArray(envelope)) {
+    return { ok: false, kind: "bad_response", message: "claude's output is not a JSON object" };
+  }
+  if (envelope["is_error"] === true) {
+    const reason = typeof envelope["result"] === "string" ? envelope["result"] : String(envelope["subtype"] ?? "unknown error");
+    return { ok: false, kind: "provider_failed", message: `claude reported an error: ${clip(reason)}` };
+  }
+  const payload = envelope["structured_output"] ?? envelope["result"];
+  if (payload === undefined || payload === null || payload === "") {
+    return { ok: false, kind: "bad_response", message: "claude's output has no structured_output or result" };
+  }
+  const raw = typeof payload === "string" ? payload : JSON.stringify(payload);
+  return { ok: true, raw, usage: usageFrom(envelope) };
+}
+
+export function createCliProvider(options: CliProviderOptions): ModelProvider {
+  const command = options.command ?? "claude";
+  const modelId = options.modelId ?? DEFAULT_MODEL_ID;
+  return {
+    modelId,
+    complete(prompt, schema): ProviderResult {
+      // An empty directory, so no project file, CLAUDE.md or settings can reach the model.
+      const cwd = mkdtempSync(join(tmpdir(), "ally-model-"));
+      try {
+        const run = spawnSync(command, cliArgs(modelId, schema, options.maxBudgetUsd), {
+          cwd,
+          input: prompt,
+          encoding: "utf8",
+          timeout: options.timeoutMs,
+          killSignal: "SIGKILL",
+          maxBuffer: 16 * 1024 * 1024,
+          env: { ...process.env, ...options.env },
+        });
+        if (run.error) {
+          const code = (run.error as NodeJS.ErrnoException).code;
+          if (code === "ETIMEDOUT") return { ok: false, kind: "timeout", message: `claude did not answer within ${options.timeoutMs} ms` };
+          if (code === "ENOENT") return { ok: false, kind: "provider_failed", message: `can't run "${command}": not found on PATH` };
+          return { ok: false, kind: "provider_failed", message: `can't run "${command}": ${run.error.message}` };
+        }
+        if (run.status !== 0) {
+          // The CLI prints its error as JSON on stdout; fall back to stderr.
+          const out = (run.stdout ?? "").trim();
+          const parsed = out ? parseCliOutput(out) : undefined;
+          const detail = parsed && !parsed.ok ? parsed.message : clip((run.stderr ?? "").trim() || "no output");
+          return { ok: false, kind: "provider_failed", message: `claude exited with status ${run.status}: ${detail}` };
+        }
+        return parseCliOutput(run.stdout ?? "");
+      } finally {
+        rmSync(cwd, { recursive: true, force: true });
+      }
+    },
+  };
+}
