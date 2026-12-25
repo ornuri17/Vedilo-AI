@@ -14,6 +14,7 @@ Each guard lives at `kb/guards/<name>/v<N>.yaml`. Every version is kept, because
 | Risk floor | `risk/` | the stricter of the declared and inferred class; `blocked_risk_class` if the flow isn't allowed it |
 | Auth walls | `auth-walls/` | `captcha` or `sso`, flow parked |
 | Budgets | `budgets/` | `budget_exceeded` (steps, wall time, LLM calls, loop repeats) |
+| Model budget | `model/` | the model port (`packages/judgment/src/model`) refuses the call: calls per run (at most the spec's 80 per flow, replayed calls included), questions per call, input size, and the spend and time of one live call. The check is `inconclusive`, never a guess |
 
 ## Grounding
 

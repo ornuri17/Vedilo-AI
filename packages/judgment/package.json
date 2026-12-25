@@ -10,5 +10,8 @@
     "@ally-ai/capture": "*",
     "@ally-ai/kb": "*",
     "@ally-ai/shared": "*"
+  },
+  "scripts": {
+    "judge:record": "tsx src/model/record-cli.ts"
   }
 }

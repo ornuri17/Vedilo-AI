@@ -10,6 +10,7 @@ const { findings, coverage, results } = judge({ runId, observations, checks: CHE
 - **A check** (`src/checks/`) declares the rule id and version it implements and the verdicts it may emit. `judge` throws if a check emits a verdict it didn't declare, cites a criterion outside its rule, or emits a failure verdict its rule doesn't define. A unit test checks every check's declared verdicts against its rule's `requiredEvidence`.
 - **Applies or not.** When a rule's `appliesWhen` or `preconditions` don't hold, the check returns nothing. When they hold but the evidence doesn't settle the verdict, it returns `inconclusive`, never a guess.
 - **Folding, coverage, severity and validation** are in `src/judge.ts` and decision 0006.
+- **The model port** (`src/model/`, decision 0010) is how the LLM pass will ask a model: a synchronous port with record and replay, a request key, cassettes under `cassettes/`, a ledger and a guard (`kb/guards/model`). No check uses it yet. `ALLY_JUDGMENT_MODEL` is `replay` (default, never spawns), `record` or `off`; `npm run judge:record -w @ally-ai/judgment` records, `--repeat <n>` measures stability and `--check` diffs live answers against the cassettes.
 - **Not tested.** `rule.labels.descriptive` (2.4.6) and `rule.forms.error-suggestion` (3.3.3) need the LLM pass (milestone 4). They are reported as `not_tested` coverage.
 
 ## The checks against their rules
