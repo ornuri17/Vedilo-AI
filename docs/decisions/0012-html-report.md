@@ -1,0 +1,13 @@
+# 0012 — HTML report: `report.html`
+
+Date: 2026-12-25 · Status: Agent-decided (engineer, issue #17, milestone 4 card 5)
+
+**Decision.** `npm run report` now also writes `report.html` beside `report.json` (or beside `--out`). It is rendered from the report object only (`packages/reporting/src/html.ts`), so it holds nothing the JSON doesn't. No change to the report schema.
+
+- **One file, no JavaScript.** Inline CSS, no script, link, import, font or image from another origin. Structure: `header` (the only `h1`, the standing line, the evidence note) and `main` with `h2` sections in the required order: Summary, Findings, Inconclusive results, "Test failures (the test was blocked, not a product issue)", Coverage, Run details. Each finding is an `article` with an `h3` ("Finding 3: <title>", "Inconclusive 1: <title>") and a description list of every report field. Verdict and severity are words in a bordered label, never colour alone.
+- **Tables** have a caption and `th` with `scope`. They keep their table semantics at 320 px by wrapping text (fixed layout, words break), not by turning into blocks, which would drop the semantics. Coverage is three columns (criterion and rule, outcome, findings) so it stays readable that narrow. Coverage rows link to findings by their number ("Finding 3"), because finding ids repeat across fixtures and are long hashes.
+- **Evidence** is linked by relative path `evidence/<fixture>/<key>`, each segment encoded. When `--out` puts the HTML in another folder, the prefix is relative to the run folder, so links still resolve. A file that wasn't found is text ("Evidence file not found: <key>"), never a link. A found screenshot is also shown as an image whose alt text is built from the finding (verdict, title, rule, flow, step) or the test failure.
+- **Cassette miss.** An inconclusive result whose `observed` starts with "No recorded model answer" shows the fixed sentence "No recorded model answer for this check." The recording command in the original text is a developer hint, not report content. The finding is otherwise unchanged.
+- **Test dependencies.** The browser test needs the judgment checks and the knowledge-base loader, so `@ally-ai/judgment` and `@ally-ai/kb` are `devDependencies` of `packages/reporting` (workspace packages, no new external package). `src/` still imports neither.
+- **Escaping.** Every value is HTML-escaped, since names, details and paths come from the page under test. Scrubbing happens before rendering (in `buildReport`), so the HTML carries the same scrubbed text as the JSON; the scrub test now checks both.
+- **Not done.** Issue-tracker export; any script in the report; colour themes (one light theme, AA contrast).

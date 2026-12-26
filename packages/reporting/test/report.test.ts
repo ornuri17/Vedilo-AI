@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { REPORT_FORMAT, STANDING_LINE, buildReport, readRun, reportSchema, scrubReportText } from "../src/index.ts";
+import { REPORT_FORMAT, STANDING_LINE, buildReport, readRun, renderHtml, reportSchema, scrubReportText } from "../src/index.ts";
 import { RUN_ID, approval, coverage, finding, plan, tempDir, testFailure, writeFile, writeResults } from "./helpers.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
@@ -222,10 +222,13 @@ describe("scrubbing", () => {
       format: "ally-ai.run-meta/v1",
       environment: { browser: "chromium 1", userAgent: `ua ${EMAIL}`, viewport: { width: 1, height: 1 }, locale: "en-US", timezone: "UTC", featureFlags: [] },
     });
-    const output = JSON.stringify(reportFor(dir));
-    for (const secret of [EMAIL, PASSWORD, OTP]) expect(output).not.toContain(secret);
-    expect(output).toContain("[email]");
-    expect(output).toContain("[code]");
+    // The same check on both files the command writes.
+    const report = reportFor(dir);
+    for (const output of [JSON.stringify(report), renderHtml(report)]) {
+      for (const secret of [EMAIL, PASSWORD, OTP]) expect(output).not.toContain(secret);
+      expect(output).toContain("[email]");
+      expect(output).toContain("[code]");
+    }
   });
 
   it("leaves ordinary prose about passwords alone", () => {

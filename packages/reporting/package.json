@@ -10,5 +10,9 @@
     "@ally-ai/capture": "*",
     "@ally-ai/shared": "*",
     "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@ally-ai/judgment": "*",
+    "@ally-ai/kb": "*"
   }
 }
