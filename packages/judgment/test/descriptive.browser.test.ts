@@ -62,7 +62,7 @@ const dataOf = (prompt: string): { items: ItemData[] } => JSON.parse(prompt.slic
 const questionsOf = (prompt: string): { id: string; text: string }[] => JSON.parse(prompt.slice(prompt.indexOf("<questions>") + 11, prompt.indexOf("</questions>")));
 
 describe("rule.labels.descriptive", () => {
-  it("asks once per view, one item per name, with role, tag, type, form, href and nearest heading as data", async () => {
+  it("asks once per view, one item per name, with role, tag, type, form, link target and nearest heading as data", async () => {
     const observation = await view(SHARED_NAME);
     const { provider, context } = recorder(answerByName(() => "meets"));
     run(descriptive, [observation], context);
@@ -76,12 +76,12 @@ describe("rule.labels.descriptive", () => {
       ["name-5", "control", "Help with your profile", 1],
     ]);
     expect(items[2]!.elements).toEqual([
-      { role: "button", tag: "button", type: "submit", nameFrom: "contents", form: { number: 1, name: null }, href: null, nearestHeading: "Your profile" },
-      { role: "button", tag: "button", type: "button", nameFrom: "contents", form: null, href: null, nearestHeading: "Export your data" },
+      { role: "button", tag: "button", type: "submit", nameFrom: "contents", form: { number: 1, name: null }, linkTarget: null, nearestHeading: "Your profile" },
+      { role: "button", tag: "button", type: "button", nameFrom: "contents", form: null, linkTarget: null, nearestHeading: "Export your data" },
     ]);
     expect(items[1]!.elements[0]).toMatchObject({ role: "textbox", tag: "input", nameFrom: "label", form: { number: 1 } });
     expect(items[0]!.elements[0]).toMatchObject({ role: "heading", tag: "h1", level: 1, nearestHeading: null });
-    expect(items[4]!.elements[0]).toMatchObject({ role: "link", href: "#help", nearestHeading: "Export your data" });
+    expect(items[4]!.elements[0]).toMatchObject({ role: "link", linkTarget: "#help", nearestHeading: "Export your data" });
   });
 
   it("gives one result and one finding per shared-name group, citing its first element", async () => {
@@ -130,6 +130,58 @@ describe("rule.labels.descriptive", () => {
     expect(run(descriptive, [plain], context)).toEqual([]);
     expect(run(descriptive, [unnamed], context)).toEqual([]);
     expect(provider.prompts).toHaveLength(0);
+  });
+
+  it("asks about an element in the first view it is visible in, not the first it is in the tree in", async () => {
+    const page = await openHtml(browser, `
+      <main>
+        <h1>Billing</h1>
+        <button type="button" id="more" style="width:0;height:0;padding:0;border:0;overflow:hidden">More billing options</button>
+      </main>`);
+    const collapsed = await observeView(page.page, page.context("initial-state"));
+    await page.page.evaluate(() => document.getElementById("more")!.removeAttribute("style"));
+    const expanded = await observeView(page.page, page.context("keyboard-traversal"));
+    await page.close();
+    expect(keyOf(collapsed.tree.snapshot, "button", "More billing options")).toBeDefined();
+    const { provider, context } = recorder(answerByName(() => "meets"));
+    run(descriptive, [collapsed.observation, expanded.observation], context);
+    expect(provider.prompts.map((prompt) => dataOf(prompt).items.map((item) => item.name))).toEqual([["Billing"], ["More billing options"]]);
+  });
+
+  describe("links whose targets capture doesn't record", () => {
+    /** Two "Learn more" links to different pages: capture keeps only fragments, so both targets are unrecorded. */
+    const LINKS = `
+      <main>
+        <h1>Plans</h1>
+        <section aria-labelledby="a"><h2 id="a">Basic</h2><a href="https://example.test/basic?ref=1">Learn more</a></section>
+        <section aria-labelledby="b"><h2 id="b">Pro</h2><a href="/pro">Learn more</a></section>
+        <a href="https://example.test/pricing">Compare all plans</a>
+      </main>`;
+
+    it("tells the model the target isn't recorded, never a placeholder that looks like the same address", async () => {
+      const observation = await view(LINKS);
+      const { provider, context } = recorder(answerByName(() => "meets"));
+      run(descriptive, [observation], context);
+      const prompt = provider.prompts[0]!;
+      const learnMore = dataOf(prompt).items.find((item) => item.name === "Learn more")!;
+      expect(learnMore.elements.map((element) => [element["linkTarget"], element["nearestHeading"]])).toEqual([["not recorded", "Basic"], ["not recorded", "Pro"]]);
+      expect(prompt).not.toContain("[url]");
+      expect(prompt).not.toContain("example.test");
+      expect(prompt.slice(0, prompt.indexOf("<data>"))).toContain('"not recorded" when the link goes to an address the data does not give');
+    });
+
+    it("is inconclusive, not a pass, when a model says a shared name meets (the rule's inconclusiveWhen)", async () => {
+      const observation = await view(LINKS);
+      const results = run(descriptive, [observation], recorder(answerByName(() => "meets")).context);
+      expect(verdicts(results)).toEqual({ Plans: ["pass"], Basic: ["pass"], "Learn more": ["inconclusive"], Pro: ["pass"], "Compare all plans": ["pass"] });
+      expect(results.find((result) => result.verdict === "inconclusive")!.observed).toContain("wasn't recorded, so what they do can't be compared");
+    });
+
+    it("keeps a does-not-meet for a shared name: a vague name fails on its own", async () => {
+      const observation = await view(LINKS);
+      const results = run(descriptive, [observation], recorder(answerByName((name) => (name === "Learn more" ? "does_not_meet" : "meets"))).context);
+      expect(verdicts(results)["Learn more"]).toEqual(["suspected_failure"]);
+    });
   });
 
   it("doesn't ask about the parts of a CAPTCHA's challenge (guard.auth-walls), only the rest of the view", async () => {
