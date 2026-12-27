@@ -12,7 +12,7 @@ const { findings, coverage, results } = judge({ runId, observations, checks: CHE
 - **Folding, coverage, severity and validation** are in `src/judge.ts` and decision 0006.
 - **The model port** (`src/model/`, decision 0010) is how the LLM pass asks a model: a synchronous port with record and replay, a request key, cassettes under `cassettes/`, a ledger and a guard (`kb/guards/model`). `ALLY_JUDGMENT_MODEL` is `replay` (default, never spawns), `record` or `off`. `npm run judge:record -w @ally-ai/judgment -- --requests <log>` records the requests a fixture run logged (`ALLY_JUDGMENT_REQUEST_LOG`); `--repeat <n>` measures stability and `--check` diffs live answers against the cassettes.
 - **A check that asks a model** (`usesModel: true`) builds items and calls `askStep` (`src/model/check.ts`, decision 0012): one port call per step, the model's words mapped in code to pass, suspected and inconclusive, never confirmed, a fixed confidence, and the model id, prompt version and cassette key in `assumptions`. `judge` gives it a port through `JudgeInput.model` (default: the env port). Tests on inline pages use `MODEL_FREE_CHECKS`.
-- **Not tested.** `rule.labels.descriptive` (2.4.6) needs the LLM pass (milestone 4, next card). It is reported as `not_tested` coverage.
+- **Not tested.** Every rule has a check now, so `NOT_TESTED` is empty. A rule added before its check goes there and is reported as `not_tested` coverage.
 
 ## The checks against their rules
 
@@ -77,9 +77,15 @@ Each check file comments every `requiredEvidence` line where the code tests it. 
 
 The per-criterion inconclusive rates are in `benchmarks/m2/README.md`. v2's citation is in decision 0008. The new-view case is still open.
 
+### labels
+
+| Rule (v1 unless noted) | Applies to | Verdicts |
+| --- | --- | --- |
+| `labels.descriptive` (2.4.6), model | Every visible, named control and heading the run sees for the first time (`firstSightings`), per view, grouped by name: one item per name, with every element that has it (role, tag, type, name source, form, href, nearest heading). Options and unnamed controls are left out, and so is anything in a CAPTCHA's challenge (`guard.auth-walls`). | One call per view with new names asks whether each name describes its topic or purpose, with elements that share it doing the same thing. No list of vague names in code. One result per name, so one finding per shared-name group. **Pass** for `meets`, **suspected** for `does_not_meet`, **inconclusive** for `cannot_tell`, a replay miss, an invalid answer, or a view above the guard's questions or bytes per call. Decision 0013. |
+
 ## Tests
 
 - `test/*.browser.test.ts`: every check on small inline pages written from its rule, never from fixtures, driven through the real capture probes and observation builders. Every verdict a check can emit is covered, and every page's observations are also judged with all the checks, so `validateFinding` runs on every finding.
 - `test/checks.test.ts`: the check contract, the null focus comparison, mixed focus evidence, a missing clipboard, visual error marking, and which activation counts as the one acted on.
-- `test/model/check.test.ts` and `test/error-suggestion.browser.test.ts`: the seam and the 3.3.3 check with a fake provider, including an injection test. `test/model/cassette-files.test.ts` checks every committed cassette; `test/cassette-coverage.browser.test.ts` lists any cassette the fixtures need and the repository lacks.
+- `test/model/check.test.ts`, `test/error-suggestion.browser.test.ts` and `test/descriptive.browser.test.ts`: the seam and the 3.3.3 and 2.4.6 checks with a fake provider, each with an injection test. `test/model/cassette-files.test.ts` checks every committed cassette; `test/cassette-coverage.browser.test.ts` lists any cassette the fixtures need and the repository lacks.
 - `test/judge.test.ts`: folding, coverage, severity escalation, stable ids and contract violations.
