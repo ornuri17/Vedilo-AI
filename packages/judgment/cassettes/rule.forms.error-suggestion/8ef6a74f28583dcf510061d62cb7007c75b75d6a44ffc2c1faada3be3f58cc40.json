@@ -1,0 +1,71 @@
+{
+  "format": "ally-ai.model-cassette/v1",
+  "key": "8ef6a74f28583dcf510061d62cb7007c75b75d6a44ffc2c1faada3be3f58cc40",
+  "modelId": "claude-opus-5-5",
+  "request": {
+    "ruleId": "rule.forms.error-suggestion",
+    "ruleVersion": 1,
+    "promptVersion": "error-suggestion-1",
+    "instructions": "You help judge WCAG 2.2 success criterion 3.3.3, Error Suggestion: when an input error is detected and a correction is known, the error text tells the user how to correct it.\nEach item in the data is one form field and the error text a page showed for it. For each item, decide whether the error text says what to enter or how to correct the value: a format, an example, an allowed range, a requirement, or an offered corrected value.\nAnswer meets when the text gives a correction (\"Enter an email address that includes an @\", \"Password needs at least 8 characters and a number\", \"Enter your full name\").\nAnswer does_not_meet when the text only says the value is wrong or something is missing and gives no correction, format, example or allowed range (\"Invalid input\", \"Error\", \"Wrong value\", \"Required\").\nAnswer cannot_tell when the text and the field do not settle it. Judge only the wording of the error text for that field, never whether the error exists or is linked to the field.",
+    "questions": [
+      {
+        "id": "field-1",
+        "text": "Does this item's error text say what to enter or how to correct the value, beyond saying that it is wrong?"
+      },
+      {
+        "id": "field-2",
+        "text": "Does this item's error text say what to enter or how to correct the value, beyond saying that it is wrong?"
+      }
+    ],
+    "input": {
+      "items": [
+        {
+          "id": "field-1",
+          "field": {
+            "label": "Work email",
+            "role": "textbox",
+            "type": "email",
+            "required": true
+          },
+          "errorText": [
+            "Enter your work email address."
+          ]
+        },
+        {
+          "id": "field-2",
+          "field": {
+            "label": "Password",
+            "role": "textbox",
+            "type": "password",
+            "required": true
+          },
+          "errorText": [
+            "Enter a password."
+          ]
+        }
+      ]
+    }
+  },
+  "raw": "{\"answers\":[{\"id\":\"field-1\",\"verdict\":\"meets\",\"reason\":\"\\\"Enter your work email address.\\\" tells the user what to enter, which is their work email address. This matches the rubric's \\\"Enter your full name\\\" example. It is more than just saying the value is wrong or missing.\"},{\"id\":\"field-2\",\"verdict\":\"meets\",\"reason\":\"\\\"Enter a password.\\\" tells the user what to do: enter a password in this required field. That goes beyond a bare \\\"Required\\\" or \\\"Invalid\\\" and follows the rubric's \\\"Enter your full name\\\" pattern. It is a minimal correction, though, and lists no password rules.\"}]}",
+  "answer": {
+    "answers": [
+      {
+        "id": "field-1",
+        "verdict": "meets",
+        "reason": "\"Enter your work email address.\" tells the user what to enter, which is their work email address. This matches the rubric's \"Enter your full name\" example. It is more than just saying the value is wrong or missing."
+      },
+      {
+        "id": "field-2",
+        "verdict": "meets",
+        "reason": "\"Enter a password.\" tells the user what to do: enter a password in this required field. That goes beyond a bare \"Required\" or \"Invalid\" and follows the rubric's \"Enter your full name\" pattern. It is a minimal correction, though, and lists no password rules."
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 2,
+    "outputTokens": 770,
+    "cacheReadTokens": 1231,
+    "cacheCreationTokens": 3661,
+    "costUsd": 0.0449422
+  }
+}
