@@ -1,11 +1,13 @@
-// npm run judge:record -w @ally-ai/judgment -- [--repeat <n>] [--check]
+// npm run judge:record -w @ally-ai/judgment -- [--requests <file>] [--repeat <n>] [--check]
 // Live calls go through the Claude Code CLI on the owner's plan, so this runs on the owner's machine.
 
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadGuards } from "@ally-ai/kb";
 import { createCliProvider } from "./cli-provider.ts";
 import { createModelPort, limitsFromGuard } from "./port.ts";
-import { parseRecordArgs, RECORD_JOBS, runRecord } from "./recorder.ts";
+import { jobsFromRequestLog, parseRecordArgs, RECORD_JOBS, runRecord } from "./recorder.ts";
 
 const args = parseRecordArgs(process.argv.slice(2));
 if ("error" in args) {
@@ -18,13 +20,24 @@ if (!loaded.ok) {
   process.exit(2);
 }
 const guard = loaded.guards.model;
-if (RECORD_JOBS.length === 0) {
-  console.log("No check asks a model yet, so there is nothing to record.");
+// npm workspaces run this from the package folder; a relative log path is the caller's (INIT_CWD).
+const jobs = [...RECORD_JOBS, ...(args.requests ? jobsFromRequestLog(readFileSync(resolve(process.env["INIT_CWD"] ?? process.cwd(), args.requests), "utf8")) : [])];
+if (jobs.length === 0) {
+  console.log(
+    [
+      "Nothing to record: no request log was given.",
+      "Collect the requests the fixtures make (no model call), at both viewports, then record them:",
+      "  rm -f runs/requests.jsonl",
+      "  ALLY_JUDGMENT_MODEL=off ALLY_JUDGMENT_REQUEST_LOG=runs/requests.jsonl npm run fixtures:run -- --viewport 1280x800 --out runs/a/results.json",
+      "  ALLY_JUDGMENT_MODEL=off ALLY_JUDGMENT_REQUEST_LOG=runs/requests.jsonl npm run fixtures:run -- --viewport 1440x900 --out runs/b/results.json",
+      "  npm run judge:record -w @ally-ai/judgment -- --requests runs/requests.jsonl",
+    ].join("\n"),
+  );
   process.exit(0);
 }
 const report = runRecord({
   ...args,
-  jobs: RECORD_JOBS,
+  jobs,
   makePort: () => createModelPort({ mode: "record", limits: limitsFromGuard(guard), provider: createCliProvider({ maxBudgetUsd: guard.perCall.maxCostUsd, timeoutMs: guard.perCall.timeoutMs }) }),
 });
 for (const line of report.lines) console.log(`${line.status.padEnd(8)} ${line.label}: ${line.detail}`);

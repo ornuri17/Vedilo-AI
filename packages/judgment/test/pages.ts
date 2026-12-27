@@ -5,7 +5,7 @@
 import { chromium, type Browser, type Page } from "playwright";
 import { MemoryEvidenceStore, type ObserveContext } from "@ally-ai/capture";
 import type { A11yNode, A11ySnapshot, Observation } from "@ally-ai/shared";
-import { CHECKS, judge, NOT_TESTED, type Check, type CheckResult } from "../src/index.ts";
+import { judge, MODEL_FREE_CHECKS, NOT_TESTED, type Check, type CheckResult, type RunContext } from "../src/index.ts";
 import { rules, severity } from "./fakes.ts";
 
 export const ORIGIN = "https://judgment.test";
@@ -45,12 +45,16 @@ export function node(snapshot: A11ySnapshot, role: string, name: string): A11yNo
 
 export const keyOf = (snapshot: A11ySnapshot, role: string, name: string) => node(snapshot, role, name).key;
 
-/** Runs one check on the observations, after judging them with every check so validation runs too. */
-export function run(check: Check, observations: Observation[]): CheckResult[] {
-  judge({ runId: "run_check_test", observations, checks: CHECKS, rules, severity, notTested: NOT_TESTED });
+/**
+ * Runs one check on the observations, after judging them with every model-free check so validation
+ * runs too. A model check is judged as well when the test gives it a context (a fake port).
+ */
+export function run(check: Check, observations: Observation[], context?: RunContext): CheckResult[] {
+  const checks = check.usesModel && context ? [...MODEL_FREE_CHECKS, check] : MODEL_FREE_CHECKS;
+  judge({ runId: "run_check_test", observations, checks, rules, severity, notTested: NOT_TESTED, ...(context ? { model: context.model() } : {}) });
   const rule = rules.get(check.ruleId, check.ruleVersion);
   if (!rule) throw new Error(`no rule ${check.ruleId} v${check.ruleVersion}`);
-  return check.run(observations, rule);
+  return check.run(observations, rule, context);
 }
 
 /** Verdicts by the cited element's name (or text), page-wide results under "page". */

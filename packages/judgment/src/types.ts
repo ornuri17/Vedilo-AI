@@ -1,6 +1,7 @@
 // The contract between a deterministic check and the judgment pipeline.
 
 import type { A11ySnapshot, EvidenceRef, EvidenceStrength, Observation, Rule } from "@ally-ai/shared";
+import type { ModelPort } from "./model/types.ts";
 
 export type ResultVerdict = "confirmed_failure" | "suspected_failure" | "pass" | "inconclusive";
 
@@ -27,11 +28,18 @@ export interface CheckResult {
   blocksKeyboardCompletion?: boolean;
 }
 
+/** What `judge` hands every check for one run. The model port is made on first use, so a run with no model check never loads it. */
+export interface RunContext {
+  model(): ModelPort;
+}
+
 export interface Check {
   ruleId: string;
   ruleVersion: number;
   /** Every verdict this check can return. Failure verdicts must be defined by the rule's requiredEvidence. */
   emits: ResultVerdict[];
+  /** True for a check that asks the model port. Such a check needs a recorded answer for every question it asks. */
+  usesModel?: boolean;
   /** Judges one page run. `observations` are in the order the harness ran them. */
-  run(observations: Observation[], rule: Rule): CheckResult[];
+  run(observations: Observation[], rule: Rule, context?: RunContext): CheckResult[];
 }

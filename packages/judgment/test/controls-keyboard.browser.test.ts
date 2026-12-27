@@ -7,7 +7,7 @@ import { captureTree, observeActivation, observeDialog, observePointer, observeV
 import type { Observation } from "@ally-ai/shared";
 import { accessibleName, roleExposed, roleExposedCandidates } from "../src/checks/controls.ts";
 import { keyboardNoTrap, keyboardOperable } from "../src/checks/keyboard.ts";
-import { judge, CHECKS, NOT_TESTED } from "../src/index.ts";
+import { judge, MODEL_FREE_CHECKS, NOT_TESTED } from "../src/index.ts";
 import { rules, severity } from "./fakes.ts";
 import { keyOf, launch, openHtml, run, verdicts } from "./pages.ts";
 
@@ -106,7 +106,7 @@ describe("rule.keyboard.operable", () => {
     const results = run(keyboardOperable, observations);
     expect(verdicts(results)).toEqual({ "Create account": ["confirmed_failure"], "Do nothing": ["inconclusive"], Custom: ["inconclusive"] });
     expect(results.find((result) => result.verdict === "confirmed_failure")!.blocksKeyboardCompletion).toBe(true);
-    const finding = judge({ runId: "run_check_test", observations, checks: CHECKS, rules, severity, notTested: NOT_TESTED }).findings.find((entry) => entry.rule.id === "rule.keyboard.operable" && entry.verdict === "confirmed_failure");
+    const finding = judge({ runId: "run_check_test", observations, checks: MODEL_FREE_CHECKS, rules, severity, notTested: NOT_TESTED }).findings.find((entry) => entry.rule.id === "rule.keyboard.operable" && entry.verdict === "confirmed_failure");
     expect(finding?.severity).toBe("critical");
   });
 

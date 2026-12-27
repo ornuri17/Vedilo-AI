@@ -5,7 +5,9 @@
 import { createHash } from "node:crypto";
 import { ruleDefinesVerdict, validateFinding, type CoverageEntry, type Finding, type ProbeResult, type RuleLookup, type ValidFinding } from "@ally-ai/shared";
 import type { SeverityMap } from "@ally-ai/kb";
-import type { Check, CheckResult, ResultVerdict } from "./types.ts";
+import { defaultModelPort } from "./model/default.ts";
+import type { ModelPort } from "./model/types.ts";
+import type { Check, CheckResult, ResultVerdict, RunContext } from "./types.ts";
 
 const STRENGTH: Record<ResultVerdict, number> = { pass: 0, inconclusive: 1, suspected_failure: 2, confirmed_failure: 3 };
 
@@ -21,6 +23,8 @@ export interface JudgeInput {
   checks: Check[];
   rules: RuleLookup;
   severity: SeverityMap;
+  /** The model port of this run (a run is one `judge` call). Defaults to the port ALLY_JUDGMENT_MODEL selects, made on first use. */
+  model?: ModelPort;
   /** Rules judged later (the LLM pass), reported as not_tested. */
   notTested?: { ruleId: string; criteria: string[] }[];
 }
@@ -55,9 +59,16 @@ function elementOf(result: CheckResult): Finding["element"] {
   return element;
 }
 
+/** The context for one run: the given port, else the default one, made at most once. */
+export function runContext(model?: ModelPort): RunContext {
+  let port = model;
+  return { model: () => (port ??= defaultModelPort()) };
+}
+
 /** Runs the checks over one page run and returns validated findings and coverage. */
-export function judge({ runId, observations, checks, rules, severity, notTested = [] }: JudgeInput): Judgment {
+export function judge({ runId, observations, checks, rules, severity, model, notTested = [] }: JudgeInput): Judgment {
   const results: CheckResult[] = [];
+  const context = runContext(model);
   for (const check of checks) {
     const rule = rules.get(check.ruleId, check.ruleVersion);
     if (!rule) throw new Error(`check for ${check.ruleId} v${check.ruleVersion}: the rule doesn't exist`);
@@ -66,7 +77,7 @@ export function judge({ runId, observations, checks, rules, severity, notTested 
         throw new Error(`check for ${check.ruleId} declares ${verdict}, which the rule doesn't define`);
       }
     }
-    for (const result of check.run(observations, rule)) {
+    for (const result of check.run(observations, rule, context)) {
       assertContract(check, result, rule.wcag);
       results.push(result);
     }

@@ -2,8 +2,8 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { CassetteStore, createModelPort, StabilityStore } from "../../src/index.ts";
-import { parseRecordArgs, runRecord } from "../../src/model/recorder.ts";
+import { CassetteStore, createModelPort, logRequests, requestKey, scrubRequest, StabilityStore } from "../../src/index.ts";
+import { jobsFromRequestLog, parseRecordArgs, runRecord } from "../../src/model/recorder.ts";
 import { fakeProvider, LIMITS, request } from "./helpers.ts";
 
 const dirs: string[] = [];
@@ -25,6 +25,34 @@ describe("judge:record", () => {
     expect(parseRecordArgs(["--repeat"])).toHaveProperty("error");
     expect(parseRecordArgs(["--bogus"])).toHaveProperty("error");
     expect(parseRecordArgs(["--check", "--repeat", "2"])).toHaveProperty("error");
+    expect(parseRecordArgs(["--requests", "runs/r.jsonl"])).toEqual({ repeat: 0, check: false, requests: "runs/r.jsonl" });
+    expect(parseRecordArgs(["--requests"])).toHaveProperty("error");
+    expect(parseRecordArgs(["--requests", "--check"])).toHaveProperty("error");
+  });
+
+  it("logs the requests a run makes, and records from the log with the same keys, once each", () => {
+    const log = join(folder(), "requests.jsonl");
+    const logging = logRequests(createModelPort({ mode: "off", limits: LIMITS }), log);
+    const other = request({ input: { items: [{ role: "button", name: "Other, jo@example.com" }] } });
+    for (const asked of [request(), other, request()]) logging.ask(asked);
+    logging.recorded(request());
+    logging.sample(other); // a drift sample isn't a request the run made
+    const jobs = jobsFromRequestLog(readFileSync(log, "utf8"));
+    expect(jobs).toHaveLength(2);
+    // The logged request is scrubbed; it has the key the original has.
+    expect(jobs.map((job) => requestKey("claude-opus-5-5", scrubRequest(job.request)))).toEqual([request(), other].map((asked) => requestKey("claude-opus-5-5", scrubRequest(asked))));
+    expect(readFileSync(log, "utf8")).not.toContain("jo@example.com");
+
+    const cassettes = new CassetteStore(folder());
+    const report = runRecord({ makePort: () => createModelPort({ mode: "record", limits: LIMITS, provider: fakeProvider([answer("meets")]), cassettes }), jobs, repeat: 0, check: false, stability: new StabilityStore(folder()) });
+    expect(report.lines.map((line) => line.status)).toEqual(["recorded", "recorded"]);
+    expect(readdirSync(join(cassettes.dir, "rule.test.demo"))).toHaveLength(2);
+  });
+
+  it("refuses a request log line that isn't a request", () => {
+    expect(() => jobsFromRequestLog("not json")).toThrow(/line 1 is not JSON/);
+    expect(() => jobsFromRequestLog('{"a":1}')).toThrow(/not a model request/);
+    expect(jobsFromRequestLog("\n\n")).toEqual([]);
   });
 
   it("records the first answer, and --repeat puts extra answers in the stability record, not the cassette", () => {
