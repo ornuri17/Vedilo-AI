@@ -1,6 +1,6 @@
 # 0012 — The error-suggestion pass (3.3.3) and the model seam
 
-Date: 2026-12-25 · Status: accepted (Agent-decided, engineer, PR for issue #14; milestone 4 plan on issue #12). The cassettes are not recorded yet: see "What is left".
+Date: 2026-12-25 · Status: accepted (Agent-decided, engineer, PR for issue #14; milestone 4 plan on issue #12). The 7 cassettes were recorded by Or on 2026-12-27 and are committed; fx-19.d1 is detected (see "Recording").
 
 **Decision.** `rule.forms.error-suggestion` v1 (3.3.3) is judged by the model through the port of decision 0010. It is the first check that asks a model, and its seam is shared with the next one (2.4.6).
 
@@ -13,18 +13,14 @@ Date: 2026-12-25 · Status: accepted (Agent-decided, engineer, PR for issue #14;
 - **Prompt version** `error-suggestion-1`. The instructions and the question are keyed through the cassette's stored request (decision 0010), so any change to them without a new version gives `stale_cassette`, never a silent reuse. Example texts in the instructions avoid anything the scrubber masks (an email address would become `[email]`).
 - **Tests don't need a recording.** `judge` takes an optional port (`JudgeInput.model`) and gives every check a `RunContext`; a check that asks a model gets its port from it, made on first use, one per `judge` call (that is one *run* for `guard.model-budget`). Tests on inline pages use `MODEL_FREE_CHECKS` (the checks with no `usesModel`) or a fake provider.
 - **Recording** needs the request list of a page run, which only a run knows. The default port can append every request it is asked, scrubbed, to `ALLY_JUDGMENT_REQUEST_LOG` (`logRequests`). `judge:record --requests <file>` records, repeats (`--repeat`) or checks drift (`--check`) from that file, each distinct request once. Recording directly also works: `ALLY_JUDGMENT_MODEL=record npm run fixtures:run -- --viewport <v>`, since a port in record mode writes the cassette for any request it serves.
-- **Tests that guard the recordings.** `cassette-files.test.ts` checks every committed cassette: valid, filed under its key, the key is the key of its own request (also after scrubbing again), the rule has a check that asks a model, and its prompt version is the check's current one. `cassette-coverage.browser.test.ts` runs the fixture pipeline at both viewports in replay and lists every cassette that is missing, stale or invalid, with the fixture, viewport and key; once recorded it also checks that fx-19 gets its suspected finding and no other fixture gets a 3.3.3 one.
+- **Tests that guard the recordings.** `cassette-files.test.ts` checks every committed cassette: valid, filed under its key, the key is the key of its own request (also after scrubbing again), the rule has a check that asks a model, and its prompt version is the check's current one. `cassette-coverage.browser.test.ts` runs the fixture pipeline at both viewports in replay and lists every cassette that is missing, stale or invalid, with the fixture, viewport and key, and checks that fx-19 gets its suspected finding and no other fixture gets a 3.3.3 one. With the 7 cassettes committed, both pass at both viewports (`npm run test:browser`, 209/209).
 
-**What is left, and why.** This sandbox can't record (`claude -p` here answers "Not logged in", decision 0010). So no cassette is committed, and nothing was invented. Until Or records on his Mac, replay misses give inconclusive on every field with error text, `cassette-coverage.browser.test.ts` fails by listing them, and fx-19.d1 is still not detected. Replay needs 7 distinct requests across the 26 fixtures (the same forms repeat), so recording is about 7 calls. Steps for Or, on the PR branch:
+**Recording.** This sandbox can't record (`claude -p` here answers "Not logged in", decision 0010), so the PR first shipped without cassettes and nothing was invented. Or recorded them on his Mac on 2026-12-27 (commit `edebf4d`) with the request-log route above: 7 distinct requests across the 26 fixtures at both viewports (the same forms repeat), all `claude-opus-5-5`, prompt `error-suggestion-1`, under `packages/judgment/cassettes/rule.forms.error-suggestion/`. On that head, in replay at 1280x800 and 1440x900, scored against `benchmarks/m3/scorecard.json`:
 
-```sh
-rm -f runs/requests.jsonl
-ALLY_JUDGMENT_MODEL=off ALLY_JUDGMENT_REQUEST_LOG=runs/requests.jsonl npm run fixtures:run -- --viewport 1280x800 --out runs/a/results.json
-ALLY_JUDGMENT_MODEL=off ALLY_JUDGMENT_REQUEST_LOG=runs/requests.jsonl npm run fixtures:run -- --viewport 1440x900 --out runs/b/results.json
-npm run judge:record -w @ally-ai/judgment -- --requests runs/requests.jsonl
-npm test && npm run test:browser
-```
+- fx-19.d1 is detected: suspected at both viewports, on Full name, Work email and Password. fx-19.p1 still holds.
+- 0 regressions and 0 false positives; no correct fixture gets a 3.3.3 finding. Every target passes, and the inconclusive rate fell from 6.4% (unrecorded) to 0.8%.
+- The scrubber masks the example address, so the model sees "Enter an email address in the format [email]." and cassette `2d6d32f2` answers `cannot_tell` for it (the format reads as a placeholder). fx-20, fx-25 and fx-26 each get one 3.3.3 inconclusive at both viewports: the honest result, not a false finding. Cassette `a16fcfc2` answers `meets` for nearly the same text ("work email"), so this wording sits on the edge. If these inconclusives matter later, a follow-up can send a fixed unmasked example (say `name@example.com`) in place of the mask; that is a new prompt version and a full re-record.
 
-If the recording flags anything on a correct fixture (a 3.3.3 finding where none is seeded), change the prompt or the question builder, bump the prompt version and record everything again. A cassette is never edited. Then run `npm run fixtures:run` at both viewports in replay and `npm run bench` against `benchmarks/m3/scorecard.json`, and commit the cassettes.
+A cassette is never edited. A change to the prompt or the question builder bumps the prompt version and records everything again; `judge:record --check` shows drift.
 
 **Honest limit.** Replay tests the pipeline and the recorded answers, not the live model; `judge:record --check` shows drift (decision 0010). Whether "Enter your full name" is a correction, or "Required" is enough, is the model's call, and the result is never above suspected.
