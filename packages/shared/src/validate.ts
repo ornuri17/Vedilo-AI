@@ -34,7 +34,8 @@ export type IssueCode =
   | "DUPLICATE_FINDING_ID"
   | "RUN_ID_MISMATCH"
   | "COVERAGE_UNKNOWN_FINDING"
-  | "COVERAGE_OUTCOME_MISMATCH";
+  | "COVERAGE_OUTCOME_MISMATCH"
+  | "COVERAGE_REASON_MISMATCH";
 
 export interface ValidationIssue {
   code: IssueCode;
@@ -98,6 +99,7 @@ export const coverageEntrySchema = z.strictObject({
   scenario: nonEmptyString,
   outcome: z.enum([...VERDICTS, "not_tested"]),
   findingIds: z.array(nonEmptyString),
+  reason: nonEmptyString.optional(),
 });
 
 // The schemas must describe exactly the contract types; this fails to compile if they drift apart.
@@ -220,6 +222,9 @@ export function validateCoverageEntry(input: unknown, rules: RuleLookup): Valida
   }
   if (forbidsFindings && entry.findingIds.length > 0) {
     issues.push({ code: "COVERAGE_FINDINGS_MISMATCH", path: "findingIds", message: `a ${entry.outcome} outcome cannot list findings` });
+  }
+  if (entry.reason !== undefined && entry.outcome !== "not_tested") {
+    issues.push({ code: "COVERAGE_REASON_MISMATCH", path: "reason", message: `only a not_tested outcome gives a reason, not ` });
   }
   if (issues.length > 0) return { ok: false, issues };
   return { ok: true, value: entry };

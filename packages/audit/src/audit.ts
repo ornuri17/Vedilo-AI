@@ -11,10 +11,11 @@ import type { A11ySnapshot, Environment, TestFailure } from "@ally-ai/shared";
 import { knowledge } from "./knowledge.ts";
 import { NEED_REASONS, unmetNeed, type Need } from "./needs.ts";
 import { buildResult, type AuditResult, type NotTested } from "./result.ts";
-import { sessionFor, type AuditSession } from "./session.ts";
+import { sessionForFolder, type AuditSession } from "./session.ts";
+import { reportFolder, type FolderOptions } from "./write.ts";
 
-export interface AuditOptions {
-  /** The run this call adds to; by default one session per page. */
+export interface AuditOptions extends FolderOptions {
+  /** The run this call adds to. By default the session of the report folder, named from `name`, the running Playwright Test test and its project; `name` and `dir` are then ignored. */
   session?: AuditSession;
 }
 
@@ -100,15 +101,26 @@ async function environmentOf(page: Page): Promise<Environment> {
   };
 }
 
-/** Judges the current view of `page`, read-only. Never throws for the page's state; a bug in a check still throws. */
+/**
+ * Judges the current view of `page`, read-only, and adds the call to the test's report folder.
+ * Never throws for the page's state; a bug in a check, a missing test name or a folder that can't
+ * be written still throws.
+ */
 export async function audit(page: Page, options: AuditOptions = {}): Promise<AuditResult> {
-  const session = options.session ?? sessionFor(page);
+  const session = options.session ?? sessionForFolder(await reportFolder(options));
   const flowId = session.nextFlowId();
+  const { result, environment } = await judgeView(page, session, flowId);
+  return session.record(result, environment);
+}
+
+async function judgeView(page: Page, session: AuditSession, flowId: string): Promise<{ result: AuditResult; environment?: Environment }> {
   const { runId } = session;
   const { rules, severity } = knowledge();
-  const failed = (detail: string, stepId = "s1"): AuditResult => {
+  const failed = (detail: string, environment?: Environment) => {
+    const stepId = "s1"; // nothing was captured, so the call has only its first step
     const testFailure: TestFailure = { runId, flowId, stepId, reason: "environment_error", detail: scrubText(detail), evidence: [] };
-    return buildResult({ runId, flowId, stepId, findings: [], coverage: [], notTested: noneTested(rules, "the audit couldn't run"), testFailure });
+    const result = buildResult({ runId, flowId, stepId, findings: [], coverage: [], notTested: noneTested(rules, "the audit couldn't run"), testFailure });
+    return { result, ...(environment ? { environment } : {}) };
   };
 
   const engine = engineOf(page);
@@ -121,26 +133,28 @@ export async function audit(page: Page, options: AuditOptions = {}): Promise<Aud
     if (frame === page.mainFrame()) navigated = true;
   };
   page.on("framenavigated", onNavigation);
+  let environment: Environment | undefined;
   let observed: Awaited<ReturnType<typeof observeView>>;
   try {
-    const context: ObserveContext = { runId, flowId, scenario: "initial-state", evidence: session.evidence, environment: await environmentOf(page), steps: 0 };
+    environment = await environmentOf(page);
+    const context: ObserveContext = { runId, flowId, scenario: "initial-state", evidence: session.evidenceFor(flowId), environment, steps: 0 };
     observed = await observeView(page, context, "audit the view as it is");
   } catch (error) {
-    if (page.isClosed()) return failed(MESSAGES.closed);
-    return failed(navigated || NAVIGATION_ERROR.test(firstLine(error)) ? MESSAGES.navigated : MESSAGES.captureFailed(error));
+    if (page.isClosed()) return failed(MESSAGES.closed, environment);
+    return failed(navigated || NAVIGATION_ERROR.test(firstLine(error)) ? MESSAGES.navigated : MESSAGES.captureFailed(error), environment);
   } finally {
     page.off("framenavigated", onNavigation);
   }
-  if (page.isClosed()) return failed(MESSAGES.closed);
-  if (navigated) return failed(MESSAGES.navigated);
+  if (page.isClosed()) return failed(MESSAGES.closed, environment);
+  if (navigated) return failed(MESSAGES.navigated, environment);
 
   const { observation } = observed;
   const stepId = observation.context.stepId;
   if (!hasContent(observation.browser.after)) {
-    return buildResult({ runId, flowId, stepId, findings: [], coverage: [], notTested: noneTested(rules, "nothing to audit: the page had no content"), empty: true });
+    return { result: buildResult({ runId, flowId, stepId, findings: [], coverage: [], notTested: noneTested(rules, "nothing to audit: the page had no content"), empty: true }), environment };
   }
   const { run, notTested } = selectChecks(rules, VIEW_ONLY);
   // Findings aren't folded across calls: each call is judged on its own observation.
   const { findings, coverage } = judge({ runId, observations: [observation], checks: run, rules, severity });
-  return buildResult({ runId, flowId, stepId, findings, coverage, notTested });
+  return { result: buildResult({ runId, flowId, stepId, findings, coverage, notTested }), environment };
 }

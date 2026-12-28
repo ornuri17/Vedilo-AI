@@ -68,6 +68,8 @@ export interface CoverageEntry {
   scenario: string; // flow and step
   outcome: Verdict | "not_tested";
   findingIds: string[];
+  /** Why the rule wasn't tested, in plain words. Only on not_tested entries, and optional, so older files still read. */
+  reason?: string;
 }
 
 export type Severity = Finding["severity"];

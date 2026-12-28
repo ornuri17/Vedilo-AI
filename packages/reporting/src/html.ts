@@ -54,7 +54,7 @@ function observedText(finding: ReportFinding): string {
   return finding.verdict === "inconclusive" && finding.observed.startsWith("No recorded model answer") ? NO_MODEL_ANSWER : finding.observed;
 }
 
-function findingBlock(base: string, finding: ReportFinding, anchor: string, label: string): string {
+function findingBlock(base: string, finding: ReportFinding, anchor: string, label: string, unit: string): string {
   const inconclusive = finding.verdict === "inconclusive";
   const alt = (item: Evidence) => `Screenshot for ${VERDICT_WORDS[finding.verdict].toLowerCase()} of ${finding.title}, rule ${finding.rule.id} version ${finding.rule.version}, flow ${finding.flowId} step ${finding.stepId}`;
   const element = finding.element
@@ -67,7 +67,7 @@ function findingBlock(base: string, finding: ReportFinding, anchor: string, labe
     field("Confidence the rule applies", esc(`${Math.round(finding.confidence * 100)}%`)),
     field("WCAG criteria", `<ul>${finding.criteria.map((c) => `<li>${esc(criterionText(c))}</li>`).join("")}</ul>`),
     field("Rule", `<code>${esc(finding.rule.id)}</code>, version ${esc(finding.rule.version)}`),
-    field("Fixture", esc(finding.fixture)),
+    field(unit, esc(finding.fixture)),
     field("Flow and step", `${esc(finding.flowId)}, step ${esc(finding.stepId)}`),
     field("Element", element),
     field("Expected", esc(finding.expected)),
@@ -132,12 +132,12 @@ function summarySection(report: Report): string {
   return `<section aria-labelledby="summary"><h2 id="summary">Summary</h2><p class="state">${esc(report.stateMessage)}</p>${warned}<dl>${rows.join("")}</dl></section>`;
 }
 
-function testFailureBlock(base: string, failure: Report["testFailures"][number], index: number): string {
-  const alt = () => `Screenshot for the test failure ${words(failure.reason)} at flow ${failure.flowId} step ${failure.stepId} of fixture ${failure.fixture}`;
+function testFailureBlock(base: string, failure: Report["testFailures"][number], index: number, unit: string): string {
+  const alt = () => `Screenshot for the test failure ${words(failure.reason)} at flow ${failure.flowId} step ${failure.stepId} of ${unit.toLowerCase()} ${failure.fixture}`;
   const rows = [
     field("Reason", esc(sentenceCase(words(failure.reason)))),
     field("Detail", esc(failure.detail)),
-    field("Fixture", esc(failure.fixture)),
+    field(unit, esc(failure.fixture)),
     field("Flow and step", `${esc(failure.flowId)}, step ${esc(failure.stepId)}`),
     field("Evidence", evidenceList(base, failure.fixture, failure.evidence, alt)),
   ];
@@ -150,12 +150,14 @@ function coverageSection(report: Report, anchors: Map<string, { anchor: string; 
     const counts = (Object.keys(OUTCOME_WORDS) as (keyof typeof OUTCOME_WORDS)[]).filter((key) => o[key] > 0).map((key) => `${OUTCOME_WORDS[key]} ${o[key]}`);
     const links = row.findingIds.flatMap((id) => (anchors.get(id) ?? []).map((target) => `<a href="#${target.anchor}">${esc(target.label)}</a>`));
     const rule = row.ruleId === null ? "No rule covers this criterion" : `<code>${esc(row.ruleId)}</code>`;
-    return [`${esc(criterionText(row.criterion))}<br>${rule}`, row.notTested ? "Not tested" : esc(counts.join(", ")), links.length === 0 ? "None" : links.join("<br>")];
+    const outcome = row.notTested ? "Not tested" : esc(counts.join(", "));
+    const why = row.reasons?.length ? `<br>Why not tested: ${esc(row.reasons.join("; "))}` : "";
+    return [`${esc(criterionText(row.criterion))}<br>${rule}`, `${outcome}${why}`, links.length === 0 ? "None" : links.join("<br>")];
   });
   return `<section aria-labelledby="coverage"><h2 id="coverage">Coverage</h2>${table("Coverage by WCAG criterion and rule", ["Criterion and rule", "Outcome", "Findings"], rows, true)}</section>`;
 }
 
-function runSection(report: Report): string {
+function runSection(report: Report, unit: string): string {
   const run = report.run;
   const plans = run.plans.map((entry) => {
     if (entry.plan.status === "not_recorded") return [esc(entry.fixture), "Not recorded", "Not recorded"];
@@ -181,32 +183,38 @@ function runSection(report: Report): string {
       : "<p>Not recorded.</p>";
   return `<section aria-labelledby="run-details"><h2 id="run-details">Run details</h2>
 <dl>${field("Run", esc(report.runId))}${field("Escalations", esc(run.escalations))}</dl>
-<h3>Plans</h3>${plans.length ? table("Approved plans", ["Fixture", "Plan", "Target and approval"], plans, true) : "<p>No plans.</p>"}
-<h3>Flows</h3>${flows.length ? table("Flows run", ["Fixture", "Flow", "Scenario", "Status"], flows) : "<p>No flows ran.</p>"}
-<h3>Deviations</h3>${deviations.length ? table("Deviations from the plan", ["Fixture", "Flow and step", "Tier", "Reason"], deviations) : "<p>No deviations recorded.</p>"}
+<h3>Plans</h3>${plans.length ? table("Approved plans", [unit, "Plan", "Target and approval"], plans, true) : "<p>No plans.</p>"}
+<h3>Flows</h3>${flows.length ? table("Flows run", [unit, "Flow", "Scenario", "Status"], flows) : "<p>No flows ran.</p>"}
+<h3>Deviations</h3>${deviations.length ? table("Deviations from the plan", [unit, "Flow and step", "Tier", "Reason"], deviations) : "<p>No deviations recorded.</p>"}
 <h3>Environment</h3>${environment}
 <h3 id="warnings">Warnings</h3>${list(report.warnings, "None.")}
 </section>`;
+}
+
+export interface HtmlOptions {
+  /** What one entry of the run is called: "Fixture" for a benchmark run, "Audit call" for audit(page). */
+  unitLabel?: string;
 }
 
 /**
  * Renders the report. Deterministic: the same report gives the same bytes. `evidenceBase` is the
  * relative path from the HTML file to the run folder, "" when the file sits in it.
  */
-export function renderHtml(report: Report, evidenceBase = ""): string {
+export function renderHtml(report: Report, evidenceBase = "", options: HtmlOptions = {}): string {
   const base = evidenceBase;
+  const unit = options.unitLabel ?? "Fixture";
   const anchors = new Map<string, { anchor: string; label: string }[]>();
   const anchorOf = (finding: ReportFinding, anchor: string, label: string) => anchors.set(finding.id, [...(anchors.get(finding.id) ?? []), { anchor: `${anchor}-title`, label }]);
   report.findings.forEach((finding, index) => anchorOf(finding, `finding-${index + 1}`, `Finding ${index + 1}`));
   report.inconclusive.forEach((finding, index) => anchorOf(finding, `inconclusive-${index + 1}`, `Inconclusive ${index + 1}`));
 
   const findings = report.findings.length
-    ? report.findings.map((finding, index) => findingBlock(base, finding, `finding-${index + 1}`, `Finding ${index + 1}`)).join("")
+    ? report.findings.map((finding, index) => findingBlock(base, finding, `finding-${index + 1}`, `Finding ${index + 1}`, unit)).join("")
     : "<p>No confirmed or suspected failures.</p>";
   const inconclusive = report.inconclusive.length
-    ? report.inconclusive.map((finding, index) => findingBlock(base, finding, `inconclusive-${index + 1}`, `Inconclusive ${index + 1}`)).join("")
+    ? report.inconclusive.map((finding, index) => findingBlock(base, finding, `inconclusive-${index + 1}`, `Inconclusive ${index + 1}`, unit)).join("")
     : "<p>No inconclusive results.</p>";
-  const testFailures = report.testFailures.length ? report.testFailures.map((failure, index) => testFailureBlock(base, failure, index)).join("") : "<p>No test failures.</p>";
+  const testFailures = report.testFailures.length ? report.testFailures.map((failure, index) => testFailureBlock(base, failure, index, unit)).join("") : "<p>No test failures.</p>";
 
   const headline = report.state === "no_results" ? "no results" : report.state === "no_failures" ? "no failures found, not a pass" : `${report.findings.length} failures found`;
   const title = `Accessibility report for run ${report.runId}: ${headline}`;
@@ -230,7 +238,7 @@ ${summarySection(report)}
 <section aria-labelledby="inconclusive"><h2 id="inconclusive">Inconclusive results</h2><p class="note">The evidence did not settle these checks. The reason is given for each. They are not passes.</p>${inconclusive}</section>
 <section aria-labelledby="test-failures"><h2 id="test-failures">${esc(TEST_FAILURES_HEADING)}</h2>${testFailures}</section>
 ${coverageSection(report, anchors)}
-${runSection(report)}
+${runSection(report, unit)}
 </main>
 </body>
 </html>

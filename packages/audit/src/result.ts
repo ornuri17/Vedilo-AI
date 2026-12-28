@@ -1,7 +1,8 @@
 // What one audit call returns. Findings come from judge unchanged; what wasn't run is listed with
 // its reason and as not_tested coverage, never as a pass.
 
-import { STANDING_LINE } from "@ally-ai/reporting";
+import { relative, isAbsolute } from "node:path";
+import { scrubReportText, STANDING_LINE } from "@ally-ai/reporting";
 import { PHASE1_CRITERIA, type CoverageEntry, type Scenario, type TestFailure, type ValidFinding } from "@ally-ai/shared";
 
 /**
@@ -37,6 +38,10 @@ export interface AuditResult {
   coverage: CoverageEntry[];
   notTested: NotTested[];
   testFailures: TestFailure[];
+  /** The report.html this call was added to, or undefined when the session writes no report. */
+  reportPath: string | undefined;
+  /** Throws when the call found a confirmed failure: one line per finding, then the report path. Suspected and inconclusive results never throw. */
+  assertNoConfirmed(): void;
 }
 
 export const NOTHING_TO_AUDIT = "Nothing to audit: the page has no content yet. Wait for the page before calling audit.";
@@ -61,8 +66,8 @@ function criteriaTested(coverage: CoverageEntry[]): number {
 
 export function buildResult(parts: ResultParts): AuditResult {
   const { runId, flowId, stepId, findings, notTested, testFailure } = parts;
-  const notTestedCoverage: CoverageEntry[] = notTested.flatMap(({ ruleId, criteria }) =>
-    criteria.map((wcag) => ({ wcag, ruleId, scenario: "initial-state", outcome: "not_tested" as const, findingIds: [] })),
+  const notTestedCoverage: CoverageEntry[] = notTested.flatMap(({ ruleId, criteria, reason }) =>
+    criteria.map((wcag) => ({ wcag, ruleId, scenario: "initial-state", outcome: "not_tested" as const, findingIds: [], reason })),
   );
   const coverage = [...parts.coverage, ...notTestedCoverage];
   const confirmed = findings.filter((finding) => finding.verdict === "confirmed_failure");
@@ -86,7 +91,7 @@ export function buildResult(parts: ResultParts): AuditResult {
     state = "failures_found";
     message = `${failures} failures found: ${confirmed.length} confirmed and ${suspected.length} suspected.`;
   }
-  return {
+  const result: AuditResult = {
     state,
     message,
     standingLine: STANDING_LINE,
@@ -100,5 +105,33 @@ export function buildResult(parts: ResultParts): AuditResult {
     coverage,
     notTested,
     testFailures: testFailure ? [testFailure] : [],
+    reportPath: undefined,
+    assertNoConfirmed: () => assertNoConfirmed(result),
   };
+  return result;
+}
+
+/** A path for a log line: relative when it is under the current directory. */
+export function displayPath(file: string): string {
+  const path = relative(process.cwd(), file);
+  return path === "" || path.startsWith("..") || isAbsolute(path) ? file : path;
+}
+
+/** One line per confirmed finding: rule id and version, criteria, and the element. */
+export function confirmedLines(findings: readonly ValidFinding[]): string[] {
+  return findings.map((finding) => {
+    const element = finding.element ? `, ${finding.element.role} at ${finding.element.treePath}` : ", the whole page";
+    return `- ${finding.rule.id} v${finding.rule.version}, WCAG ${finding.wcag.join(" and ")}${element} (${finding.flowId})`;
+  });
+}
+
+export const NO_REPORT = "No report was written: this session keeps its evidence in memory.";
+
+function assertNoConfirmed(result: AuditResult): void {
+  if (result.confirmed.length === 0) return;
+  const count = result.confirmed.length;
+  const where = result.reportPath ? `Report: ${displayPath(result.reportPath)}` : NO_REPORT;
+  // Element paths hold the page's own text, and this message goes to a CI log.
+  const message = [`${count} confirmed accessibility failure${count === 1 ? "" : "s"}:`, ...confirmedLines(result.confirmed), where].join("\n");
+  throw new Error(scrubReportText(message));
 }
