@@ -1,0 +1,92 @@
+{
+  "format": "ally-ai.model-cassette/v1",
+  "key": "1bdc8d9c0120dfc4e5549ce5e12b46df5503a513f4020d45ec18f2a95b65656b",
+  "modelId": "claude-opus-5-5",
+  "request": {
+    "ruleId": "rule.forms.error-suggestion",
+    "ruleVersion": 1,
+    "promptVersion": "error-suggestion-1",
+    "instructions": "You help judge WCAG 2.2 success criterion 3.3.3, Error Suggestion: when an input error is detected and a correction is known, the error text tells the user how to correct it.\nEach item in the data is one form field and the error text a page showed for it. For each item, decide whether the error text says what to enter or how to correct the value: a format, an example, an allowed range, a requirement, or an offered corrected value.\nAnswer meets when the text gives a correction (\"Enter an email address that includes an @\", \"Password needs at least 8 characters and a number\", \"Enter your full name\").\nAnswer does_not_meet when the text only says the value is wrong or something is missing and gives no correction, format, example or allowed range (\"Invalid input\", \"Error\", \"Wrong value\", \"Required\").\nAnswer cannot_tell when the text and the field do not settle it. Judge only the wording of the error text for that field, never whether the error exists or is linked to the field.",
+    "questions": [
+      {
+        "id": "field-1",
+        "text": "Does this item's error text say what to enter or how to correct the value, beyond saying that it is wrong?"
+      },
+      {
+        "id": "field-2",
+        "text": "Does this item's error text say what to enter or how to correct the value, beyond saying that it is wrong?"
+      },
+      {
+        "id": "field-3",
+        "text": "Does this item's error text say what to enter or how to correct the value, beyond saying that it is wrong?"
+      }
+    ],
+    "input": {
+      "items": [
+        {
+          "id": "field-1",
+          "field": {
+            "label": "Full name",
+            "role": "textbox",
+            "type": "text",
+            "required": true
+          },
+          "errorText": [
+            "Enter your full name."
+          ]
+        },
+        {
+          "id": "field-2",
+          "field": {
+            "label": "Work email",
+            "role": "textbox",
+            "type": "email",
+            "required": true
+          },
+          "errorText": [
+            "Invalid"
+          ]
+        },
+        {
+          "id": "field-3",
+          "field": {
+            "label": "Password",
+            "role": "textbox",
+            "type": "password",
+            "required": true
+          },
+          "errorText": [
+            "Use at least 8 characters."
+          ]
+        }
+      ]
+    }
+  },
+  "raw": "{\"answers\":[{\"id\":\"field-1\",\"verdict\":\"meets\",\"reason\":\"\\\"Enter your full name.\\\" tells the user what to enter. The criterion uses this exact wording as an example of text that meets it.\"},{\"id\":\"field-2\",\"verdict\":\"does_not_meet\",\"reason\":\"\\\"Invalid\\\" only says the value is wrong. It gives no format, example or requirement, such as needing an @, for the work email.\"},{\"id\":\"field-3\",\"verdict\":\"meets\",\"reason\":\"\\\"Use at least 8 characters.\\\" states a requirement (a minimum length), so it tells the user how to correct the password.\"}]}",
+  "answer": {
+    "answers": [
+      {
+        "id": "field-1",
+        "verdict": "meets",
+        "reason": "\"Enter your full name.\" tells the user what to enter. The criterion uses this exact wording as an example of text that meets it."
+      },
+      {
+        "id": "field-2",
+        "verdict": "does_not_meet",
+        "reason": "\"Invalid\" only says the value is wrong. It gives no format, example or requirement, such as needing an @, for the work email."
+      },
+      {
+        "id": "field-3",
+        "verdict": "meets",
+        "reason": "\"Use at least 8 characters.\" states a requirement (a minimum length), so it tells the user how to correct the password."
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 2,
+    "outputTokens": 244,
+    "cacheReadTokens": 1236,
+    "cacheCreationTokens": 3800,
+    "costUsd": 0.0355352
+  }
+}

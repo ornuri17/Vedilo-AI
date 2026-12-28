@@ -1,0 +1,71 @@
+{
+  "format": "ally-ai.model-cassette/v1",
+  "key": "17643ab01866208ba7f462de34940bac6a7809395d62d32a061e8dad40bf3452",
+  "modelId": "claude-opus-5-5",
+  "request": {
+    "ruleId": "rule.forms.error-suggestion",
+    "ruleVersion": 1,
+    "promptVersion": "error-suggestion-1",
+    "instructions": "You help judge WCAG 2.2 success criterion 3.3.3, Error Suggestion: when an input error is detected and a correction is known, the error text tells the user how to correct it.\nEach item in the data is one form field and the error text a page showed for it. For each item, decide whether the error text says what to enter or how to correct the value: a format, an example, an allowed range, a requirement, or an offered corrected value.\nAnswer meets when the text gives a correction (\"Enter an email address that includes an @\", \"Password needs at least 8 characters and a number\", \"Enter your full name\").\nAnswer does_not_meet when the text only says the value is wrong or something is missing and gives no correction, format, example or allowed range (\"Invalid input\", \"Error\", \"Wrong value\", \"Required\").\nAnswer cannot_tell when the text and the field do not settle it. Judge only the wording of the error text for that field, never whether the error exists or is linked to the field.",
+    "questions": [
+      {
+        "id": "field-1",
+        "text": "Does this item's error text say what to enter or how to correct the value, beyond saying that it is wrong?"
+      },
+      {
+        "id": "field-2",
+        "text": "Does this item's error text say what to enter or how to correct the value, beyond saying that it is wrong?"
+      }
+    ],
+    "input": {
+      "items": [
+        {
+          "id": "field-1",
+          "field": {
+            "label": "Work email",
+            "role": "textbox",
+            "type": "email",
+            "required": true
+          },
+          "errorText": [
+            "This email address needs an @ and a domain, as in [email]."
+          ]
+        },
+        {
+          "id": "field-2",
+          "field": {
+            "label": "Password",
+            "role": "textbox",
+            "type": "password",
+            "required": true
+          },
+          "errorText": [
+            "Your password needs at least 8 characters and at least one number."
+          ]
+        }
+      ]
+    }
+  },
+  "raw": "{\"answers\":[{\"id\":\"field-1\",\"verdict\":\"meets\",\"reason\":\"The error text says how to fix the value: the address needs an @ and a domain. It also points to an example (shown as a placeholder). That gives a format requirement, not just a statement that the value is wrong.\"},{\"id\":\"field-2\",\"verdict\":\"meets\",\"reason\":\"The error text states the requirement clearly: at least 8 characters and at least one number. The user knows how to fix the password.\"}]}",
+  "answer": {
+    "answers": [
+      {
+        "id": "field-1",
+        "verdict": "meets",
+        "reason": "The error text says how to fix the value: the address needs an @ and a domain. It also points to an example (shown as a placeholder). That gives a format requirement, not just a statement that the value is wrong."
+      },
+      {
+        "id": "field-2",
+        "verdict": "meets",
+        "reason": "The error text states the requirement clearly: at least 8 characters and at least one number. The user knows how to fix the password."
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 2,
+    "outputTokens": 194,
+    "cacheReadTokens": 0,
+    "cacheCreationTokens": 4917,
+    "costUsd": 0.043224000000000005
+  }
+}
