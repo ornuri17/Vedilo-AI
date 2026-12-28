@@ -17,31 +17,90 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read # to find the PR run that tested the same content (decision 0017)
+  pull-requests: read # to find the PR a commit merged
 
 jobs:
+  # No `paths-ignore`: the merge gate needs a check on every commit, so the job always runs and
+  # decides itself what the change needs.
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2 # the first parent is the base: main before the merge, or the PR's base
+      # A merge often puts on main exactly the files its PR's run tested. A PR's green run leaves an
+      # artifact named after those files' git tree; on main, that tree is not tested again, unless
+      # the merge moved the baseline or the targets, which a PR is scored against from its base.
+      # Any doubt (no artifact, one from another PR's run or a run that isn't green, an API error) tests.
+      - name: Decide what this change needs
+        id: needs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          found=
+          # Only the PR this commit merged: another PR could edit ci.yml and name any tree.
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '[.[] | select(.merge_commit_sha == env.GITHUB_SHA)][0].head.sha // empty') || head=
+            runs=
+            if [ -n "$head" ]; then
+              runs=$(HEAD_SHA=$head gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=tested-$tree" --jq '.artifacts[] | select((.expired | not) and .workflow_run.head_sha == env.HEAD_SHA and .workflow_run.head_repository_id == .workflow_run.repository_id) | .workflow_run.id') || runs=
+            fi
+            for run in $runs; do
+              found=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq 'select(.event == "pull_request" and .conclusion == "success" and .path == ".github/workflows/ci.yml") | .html_url') || found=
+              if [ -n "$found" ]; then break; fi
+            done
+          fi
+          tests=true browser=true
+          # Only main skips: a PR's own check always runs the tests.
+          if [ -n "$found" ] && git diff --quiet HEAD^1 HEAD -- benchmarks/m3/scorecard.json packages/benchmark/targets.json; then
+            tests=false browser=false
+          fi
+          # A PR that changes only docs/ and the Markdown files at the root can't change a page's
+          # result: no code, rule or fixture reads them. A file moved into docs/ also counts where it was.
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && changed=$(git diff --no-renames --name-only HEAD^1 HEAD) && [ -n "$changed" ] && ! grep -qvE '^(docs/.*|[^/]+\.md)$' <<<"$changed"; then
+            browser=false
+          fi
+          echo "tests=$tests" >> "$GITHUB_OUTPUT"
+          echo "browser=$browser" >> "$GITHUB_OUTPUT"
+          echo "::notice title=What runs::tests: $tests, browser tests and fixture suite: $browser, green PR run of the same content: ${found:-none}"
       - uses: actions/setup-node@v6
+        if: steps.needs.outputs.tests == 'true'
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+        if: steps.needs.outputs.tests == 'true'
+      # The tests launch Chromium headless, so its headless build is all they need.
+      - run: npx playwright install --with-deps --only-shell chromium
+        if: steps.needs.outputs.browser == 'true'
       - run: npm run typecheck
+        if: steps.needs.outputs.tests == 'true'
       - run: npm test
-      - run: npm run test:browser
+        if: steps.needs.outputs.tests == 'true'
+      # Several test files at a time: they mostly wait for pages to settle. Each file has its own
+      # Chromium and its own server on a free port.
+      - run: npm run test:browser -- --fileParallelism --maxWorkers=4
+        if: steps.needs.outputs.browser == 'true'
       - name: Validate rules and fixtures
+        if: steps.needs.outputs.tests == 'true'
         run: npm run bench -- validate
-      - name: Run the fixture suite at both viewports
+      - name: Run the fixture suite at both viewports, side by side
+        if: steps.needs.outputs.browser == 'true'
         run: |
-          npm run fixtures:run -- --viewport 1280x800 --out runs/ci-1280x800/results.json
-          npm run fixtures:run -- --viewport 1440x900 --out runs/ci-1440x900/results.json
+          npm run fixtures:run -- --viewport 1280x800 --out runs/ci-1280x800/results.json & small=$!
+          npm run fixtures:run -- --viewport 1440x900 --out runs/ci-1440x900/results.json & large=$!
+          code=0
+          wait "$small" || code=1
+          wait "$large" || code=1
+          exit "$code"
       # A PR must not move the bar it is judged by: on a PR, the baseline and the targets
       # come from the base branch, not from the PR's own checkout.
       - name: Take the baseline and targets from the base branch
+        if: steps.needs.outputs.browser == 'true'
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
@@ -54,4 +113,16 @@ jobs:
             cp packages/benchmark/targets.json "$RUNNER_TEMP/targets.json"
           fi
       - name: Score against the baseline (fails on a missed target or any regression)
+        if: steps.needs.outputs.browser == 'true'
         run: npm run bench -- score runs/ci-1280x800/results.json runs/ci-1440x900/results.json --baseline "$RUNNER_TEMP/baseline.json" --targets "$RUNNER_TEMP/targets.json"
+      - name: Note the tested content
+        if: github.event_name == 'pull_request'
+        run: echo "$GITHUB_SHA" > "$RUNNER_TEMP/tested.txt"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        with:
+          name: tested-${{ steps.needs.outputs.tree }}
+          path: ${{ runner.temp }}/tested.txt
+          retention-days: 3
+          overwrite: true
