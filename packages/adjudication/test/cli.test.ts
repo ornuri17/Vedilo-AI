@@ -8,10 +8,12 @@ function buffer(): Output & { lines: string[] } {
 }
 
 describe("adjudicate", () => {
-  it("lists build, the tie-break build and merge in its usage", () => {
+  it("lists build, the tie-break build, merge, match and recall in its usage", () => {
     expect(USAGE).toMatch(/npm run adjudicate -- build --report/);
     expect(USAGE).toMatch(/npm run adjudicate -- build --tie-break/);
     expect(USAGE).toMatch(/npm run adjudicate -- merge --key/);
+    expect(USAGE).toMatch(/npm run adjudicate -- match <reference-set\.json>/);
+    expect(USAGE).toMatch(/npm run adjudicate -- recall <merged file>/);
   });
 
   it("prints the usage for --help and exits 0", async () => {
@@ -42,7 +44,7 @@ describe("adjudicate", () => {
     const output = buffer();
     expect(await main(["merge"], output, {})).toBe(EXIT.usage);
     expect(output.lines).toEqual(["err: adjudicate merge isn't built yet."]);
-    expect(Object.keys(COMMANDS).every((name) => name === "build" || name === "merge")).toBe(true);
+    expect(Object.keys(COMMANDS)).toEqual(["build", "merge", "match", "recall"]);
   });
 
   it("is the root package's adjudicate script", () => {

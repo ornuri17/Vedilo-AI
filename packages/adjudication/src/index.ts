@@ -6,3 +6,6 @@ export * from "./command.ts";
 export * from "./page.ts";
 export * from "./build.ts";
 export * from "./merge.ts";
+export * from "./reference.ts";
+export * from "./match.ts";
+export * from "./recall.ts";
