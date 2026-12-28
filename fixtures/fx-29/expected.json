@@ -1,0 +1,68 @@
+{
+  "fixture": "fx-29",
+  "title": "The email error just says \"Invalid\"; the other errors say what to enter",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-29.d1",
+      "wcag": "3.3.3",
+      "verdict": "suspected_failure",
+      "rule": "rule.forms.error-suggestion",
+      "severity": "moderate",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "textbox",
+          "name": "Work email"
+        }
+      ],
+      "scenarios": [
+        "empty-submit",
+        "invalid-submit"
+      ],
+      "note": "The email error is \"Invalid\" whether the address is missing or malformed, with no correction or format."
+    }
+  ],
+  "passes": [
+    {
+      "id": "fx-29.p1",
+      "wcag": "3.3.3",
+      "rule": "rule.forms.error-suggestion",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "textbox",
+          "name": "Full name"
+        },
+        {
+          "role": "textbox",
+          "name": "Password"
+        }
+      ],
+      "scenarios": [
+        "empty-submit",
+        "invalid-submit"
+      ],
+      "note": "\"Enter your full name.\" and \"Use at least 8 characters.\" say what to enter. The password's only requirement is its length, so the short message is the whole correction."
+    },
+    {
+      "id": "fx-29.p2",
+      "wcag": "3.3.1",
+      "rule": "rule.forms.error-described-in-text",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "textbox",
+          "name": "Work email"
+        }
+      ],
+      "scenarios": [
+        "empty-submit",
+        "invalid-submit"
+      ],
+      "note": "\"Invalid\" sits next to its field and is the field's description, which identifies the field: 3.3.1 is met, 3.3.3 isn't."
+    }
+  ],
+  "testFailures": []
+}

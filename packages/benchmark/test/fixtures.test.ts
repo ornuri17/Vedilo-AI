@@ -40,11 +40,11 @@ describe("the fixture suite", () => {
     expect(validateSuite(FIXTURES_DIR, loadFixtures(FIXTURES_DIR), rules, COVERAGE_FILE)).toEqual([]);
   });
 
-  it("has 26 fixtures, 6 of them correct, and 22 seeded defects", () => {
+  it("has 29 fixtures, 7 of them correct, and 24 seeded defects", () => {
     const { fixtures } = loadFixtures(FIXTURES_DIR);
-    expect(fixtures.map((fixture) => fixture.fixture)).toEqual(Array.from({ length: 26 }, (_, index) => `fx-${String(index + 1).padStart(2, "0")}`));
-    expect(fixtures.filter((fixture) => fixture.kind === "correct").map((fixture) => fixture.fixture)).toEqual(["fx-01", "fx-05", "fx-09", "fx-12", "fx-15", "fx-21"]);
-    expect(fixtures.flatMap((fixture) => fixture.defects)).toHaveLength(22);
+    expect(fixtures.map((fixture) => fixture.fixture)).toEqual(Array.from({ length: 29 }, (_, index) => `fx-${String(index + 1).padStart(2, "0")}`));
+    expect(fixtures.filter((fixture) => fixture.kind === "correct").map((fixture) => fixture.fixture)).toEqual(["fx-01", "fx-05", "fx-09", "fx-12", "fx-15", "fx-21", "fx-28"]);
+    expect(fixtures.flatMap((fixture) => fixture.defects)).toHaveLength(24);
   });
 });
 
@@ -134,9 +134,9 @@ describe("the rule coverage index", () => {
     const coverage = buildCoverage(loadFixtures(FIXTURES_DIR).fixtures);
     expect(Object.keys(coverage.rules)).toEqual(rules.ids());
     expect(coverage.rules["rule.forms.error-described-in-text"]).toEqual({
-      fixtures: ["fx-03", "fx-04", "fx-05", "fx-09", "fx-15", "fx-19", "fx-21", "fx-22"],
+      fixtures: ["fx-03", "fx-04", "fx-05", "fx-09", "fx-15", "fx-19", "fx-21", "fx-22", "fx-29"],
       defects: ["fx-03.d1"],
-      passes: ["fx-04.p1", "fx-05.p2", "fx-09.p3", "fx-15.p2", "fx-19.p1", "fx-21.p1", "fx-22.p1"],
+      passes: ["fx-04.p1", "fx-05.p2", "fx-09.p3", "fx-15.p2", "fx-19.p1", "fx-21.p1", "fx-22.p1", "fx-29.p2"],
     });
   });
 

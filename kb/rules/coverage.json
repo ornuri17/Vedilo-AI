@@ -95,7 +95,8 @@
         "fx-15",
         "fx-19",
         "fx-21",
-        "fx-22"
+        "fx-22",
+        "fx-29"
       ],
       "defects": [
         "fx-03.d1"
@@ -107,17 +108,24 @@
         "fx-15.p2",
         "fx-19.p1",
         "fx-21.p1",
-        "fx-22.p1"
+        "fx-22.p1",
+        "fx-29.p2"
       ]
     },
     "rule.forms.error-suggestion": {
       "fixtures": [
-        "fx-19"
+        "fx-19",
+        "fx-28",
+        "fx-29"
       ],
       "defects": [
-        "fx-19.d1"
+        "fx-19.d1",
+        "fx-29.d1"
       ],
-      "passes": []
+      "passes": [
+        "fx-28.p2",
+        "fx-29.p1"
+      ]
     },
     "rule.forms.input-purpose": {
       "fixtures": [
@@ -182,12 +190,17 @@
     },
     "rule.labels.descriptive": {
       "fixtures": [
-        "fx-17"
+        "fx-17",
+        "fx-27",
+        "fx-28"
       ],
       "defects": [
-        "fx-17.d1"
+        "fx-17.d1",
+        "fx-27.d1"
       ],
-      "passes": []
+      "passes": [
+        "fx-28.p1"
+      ]
     },
     "rule.reading.meaningful-sequence": {
       "fixtures": [
