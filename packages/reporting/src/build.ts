@@ -146,6 +146,8 @@ export function buildReport(run: RunInput): Report {
       row.outcomes[entry.outcome] += 1;
       if (entry.outcome !== "not_tested") row.notTested = false;
       for (const id of entry.findingIds) if (!row.findingIds.includes(id)) row.findingIds.push(id);
+      // Added only when a reason was given, so a report from a run that gives none is byte for byte the same.
+      if (entry.reason !== undefined && !row.reasons?.includes(entry.reason)) row.reasons = [...(row.reasons ?? []), entry.reason];
     }
   }
 

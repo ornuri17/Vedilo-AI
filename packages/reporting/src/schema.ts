@@ -119,6 +119,8 @@ const coverageRowSchema = z.strictObject({
   /** True when no scenario tested the rule for this criterion. */
   notTested: z.boolean(),
   findingIds: z.array(text),
+  /** Why it wasn't tested, one per distinct reason the run gave. Absent when the run gave none. */
+  reasons: z.array(text).optional(),
 });
 
 const flowSchema = z.strictObject({

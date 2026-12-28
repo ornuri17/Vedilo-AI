@@ -2,6 +2,9 @@
 // run as not_tested, and turns a page it can't capture into a result instead of a throw. The pages
 // are written for these tests, not copied from fixtures.
 
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { audit, createSession, knowledge, NOTHING_TO_AUDIT } from "../src/index.ts";
@@ -10,8 +13,18 @@ const ORIGIN = "https://audit.test";
 const VIEWPORT = { width: 1000, height: 700 };
 
 let browser: Browser;
-beforeAll(async () => (browser = await chromium.launch()));
-afterAll(async () => browser?.close());
+let root: string;
+beforeAll(async () => {
+  root = mkdtempSync(join(tmpdir(), "ally-audit-"));
+  browser = await chromium.launch();
+});
+afterAll(async () => {
+  await browser?.close();
+  rmSync(root, { recursive: true, force: true });
+});
+
+// Each case writes its own report folder under a temporary root.
+const at = (name: string) => ({ name, dir: root });
 
 const wrap = (body: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Test page</title></head><body>${body}</body></html>`;
 
@@ -43,7 +56,7 @@ const FORM = `
 describe("what audit reports", () => {
   it("judges the view: a field with no label is a confirmed finding with evidence", async () => {
     const page = await openPage(FORM);
-    const result = await audit(page);
+    const result = await audit(page, at("case-2"));
     await page.context().close();
     expect(result.state).toBe("failures_found");
     const unlabeled = result.confirmed.find((finding) => finding.rule.id === "rule.forms.label-present");
@@ -56,7 +69,7 @@ describe("what audit reports", () => {
   it("reports nothing it didn't run as passed: those rules are not_tested with a reason", async () => {
     const { rules } = knowledge();
     const page = await openPage(FORM);
-    const result = await audit(page);
+    const result = await audit(page, at("case-3"));
     await page.context().close();
     const run = new Set(["rule.forms.label-present", "rule.controls.accessible-name", "rule.forms.input-purpose", "rule.reading.meaningful-sequence", "rule.forms.instructions-reachable"]);
     // Only rules that ran have an outcome other than not_tested.
@@ -70,7 +83,7 @@ describe("what audit reports", () => {
       expect(entry, `${ruleId} isn't listed as not tested`).toBeDefined();
       expect(entry!.reason.trim()).not.toBe("");
       for (const wcag of entry!.criteria) {
-        expect(result.coverage).toContainEqual({ wcag, ruleId, scenario: "initial-state", outcome: "not_tested", findingIds: [] });
+        expect(result.coverage).toContainEqual({ wcag, ruleId, scenario: "initial-state", outcome: "not_tested", findingIds: [], reason: entry!.reason });
       }
     }
     for (const ruleId of run) expect(notTested.has(ruleId)).toBe(false);
@@ -98,7 +111,7 @@ describe("what audit reports", () => {
 
   it("says a clean result is not a pass", async () => {
     const page = await openPage(`<main><h1>Sign in</h1><form><label for="e">Email</label><input id="e" type="email" autocomplete="email"><button>Continue</button></form></main>`);
-    const result = await audit(page);
+    const result = await audit(page, at("case-4"));
     await page.context().close();
     expect(result.state).toBe("no_failures");
     expect(result.message).toMatch(/^No failures found\. This is not a pass: \d+ checks were inconclusive and \d+ criteria were not tested\.$/);
@@ -121,7 +134,7 @@ describe("audit sends no input and leaves nothing on the page", () => {
       window.scrollTo(0, 200);
     }));
     await page.evaluate(() => ((window as unknown as { __events: string[] }).__events = []));
-    const result = await audit(page);
+    const result = await audit(page, at("case-5"));
     const events = await page.evaluate(() => (window as unknown as { __events: string[] }).__events);
     const where = await page.evaluate(() => ({ focused: document.activeElement?.id, scrollY: window.scrollY }));
     // The recorder works: a real key press after the audit is recorded.
@@ -169,7 +182,7 @@ describe("audit sends no input and leaves nothing on the page", () => {
     const active = () => page.evaluate(() => (window as unknown as { __active(): { listeners: number; observers: number } }).__active());
     const before = await active();
     const playwrightBefore = (page as unknown as NodeJS.EventEmitter).listenerCount("framenavigated");
-    const result = await audit(page);
+    const result = await audit(page, at("case-6"));
     const after = await active();
     expect(result.state).toBe("failures_found");
     // The counter works: the page's own listener and observer are counted.
@@ -185,7 +198,7 @@ describe("pages audit can't judge", () => {
   it("a blank page returns no_results with the message, and doesn't throw", async () => {
     const context = await browser.newContext({ viewport: VIEWPORT });
     const page = await context.newPage();
-    const blank = await audit(page);
+    const blank = await audit(page, at("case-7"));
     await context.close();
     expect(blank.state).toBe("no_results");
     expect(blank.message).toBe(NOTHING_TO_AUDIT);
@@ -195,7 +208,7 @@ describe("pages audit can't judge", () => {
     expect(blank.coverage.every((entry) => entry.outcome === "not_tested")).toBe(true);
 
     const empty = await openPage(`<div>   </div>`);
-    const result = await audit(empty);
+    const result = await audit(empty, at("case-8"));
     await empty.context().close();
     expect(result.state).toBe("no_results");
   });
@@ -203,7 +216,7 @@ describe("pages audit can't judge", () => {
   it("a closed page returns an environment_error test failure, never a finding", async () => {
     const page = await openPage(FORM);
     await page.context().close();
-    const result = await audit(page);
+    const result = await audit(page, at("case-9"));
     expect(result.state).toBe("test_failure");
     expect(result.findings).toEqual([]);
     expect(result.testFailures).toHaveLength(1);
@@ -217,7 +230,7 @@ describe("pages audit can't judge", () => {
     // Enough content that capture is still running when the navigation commits.
     const big = `<main>${Array.from({ length: 1500 }, (_, index) => `<p><label for="f${index}">Field ${index}</label><input id="f${index}"></p>`).join("")}</main>`;
     const page = await openPage({ "/": big, "/next": "<main><h1>Next page</h1></main>" });
-    const pending = audit(page);
+    const pending = audit(page, at("case-10"));
     await page.goto(`${ORIGIN}/next`);
     const result = await pending;
     await page.context().close();
