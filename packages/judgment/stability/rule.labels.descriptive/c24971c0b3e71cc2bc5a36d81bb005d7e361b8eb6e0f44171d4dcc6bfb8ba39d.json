@@ -1,0 +1,272 @@
+{
+  "format": "ally-ai.model-stability/v1",
+  "key": "c24971c0b3e71cc2bc5a36d81bb005d7e361b8eb6e0f44171d4dcc6bfb8ba39d",
+  "ruleId": "rule.labels.descriptive",
+  "samples": [
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The single h1 'Create your account' clearly names the page's topic, account sign-up."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "The single h2 says which step of the form this is and what it covers (sign-in details)."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "'Work email' clearly says what the one email field in form 1 is for."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "'Password' clearly says what the one password field is for. No other element has this name."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "There is one submit button, in form 1, under 'Step 1 of 2'. In that context 'Next' clearly means going on to the next step. No other element has this name."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "One link, to #privacy. 'Privacy' describes where it goes. No other element has this name."
+          },
+          {
+            "id": "name-7",
+            "verdict": "meets",
+            "reason": "One link, to #help. 'Help' describes where it goes. No other element has this name."
+          },
+          {
+            "id": "name-8",
+            "verdict": "meets",
+            "reason": "One link, to #contact. 'Contact' describes where it goes. No other element has this name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 511,
+        "cacheReadTokens": 0,
+        "cacheCreationTokens": 5514,
+        "costUsd": 0.05434
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The h1 'Create your account' describes what the page is for: signing up for an account."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "The h2 'Step 1 of 2: Sign-in details' says what the form section covers and where it falls in the process."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "'Work email' clearly describes what goes in this email field. Only one element has this name."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "'Password' clearly describes what goes in this password field in the sign-in details step. Only one element has this name."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "There is one submit button named 'Next'. It sits under 'Step 1 of 2', so in context it clearly moves on to the next step of the form."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "'Privacy' describes where the link goes (#privacy). Only one element has this name."
+          },
+          {
+            "id": "name-7",
+            "verdict": "meets",
+            "reason": "'Help' describes where the link goes (#help). Only one element has this name."
+          },
+          {
+            "id": "name-8",
+            "verdict": "meets",
+            "reason": "'Contact' describes where the link goes (#contact). Only one element has this name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 516,
+        "cacheReadTokens": 1261,
+        "cacheCreationTokens": 4257,
+        "costUsd": 0.0446362
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The single h1 'Create your account' describes what the page is for: signing up."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "The single h2 names the step in the process and its topic, sign-in details, for form 1."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "The single email field labelled 'Work email' says clearly what to enter."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "The single password field labelled 'Password' describes its purpose."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "There is one submit button in form 1. Under the heading 'Step 1 of 2', 'Next' clearly means going on to the next step."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "One link to #privacy. 'Privacy' describes where it goes."
+          },
+          {
+            "id": "name-7",
+            "verdict": "meets",
+            "reason": "One link to #help. 'Help' describes where it goes."
+          },
+          {
+            "id": "name-8",
+            "verdict": "meets",
+            "reason": "One link to #contact. 'Contact' describes where it goes."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 469,
+        "cacheReadTokens": 1261,
+        "cacheCreationTokens": 4251,
+        "costUsd": 0.0436482
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The single h1 'Create your account' describes what the page is about: signing up for an account."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "The single h2 says which step of the sign-up this is and what it covers (sign-in details), which matches the fields that follow."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "The single email field's label 'Work email' says exactly what to enter."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "The single password field's label 'Password' clearly says what it is for within the sign-in details step."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "There is one submit button in form 1, under 'Step 1 of 2'. In that context 'Next' clearly means go on to step 2."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "One link named 'Privacy' goes to #privacy on the same page. The name describes where it goes."
+          },
+          {
+            "id": "name-7",
+            "verdict": "meets",
+            "reason": "One link named 'Help' goes to #help on the same page. The name describes where it goes."
+          },
+          {
+            "id": "name-8",
+            "verdict": "meets",
+            "reason": "One link named 'Contact' goes to #contact on the same page. The name describes where it goes."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 549,
+        "cacheReadTokens": 1261,
+        "cacheCreationTokens": 4251,
+        "costUsd": 0.045248199999999995
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "A single h1, 'Create your account', that clearly describes what the page is for."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "A single h2 that names the step and its topic (sign-in details) in the account creation form."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "A single email field labelled 'Work email', which says exactly what to enter."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "A single password field labelled 'Password', which describes its purpose."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "A single submit button in form 1. Under the 'Step 1 of 2' heading, 'Next' clearly means go on to the next step."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "A single link to #privacy. 'Privacy' describes where it goes."
+          },
+          {
+            "id": "name-7",
+            "verdict": "meets",
+            "reason": "A single link to #help. 'Help' describes where it goes."
+          },
+          {
+            "id": "name-8",
+            "verdict": "meets",
+            "reason": "A single link to #contact. 'Contact' describes where it goes."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 479,
+        "cacheReadTokens": 1261,
+        "cacheCreationTokens": 4253,
+        "costUsd": 0.0438642
+      }
+    }
+  ]
+}

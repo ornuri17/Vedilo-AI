@@ -1,0 +1,122 @@
+{
+  "format": "ally-ai.model-stability/v1",
+  "key": "2d6d32f2d8c4d3e1993b26ca6f21ae6e60b46146be55c24bb0734603ca8cf7c7",
+  "ruleId": "rule.forms.error-suggestion",
+  "samples": [
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "The text tells the user what to enter: an email address in a stated format. The \"[email]\" token looks like a placeholder, probably a redacted example address. Even so, the wording gives a correction and does not just say the value is invalid."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "The text states the requirement for a valid value: at least 8 characters, including a number. This tells the user how to correct the password."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 607,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 2758,
+        "costUsd": 0.0344582
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "cannot_tell",
+            "reason": "The text says to use a specific format, but the format is the placeholder \"[email]\" instead of a real pattern or example. A user wouldn't learn what the right format is. \"Enter an email address\" alone just repeats the field's purpose, so the data doesn't show whether a usable correction was actually displayed."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "The error text states a clear requirement: at least 8 characters, including a number. That tells the user exactly how to fix the password."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 570,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 2756,
+        "costUsd": 0.0337022
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "The text tells the user what to enter (\"Enter an email address\") and points to a required format. The format itself shows as a placeholder, \"[email]\", rather than a real example, so the format hint is incomplete. The instruction to enter an email address is still a correction, not just a statement that the value is wrong."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "The text states the requirement for a valid value: at least 8 characters, including a number. That tells the user how to fix the password."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 468,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 2754,
+        "costUsd": 0.0316462
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "The text tells the user what to enter (\"Enter an email address\") and points to a required format. The format example appears as a placeholder, \"[email]\", probably redacted. Even without it, the instruction to enter an email address is a correction, like \"Enter your full name\"."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "The text states the requirements for a valid value: at least 8 characters, including a number. This tells the user how to fix the password."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 447,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 2756,
+        "costUsd": 0.0312422
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "The text tells the user what to enter ('Enter an email address'), which is a correction like 'Enter your full name'. Caveat: the format part shows only '[email]', which looks like a redacted or unfilled placeholder, so no real format example is given."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "The text states the requirement: at least 8 characters, including a number."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 666,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 2756,
+        "costUsd": 0.0356222
+      }
+    }
+  ]
+}

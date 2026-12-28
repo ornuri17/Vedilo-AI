@@ -1,0 +1,222 @@
+{
+  "format": "ally-ai.model-stability/v1",
+  "key": "91887cf2e28cfb8a0ac7defa7fbe02c5e3968cd5fb17213031d192a5d454d9a9",
+  "ruleId": "rule.labels.descriptive",
+  "samples": [
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The heading 'Step 2 of 2: About you' gives the section's topic (personal details) and where it falls in the account creation flow. Only one element has this name."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "'Full name' clearly says what the text field is for. Only one element has this name."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "'Company' clearly says what the text field is for in the About you step. Only one element has this name."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "'Email me product tips (optional)' says what checking the box does and that it is optional. Only one element has this name."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "'Terms of Service' names the topic this button relates to, most likely showing the terms. Only one element has this name, so there is nothing to tell it apart from."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "'Create account' says what the submit button does for form 1. Only one element has this name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 524,
+        "cacheReadTokens": 1251,
+        "cacheCreationTokens": 3888,
+        "costUsd": 0.0418422
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The heading 'Step 2 of 2: About you' states both where the user is in the sign-up flow and what the section covers (personal details). Only one element has this name."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "'Full name' clearly says what to type into this one text field."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "'Company' clearly says what to type into this one text field in the About you step."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "The checkbox label says what checking it does (sign up for product tip emails) and that it is optional. Only one element has this name."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "This is a single non-submit button whose name names its topic, the Terms of Service, so it presumably shows them. No other element shares the name."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "'Create account' describes what the one submit button of form 1 does, which fits the 'Create your account' context."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 489,
+        "cacheReadTokens": 1251,
+        "cacheCreationTokens": 3888,
+        "costUsd": 0.0411422
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The heading 'Step 2 of 2: About you' names the step and its topic (personal details) inside the account creation form. Only one element has this name."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "'Full name' clearly says what to enter in this text field. Only one element has this name."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "'Company' clearly says what to enter in this text field in the About you step. Only one element has this name."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "'Email me product tips (optional)' says what checking the box does and that it is optional. Only one element has this name."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "This plain button (not a submit button) is named for its topic, the Terms of Service, which suggests it shows the terms. It is the only element with this name, so nothing conflicts with it."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "'Create account' says what submitting form 1 does. It is the only element with this name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 531,
+        "cacheReadTokens": 1251,
+        "cacheCreationTokens": 3888,
+        "costUsd": 0.0419822
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The heading 'Step 2 of 2: About you' gives the step number and says the section collects personal details. Only one element has this name."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "The label 'Full name' clearly says what to enter in this one text field."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "The label 'Company' clearly says what to enter in this one text field."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "The checkbox label says what checking it does (you get product tip emails) and that it is optional. Only one element has this name."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "The button name 'Terms of Service' describes its topic, most likely showing the terms. It is the only element with this name, so no conflict."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "The submit button 'Create account' describes what it does in form 1. It is the only element with this name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 455,
+        "cacheReadTokens": 1251,
+        "cacheCreationTokens": 3888,
+        "costUsd": 0.040462200000000004
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The heading 'Step 2 of 2: About you' tells users where they are in the signup and what this section covers: their personal details. The fields that follow match it."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "The label 'Full name' clearly says what to type in this text field. Only one element has this name."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "The label 'Company' clearly says what to type in this text field. Only one element has this name."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "The label 'Email me product tips (optional)' says what checking the box does and that it is optional. Only one element has this name."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "The name 'Terms of Service' says what this non-submit button is about, most likely showing the terms. It is the only element with this name, so there is nothing to confuse it with."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "'Create account' says what this submit button does for form 1. It is the only element with this name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 507,
+        "cacheReadTokens": 1251,
+        "cacheCreationTokens": 3886,
+        "costUsd": 0.0414862
+      }
+    }
+  ]
+}

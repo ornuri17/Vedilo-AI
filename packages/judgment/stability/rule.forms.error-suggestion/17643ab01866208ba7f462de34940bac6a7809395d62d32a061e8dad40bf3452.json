@@ -1,0 +1,122 @@
+{
+  "format": "ally-ai.model-stability/v1",
+  "key": "17643ab01866208ba7f462de34940bac6a7809395d62d32a061e8dad40bf3452",
+  "ruleId": "rule.forms.error-suggestion",
+  "samples": [
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "The error text says what to fix: the email address needs an @ and a domain. The example is a placeholder ([email]), but the stated requirement is enough of a correction on its own."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "The error text gives the password requirements: at least 8 characters and at least one number. That tells the user how to fix the value."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 186,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 2760,
+        "costUsd": 0.0260542
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "The error text tells the user what the email needs: an @ and a domain. It also points to an example. The example shows as a placeholder '[email]', but the stated requirement is enough to correct the value."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "The error text states the requirement for the password: at least 8 characters and at least one number. That tells the user how to correct the value."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 193,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 2762,
+        "costUsd": 0.026210200000000003
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "The error text gives a correction. It says the email needs an @ and a domain, which tells the user how to fix the value. The example appears as a redacted placeholder, but the stated requirement is enough."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "The error text states the requirements: at least 8 characters and at least one number. This tells the user how to correct the password."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 191,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 2762,
+        "costUsd": 0.0261702
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "The error text says what the value needs: an @ and a domain. That is a format requirement. The example is a placeholder ([email]), but the requirement alone already tells the user how to fix it."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "The error text states the requirements: at least 8 characters and at least one number. That tells the user how to correct the password."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 188,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 2760,
+        "costUsd": 0.026094199999999998
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "The error text names what the email must contain (an @ and a domain) and gives an example (the example is shown as a placeholder). That tells the user how to fix the value."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "The error text states the requirements: at least 8 characters and at least one number. That tells the user how to fix the password."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 180,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 2760,
+        "costUsd": 0.025934199999999998
+      }
+    }
+  ]
+}

@@ -1,0 +1,147 @@
+{
+  "format": "ally-ai.model-stability/v1",
+  "key": "1bdc8d9c0120dfc4e5549ce5e12b46df5503a513f4020d45ec18f2a95b65656b",
+  "ruleId": "rule.forms.error-suggestion",
+  "samples": [
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "\"Enter your full name.\" tells the user what to enter. This matches the guidance example of a passing correction."
+          },
+          {
+            "id": "field-2",
+            "verdict": "does_not_meet",
+            "reason": "\"Invalid\" only says the value is wrong. It gives no format, example or requirement for a valid email address."
+          },
+          {
+            "id": "field-3",
+            "verdict": "meets",
+            "reason": "\"Use at least 8 characters.\" states a length requirement, which tells the user how to correct the password."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 226,
+        "cacheReadTokens": 1236,
+        "cacheCreationTokens": 2876,
+        "costUsd": 0.0277832
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "\"Enter your full name.\" tells the user what to enter. It is the guidance's own example of a correction."
+          },
+          {
+            "id": "field-2",
+            "verdict": "does_not_meet",
+            "reason": "\"Invalid\" only says the value is wrong. It gives no format, example or requirement for a valid email address."
+          },
+          {
+            "id": "field-3",
+            "verdict": "meets",
+            "reason": "\"Use at least 8 characters.\" states a length requirement that tells the user how to fix the password."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 224,
+        "cacheReadTokens": 1236,
+        "cacheCreationTokens": 2874,
+        "costUsd": 0.0277272
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "\"Enter your full name.\" tells the user what to enter: their full name. This matches the guidance's own example of a passing message."
+          },
+          {
+            "id": "field-2",
+            "verdict": "does_not_meet",
+            "reason": "\"Invalid\" only says the value is wrong. It gives no format, example or requirement (for example, that the address needs an @ or must be a work domain)."
+          },
+          {
+            "id": "field-3",
+            "verdict": "meets",
+            "reason": "\"Use at least 8 characters.\" states a requirement, the minimum length, so the user knows how to fix the password."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 250,
+        "cacheReadTokens": 1236,
+        "cacheCreationTokens": 2876,
+        "costUsd": 0.028263200000000002
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "\"Enter your full name.\" tells the user what to enter: their full name. The criterion's own examples treat this as a correction."
+          },
+          {
+            "id": "field-2",
+            "verdict": "does_not_meet",
+            "reason": "\"Invalid\" only says the value is wrong. It gives no format, example or requirement, such as needing an @ or a valid email address."
+          },
+          {
+            "id": "field-3",
+            "verdict": "meets",
+            "reason": "\"Use at least 8 characters.\" states a length requirement, so it tells the user how to fix the password."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 240,
+        "cacheReadTokens": 1236,
+        "cacheCreationTokens": 2876,
+        "costUsd": 0.028063200000000003
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "\"Enter your full name.\" tells the user what to enter. This matches the guidance's own example of a correction."
+          },
+          {
+            "id": "field-2",
+            "verdict": "does_not_meet",
+            "reason": "\"Invalid\" only says the value is wrong. It gives no format, example or requirement for the work email."
+          },
+          {
+            "id": "field-3",
+            "verdict": "meets",
+            "reason": "\"Use at least 8 characters.\" states a minimum-length requirement, which tells the user how to correct the password."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 228,
+        "cacheReadTokens": 1236,
+        "cacheCreationTokens": 2876,
+        "costUsd": 0.0278232
+      }
+    }
+  ]
+}

@@ -1,0 +1,222 @@
+{
+  "format": "ally-ai.model-stability/v1",
+  "key": "1ef3d7d9cd216eb401ebcfb59b8407e3b60c6e8d4f97caa9fc978f2962bd55d1",
+  "ruleId": "rule.labels.descriptive",
+  "samples": [
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The heading names the step and what it is for: inviting team members as step 2 of the account setup. Only one element has this name."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "The checkbox label names the team member and their department, so it is clear who gets selected for an invite. Only one element has this name."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "The checkbox label names the team member and their department, so it is clear who gets selected for an invite. Only one element has this name."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "The button's name gives its topic, the Terms of Service, which it presumably shows. Only one element has this name, so no conflict."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "'Skip for now', under the invite step's heading, clearly means skipping the invite step. Only one element has this name."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "The submit button's name says exactly what it does: sends the invites from form 1. Only one element has this name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 535,
+        "cacheReadTokens": 1251,
+        "cacheCreationTokens": 3922,
+        "costUsd": 0.0423342
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The heading 'Step 2 of 2: Invite your team' says which step this is and what it covers, inviting teammates. Only one element has this name."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "The checkbox label 'Jordan Park, Design' names the person and team it selects in the invite step. Only one element has this name."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "The checkbox label 'Riley Chen, Engineering' names the person and team it selects in the invite step. Only one element has this name."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "The button 'Terms of Service' names its topic, the terms document it shows or opens. Only one element has this name."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "'Skip for now' says what the button does under the invite heading: it skips the optional invite step. Only one element has this name."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "'Send invites' says what the submit button does for form 1, sending invitations to the selected teammates. Only one element has this name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 502,
+        "cacheReadTokens": 1251,
+        "cacheCreationTokens": 3920,
+        "costUsd": 0.0416582
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "Only one heading has this name, and it describes the step's topic: inviting team members, step 2 of 2 in account creation."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "Only one checkbox has this name. It names the person and their team, which shows the checkbox picks Jordan Park to invite."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "Only one checkbox has this name. It names the person and their team, which shows the checkbox picks Riley Chen to invite."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "Only one button has this name, and the name gives its topic: the Terms of Service, which the button presumably shows."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "Only one button has this name. Under the invite step's heading, it clearly means skipping that step for now."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "Only one submit button has this name, and it clearly states its purpose: sending the team invites in form 1."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 477,
+        "cacheReadTokens": 1251,
+        "cacheCreationTokens": 3924,
+        "costUsd": 0.0411902
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The h2 \"Step 2 of 2: Invite your team\" says clearly which step of the signup flow this is and what the step is for. Only one element has this name."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "The checkbox label \"Jordan Park, Design\" names the teammate and their team, so it is clear who gets invited under the heading \"Invite your team\". The name is unique."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "The checkbox label \"Riley Chen, Engineering\" names the teammate and their team, which sets it apart from the other invite checkbox. The name is unique."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "The button \"Terms of Service\" names its topic: it brings up the terms of service. It is a non-submit button with a unique name, so no other element shares it."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "\"Skip for now\" on a non-submit button under the invite step clearly means skipping the invite step. The name is unique."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "\"Send invites\" on the submit button of form 1 describes its purpose, which is sending invites to the selected teammates. Only one element has this name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 695,
+        "cacheReadTokens": 1251,
+        "cacheCreationTokens": 3922,
+        "costUsd": 0.0455342
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The heading says which step of the sign-up flow this is and what it covers (inviting your team). It is the only element with this name."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "The checkbox label gives the person's name and team, so it is clear who the box invites. It is the only element with this name."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "The checkbox label gives the person's name and team, so it is clear who the box invites. It is the only element with this name, and it is distinct from the other invitee."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "The button's name says what it is about: the Terms of Service, which it presumably shows. It is the only element with this name, so there is nothing to conflict with."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "Under the invite-team heading, \"Skip for now\" clearly means skipping the invite step. It is the only element with this name."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "The submit button's name says exactly what it does: it sends the invitations in form 1. It is the only element with this name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 559,
+        "cacheReadTokens": 1251,
+        "cacheCreationTokens": 3922,
+        "costUsd": 0.042814200000000004
+      }
+    }
+  ]
+}

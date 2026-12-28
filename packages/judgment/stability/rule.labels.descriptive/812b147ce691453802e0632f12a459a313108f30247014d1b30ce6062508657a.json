@@ -1,0 +1,122 @@
+{
+  "format": "ally-ai.model-stability/v1",
+  "key": "812b147ce691453802e0632f12a459a313108f30247014d1b30ce6062508657a",
+  "ruleId": "rule.labels.descriptive",
+  "samples": [
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The heading text \"Terms of Service\" describes its topic clearly. Only one element has this name."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "\"Close\" is the only element with this name. It sits under the \"Terms of Service\" heading, so it reads as closing that content, which is a clear purpose in context."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 181,
+        "cacheReadTokens": 0,
+        "cacheCreationTokens": 4236,
+        "costUsd": 0.037516
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "Only one element has this name: an h2 heading, \"Terms of Service\", which clearly describes its topic."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "Only one element has this name: a button, \"Close\", that comes after the \"Terms of Service\" heading. In that context it clearly closes the Terms of Service content, and no other element shares the name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 194,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 3005,
+        "costUsd": 0.0281742
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The h2 heading \"Terms of Service\" names its topic, and it is the only element with that name."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "The single \"Close\" button sits under the \"Terms of Service\" heading, so in context it clearly closes that Terms of Service view. No other element shares the name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 180,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 3005,
+        "costUsd": 0.0278942
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The heading \"Terms of Service\" says what the section is about. Only one element has this name."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "\"Close\" is a single button that comes right after the \"Terms of Service\" heading, so its purpose is clear: it closes that terms panel or dialog. No other element shares the name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 184,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 3005,
+        "costUsd": 0.027974199999999998
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The heading \"Terms of Service\" describes its topic clearly. It is the only element with this name."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "There is only one \"Close\" button, and it sits under the \"Terms of Service\" heading, so in that context the name clearly describes its purpose (closing the terms view). No other element shares the name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 190,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 3005,
+        "costUsd": 0.0280942
+      }
+    }
+  ]
+}

@@ -1,0 +1,322 @@
+{
+  "format": "ally-ai.model-stability/v1",
+  "key": "0347180b5d38c7b740ef796e11e7abf33e45edd57c8385f32ad67cd343710a53",
+  "ruleId": "rule.labels.descriptive",
+  "samples": [
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The single h1 'Create your account' says what the page is about: signing up for an account."
+          },
+          {
+            "id": "name-2",
+            "verdict": "does_not_meet",
+            "reason": "'Field 1' is a generic placeholder label. It doesn't say what information the text field asks for."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "'Work email' clearly says what the single email field in form 1 is for."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "'Password' clearly says what the single password field in form 1 is for."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "The checkbox label says what checking it does (getting product tip emails) and that it is optional."
+          },
+          {
+            "id": "name-6",
+            "verdict": "does_not_meet",
+            "reason": "'Click here' is a generic name. It doesn't say what the button in form 1 does."
+          },
+          {
+            "id": "name-7",
+            "verdict": "meets",
+            "reason": "'Create account' says what the single submit button for form 1 does, and it matches the page heading."
+          },
+          {
+            "id": "name-8",
+            "verdict": "meets",
+            "reason": "There is one 'Privacy' link, going to #privacy on the same page. The name describes where it goes."
+          },
+          {
+            "id": "name-9",
+            "verdict": "meets",
+            "reason": "There is one 'Help' link, going to #help on the same page. The name describes where it goes."
+          },
+          {
+            "id": "name-10",
+            "verdict": "meets",
+            "reason": "There is one 'Contact' link, going to #contact on the same page. The name describes where it goes."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 553,
+        "cacheReadTokens": 1271,
+        "cacheCreationTokens": 4578,
+        "costUsd": 0.047946199999999994
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The h1 'Create your account' names the page's topic, account sign-up, and it is the only element with this name."
+          },
+          {
+            "id": "name-2",
+            "verdict": "does_not_meet",
+            "reason": "'Field 1' is a generic label. It doesn't say what goes in the text field."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "'Work email' clearly says what the email field is for, and only one element has this name."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "'Password' clearly says what the password field is for in account creation, and only one element has this name."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "The label says what the checkbox does: opt in to product tip emails. It also says the choice is optional."
+          },
+          {
+            "id": "name-6",
+            "verdict": "does_not_meet",
+            "reason": "'Click here' is a generic button name. It doesn't say what the button does."
+          },
+          {
+            "id": "name-7",
+            "verdict": "meets",
+            "reason": "'Create account' clearly says what the submit button for form 1 does, and only one element has this name."
+          },
+          {
+            "id": "name-8",
+            "verdict": "meets",
+            "reason": "The 'Privacy' link goes to #privacy, which matches its name, and it is the only element with this name."
+          },
+          {
+            "id": "name-9",
+            "verdict": "meets",
+            "reason": "The 'Help' link goes to #help, which matches its name, and it is the only element with this name."
+          },
+          {
+            "id": "name-10",
+            "verdict": "meets",
+            "reason": "The 'Contact' link goes to #contact, which matches its name, and it is the only element with this name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 567,
+        "cacheReadTokens": 1271,
+        "cacheCreationTokens": 4576,
+        "costUsd": 0.0482102
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The h1 'Create your account' describes what the page is for, and no other element shares this name."
+          },
+          {
+            "id": "name-2",
+            "verdict": "does_not_meet",
+            "reason": "'Field 1' is a generic label that says nothing about what to type into the text field."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "'Work email' clearly says what the email field is for, and no other element shares the name."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "'Password' clearly says what the password field is for, and no other element shares the name."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "The checkbox label clearly says what checking it does, and no other element shares the name."
+          },
+          {
+            "id": "name-6",
+            "verdict": "does_not_meet",
+            "reason": "'Click here' is a generic name that does not say what the button does."
+          },
+          {
+            "id": "name-7",
+            "verdict": "meets",
+            "reason": "'Create account' clearly says what the submit button for form 1 does, and no other element shares the name."
+          },
+          {
+            "id": "name-8",
+            "verdict": "meets",
+            "reason": "'Privacy' describes the link to #privacy, and it is the only element with this name."
+          },
+          {
+            "id": "name-9",
+            "verdict": "meets",
+            "reason": "'Help' describes the link to #help, and it is the only element with this name."
+          },
+          {
+            "id": "name-10",
+            "verdict": "meets",
+            "reason": "'Contact' describes the link to #contact, and it is the only element with this name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 528,
+        "cacheReadTokens": 1271,
+        "cacheCreationTokens": 4576,
+        "costUsd": 0.0474302
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The h1 'Create your account' says what the page is about: an account sign-up form."
+          },
+          {
+            "id": "name-2",
+            "verdict": "does_not_meet",
+            "reason": "'Field 1' is a generic label. It doesn't say what goes in the text field."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "'Work email' clearly says what to enter in the email field."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "'Password' clearly describes the password field."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "The checkbox label says what checking it does and that it is optional."
+          },
+          {
+            "id": "name-6",
+            "verdict": "does_not_meet",
+            "reason": "'Click here' doesn't say what the button does."
+          },
+          {
+            "id": "name-7",
+            "verdict": "meets",
+            "reason": "'Create account' describes what the form 1 submit button does, and only one element has this name."
+          },
+          {
+            "id": "name-8",
+            "verdict": "meets",
+            "reason": "'Privacy' describes the topic the link goes to (#privacy), and only one element has this name."
+          },
+          {
+            "id": "name-9",
+            "verdict": "meets",
+            "reason": "'Help' describes where the link goes (#help), and only one element has this name."
+          },
+          {
+            "id": "name-10",
+            "verdict": "meets",
+            "reason": "'Contact' describes where the link goes (#contact), and only one element has this name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 501,
+        "cacheReadTokens": 1271,
+        "cacheCreationTokens": 4574,
+        "costUsd": 0.0468742
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The h1 'Create your account' describes what the page is about, and it is the only element with this name."
+          },
+          {
+            "id": "name-2",
+            "verdict": "does_not_meet",
+            "reason": "'Field 1' is a generic placeholder label. It does not say what the text field is for."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "'Work email' clearly describes the email field. Only one element has this name."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "'Password' clearly describes the password field in the sign-up form. Only one element has this name."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "The checkbox label clearly says what opting in does and that it is optional. Only one element has this name."
+          },
+          {
+            "id": "name-6",
+            "verdict": "does_not_meet",
+            "reason": "'Click here' is a generic name for this button. It does not describe what the button does."
+          },
+          {
+            "id": "name-7",
+            "verdict": "meets",
+            "reason": "'Create account' clearly describes what the sign-up form's submit button does. Only one element has this name."
+          },
+          {
+            "id": "name-8",
+            "verdict": "meets",
+            "reason": "'Privacy' describes the link's destination, the #privacy section on the same page. Only one element has this name."
+          },
+          {
+            "id": "name-9",
+            "verdict": "meets",
+            "reason": "'Help' describes the link's destination, the #help section on the same page. Only one element has this name."
+          },
+          {
+            "id": "name-10",
+            "verdict": "meets",
+            "reason": "'Contact' describes the link's destination, the #contact section on the same page. Only one element has this name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 564,
+        "cacheReadTokens": 1271,
+        "cacheCreationTokens": 4576,
+        "costUsd": 0.048150200000000004
+      }
+    }
+  ]
+}

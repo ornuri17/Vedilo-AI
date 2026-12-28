@@ -1,0 +1,147 @@
+{
+  "format": "ally-ai.model-stability/v1",
+  "key": "ed0dfa6e374ca481264d758e0b3cf87f5b938441025c7f652b636500e2bbb608",
+  "ruleId": "rule.forms.error-suggestion",
+  "samples": [
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "The error text tells the user what to enter: their first and last name. That is a requirement the user can act on to fix the value."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "The error text says what to enter (the email address used at work) and points to an example. The example shows only as the placeholder '[email]', but the instruction alone is enough to correct the value."
+          },
+          {
+            "id": "field-3",
+            "verdict": "meets",
+            "reason": "The error text gives concrete rules for a valid password: at least 8 characters and at least one number."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 237,
+        "cacheReadTokens": 1236,
+        "cacheCreationTokens": 2900,
+        "costUsd": 0.028195199999999997
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "The error text says what to enter: \"Type your first and last name.\" That is a correction, like the example \"Enter your full name\", not just a statement that the value is wrong."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "The text tells the user to type the email address they use at work. The example appears only as a placeholder, \"[email]\", but the instruction on its own still says what to enter."
+          },
+          {
+            "id": "field-3",
+            "verdict": "meets",
+            "reason": "The text states the requirement: at least 8 characters with at least one number. That tells the user how to correct the password."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 339,
+        "cacheReadTokens": 1236,
+        "cacheCreationTokens": 2898,
+        "costUsd": 0.0302192
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "The error text says what to enter: \"Type your first and last name.\" That tells the user the required content, not just that the value is wrong."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "The error text says what to enter (the email address the user has at work) and points to an example. The example shows as a \"[email]\" placeholder, but the instruction alone is still a correction."
+          },
+          {
+            "id": "field-3",
+            "verdict": "meets",
+            "reason": "The error text gives a concrete rule to fix the value: at least 8 characters and at least one number."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 292,
+        "cacheReadTokens": 1236,
+        "cacheCreationTokens": 2898,
+        "costUsd": 0.0292792
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "The text tells the user what to enter: their first and last name. That is a correction, not just a statement that the value is wrong."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "The text tells the user to enter the email address they use at work. The example appears only as a '[email]' placeholder, but the instruction alone already tells the user what to enter."
+          },
+          {
+            "id": "field-3",
+            "verdict": "meets",
+            "reason": "The text states the requirement: at least 8 characters with at least one number. That tells the user how to fix the value."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 294,
+        "cacheReadTokens": 1236,
+        "cacheCreationTokens": 2896,
+        "costUsd": 0.0293032
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "The text says what to enter: type both first and last name. That is a clear correction, not just a statement that the value is wrong."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "The text says what to enter: the email address used at work. It also points to an example, though the example appears as a '[email]' placeholder. Saying which address to use is enough of a correction even without the example."
+          },
+          {
+            "id": "field-3",
+            "verdict": "meets",
+            "reason": "The text states the password rules: at least 8 characters and at least one number. That tells the user how to fix the value."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 295,
+        "cacheReadTokens": 1236,
+        "cacheCreationTokens": 2900,
+        "costUsd": 0.029355199999999998
+      }
+    }
+  ]
+}

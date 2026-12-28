@@ -1,0 +1,322 @@
+{
+  "format": "ally-ai.model-stability/v1",
+  "key": "43bee0b65e509017a3d1fabb6392da44561118372237eca6636246c0e261b202",
+  "ruleId": "rule.labels.descriptive",
+  "samples": [
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "Both 'Help' links go to the same in-page target '#help', and the name describes where they lead."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "The h1 'Create your account' describes what the page is for: an account sign-up form."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "'Full name' clearly says what to enter in this text field."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "'Work email' clearly says what to enter in this email field."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "'Password' clearly says what to enter in this password field."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "The label says what checking the box does (getting product tip emails) and that it is optional."
+          },
+          {
+            "id": "name-7",
+            "verdict": "meets",
+            "reason": "'Terms of Service' names the topic of this single non-submit button, which presumably shows the terms. Only one element has this name."
+          },
+          {
+            "id": "name-8",
+            "verdict": "meets",
+            "reason": "'Create account' describes what the only submit button in form 1 does."
+          },
+          {
+            "id": "name-9",
+            "verdict": "meets",
+            "reason": "There is one 'Privacy' link, it goes to '#privacy', and the name describes where it leads."
+          },
+          {
+            "id": "name-10",
+            "verdict": "meets",
+            "reason": "There is one 'Contact' link, it goes to '#contact', and the name describes where it leads."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 568,
+        "cacheReadTokens": 1271,
+        "cacheCreationTokens": 4652,
+        "costUsd": 0.0488382
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "Both 'Help' links go to the same in-page target (#help), and the name describes where they go."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "The h1 'Create your account' describes the topic of the sign-up form that follows it."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "'Full name' clearly describes what goes in this text field."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "'Work email' clearly describes what goes in this email field."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "'Password' clearly describes what goes in this password field."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "The checkbox label says what checking it does and that it is optional."
+          },
+          {
+            "id": "name-7",
+            "verdict": "meets",
+            "reason": "This is a single non-submit button whose name says its topic, the Terms of Service, most likely to show them."
+          },
+          {
+            "id": "name-8",
+            "verdict": "meets",
+            "reason": "This single submit button's name, 'Create account', matches what it does: submit form 1, the sign-up form."
+          },
+          {
+            "id": "name-9",
+            "verdict": "meets",
+            "reason": "This single link goes to #privacy, and 'Privacy' describes that destination."
+          },
+          {
+            "id": "name-10",
+            "verdict": "meets",
+            "reason": "This single link goes to #contact, and 'Contact' describes that destination."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 548,
+        "cacheReadTokens": 1271,
+        "cacheCreationTokens": 4654,
+        "costUsd": 0.0484542
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "Both 'Help' links go to the same in-page target '#help', and the name describes where they lead."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "The h1 'Create your account' describes the page's topic, which is the account sign-up form."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "'Full name' clearly describes what the text field in form 1 is for."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "'Work email' clearly describes what the email field is for."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "'Password' clearly describes what the password field is for."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "The checkbox label says what checking it does and that it is optional."
+          },
+          {
+            "id": "name-7",
+            "verdict": "meets",
+            "reason": "Only one element has this name. 'Terms of Service' describes the button's topic (it likely shows the terms), and nothing else shares the name."
+          },
+          {
+            "id": "name-8",
+            "verdict": "meets",
+            "reason": "'Create account' describes what the only submit button of form 1 does."
+          },
+          {
+            "id": "name-9",
+            "verdict": "meets",
+            "reason": "'Privacy' is one link to '#privacy', and the name describes where it goes."
+          },
+          {
+            "id": "name-10",
+            "verdict": "meets",
+            "reason": "'Contact' is one link to '#contact', and the name describes where it goes."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 559,
+        "cacheReadTokens": 1271,
+        "cacheCreationTokens": 4652,
+        "costUsd": 0.0486582
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "Both 'Help' links go to the same in-page target #help, and the name describes where they go."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "The h1 'Create your account' describes the topic of the sign-up form that follows it."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "'Full name' clearly describes what the text field in form 1 is for."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "'Work email' clearly describes what the email field is for."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "'Password' clearly describes what the password field is for."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "The checkbox label says what checking it does and says it is optional."
+          },
+          {
+            "id": "name-7",
+            "verdict": "meets",
+            "reason": "'Terms of Service' names the topic of a non-submit button, which most likely shows the terms. It is the only element with this name."
+          },
+          {
+            "id": "name-8",
+            "verdict": "meets",
+            "reason": "'Create account' describes what the only submit button in form 1 does."
+          },
+          {
+            "id": "name-9",
+            "verdict": "meets",
+            "reason": "'Privacy' describes the in-page target #privacy. It is the only element with this name."
+          },
+          {
+            "id": "name-10",
+            "verdict": "meets",
+            "reason": "'Contact' describes the in-page target #contact. It is the only element with this name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 557,
+        "cacheReadTokens": 1271,
+        "cacheCreationTokens": 4650,
+        "costUsd": 0.0486022
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "Both 'Help' links go to the same in-page target '#help', and the name describes where they lead."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "The h1 'Create your account' describes the page's topic, which is the account sign-up form."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "'Full name' clearly describes what the single text field in form 1 asks for."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "'Work email' clearly describes what the single email field asks for."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "'Password' clearly describes the purpose of the single password field in the sign-up form."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "The checkbox label says what checking it does and that it is optional."
+          },
+          {
+            "id": "name-7",
+            "verdict": "meets",
+            "reason": "Only one element has this name. 'Terms of Service' tells you the button's topic, which is presenting the terms."
+          },
+          {
+            "id": "name-8",
+            "verdict": "meets",
+            "reason": "There is one submit button, and 'Create account' describes what submitting form 1 does."
+          },
+          {
+            "id": "name-9",
+            "verdict": "meets",
+            "reason": "One link to '#privacy'. 'Privacy' describes where it goes."
+          },
+          {
+            "id": "name-10",
+            "verdict": "meets",
+            "reason": "One link to '#contact'. 'Contact' describes where it goes."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 572,
+        "cacheReadTokens": 1271,
+        "cacheCreationTokens": 4652,
+        "costUsd": 0.048918199999999995
+      }
+    }
+  ]
+}

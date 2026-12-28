@@ -1,0 +1,347 @@
+{
+  "format": "ally-ai.model-stability/v1",
+  "key": "db1f3c50c8ee7a31c36532f7b64646a4669be3e09d148c6fb7ccf63f4898f921",
+  "ruleId": "rule.labels.descriptive",
+  "samples": [
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The h1 'Create your account' describes the sign-up form that follows it."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "'Full name' clearly describes what the text field in form 1 is for."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "'Work email' clearly describes the email field in form 1."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "'Password' describes the password field in the account creation form."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "The checkbox label clearly describes opting in to product tip emails and says it is optional."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "Only one element has this name: a button that, from its name, shows the Terms of Service. The name describes its topic."
+          },
+          {
+            "id": "name-7",
+            "verdict": "does_not_meet",
+            "reason": "Two buttons share 'Continue' but do different things. One submits form 1 under 'Create your account'. The other is a plain button outside any form under 'Have a work account?', so it starts something else."
+          },
+          {
+            "id": "name-8",
+            "verdict": "meets",
+            "reason": "The h2 'Have a work account?' describes a section for users who already have a work account."
+          },
+          {
+            "id": "name-9",
+            "verdict": "meets",
+            "reason": "A single link, 'Privacy', goes to #privacy. The name matches its target."
+          },
+          {
+            "id": "name-10",
+            "verdict": "meets",
+            "reason": "A single link, 'Help', goes to #help. The name describes its purpose."
+          },
+          {
+            "id": "name-11",
+            "verdict": "meets",
+            "reason": "A single link, 'Contact', goes to #contact. The name describes its purpose."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 689,
+        "cacheReadTokens": 0,
+        "cacheCreationTokens": 6135,
+        "costUsd": 0.062868
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The h1 \"Create your account\" describes what the page and its sign-up form are for."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "\"Full name\" clearly describes what goes in this single text field in form 1."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "\"Work email\" clearly describes what goes in this single email field."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "\"Password\" clearly describes what goes in this single password field in the sign-up form."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "The checkbox label says what checking it does (getting product tip emails) and that it is optional."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "\"Terms of Service\" names what this single non-submit button is about: showing or reviewing the terms."
+          },
+          {
+            "id": "name-7",
+            "verdict": "does_not_meet",
+            "reason": "Two elements share \"Continue\" but do different things. One submits form 1 under \"Create your account\". The other is a type=button outside any form under \"Have a work account?\" that starts a separate action. The shared name doesn't tell them apart."
+          },
+          {
+            "id": "name-8",
+            "verdict": "meets",
+            "reason": "The h2 \"Have a work account?\" describes its section, which offers a different path for work-account users."
+          },
+          {
+            "id": "name-9",
+            "verdict": "meets",
+            "reason": "This single \"Privacy\" link goes to #privacy, and its name describes where it goes."
+          },
+          {
+            "id": "name-10",
+            "verdict": "meets",
+            "reason": "This single \"Help\" link goes to #help, and its name describes where it goes."
+          },
+          {
+            "id": "name-11",
+            "verdict": "meets",
+            "reason": "This single \"Contact\" link goes to #contact, and its name describes where it goes."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 748,
+        "cacheReadTokens": 1276,
+        "cacheCreationTokens": 4859,
+        "costUsd": 0.054095199999999996
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The h1 \"Create your account\" describes the topic of the sign-up form."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "\"Full name\" clearly describes what the single text field asks for."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "\"Work email\" clearly describes what the single email field asks for."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "\"Password\" clearly describes the single password field."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "The checkbox label describes the optional opt-in for product-tip emails."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "There is one button named \"Terms of Service\", and the name describes its topic: showing the terms."
+          },
+          {
+            "id": "name-7",
+            "verdict": "does_not_meet",
+            "reason": "Two elements share \"Continue\" but do different things. One submits form 1 (Create your account). The other is a plain button outside any form, under \"Have a work account?\", which starts a different flow."
+          },
+          {
+            "id": "name-8",
+            "verdict": "meets",
+            "reason": "The h2 \"Have a work account?\" describes the topic of the section for people with work accounts."
+          },
+          {
+            "id": "name-9",
+            "verdict": "meets",
+            "reason": "There is one \"Privacy\" link, it goes to #privacy, and the name describes where it goes."
+          },
+          {
+            "id": "name-10",
+            "verdict": "meets",
+            "reason": "There is one \"Help\" link, it goes to #help, and the name describes where it goes."
+          },
+          {
+            "id": "name-11",
+            "verdict": "meets",
+            "reason": "There is one \"Contact\" link, it goes to #contact, and the name describes where it goes."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 694,
+        "cacheReadTokens": 1276,
+        "cacheCreationTokens": 4861,
+        "costUsd": 0.0530312
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The h1 \"Create your account\" describes what the page and its form are for."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "\"Full name\" clearly says what goes in this single text field."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "\"Work email\" clearly says what goes in this single email field."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "\"Password\" clearly describes this single password field."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "The checkbox name says what checking it does (receive product tip emails) and that it is optional."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "\"Terms of Service\" says what topic this single button is about, so it describes its purpose."
+          },
+          {
+            "id": "name-7",
+            "verdict": "does_not_meet",
+            "reason": "Two elements share \"Continue\" but do different things. One is the submit button of form 1 under \"Create your account\". The other is a type=button outside any form under \"Have a work account?\", which starts something else."
+          },
+          {
+            "id": "name-8",
+            "verdict": "meets",
+            "reason": "The h2 \"Have a work account?\" describes the topic of its section, which is the work-account option."
+          },
+          {
+            "id": "name-9",
+            "verdict": "meets",
+            "reason": "\"Privacy\" describes the topic of this single link, which goes to #privacy."
+          },
+          {
+            "id": "name-10",
+            "verdict": "meets",
+            "reason": "\"Help\" describes the purpose of this single link, which goes to #help."
+          },
+          {
+            "id": "name-11",
+            "verdict": "meets",
+            "reason": "\"Contact\" describes the purpose of this single link, which goes to #contact."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 688,
+        "cacheReadTokens": 1276,
+        "cacheCreationTokens": 4859,
+        "costUsd": 0.052895199999999996
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The H1 'Create your account' describes what the page and form are for. Only one element has this name."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "The label 'Full name' says what to enter. Only one field in form 1 has it."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "The label 'Work email' says what to enter. Only one email field has it."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "The label 'Password' says what the field is for. Only one field has it."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "'Email me product tips (optional)' says clearly what checking the box does. Only one element has it."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "'Terms of Service' names the topic the button deals with. Only one button in form 1 has it."
+          },
+          {
+            "id": "name-7",
+            "verdict": "does_not_meet",
+            "reason": "Two elements share 'Continue' but do different things. One is the submit button for form 1, under 'Create your account'. The other is a type=button control outside any form, under 'Have a work account?', so it starts something else."
+          },
+          {
+            "id": "name-8",
+            "verdict": "meets",
+            "reason": "The H2 'Have a work account?' describes its section, the work-account option. Only one element has it."
+          },
+          {
+            "id": "name-9",
+            "verdict": "meets",
+            "reason": "The 'Privacy' link goes to #privacy, which matches its name. Only one link has it."
+          },
+          {
+            "id": "name-10",
+            "verdict": "meets",
+            "reason": "The 'Help' link goes to #help, which matches its name. Only one link has it."
+          },
+          {
+            "id": "name-11",
+            "verdict": "meets",
+            "reason": "The 'Contact' link goes to #contact, which matches its name. Only one link has it."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 785,
+        "cacheReadTokens": 1276,
+        "cacheCreationTokens": 4859,
+        "costUsd": 0.0548352
+      }
+    }
+  ]
+}

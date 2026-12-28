@@ -1,0 +1,97 @@
+{
+  "format": "ally-ai.model-stability/v1",
+  "key": "642a192f63b2907641632ea6a8e3f0ce4a4989ce3354cc071267833ef495d6bf",
+  "ruleId": "rule.labels.descriptive",
+  "samples": [
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The h2 heading \"Terms of Service\" clearly describes its topic, and it is the only element with this name, so there is nothing that could conflict with it."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 124,
+        "cacheReadTokens": 0,
+        "cacheCreationTokens": 4048,
+        "costUsd": 0.034872
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "Only one element has this name: an h2 heading with the text \"Terms of Service\". The text clearly says what the section is about, and no other element shares the name, so there is nothing to tell apart."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 135,
+        "cacheReadTokens": 1226,
+        "cacheCreationTokens": 2822,
+        "costUsd": 0.0255292
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The single h2 heading 'Terms of Service' clearly names its section's topic. No other element shares this name, so there is nothing to tell apart."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 121,
+        "cacheReadTokens": 1226,
+        "cacheCreationTokens": 2824,
+        "costUsd": 0.0252652
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "Only one element, an h2 heading, has this name. \"Terms of Service\" clearly says what the section is about, and no other element shares the name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 120,
+        "cacheReadTokens": 1226,
+        "cacheCreationTokens": 2822,
+        "costUsd": 0.0252292
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "One h2 heading has the text \"Terms of Service\", which clearly names its section's topic. No other element shares the name, so there is nothing to tell apart."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 125,
+        "cacheReadTokens": 1226,
+        "cacheCreationTokens": 2820,
+        "costUsd": 0.0253132
+      }
+    }
+  ]
+}

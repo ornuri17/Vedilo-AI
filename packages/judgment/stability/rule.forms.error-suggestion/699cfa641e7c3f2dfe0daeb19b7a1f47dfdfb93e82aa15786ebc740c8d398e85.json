@@ -1,0 +1,147 @@
+{
+  "format": "ally-ai.model-stability/v1",
+  "key": "699cfa641e7c3f2dfe0daeb19b7a1f47dfdfb93e82aa15786ebc740c8d398e85",
+  "ruleId": "rule.forms.error-suggestion",
+  "samples": [
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "does_not_meet",
+            "reason": "The error text \"Invalid input\" only says the Full name value is wrong. It gives no correction, format, example or requirement."
+          },
+          {
+            "id": "field-2",
+            "verdict": "does_not_meet",
+            "reason": "The error text \"Invalid input\" only says the Work email value is wrong. It gives no format (such as needing an @), no example and no correction."
+          },
+          {
+            "id": "field-3",
+            "verdict": "does_not_meet",
+            "reason": "The error text \"Invalid input\" only says the Password value is wrong. It states no requirements such as length or character types, and no correction."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 255,
+        "cacheReadTokens": 1236,
+        "cacheCreationTokens": 2872,
+        "costUsd": 0.0283312
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "does_not_meet",
+            "reason": "The error text 'Invalid input' only says the value is wrong. It doesn't tell the user what to enter for Full name, such as a requirement or example."
+          },
+          {
+            "id": "field-2",
+            "verdict": "does_not_meet",
+            "reason": "The error text 'Invalid input' gives no format, example or requirement for Work email, such as needing an @ or a work domain. It only says the value is wrong."
+          },
+          {
+            "id": "field-3",
+            "verdict": "does_not_meet",
+            "reason": "The error text 'Invalid input' states no password requirements, such as length or character types. It only says the value is wrong."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 262,
+        "cacheReadTokens": 1236,
+        "cacheCreationTokens": 2872,
+        "costUsd": 0.028471200000000002
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "does_not_meet",
+            "reason": "The error text 'Invalid input' only says the value is wrong. It gives no correction, format, example or requirement for the Full name field."
+          },
+          {
+            "id": "field-2",
+            "verdict": "does_not_meet",
+            "reason": "The error text 'Invalid input' only says the value is wrong. It gives no format or example for the Work email field, such as saying it must include an @."
+          },
+          {
+            "id": "field-3",
+            "verdict": "does_not_meet",
+            "reason": "The error text 'Invalid input' only says the value is wrong. It states no password requirements, such as a minimum length or the character types needed."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 258,
+        "cacheReadTokens": 1236,
+        "cacheCreationTokens": 2872,
+        "costUsd": 0.0283912
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "does_not_meet",
+            "reason": "The error text 'Invalid input' only says the value is wrong. It doesn't say what to enter for Full name, such as asking for a full name or listing allowed characters."
+          },
+          {
+            "id": "field-2",
+            "verdict": "does_not_meet",
+            "reason": "The error text 'Invalid input' only says the value is wrong. It gives no email format, no example and no requirement such as including an @."
+          },
+          {
+            "id": "field-3",
+            "verdict": "does_not_meet",
+            "reason": "The error text 'Invalid input' only says the value is wrong. It doesn't state any password rules, such as a minimum length or required characters."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 266,
+        "cacheReadTokens": 1236,
+        "cacheCreationTokens": 2868,
+        "costUsd": 0.0285192
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "does_not_meet",
+            "reason": "For the Full name field, the error text 'Invalid input' only says the value is wrong. It gives no correction, format, example or requirement."
+          },
+          {
+            "id": "field-2",
+            "verdict": "does_not_meet",
+            "reason": "For the Work email field, 'Invalid input' gives no correction. It doesn't say what a valid email needs (for example an @) and gives no format or example."
+          },
+          {
+            "id": "field-3",
+            "verdict": "does_not_meet",
+            "reason": "For the Password field, 'Invalid input' states no password requirements, such as length or character types. It only says the value is wrong."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 259,
+        "cacheReadTokens": 1236,
+        "cacheCreationTokens": 2870,
+        "costUsd": 0.028395200000000002
+      }
+    }
+  ]
+}
