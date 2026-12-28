@@ -1,0 +1,51 @@
+{
+  "fixture": "fx-28",
+  "title": "Correct alternative: two Help links to the same place, and reworded specific errors",
+  "kind": "correct",
+  "page": "index.html",
+  "defects": [],
+  "passes": [
+    {
+      "id": "fx-28.p1",
+      "wcag": "2.4.6",
+      "rule": "rule.labels.descriptive",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "link",
+          "name": "Help"
+        }
+      ],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The header and footer Help links share a name and go to the same place (#help), the rule's accepted implementation of one name repeated on controls that do the same thing."
+    },
+    {
+      "id": "fx-28.p2",
+      "wcag": "3.3.3",
+      "rule": "rule.forms.error-suggestion",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "textbox",
+          "name": "Full name"
+        },
+        {
+          "role": "textbox",
+          "name": "Work email"
+        },
+        {
+          "role": "textbox",
+          "name": "Password"
+        }
+      ],
+      "scenarios": [
+        "empty-submit",
+        "invalid-submit"
+      ],
+      "note": "Every error says what to enter, in wording that differs from fx-01's: an example address, the missing @ and domain, the length and the number a password needs."
+    }
+  ],
+  "testFailures": []
+}

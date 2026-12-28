@@ -155,7 +155,7 @@ describe("every fixture", () => {
 
   it("has a valid expected.json", () => {
     expect(issues).toEqual([]);
-    expect(fixtures).toHaveLength(26);
+    expect(fixtures).toHaveLength(29);
   });
 
   it("is served page-only: expected.json and other files are refused", async () => {
@@ -683,6 +683,123 @@ describe("clickable detection on the fixtures", () => {
         const node = snapshot.nodes[(resolution as { key: string }).key]!;
         expect(node.dom).toMatchObject({ tag: "div", clickSignals: [signal], pointerCursor: pointer });
       });
+    });
+  }
+});
+
+describe("model rule fixtures (milestone 4)", () => {
+  /** Submits with the given values typed into name, email and password (empty skips the field), by Enter on the submit button. */
+  async function submitWith(page: Page, values: { name: string; email: string; password: string }) {
+    for (const [id, value] of [["full-name", values.name], ["email", values.email], ["password", values.password]] as const) {
+      if (!value) continue;
+      expect(await tabTo(page, `#${id}`)).toBe(true);
+      await page.keyboard.type(value);
+    }
+    expect(await tabTo(page, "button[type=submit]")).toBe(true);
+    await page.keyboard.press("Enter");
+  }
+
+  /** The error text shown for each field, and whether it is the field's description: id → text, or null when hidden. */
+  const errors = (page: Page) =>
+    page.evaluate(() =>
+      Object.fromEntries(
+        ["full-name", "email", "password"].map((id) => {
+          const error = document.getElementById(`${id}-error`)!;
+          const described = (document.getElementById(id)!.getAttribute("aria-describedby") ?? "").split(" ").includes(error.id);
+          return [id, error.hidden ? null : { text: error.textContent!.trim(), described }];
+        }),
+      ),
+    );
+
+  const EMPTY = { name: "", email: "", password: "" };
+  const MALFORMED = { name: "Ada Lovelace", email: "ada.lovelace", password: "short" };
+
+  for (const viewport of VIEWPORTS) {
+    const size = `${viewport.width}×${viewport.height}`;
+
+    it(`fx-27: at ${size} the full name field is labelled Field 1, and the button named Click here opens the terms`, async () => {
+      await withFixture(
+        "fx-27",
+        async (page) => {
+          const nodes = await axNodes(page);
+          expect(findElement(nodes, { role: "textbox", name: "Field 1" })).toHaveLength(1);
+          expect(findElement(nodes, { role: "button", name: "Click here" })).toHaveLength(1);
+          expect(await page.locator("label[for=full-name]").evaluate((label) => label.textContent?.trim())).toBe("Field 1");
+          expect(await attribute(page, "#full-name", "autocomplete")).toBe("name");
+          expect(await tabTo(page, "#open-terms")).toBe(true);
+          expect(await page.evaluate(() => document.activeElement?.textContent?.trim())).toBe("Click here");
+          await page.keyboard.press("Enter");
+          expect(await page.locator("#terms-backdrop").isVisible()).toBe(true);
+          expect(await isFocused(page, "#close-terms")).toBe(true);
+        },
+        viewport,
+      );
+    });
+
+    it(`fx-28: at ${size} the two Help links go to the same place, and every error says what to enter, tied to its field`, async () => {
+      await withFixture(
+        "fx-28",
+        async (page) => {
+          expect(findElement(await axNodes(page), { role: "link", name: "Help" })).toHaveLength(2);
+          const helpLinks = await page.evaluate(() =>
+            Array.from(document.querySelectorAll("a"))
+              .filter((link) => link.textContent?.trim() === "Help")
+              .map((link) => ({ href: link.getAttribute("href"), in: link.closest("header, footer")?.tagName.toLowerCase() })),
+          );
+          expect(helpLinks).toEqual([
+            { href: "#help", in: "header" },
+            { href: "#help", in: "footer" },
+          ]);
+          // Both are reached by Tab, the header one first, as in the page.
+          expect(await tabTo(page, "header a")).toBe(true);
+          expect(await tabTo(page, "footer a[href='#help']")).toBe(true);
+        },
+        viewport,
+      );
+      for (const [values, expected] of [
+        [EMPTY, ["Type your first and last name.", "Type the email address you use at work, such as name@example.com.", "Choose a password of at least 8 characters, with at least one number."]],
+        [MALFORMED, [null, "This email address needs an @ and a domain, as in name@example.com.", "Your password needs at least 8 characters and at least one number."]],
+      ] as const) {
+        await withFixture(
+          "fx-28",
+          async (page) => {
+            await submitWith(page, values);
+            const shown = await errors(page);
+            expect([shown["full-name"]?.text ?? null, shown["email"]?.text ?? null, shown["password"]?.text ?? null]).toEqual(expected);
+            for (const error of Object.values(shown)) if (error) expect(error.described).toBe(true);
+          },
+          viewport,
+        );
+      }
+    });
+
+    it(`fx-29: at ${size} the email error says only Invalid, while name and password say what to enter, all tied to their fields`, async () => {
+      for (const [values, expected] of [
+        [EMPTY, ["Enter your full name.", "Invalid", "Use at least 8 characters."]],
+        [MALFORMED, [null, "Invalid", "Use at least 8 characters."]],
+      ] as const) {
+        await withFixture(
+          "fx-29",
+          async (page) => {
+            await submitWith(page, values);
+            const shown = await errors(page);
+            expect([shown["full-name"]?.text ?? null, shown["email"]?.text ?? null, shown["password"]?.text ?? null]).toEqual(expected);
+            for (const error of Object.values(shown)) if (error) expect(error.described).toBe(true);
+            expect(await text(page, "#password-hint")).toBe("At least 8 characters.");
+          },
+          viewport,
+        );
+      }
+      // Length is the password's only requirement, so "Use at least 8 characters." is the whole correction.
+      await withFixture(
+        "fx-29",
+        async (page) => {
+          await submitWith(page, { name: "Ada Lovelace", email: "ada@example.com", password: "lovelace" });
+          expect(Object.values(await errors(page))).toEqual([null, null, null]);
+          expect(await text(page, "#signup-status")).toBe("Check your email. We sent you a link to confirm your account.");
+        },
+        viewport,
+      );
     });
   }
 });

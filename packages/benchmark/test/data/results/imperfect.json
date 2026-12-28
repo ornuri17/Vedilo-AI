@@ -2311,6 +2311,248 @@
         }
       ],
       "coverage": []
+    },
+    {
+      "fixture": "fx-27",
+      "flows": [
+        {
+          "flowId": "fx-27-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-27-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-27-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-27-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-27-f1",
+          "runId": "run_imperfect",
+          "flowId": "fx-27-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.labels.descriptive",
+            "version": 1
+          },
+          "wcag": [
+            "2.4.6"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "textbox",
+            "name": "Field 1",
+            "semanticKey": "fx-27:textbox:Field 1",
+            "treePath": "main/textbox"
+          },
+          "expected": "each label, heading and control name describes its topic or purpose and differs from controls that do something else",
+          "observed": "The full name field's label is \"Field 1\" and the button that opens the terms is named \"Click here\": neither name describes its topic or purpose, the rule's own two examples.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-27/fx-27-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "whether a label describes its purpose is a semantic judgment by the LLM pass, so phase 1 caps it at suspected"
+          ],
+          "severity": "moderate"
+        },
+        {
+          "id": "fx-27-f2",
+          "runId": "run_imperfect",
+          "flowId": "fx-27-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.labels.descriptive",
+            "version": 1
+          },
+          "wcag": [
+            "2.4.6"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "button",
+            "name": "Click here",
+            "semanticKey": "fx-27:button:Click here",
+            "treePath": "main/button"
+          },
+          "expected": "each label, heading and control name describes its topic or purpose and differs from controls that do something else",
+          "observed": "The full name field's label is \"Field 1\" and the button that opens the terms is named \"Click here\": neither name describes its topic or purpose, the rule's own two examples.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-27/fx-27-f2.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "whether a label describes its purpose is a semantic judgment by the LLM pass, so phase 1 caps it at suspected"
+          ],
+          "severity": "moderate"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "2.4.6",
+          "ruleId": "rule.labels.descriptive",
+          "scenario": "initial-state",
+          "outcome": "suspected_failure",
+          "findingIds": [
+            "fx-27-f1",
+            "fx-27-f2"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-28",
+      "flows": [
+        {
+          "flowId": "fx-28-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-28-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-28-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-28-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "2.4.6",
+          "ruleId": "rule.labels.descriptive",
+          "scenario": "initial-state",
+          "outcome": "pass",
+          "findingIds": []
+        },
+        {
+          "wcag": "3.3.3",
+          "ruleId": "rule.forms.error-suggestion",
+          "scenario": "empty-submit",
+          "outcome": "pass",
+          "findingIds": []
+        }
+      ]
+    },
+    {
+      "fixture": "fx-29",
+      "flows": [
+        {
+          "flowId": "fx-29-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-29-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-29-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-29-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-29-f1",
+          "runId": "run_imperfect",
+          "flowId": "fx-29-empty-submit",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.forms.error-suggestion",
+            "version": 1
+          },
+          "wcag": [
+            "3.3.3"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "textbox",
+            "name": "Work email",
+            "semanticKey": "fx-29:textbox:Work email",
+            "treePath": "main/textbox"
+          },
+          "expected": "the error text says what to enter or how to correct the value",
+          "observed": "The email error is \"Invalid\" whether the address is missing or malformed, with no correction or format.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-29/fx-29-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "whether a message is specific enough is a semantic judgment, so phase 1 caps it at suspected",
+            "cannot detect the exception for suggestions that would jeopardize security or purpose"
+          ],
+          "severity": "moderate"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "3.3.3",
+          "ruleId": "rule.forms.error-suggestion",
+          "scenario": "empty-submit",
+          "outcome": "suspected_failure",
+          "findingIds": [
+            "fx-29-f1"
+          ]
+        },
+        {
+          "wcag": "3.3.3",
+          "ruleId": "rule.forms.error-suggestion",
+          "scenario": "empty-submit",
+          "outcome": "pass",
+          "findingIds": []
+        },
+        {
+          "wcag": "3.3.1",
+          "ruleId": "rule.forms.error-described-in-text",
+          "scenario": "empty-submit",
+          "outcome": "pass",
+          "findingIds": []
+        }
+      ]
     }
   ]
 }

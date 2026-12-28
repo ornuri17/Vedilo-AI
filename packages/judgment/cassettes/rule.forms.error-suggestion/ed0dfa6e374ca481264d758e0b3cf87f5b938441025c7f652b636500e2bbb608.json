@@ -1,0 +1,92 @@
+{
+  "format": "ally-ai.model-cassette/v1",
+  "key": "ed0dfa6e374ca481264d758e0b3cf87f5b938441025c7f652b636500e2bbb608",
+  "modelId": "claude-opus-5-5",
+  "request": {
+    "ruleId": "rule.forms.error-suggestion",
+    "ruleVersion": 1,
+    "promptVersion": "error-suggestion-1",
+    "instructions": "You help judge WCAG 2.2 success criterion 3.3.3, Error Suggestion: when an input error is detected and a correction is known, the error text tells the user how to correct it.\nEach item in the data is one form field and the error text a page showed for it. For each item, decide whether the error text says what to enter or how to correct the value: a format, an example, an allowed range, a requirement, or an offered corrected value.\nAnswer meets when the text gives a correction (\"Enter an email address that includes an @\", \"Password needs at least 8 characters and a number\", \"Enter your full name\").\nAnswer does_not_meet when the text only says the value is wrong or something is missing and gives no correction, format, example or allowed range (\"Invalid input\", \"Error\", \"Wrong value\", \"Required\").\nAnswer cannot_tell when the text and the field do not settle it. Judge only the wording of the error text for that field, never whether the error exists or is linked to the field.",
+    "questions": [
+      {
+        "id": "field-1",
+        "text": "Does this item's error text say what to enter or how to correct the value, beyond saying that it is wrong?"
+      },
+      {
+        "id": "field-2",
+        "text": "Does this item's error text say what to enter or how to correct the value, beyond saying that it is wrong?"
+      },
+      {
+        "id": "field-3",
+        "text": "Does this item's error text say what to enter or how to correct the value, beyond saying that it is wrong?"
+      }
+    ],
+    "input": {
+      "items": [
+        {
+          "id": "field-1",
+          "field": {
+            "label": "Full name",
+            "role": "textbox",
+            "type": "text",
+            "required": true
+          },
+          "errorText": [
+            "Type your first and last name."
+          ]
+        },
+        {
+          "id": "field-2",
+          "field": {
+            "label": "Work email",
+            "role": "textbox",
+            "type": "email",
+            "required": true
+          },
+          "errorText": [
+            "Type the email address you use at work, such as [email]."
+          ]
+        },
+        {
+          "id": "field-3",
+          "field": {
+            "label": "Password",
+            "role": "textbox",
+            "type": "password",
+            "required": true
+          },
+          "errorText": [
+            "Choose a password of at least 8 characters, with at least one number."
+          ]
+        }
+      ]
+    }
+  },
+  "raw": "{\"answers\":[{\"id\":\"field-1\",\"verdict\":\"meets\",\"reason\":\"The text says what to enter: \\\"Type your first and last name.\\\" It states the requirement for a full name instead of only saying the value is wrong.\"},{\"id\":\"field-2\",\"verdict\":\"meets\",\"reason\":\"The text says what to enter (the email address the user has at work) and gives an example. The example is redacted to \\\"[email]\\\", but the text still clearly states what is expected.\"},{\"id\":\"field-3\",\"verdict\":\"meets\",\"reason\":\"The text states the requirements: at least 8 characters and at least one number. That tells the user how to correct the value.\"}]}",
+  "answer": {
+    "answers": [
+      {
+        "id": "field-1",
+        "verdict": "meets",
+        "reason": "The text says what to enter: \"Type your first and last name.\" It states the requirement for a full name instead of only saying the value is wrong."
+      },
+      {
+        "id": "field-2",
+        "verdict": "meets",
+        "reason": "The text says what to enter (the email address the user has at work) and gives an example. The example is redacted to \"[email]\", but the text still clearly states what is expected."
+      },
+      {
+        "id": "field-3",
+        "verdict": "meets",
+        "reason": "The text states the requirements: at least 8 characters and at least one number. That tells the user how to correct the value."
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 2,
+    "outputTokens": 245,
+    "cacheReadTokens": 1236,
+    "cacheCreationTokens": 3822,
+    "costUsd": 0.0357312
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "fixture": "fx-27",
+  "title": "A field labelled \"Field 1\" and a button named \"Click here\"",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-27.d1",
+      "wcag": "2.4.6",
+      "verdict": "suspected_failure",
+      "rule": "rule.labels.descriptive",
+      "severity": "moderate",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "textbox",
+          "name": "Field 1"
+        },
+        {
+          "role": "button",
+          "name": "Click here"
+        }
+      ],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The full name field's label is \"Field 1\" and the button that opens the terms is named \"Click here\": neither name describes its topic or purpose, the rule's own two examples."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}
