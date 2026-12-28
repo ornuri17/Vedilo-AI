@@ -12,10 +12,12 @@
  * - tab-reach: a target reached with Tab and then activated. audit never reaches a target itself,
  *   and auditStep doesn't know how the team's test focused the element it acted on.
  * - paste: the opt-in paste probe, which pastes into empty fields and overwrites the clipboard.
+ * - hover: the opt-in hover probe, which moves the pointer onto elements, Tabs through the page and
+ *   presses Escape on content that appears. No rule needs it until the 1.4.13 rule is in kb/rules.
  * - pointer: a real pointer click, which audit never performs.
  * - model: a model pass, which sends the page's text, scrubbed, to Claude: only with model: "claude-code".
  */
-export type Need = "view" | "step" | "keyboard" | "keyboard-focus" | "tab-reach" | "paste" | "pointer" | "model";
+export type Need = "view" | "step" | "keyboard" | "keyboard-focus" | "tab-reach" | "paste" | "hover" | "pointer" | "model";
 
 export const NEEDS: Record<string, readonly Need[]> = {
   "rule.forms.label-present": ["view"],
@@ -49,6 +51,7 @@ export const NEED_REASONS: Record<Need, string> = {
   "keyboard-focus": "needs focus moved by keyboard: the opt-in keyboard probe, or auditStep with via: \"keyboard\" from a focused element",
   "tab-reach": "needs the target reached with Tab and then activated, which audit doesn't do",
   paste: "needs the opt-in paste probe (probes: [\"paste\"]), which pastes into empty fields and overwrites the clipboard",
+  hover: "needs the opt-in hover probe (probes: [\"hover\"]), which moves the pointer onto elements, Tabs through the page and presses Escape on content that appears",
   pointer: "needs a pointer click, which audit never performs",
   model: "needs a model pass, which is off by default because it sends the page's text, scrubbed, to Claude; turn it on with model: \"claude-code\" (it uses the claude CLI logged in on this machine)",
 };

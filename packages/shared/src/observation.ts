@@ -198,7 +198,31 @@ export type ProbeResult =
    * external is an action the team's own test performed (auditStep) without saying it was by
    * keyboard: `key` is the element that had focus before it, which the action may not have touched.
    */
-  | { kind: "activation"; key: string; via: "keyboard" | "implicit-submit" | "pointer" | "external"; stateChanged: boolean; field?: string };
+  | { kind: "activation"; key: string; via: "keyboard" | "implicit-submit" | "pointer" | "external"; stateChanged: boolean; field?: string }
+  /**
+   * Content that appeared when the pointer moved onto `key` (via pointer) or Tab focused it (via
+   * focus), and the three conditions of 1.4.13 tested on it. Each is null when it couldn't be tested:
+   * - persistent: still there after `waitedMs`, with the pointer or focus left in place;
+   * - hoverable: still there once the pointer moved onto its box (pointer only, so null via focus);
+   * - dismissible: Escape, with the pointer and focus left in place, hid it.
+   * Content that didn't persist leaves hoverable and dismissible null: nothing can tell what hid it.
+   * `content` lists the outermost nodes that appeared, keys of the snapshot in `evidence`; `bounds`
+   * is their union in document coordinates. `coversOther` is true when that box overlaps text or a
+   * control that isn't part of the content (the exception for content that obscures nothing).
+   */
+  | {
+      kind: "hover-content";
+      key: string;
+      via: "pointer" | "focus";
+      content: string[];
+      bounds: Bounds;
+      coversOther: boolean;
+      persistent: boolean | null;
+      hoverable: boolean | null;
+      dismissible: boolean | null;
+      waitedMs: number;
+      evidence: EvidenceRef[];
+    };
 
 export interface TargetRef {
   role: string;

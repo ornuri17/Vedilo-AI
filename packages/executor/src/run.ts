@@ -14,6 +14,7 @@ import {
   observeActivation,
   observeDialog,
   observeFill,
+  observeHover,
   observePointer,
   observeTraversal,
   observeView,
@@ -406,6 +407,9 @@ async function act(page: Page, context: ObserveContext, flow: PlanFlow, step: Pl
           return observeDialog(page, context, resolved.key!, tree, settle);
         case "paste":
           return observeFill(page, context, [{ key: resolved.key!, value: "" }], { pasteInto: [resolved.key!] });
+        case "hover-content":
+          // Throws when the page isn't put back afterwards: the flow then ends in environment_error.
+          return observeHover(page, context);
       }
       break;
     case "fill-view": {

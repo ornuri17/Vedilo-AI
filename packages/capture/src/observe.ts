@@ -38,12 +38,14 @@ export interface Observed {
 
 const FIELD_ROLES = new Set(["textbox", "searchbox", "combobox", "spinbutton", "checkbox", "radio"]);
 
-function nextStepId(context: ObserveContext): string {
+/** Advances the flow's step count and returns the new step's id. */
+export function nextStepId(context: ObserveContext): string {
   context.steps += 1;
   return `s${context.steps}`;
 }
 
-function observation(context: ObserveContext, stepId: string, intent: string, browser: Observation["browser"], action?: StepAction, target?: Observation["context"]["target"]): Observation {
+/** An observation of one step, in the context's flow and scenario. */
+export function stepObservation(context: ObserveContext, stepId: string, intent: string, browser: Observation["browser"], action?: StepAction, target?: Observation["context"]["target"]): Observation {
   const result: Observation = {
     context: { runId: context.runId, flowId: context.flowId, stepId, scenario: context.scenario, intent, timestamp: new Date().toISOString() },
     browser,
@@ -80,7 +82,7 @@ export async function observeView(page: Page, context: ObserveContext, intent = 
   const reading = readingStream(tree.snapshot);
   const evidence = await storeStep(context, stepId, undefined, tree);
   evidence.push(await context.evidence.putJson("reading_stream", `${context.flowId}-${stepId}-reading.json`, reading));
-  return { observation: observation(context, stepId, intent, { after: tree.snapshot, reading, probes: [], evidence }), tree };
+  return { observation: stepObservation(context, stepId, intent, { after: tree.snapshot, reading, probes: [], evidence }), tree };
 }
 
 /** Tabs through the whole page: tab sequence, focus styles and obscured focus. */
@@ -90,7 +92,7 @@ export async function observeTraversal(page: Page, context: ObserveContext): Pro
   const evidence = await storeStep(context, stepId, undefined, traversal.tree);
   const probes: ProbeResult[] = [traversal.sequence, ...traversal.focusStyles, ...traversal.obscured];
   return {
-    observation: observation(context, stepId, "move through the page with Tab", { after: traversal.tree.snapshot, probes, evidence }, { type: "keyboard", keys: ["Tab"] }),
+    observation: stepObservation(context, stepId, "move through the page with Tab", { after: traversal.tree.snapshot, probes, evidence }, { type: "keyboard", keys: ["Tab"] }),
     tree: traversal.tree,
   };
 }
@@ -122,7 +124,7 @@ export async function observeFill(page: Page, context: ObserveContext, fields: {
   const after = await captureTree(page);
   const evidence = await storeStep(context, stepId, before, after);
   const browser: Observation["browser"] = { before: before.snapshot, after: after.snapshot, diff: diffSnapshots(before.snapshot, after.snapshot), probes, evidence };
-  return { observation: observation(context, stepId, "fill the form by keyboard", browser, { type: "type" }), tree: after };
+  return { observation: stepObservation(context, stepId, "fill the form by keyboard", browser, { type: "type" }), tree: after };
 }
 
 /**
@@ -187,7 +189,7 @@ export async function observeActivation(
   const diff = diffSnapshots(before.snapshot, after.snapshot);
   const browser: Observation["browser"] = { before: before.snapshot, after: after.snapshot, diff, probes, evidence };
   if (settle) browser.settle = settle;
-  const observed = observation(context, stepId, intent, browser, action, target);
+  const observed = stepObservation(context, stepId, intent, browser, action, target);
   // Activating error-summary links changes the page, so it happens after the step's own evidence is recorded.
   for (const link of summaryLinks(after, diff, fields)) probes.push(await summaryLinkProbe(page, after, link.linkKey, link.fieldKey));
   return { observation: observed, tree: after };
@@ -240,7 +242,7 @@ export async function observeStep(
   const evidence = await storeStep(context, stepId, before, after);
   const browser: Observation["browser"] = { before: before.snapshot, after: after.snapshot, diff, settle, probes, evidence };
   const action: StepAction | undefined = byKeyboard ? { type: "keyboard" } : via === "pointer" ? { type: "pointer" } : undefined;
-  const observed = observation(context, stepId, intent, browser, action, byKeyboard ? targetRefFor(before.snapshot, focused) : undefined);
+  const observed = stepObservation(context, stepId, intent, browser, action, byKeyboard ? targetRefFor(before.snapshot, focused) : undefined);
   for (const { linkKey, fieldKey } of summaryLinks(after, diff, fields)) {
     probes.push(followSummaryLinks ? await summaryLinkProbe(page, after, linkKey, fieldKey) : { kind: "summary-link", linkKey, targetKey: fieldKey, reached: false, focusedTarget: false, skipped: true });
   }
@@ -284,7 +286,7 @@ export async function observePointer(page: Page, context: ObserveContext, key: s
     probes: [{ kind: "pointer", key, stateChanged: pointer.stateChanged, diff: pointer.diff }],
     evidence,
   };
-  return { observation: observation(context, stepId, "activate the element with the pointer", browser, { type: "pointer" }, targetRefFor(before.snapshot, key)), tree: pointer.after };
+  return { observation: stepObservation(context, stepId, "activate the element with the pointer", browser, { type: "pointer" }, targetRefFor(before.snapshot, key)), tree: pointer.after };
 }
 
 const DIALOG_ROLES = new Set(["dialog", "alertdialog"]);
@@ -311,7 +313,7 @@ export async function observeDialog(page: Page, context: ObserveContext, openerK
     probes: [{ kind: "activation", key: openerKey, via: "keyboard", stateChanged: true }, trap],
     evidence,
   };
-  return { observation: observation(context, stepId, "open the dialog and try to leave it", browser, { type: "keyboard", keys: ["Enter"] }, targetRefFor(before.snapshot, openerKey)), tree: step.after };
+  return { observation: stepObservation(context, stepId, "open the dialog and try to leave it", browser, { type: "keyboard", keys: ["Enter"] }, targetRefFor(before.snapshot, openerKey)), tree: step.after };
 }
 
 /** Modal dialogs open and on screen in the tree, outermost first. */
@@ -351,7 +353,7 @@ export async function observeOpenDialog(page: Page, context: ObserveContext, dia
   const trap = await trapProbe(page, open, dialogKey);
   const evidence = await storeStep(context, stepId, undefined, open);
   const browser: Observation["browser"] = { after: open.snapshot, probes: [trap], evidence };
-  return { observation: observation(context, stepId, "try to leave the open dialog by keyboard", browser, { type: "keyboard" }, targetRefFor(open.snapshot, dialogKey)), tree: await captureTree(page) };
+  return { observation: stepObservation(context, stepId, "try to leave the open dialog by keyboard", browser, { type: "keyboard" }, targetRefFor(open.snapshot, dialogKey)), tree: await captureTree(page) };
 }
 
 /**
@@ -378,5 +380,5 @@ export async function observePaste(page: Page, context: ObserveContext, keys: st
   }
   const evidence = await storeStep(context, stepId, before, current);
   const browser: Observation["browser"] = { before: before.snapshot, after: current.snapshot, diff: diffSnapshots(before.snapshot, current.snapshot), probes, evidence };
-  return { observation: observation(context, stepId, "paste into the fields by keyboard", browser, { type: "keyboard", keys: ["ControlOrMeta+V"] }), tree: current };
+  return { observation: stepObservation(context, stepId, "paste into the fields by keyboard", browser, { type: "keyboard", keys: ["ControlOrMeta+V"] }), tree: current };
 }

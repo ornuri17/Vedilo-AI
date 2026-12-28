@@ -29,6 +29,9 @@ export interface AuditOptions extends FolderOptions {
    *   Enter and Space on the controls inside, so Escape may close the dialog.
    * - "paste": paste into each empty password or one-time-code field (3.3.8), then empty it again.
    *   It overwrites the clipboard. A field with a value is never probed.
+   * - "hover": move the pointer onto up to 20 elements and Tab through up to 20 stops (1.4.13), and
+   *   on content that appears press Escape and move the pointer onto it. No rule is judged from it
+   *   until the 1.4.13 rule is in kb/rules. A page it can't put back fails the audit.
    * Focus is put back by keyboard and the scroll position restored; `result.probes` says whether it worked.
    */
   probes?: readonly ViewProbe[];

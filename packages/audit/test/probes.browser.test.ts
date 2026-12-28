@@ -314,6 +314,24 @@ describe("what the probes leave in the report folder", () => {
   });
 });
 
+describe("the hover probe", () => {
+  it("runs, puts the page back and judges nothing until the 1.4.13 rule is in kb/rules", async () => {
+    const page = await openPage(FORM.replace("<h1>", `<style>.wrap { position: relative; } .tip { display: none; position: absolute; top: 100%; background: #222; color: #fff; } .wrap:hover .tip { display: block; }</style>
+      <span class="wrap"><button type="button" aria-describedby="tip">Help</button><span class="tip" role="tooltip" id="tip">We never share your email</span></span><h1>`));
+    const before = await prepareForm(page);
+    const plain = await audit(page, at("hover-plain"));
+    const result = await audit(page, { ...at("hover-form"), probes: ["hover"] });
+    const after = await pageState(page);
+    await page.context().close();
+
+    expect(after).toEqual(before);
+    expect(result.flow.status).toBe("completed");
+    expect(result.probes).toEqual({ ran: ["hover"], focusRestored: true, scrollRestored: true, fieldsRestored: true });
+    expect(result.findings.map((finding) => finding.rule.id).sort()).toEqual(plain.findings.map((finding) => finding.rule.id).sort());
+    expect(result.coverage.some((entry) => entry.wcag === "1.4.13")).toBe(false);
+  });
+});
+
 describe("probes option", () => {
   it("refuses a probe it doesn't know before touching the page", async () => {
     const page = await openPage(FORM);

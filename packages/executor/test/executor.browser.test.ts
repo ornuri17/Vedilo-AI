@@ -220,3 +220,26 @@ describe("guards", () => {
     expect(run.observations).toHaveLength(1);
   });
 });
+
+describe("the hover-content probe", () => {
+  const TOOLTIP = `<style>.wrap { position: relative; } .tip { display: none; position: absolute; top: 100%; background: #222; color: #fff; }
+    .wrap:hover .tip { display: block; }</style>
+    <main><span class="wrap"><button aria-describedby="tip">Help</button><span class="tip" role="tooltip" id="tip">Opens our help pages</span></span><p>Text</p></main>`;
+  const hover = flow("hover", [step("s1", { action: { type: "probe", probe: "hover-content" }, risk: "read" })], { scenario: "initial-state" });
+
+  it("runs as a read step and records what appeared, with the view as the probe found it", async () => {
+    const { run } = await execute(TOOLTIP, [hover]);
+    expect(status(run)).toEqual({ hover: "completed" });
+    const [observation] = run.observations;
+    expect(observation!.browser.probes.map((probe) => probe.kind === "hover-content" && [probe.via, probe.dismissible])).toEqual([["pointer", false]]);
+    expect(Object.values(observation!.browser.after.nodes).some((node) => node.role === "tooltip")).toBe(false);
+  });
+
+  it("ends the flow in environment_error when the page can't be put back", async () => {
+    const sticky = TOOLTIP.replace(".wrap:hover .tip", ".wrap.open .tip").replace("</main>", `</main><script>document.querySelector(".wrap").addEventListener("mouseenter", (event) => event.currentTarget.classList.add("open"));</script>`);
+    const { run } = await execute(sticky, [hover]);
+    expect(reasons(run)).toEqual(["hover:environment_error"]);
+    expect(run.testFailures[0]!.detail).toMatch(/hover probe couldn't put the page back/);
+    expect(run.observations).toEqual([]);
+  });
+});
