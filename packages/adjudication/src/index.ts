@@ -5,3 +5,4 @@ export * from "./paths.ts";
 export * from "./command.ts";
 export * from "./page.ts";
 export * from "./build.ts";
+export * from "./merge.ts";

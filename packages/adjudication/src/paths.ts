@@ -11,7 +11,7 @@ export class RepoPathError extends Error {
   override name = "RepoPathError";
 }
 
-export type GuardedPath = "vendor file" | "vendor image" | "output folder" | "key file" | "judgments file";
+export type GuardedPath = "vendor file" | "vendor image" | "output folder" | "key file" | "judgments file" | "merged file";
 
 /** The nearest folder at or above `from` that holds `.git` (a folder, or a file in a worktree), or null. */
 export function findRepoRoot(from: string): string | null {

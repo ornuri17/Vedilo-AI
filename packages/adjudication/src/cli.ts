@@ -9,10 +9,11 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { BUILD_USAGE, buildCommand } from "./build.ts";
 import { EXIT, type Command, type ExitCode, type Output } from "./command.ts";
+import { MERGE_USAGE, mergeCommand } from "./merge.ts";
 
 export const USAGE = [
   `usage: ${BUILD_USAGE}`,
-  "       npm run adjudicate -- merge --key <key.json> <judgments A.json> <judgments B.json> [--tie-break <judgments C.json>]",
+  `       ${MERGE_USAGE}`,
 ].join("\n");
 
 export { EXIT, type Command, type ExitCode, type Output } from "./command.ts";
@@ -21,7 +22,7 @@ export const COMMAND_NAMES = ["build", "merge"] as const;
 export type CommandName = (typeof COMMAND_NAMES)[number];
 
 /** One entry per command, added by the card that builds it (build: #64, merge: #66). */
-export const COMMANDS: Partial<Record<CommandName, Command>> = { build: buildCommand };
+export const COMMANDS: Partial<Record<CommandName, Command>> = { build: buildCommand, merge: mergeCommand };
 
 const isCommandName = (name: string): name is CommandName => (COMMAND_NAMES as readonly string[]).includes(name);
 
