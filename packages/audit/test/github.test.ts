@@ -1,87 +1,19 @@
 // Publishing the pull-request text (github.ts) against an in-memory GitHub: the first run creates
 // the comment and the next updates the same one; a marker comment by anyone else is ignored; a
 // fork's pull request, a 403, an API error or no token write the same text to the job summary; and
-// what is sent or written is scrubbed. The fake answers in the REST API's shapes: a list of issue
-// comments with `user.login`, 201 with the comment for a create, 200 for an edit, and a 403 body
-// with only `message`, `documentation_url` and `status`.
+// what is sent or written is scrubbed. The fake GitHub is in github-fake.ts.
 
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { COMMENT_AUTHOR, eventTarget, publish, type Fetch } from "../src/github.ts";
+import { COMMENT_AUTHOR, eventTarget, fillCommitIds, publish, type Fetch } from "../src/github.ts";
 import { PR_MARKER } from "../src/pr-text.ts";
+import { API, fakeGitHub, REPO, TOKEN } from "./github-fake.ts";
 import { CODE, EMAIL, LONG_TOKEN, SECRETS, URL_TOKEN } from "./secrets.ts";
 
 const temp = mkdtempSync(join(tmpdir(), "ally-github-"));
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
-
-const API = "https://api.github.test";
-const REPO = "acme/shop";
-const TOKEN = "fake-token-for-the-test";
-
-interface StoredComment {
-  id: number;
-  body: string;
-  login: string;
-}
-
-interface Sent {
-  method: string;
-  url: string;
-  headers: Record<string, string>;
-  body?: string;
-}
-
-/** A GitHub that holds one pull request's comments, answering like the REST API. */
-function fakeGitHub(options: { comments?: StoredComment[]; deny?: boolean; fail?: number } = {}) {
-  const comments = [...(options.comments ?? [])];
-  const sent: Sent[] = [];
-  let nextId = 9000;
-  const json = (status: number, value: unknown) => new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json; charset=utf-8" } });
-  const shape = (comment: StoredComment) => ({
-    id: comment.id,
-    node_id: `IC_${comment.id}`,
-    url: `${API}/repos/${REPO}/issues/comments/${comment.id}`,
-    html_url: `https://github.test/${REPO}/pull/7#issuecomment-${comment.id}`,
-    body: comment.body,
-    user: { login: comment.login, id: 41898282, type: comment.login.endsWith("[bot]") ? "Bot" : "User" },
-    created_at: "2026-12-28T10:00:00Z",
-    updated_at: "2026-12-28T10:00:00Z",
-    author_association: "NONE",
-  });
-  const fetch: Fetch = async (url, init) => {
-    const method = init.method ?? "GET";
-    const headers = Object.fromEntries(Object.entries((init.headers ?? {}) as Record<string, string>).map(([name, value]) => [name.toLowerCase(), value]));
-    sent.push({ method, url, headers, ...(typeof init.body === "string" ? { body: init.body } : {}) });
-    if (headers.authorization !== `Bearer ${TOKEN}`) return json(401, { message: "Bad credentials", documentation_url: "https://docs.github.com/rest", status: "401" });
-    if (options.fail) return json(options.fail, { message: "Server Error", status: String(options.fail) });
-    const { pathname, searchParams } = new URL(url);
-    const list = pathname.match(/^\/repos\/acme\/shop\/issues\/7\/comments$/);
-    const one = pathname.match(/^\/repos\/acme\/shop\/issues\/comments\/(\d+)$/);
-    if (list && method === "GET") {
-      const perPage = Number(searchParams.get("per_page") ?? 30);
-      const page = Number(searchParams.get("page") ?? 1);
-      return json(200, comments.slice((page - 1) * perPage, page * perPage).map(shape));
-    }
-    const denied = () => json(403, { message: "Resource not accessible by integration", documentation_url: "https://docs.github.com/rest/issues/comments", status: "403" });
-    if (list && method === "POST") {
-      if (options.deny) return denied();
-      const comment = { id: ++nextId, body: JSON.parse(init.body as string).body, login: COMMENT_AUTHOR };
-      comments.push(comment);
-      return json(201, shape(comment));
-    }
-    if (one && method === "PATCH") {
-      if (options.deny) return denied();
-      const comment = comments.find((item) => item.id === Number(one[1]));
-      if (!comment) return json(404, { message: "Not Found", status: "404" });
-      comment.body = JSON.parse(init.body as string).body;
-      return json(200, shape(comment));
-    }
-    return json(404, { message: "Not Found", status: "404" });
-  };
-  return { fetch, comments, sent };
-}
 
 let events = 0;
 /** The env of an Actions job on pull request 7, with the event payload and the summary file written for the test. */
@@ -224,5 +156,26 @@ describe("nothing secret is sent or written", () => {
     await publish(leaky, { token: TOKEN, env, fetch: fakeGitHub().fetch });
     expect(summary()).toContain("[code]");
     for (const secret of SECRETS) expect(summary().includes(secret), secret).toBe(false);
+  });
+});
+
+describe("commit ids", () => {
+  const SLOT = "⟦commit abcdefghijkl⟧";
+
+  it("puts an all-digit short id in after the scrub, which still masks the page's code", async () => {
+    const github = fakeGitHub();
+    const { env, summary } = job();
+    const text = `### Ally AI\n\nOn the base (${SLOT}). Your code is ${CODE}.\n${PR_MARKER}\n`;
+    await publish(text, { token: TOKEN, env, fetch: github.fetch, commitIds: { [SLOT]: "5986241" } });
+    expect(github.comments[0]!.body).toBe(`### Ally AI\n\nOn the base (5986241). Your code is [code].\n${PR_MARKER}\n`);
+    await publish(text, { env, commitIds: { [SLOT]: "5986241" } });
+    expect(summary()).toContain("On the base (5986241). Your code is [code].");
+  });
+
+  it("takes only a slot of letters and a hex id, so it can't carry page text", () => {
+    expect(fillCommitIds(`a ${SLOT} b ${SLOT}`, { [SLOT]: "0123abc" })).toBe("a 0123abc b 0123abc");
+    expect(() => fillCommitIds("x", { [SLOT]: EMAIL })).toThrow(/hex/);
+    expect(() => fillCommitIds("x", { [SLOT]: CODE.slice(0, 5) })).toThrow(/hex/);
+    expect(() => fillCommitIds("x", { "Your code is": "5986241" })).toThrow(/letters/);
   });
 });

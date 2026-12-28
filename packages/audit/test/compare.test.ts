@@ -6,8 +6,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { buildReport, readRun, RESULTS_FORMAT, STANDING_LINE } from "@ally-ai/reporting";
-import type { Finding } from "@ally-ai/shared";
+import { STANDING_LINE } from "@ally-ai/reporting";
+import { folder, labelFinding } from "./report-folder.ts";
 import { compare, EXIT, main, NO_BASELINE, readReports, type Output } from "../src/cli.ts";
 
 const temp = mkdtempSync(join(tmpdir(), "ally-compare-unit-"));
@@ -15,44 +15,6 @@ afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
 const NAME = "main/form/textbox[full name]";
 const EMAIL = "main/form/textbox[email]";
-
-let ids = 0;
-function labelFinding(treePath: string, verdict: Finding["verdict"] = "confirmed_failure"): Finding {
-  return {
-    id: `f-${++ids}`,
-    runId: "run-1",
-    flowId: "audit-1",
-    stepId: "audit-1/view",
-    rule: { id: "rule.forms.label-present", version: 1 },
-    wcag: ["1.3.1"],
-    verdict,
-    evidenceStrength: "dom",
-    ruleApplicationConfidence: 1,
-    element: { role: "textbox", name: "x", semanticKey: treePath, treePath },
-    expected: "the input has a programmatic label",
-    observed: "the input has no programmatic label",
-    evidence: [{ kind: "tree_diff", ref: "run-1/tree_diff/view.json" }],
-    assumptions: [],
-    limitations: [],
-    severity: "serious",
-  };
-}
-
-/** A report folder `<root>/<name>` holding the report.json of one completed call that tested the label rule. */
-function folder(root: string, name: string, findings: Finding[], options: { blocked?: boolean } = {}): string {
-  const dir = join(root, name);
-  mkdirSync(dir, { recursive: true });
-  const fixture = {
-    fixture: "audit-1",
-    flows: [{ flowId: "audit-1", scenario: "initial-state", status: options.blocked ? "test_failure" : "completed" }],
-    findings,
-    testFailures: options.blocked ? [{ runId: "run-1", flowId: "audit-1", stepId: "audit-1/view", reason: "captcha", detail: "the page asks for a CAPTCHA", evidence: [] }] : [],
-    coverage: options.blocked ? [] : [{ wcag: "1.3.1", ruleId: "rule.forms.label-present", scenario: "initial-state", outcome: findings.length > 0 ? "confirmed_failure" : "pass", findingIds: findings.map((entry) => entry.id) }],
-  };
-  writeFileSync(join(dir, "results.json"), JSON.stringify({ format: RESULTS_FORMAT, runId: "run-1", fixtures: [fixture] }));
-  writeFileSync(join(dir, "report.json"), JSON.stringify(buildReport(readRun(join(dir, "results.json")))));
-  return dir;
-}
 
 let roots = 0;
 const newRoot = () => {

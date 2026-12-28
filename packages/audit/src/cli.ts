@@ -25,6 +25,7 @@ import {
   scrubReportText,
   STANDING_LINE,
   type ComparedFinding,
+  type Comparison,
   type NamedReport,
   type Report,
   type ReportFinding,
@@ -153,8 +154,10 @@ export function check(folder: string, output: Output = consoleOutput, options: C
 
 // ----- compare ------------------------------------------------------------------------------
 
+export type ReadReports = { ok: true; kind: "folder" | "root"; reports: NamedReport[] } | { ok: false; reason: string };
+
 /** The reports under a path: its own report.json (one folder), or those of its folders one level down (a root). */
-export function readReports(path: string): { ok: true; kind: "folder" | "root"; reports: NamedReport[] } | { ok: false; reason: string } {
+export function readReports(path: string): ReadReports {
   const dir = resolve(path);
   let isDirectory: boolean;
   try {
@@ -191,6 +194,12 @@ const VERDICT_WORD: Record<ReportVerdict, string> = { confirmed_failure: "confir
 /** One line per compared finding: verdict, rule, criteria and element, then folder and call. */
 const comparedLine = ({ folder, finding }: ComparedFinding, note = "") => oneLine(`- ${VERDICT_WORD[finding.verdict]} ${describe(finding)} (${folder}, ${finding.flowId})${note}`);
 
+/** Compares two runs as readReports read them. Two single report folders are compared with each other whatever their names. */
+export function compareRuns(olds: Extract<ReadReports, { ok: true }>, news: Extract<ReadReports, { ok: true }>): Comparison {
+  const bothSingle = olds.kind === "folder" && news.kind === "folder";
+  return compareReports(bothSingle ? [{ folder: news.reports[0]!.folder, report: olds.reports[0]!.report }] : olds.reports, news.reports);
+}
+
 /**
  * `compare <old> <new>`: prints the findings that are new, fixed, unchanged, not checked and no
  * longer run, and returns the exit code. Two report folders are compared with each other whatever
@@ -211,9 +220,7 @@ export function compare(oldPath: string, newPath: string, output: Output = conso
     output.err(`${displayPath(resolve(newPath))} holds no report: there is no report.json in it or in a folder in it. Run the tests that call audit first.`);
     return EXIT.invalid;
   }
-  const bothSingle = olds.kind === "folder" && news.kind === "folder";
-  const oldReports = bothSingle ? [{ folder: news.reports[0]!.folder, report: olds.reports[0]!.report }] : olds.reports;
-  const result = compareReports(oldReports, news.reports);
+  const result = compareRuns(olds, news);
 
   if (!result.baseline) output.out(NO_BASELINE);
   output.out(
