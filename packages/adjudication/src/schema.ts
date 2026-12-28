@@ -131,7 +131,7 @@ export const issuesSchema = z.array(issueSchema).superRefine((issues, ctx) => un
 
 /**
  * The page's issues, in page order, written beside the key so a tie-break page can be built from
- * them (decision 0037). It holds what the page holds and nothing more: no source, no judgment.
+ * them (decision 0038). It holds what the page holds and nothing more: no source, no judgment.
  */
 export const issuesFileSchema = z.strictObject({
   format: format(ISSUES_FORMAT),

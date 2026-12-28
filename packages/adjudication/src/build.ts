@@ -9,7 +9,7 @@
 //
 // With --tie-break, it makes adjudicate-tie-break.html: the same page with only the issues the two
 // reviewers judged differently, under the same ids, for a third reviewer who never sees the first
-// two's judgments (decision 0037).
+// two's judgments (decision 0038).
 
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

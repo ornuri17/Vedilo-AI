@@ -16,7 +16,7 @@ npm run adjudicate -- build --report <run>/report.json --vendor ~/review/vendor.
 - **Out:** three files in the `--out` folder, which must be outside the repo. None is ever overwritten, so use a new folder for each build.
   - `adjudicate.html` goes to the reviewers. It is one file with no requests: the issues, their evidence as embedded images and text, three choices per issue, and the export section. It holds no source, rule, verdict, finding id or file name.
   - `key.json` (`ally-ai.adjudication-key/v1`) maps each issue id to its source and holds the seed. Keep it and never send it: the merge needs it.
-  - `issues.json` (`ally-ai.adjudication-issues/v1`) holds the page's issues as the page shows them, and nothing about who reported them. Keep it beside the key: the tie-break page is built from it (decision 0037).
+  - `issues.json` (`ally-ai.adjudication-issues/v1`) holds the page's issues as the page shows them, and nothing about who reported them. Keep it beside the key: the tie-break page is built from it (decision 0038).
 - **Warnings** go to the console, never to the page: an agent screenshot that couldn't be read, or evidence of one kind (screenshots, text) that only one side has, which could give the source away.
 - **Nothing to review:** with no findings and no vendor issues, the build says "No issues to review: the report has no findings and the vendor file has no issues. Nothing was built.", writes nothing and exits 1.
 - Exit codes: 0 built, 1 refused (a path inside the repo, a broken input, an empty set, a folder already holding a build), 2 a usage error.

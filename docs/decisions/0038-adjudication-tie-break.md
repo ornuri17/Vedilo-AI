@@ -1,4 +1,4 @@
-# 0037 — Blind review: the tie-break round
+# 0038 — Blind review: the tie-break round
 
 Date: 2026-12-28 · Status: Agent-decided (engineer, issue #67, PR for #67). Feature C, card 5 of 5. The heading, the intro line and "the tie-breaker never sees earlier judgments" are the designer's (UX spec on #26, "Tie-break page"). The command and the shared `disagreements()` are the tech lead's plan on #26 ("Card 5"). The choices below are the engineer's.
 
