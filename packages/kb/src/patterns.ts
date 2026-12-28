@@ -4,13 +4,13 @@
 // what counts as a failure, so the loader refuses verdict fields, rule versions and every word
 // outside its closed vocabularies, naming the file and the field.
 
-import { readdirSync, readFileSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { parse } from "yaml";
 import { z } from "zod";
 import { SCENARIOS, type Scenario } from "@ally-ai/shared";
 import { VERDICT_KEYS } from "./guards.ts";
-import type { RuleRegistry } from "./load.ts";
+import { listFiles, type RuleRegistry } from "./load.ts";
 import { RULE_ID_PATTERN } from "./schema.ts";
 
 /**
@@ -230,10 +230,7 @@ function loadEntry(dir: string, file: string, rules: Pick<RuleRegistry, "has">):
 export function loadPatterns(dir: string, rules: Pick<RuleRegistry, "has">): PatternLoad {
   let files: string[];
   try {
-    files = readdirSync(dir, { recursive: true, withFileTypes: true })
-      .filter((entry) => entry.isFile())
-      .map((entry) => relative(dir, join(entry.parentPath, entry.name)).split(sep).join("/"))
-      .sort();
+    files = listFiles(dir);
   } catch {
     return { ok: false, issues: [`${dir}: missing`] };
   }
