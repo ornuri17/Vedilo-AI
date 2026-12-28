@@ -2,7 +2,7 @@
 // real vendor data (CLAUDE.md, "Data hygiene").
 
 import { deflateSync, crc32 } from "node:zlib";
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { REPORT_FORMAT, STANDING_LINE, reportSchema, type Report, type ReportFinding } from "@ally-ai/reporting";
@@ -199,3 +199,42 @@ export function jpegWithExif(): { bytes: Buffer; drawing: Buffer } {
 
 /** The fake token every scrub test plants. Built from parts so the pre-push hook doesn't take it for a real one. */
 export const FAKE_TOKEN = ["sk", "live", "4f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e"].join("_"); // scrub:allow fake canary value for the test
+
+// ----- a review set on disk (build and page tests) ------------------------------------------
+
+/** A text evidence line longer than any phone screen, with no space to break at. */
+export const LONG_TEXT = `NVDA speech log: ${"x".repeat(400)}`;
+
+/**
+ * Two agent findings (one with an element and two screenshots, one without either) and three vendor
+ * issues (one shaped like the first finding, one with steps and text, one with nothing optional),
+ * so every field shows at least once from each side where each side can have it.
+ */
+export function reviewInputs(): { report: Report; vendor: VendorIssues } {
+  return {
+    report: report([
+      finding(),
+      finding({ id: "run-1-f2", verdict: "suspected_failure", flowId: "empty-submit", criteria: [{ id: "2.4.3", title: "Focus Order", level: "A" }], element: undefined, evidence: [{ found: true, kind: "trace_step", ref: `${RUN_ID}/trace_step/empty-submit-s1-s1-trace.json` }] }),
+    ]),
+    vendor: vendor([
+      vendorIssue({ id: "V-1", criteria: ["1.3.1"], where: { page: "Sign-up page", element: { role: "textbox", name: "Work email" } }, steps: undefined, evidence: { images: [{ file: "v1.png", caption: "With keyboard focus" }, { file: "v1b.png", caption: "Without keyboard focus" }] } }),
+      vendorIssue({ id: "V-2", evidence: { images: [{ file: "v2.png", caption: "The error summary on screen" }], text: [LONG_TEXT] } }),
+      vendorIssue({ id: "V-3", criteria: ["1.4.11"], where: { page: "Sign-up page" }, steps: undefined, evidence: undefined }),
+    ]),
+  };
+}
+
+/** Writes report.json with its evidence folder in one temp folder, and the vendor file and its images in another. */
+export function writeSources(inputs = reviewInputs()): { reportFile: string; vendorFile: string; folder: string; outside: string } {
+  const folder = tempDir();
+  const outside = tempDir();
+  const shots = join(folder, "evidence", "sign-up", RUN_ID, "screenshot");
+  mkdirSync(shots, { recursive: true });
+  const png = pngWithText().bytes;
+  writeFileSync(join(shots, "focus-k1-focused.png"), png);
+  writeFileSync(join(shots, "focus-k1-unfocused.png"), png);
+  writeFileSync(join(folder, "report.json"), JSON.stringify(inputs.report));
+  writeFileSync(join(outside, "vendor.json"), JSON.stringify(inputs.vendor));
+  for (const name of ["v1.png", "v1b.png", "v2.png"]) writeFileSync(join(outside, name), png);
+  return { reportFile: join(folder, "report.json"), vendorFile: join(outside, "vendor.json"), folder, outside };
+}
