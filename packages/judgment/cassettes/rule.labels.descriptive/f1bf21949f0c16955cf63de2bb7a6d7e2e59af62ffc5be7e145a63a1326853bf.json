@@ -1,0 +1,85 @@
+{
+  "format": "ally-ai.model-cassette/v1",
+  "key": "f1bf21949f0c16955cf63de2bb7a6d7e2e59af62ffc5be7e145a63a1326853bf",
+  "modelId": "claude-opus-5-5",
+  "request": {
+    "ruleId": "rule.labels.descriptive",
+    "ruleVersion": 1,
+    "promptVersion": "descriptive-2",
+    "instructions": "You help judge WCAG 2.2 success criterion 2.4.6, Headings and Labels: headings and labels describe their topic or purpose.\nEach item in the data is one name in one view of a page, with every element in that view that has the name: a control's accessible name (for a form field, usually its label) or a heading's text. For each element the data gives its role, HTML tag and type, where its name came from, the form it is in (forms are numbered in the view), its link target, and the nearest heading before it.\nA link target is a place in the same page (such as \"#help\"), \"not recorded\" when the link goes to an address the data does not give, or null when the element is not a link. Two targets that are both \"not recorded\" may be the same place or different places.\nAnswer meets when the name describes the topic or purpose of every element that has it, and elements that share it do the same thing, such as identical submit buttons at the top and bottom of one form, or links to the same place.\nAnswer does_not_meet when the name does not describe the topic or purpose (\"Click here\", \"Field 1\", \"Button\"), or when elements that share the name do different things: they submit different forms, go to different places, or one submits a form while another starts something else.\nAnswer cannot_tell when the data does not settle it, for example when what the elements that share a name do cannot be compared, as when one of them is a link whose target is \"not recorded\".\nJudge only whether the names describe and tell apart what they name, never whether a name exists, is associated with its field, or is visible.",
+    "questions": [
+      {
+        "id": "name-1",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-2",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      }
+    ],
+    "input": {
+      "items": [
+        {
+          "id": "name-1",
+          "kind": "control",
+          "name": "Enter a work email address in the format [email].",
+          "elements": [
+            {
+              "role": "link",
+              "tag": "a",
+              "type": null,
+              "nameFrom": "contents",
+              "form": {
+                "number": 1,
+                "name": null
+              },
+              "linkTarget": "#email",
+              "nearestHeading": "There is a problem"
+            }
+          ]
+        },
+        {
+          "id": "name-2",
+          "kind": "control",
+          "name": "Enter a password with at least 8 characters, including a number.",
+          "elements": [
+            {
+              "role": "link",
+              "tag": "a",
+              "type": null,
+              "nameFrom": "contents",
+              "form": {
+                "number": 1,
+                "name": null
+              },
+              "linkTarget": "#password",
+              "nearestHeading": "There is a problem"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "raw": "{\"answers\":[{\"id\":\"name-1\",\"verdict\":\"meets\",\"reason\":\"This is an error summary link under 'There is a problem'. Its name describes the error and the email field it points to (#email). It is the only element with this name, so there is nothing to conflict with.\"},{\"id\":\"name-2\",\"verdict\":\"meets\",\"reason\":\"This is an error summary link under 'There is a problem'. Its name describes the password requirement and the field it points to (#password). It is the only element with this name, so there is nothing to conflict with.\"}]}",
+  "answer": {
+    "answers": [
+      {
+        "id": "name-1",
+        "verdict": "meets",
+        "reason": "This is an error summary link under 'There is a problem'. Its name describes the error and the email field it points to (#email). It is the only element with this name, so there is nothing to conflict with."
+      },
+      {
+        "id": "name-2",
+        "verdict": "meets",
+        "reason": "This is an error summary link under 'There is a problem'. Its name describes the password requirement and the field it points to (#password). It is the only element with this name, so there is nothing to conflict with."
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 2,
+    "outputTokens": 238,
+    "cacheReadTokens": 1231,
+    "cacheCreationTokens": 3981,
+    "costUsd": 0.036862200000000005
+  }
+}

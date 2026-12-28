@@ -1,0 +1,80 @@
+{
+  "format": "ally-ai.model-cassette/v1",
+  "key": "812b147ce691453802e0632f12a459a313108f30247014d1b30ce6062508657a",
+  "modelId": "claude-opus-5-5",
+  "request": {
+    "ruleId": "rule.labels.descriptive",
+    "ruleVersion": 1,
+    "promptVersion": "descriptive-2",
+    "instructions": "You help judge WCAG 2.2 success criterion 2.4.6, Headings and Labels: headings and labels describe their topic or purpose.\nEach item in the data is one name in one view of a page, with every element in that view that has the name: a control's accessible name (for a form field, usually its label) or a heading's text. For each element the data gives its role, HTML tag and type, where its name came from, the form it is in (forms are numbered in the view), its link target, and the nearest heading before it.\nA link target is a place in the same page (such as \"#help\"), \"not recorded\" when the link goes to an address the data does not give, or null when the element is not a link. Two targets that are both \"not recorded\" may be the same place or different places.\nAnswer meets when the name describes the topic or purpose of every element that has it, and elements that share it do the same thing, such as identical submit buttons at the top and bottom of one form, or links to the same place.\nAnswer does_not_meet when the name does not describe the topic or purpose (\"Click here\", \"Field 1\", \"Button\"), or when elements that share the name do different things: they submit different forms, go to different places, or one submits a form while another starts something else.\nAnswer cannot_tell when the data does not settle it, for example when what the elements that share a name do cannot be compared, as when one of them is a link whose target is \"not recorded\".\nJudge only whether the names describe and tell apart what they name, never whether a name exists, is associated with its field, or is visible.",
+    "questions": [
+      {
+        "id": "name-1",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-2",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      }
+    ],
+    "input": {
+      "items": [
+        {
+          "id": "name-1",
+          "kind": "heading",
+          "name": "Terms of Service",
+          "elements": [
+            {
+              "role": "heading",
+              "tag": "h2",
+              "type": null,
+              "nameFrom": "contents",
+              "level": 2,
+              "form": null,
+              "linkTarget": null,
+              "nearestHeading": null
+            }
+          ]
+        },
+        {
+          "id": "name-2",
+          "kind": "control",
+          "name": "Close",
+          "elements": [
+            {
+              "role": "button",
+              "tag": "button",
+              "type": "button",
+              "nameFrom": "contents",
+              "form": null,
+              "linkTarget": null,
+              "nearestHeading": "Terms of Service"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "raw": "{\"answers\":[{\"id\":\"name-1\",\"verdict\":\"meets\",\"reason\":\"The h2 heading 'Terms of Service' clearly describes the topic of the section it introduces. Only one element has this name, so no conflicting uses exist.\"},{\"id\":\"name-2\",\"verdict\":\"meets\",\"reason\":\"A single button named 'Close' whose nearest heading is 'Terms of Service'. In that context the name describes its purpose: closing the Terms of Service content or dialog. No other element shares the name.\"}]}",
+  "answer": {
+    "answers": [
+      {
+        "id": "name-1",
+        "verdict": "meets",
+        "reason": "The h2 heading 'Terms of Service' clearly describes the topic of the section it introduces. Only one element has this name, so no conflicting uses exist."
+      },
+      {
+        "id": "name-2",
+        "verdict": "meets",
+        "reason": "A single button named 'Close' whose nearest heading is 'Terms of Service'. In that context the name describes its purpose: closing the Terms of Service content or dialog. No other element shares the name."
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 2,
+    "outputTokens": 253,
+    "cacheReadTokens": 0,
+    "cacheCreationTokens": 5158,
+    "costUsd": 0.046332000000000005
+  }
+}

@@ -1,0 +1,170 @@
+{
+  "format": "ally-ai.model-cassette/v1",
+  "key": "e05c33a464223a7e02d2360246e726f43e7f9d501729a961651c49c20bf1f4c9",
+  "modelId": "claude-opus-5-5",
+  "request": {
+    "ruleId": "rule.labels.descriptive",
+    "ruleVersion": 1,
+    "promptVersion": "descriptive-2",
+    "instructions": "You help judge WCAG 2.2 success criterion 2.4.6, Headings and Labels: headings and labels describe their topic or purpose.\nEach item in the data is one name in one view of a page, with every element in that view that has the name: a control's accessible name (for a form field, usually its label) or a heading's text. For each element the data gives its role, HTML tag and type, where its name came from, the form it is in (forms are numbered in the view), its link target, and the nearest heading before it.\nA link target is a place in the same page (such as \"#help\"), \"not recorded\" when the link goes to an address the data does not give, or null when the element is not a link. Two targets that are both \"not recorded\" may be the same place or different places.\nAnswer meets when the name describes the topic or purpose of every element that has it, and elements that share it do the same thing, such as identical submit buttons at the top and bottom of one form, or links to the same place.\nAnswer does_not_meet when the name does not describe the topic or purpose (\"Click here\", \"Field 1\", \"Button\"), or when elements that share the name do different things: they submit different forms, go to different places, or one submits a form while another starts something else.\nAnswer cannot_tell when the data does not settle it, for example when what the elements that share a name do cannot be compared, as when one of them is a link whose target is \"not recorded\".\nJudge only whether the names describe and tell apart what they name, never whether a name exists, is associated with its field, or is visible.",
+    "questions": [
+      {
+        "id": "name-1",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-2",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-3",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-4",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-5",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      }
+    ],
+    "input": {
+      "items": [
+        {
+          "id": "name-1",
+          "kind": "heading",
+          "name": "Step 2 of 2: About you",
+          "elements": [
+            {
+              "role": "heading",
+              "tag": "h2",
+              "type": null,
+              "nameFrom": "contents",
+              "level": 2,
+              "form": {
+                "number": 1,
+                "name": null
+              },
+              "linkTarget": null,
+              "nearestHeading": "Create your account"
+            }
+          ]
+        },
+        {
+          "id": "name-2",
+          "kind": "control",
+          "name": "Full name",
+          "elements": [
+            {
+              "role": "textbox",
+              "tag": "input",
+              "type": "text",
+              "nameFrom": "label",
+              "form": {
+                "number": 1,
+                "name": null
+              },
+              "linkTarget": null,
+              "nearestHeading": "Step 2 of 2: About you"
+            }
+          ]
+        },
+        {
+          "id": "name-3",
+          "kind": "control",
+          "name": "Email me product tips (optional)",
+          "elements": [
+            {
+              "role": "checkbox",
+              "tag": "input",
+              "type": "checkbox",
+              "nameFrom": "label",
+              "form": {
+                "number": 1,
+                "name": null
+              },
+              "linkTarget": null,
+              "nearestHeading": "Step 2 of 2: About you"
+            }
+          ]
+        },
+        {
+          "id": "name-4",
+          "kind": "control",
+          "name": "Terms of Service",
+          "elements": [
+            {
+              "role": "button",
+              "tag": "button",
+              "type": "button",
+              "nameFrom": "contents",
+              "form": {
+                "number": 1,
+                "name": null
+              },
+              "linkTarget": null,
+              "nearestHeading": "Step 2 of 2: About you"
+            }
+          ]
+        },
+        {
+          "id": "name-5",
+          "kind": "control",
+          "name": "Create account",
+          "elements": [
+            {
+              "role": "button",
+              "tag": "button",
+              "type": "submit",
+              "nameFrom": "contents",
+              "form": {
+                "number": 1,
+                "name": null
+              },
+              "linkTarget": null,
+              "nearestHeading": "Step 2 of 2: About you"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "raw": "{\"answers\":[{\"id\":\"name-1\",\"verdict\":\"meets\",\"reason\":\"The h2 'Step 2 of 2: About you' tells users which step of the account creation form they are on and that it covers personal details. It is the only element with this name.\"},{\"id\":\"name-2\",\"verdict\":\"meets\",\"reason\":\"'Full name' clearly says what goes in the text field. It is the only element with this name.\"},{\"id\":\"name-3\",\"verdict\":\"meets\",\"reason\":\"'Email me product tips (optional)' clearly says what ticking the checkbox does. It is the only element with this name.\"},{\"id\":\"name-4\",\"verdict\":\"meets\",\"reason\":\"'Terms of Service' names the topic of the button, which is a non-submit button (type=button) that most likely shows the terms. It is the only element with this name, so nothing shares it and does something else.\"},{\"id\":\"name-5\",\"verdict\":\"meets\",\"reason\":\"'Create account' clearly says what the submit button for form 1 does. It is the only element with this name.\"}]}",
+  "answer": {
+    "answers": [
+      {
+        "id": "name-1",
+        "verdict": "meets",
+        "reason": "The h2 'Step 2 of 2: About you' tells users which step of the account creation form they are on and that it covers personal details. It is the only element with this name."
+      },
+      {
+        "id": "name-2",
+        "verdict": "meets",
+        "reason": "'Full name' clearly says what goes in the text field. It is the only element with this name."
+      },
+      {
+        "id": "name-3",
+        "verdict": "meets",
+        "reason": "'Email me product tips (optional)' clearly says what ticking the checkbox does. It is the only element with this name."
+      },
+      {
+        "id": "name-4",
+        "verdict": "meets",
+        "reason": "'Terms of Service' names the topic of the button, which is a non-submit button (type=button) that most likely shows the terms. It is the only element with this name, so nothing shares it and does something else."
+      },
+      {
+        "id": "name-5",
+        "verdict": "meets",
+        "reason": "'Create account' clearly says what the submit button for form 1 does. It is the only element with this name."
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 2,
+    "outputTokens": 483,
+    "cacheReadTokens": 0,
+    "cacheCreationTokens": 5855,
+    "costUsd": 0.056508
+  }
+}
