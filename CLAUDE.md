@@ -53,4 +53,4 @@ docs/          specs and decision records
 
 ## Current milestone
 
-Milestone 3, **Constrained executor**: plan schema with risk classes and pre- and postconditions, unique target resolution, focus establishment, trusted input, settle budgets, guards and traces. See `docs/plans/milestone-3-plan.md` and decision 0009.
+Milestone 5, **Knowledge base read path and discovery**: seed rules, retrieval, classification, flow selection, plan validation and a simple approval page, with plan quality measured on the benchmark (`docs/architecture-brief.md`, build order). No plan yet. Milestone 4, LLM judgment and reporting, closed with the baseline in `benchmarks/m4/`, which CI scores every change against (decision 0022).

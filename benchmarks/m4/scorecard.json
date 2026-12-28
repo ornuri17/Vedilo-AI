@@ -1,0 +1,1090 @@
+{
+  "format": "ally-ai.benchmark-scorecard/v1",
+  "runIds": [
+    "m4-1280x800",
+    "m4-1440x900"
+  ],
+  "criteria": [
+    {
+      "criterion": "1.3.1",
+      "title": "Info and Relationships",
+      "cap": "confirmed_failure",
+      "defects": 3,
+      "recall": {
+        "num": 6,
+        "den": 6
+      },
+      "confirmedPrecision": {
+        "num": 20,
+        "den": 20
+      },
+      "suspectedPrecision": {
+        "num": 0,
+        "den": 0
+      },
+      "inconclusive": {
+        "num": 0,
+        "den": 228
+      },
+      "stability": {
+        "num": 114,
+        "den": 114
+      }
+    },
+    {
+      "criterion": "1.3.2",
+      "title": "Meaningful Sequence",
+      "cap": "suspected_failure",
+      "defects": 1,
+      "recall": {
+        "num": 2,
+        "den": 2
+      },
+      "confirmedPrecision": {
+        "num": 0,
+        "den": 0
+      },
+      "suspectedPrecision": {
+        "num": 2,
+        "den": 2
+      },
+      "inconclusive": {
+        "num": 0,
+        "den": 142
+      },
+      "stability": {
+        "num": 71,
+        "den": 71
+      }
+    },
+    {
+      "criterion": "1.3.5",
+      "title": "Identify Input Purpose",
+      "cap": "confirmed_failure",
+      "defects": 1,
+      "recall": {
+        "num": 2,
+        "den": 2
+      },
+      "confirmedPrecision": {
+        "num": 2,
+        "den": 2
+      },
+      "suspectedPrecision": {
+        "num": 0,
+        "den": 0
+      },
+      "inconclusive": {
+        "num": 0,
+        "den": 64
+      },
+      "stability": {
+        "num": 32,
+        "den": 32
+      }
+    },
+    {
+      "criterion": "2.1.1",
+      "title": "Keyboard",
+      "cap": "confirmed_failure",
+      "defects": 2,
+      "recall": {
+        "num": 4,
+        "den": 4
+      },
+      "confirmedPrecision": {
+        "num": 4,
+        "den": 4
+      },
+      "suspectedPrecision": {
+        "num": 0,
+        "den": 0
+      },
+      "inconclusive": {
+        "num": 0,
+        "den": 230
+      },
+      "stability": {
+        "num": 115,
+        "den": 115
+      }
+    },
+    {
+      "criterion": "2.1.2",
+      "title": "No Keyboard Trap",
+      "cap": "confirmed_failure",
+      "defects": 1,
+      "recall": {
+        "num": 2,
+        "den": 2
+      },
+      "confirmedPrecision": {
+        "num": 2,
+        "den": 2
+      },
+      "suspectedPrecision": {
+        "num": 0,
+        "den": 0
+      },
+      "inconclusive": {
+        "num": 0,
+        "den": 48
+      },
+      "stability": {
+        "num": 24,
+        "den": 24
+      }
+    },
+    {
+      "criterion": "2.4.3",
+      "title": "Focus Order",
+      "cap": "suspected_failure",
+      "defects": 2,
+      "recall": {
+        "num": 4,
+        "den": 4
+      },
+      "confirmedPrecision": {
+        "num": 0,
+        "den": 0
+      },
+      "suspectedPrecision": {
+        "num": 4,
+        "den": 4
+      },
+      "inconclusive": {
+        "num": 0,
+        "den": 260
+      },
+      "stability": {
+        "num": 130,
+        "den": 130
+      }
+    },
+    {
+      "criterion": "2.4.6",
+      "title": "Headings and Labels",
+      "cap": "suspected_failure",
+      "defects": 2,
+      "recall": {
+        "num": 4,
+        "den": 4
+      },
+      "confirmedPrecision": {
+        "num": 0,
+        "den": 0
+      },
+      "suspectedPrecision": {
+        "num": 6,
+        "den": 6
+      },
+      "inconclusive": {
+        "num": 0,
+        "den": 118
+      },
+      "stability": {
+        "num": 59,
+        "den": 59
+      }
+    },
+    {
+      "criterion": "2.4.7",
+      "title": "Focus Visible",
+      "cap": "suspected_failure",
+      "defects": 1,
+      "recall": {
+        "num": 2,
+        "den": 2
+      },
+      "confirmedPrecision": {
+        "num": 0,
+        "den": 0
+      },
+      "suspectedPrecision": {
+        "num": 2,
+        "den": 2
+      },
+      "inconclusive": {
+        "num": 2,
+        "den": 58
+      },
+      "stability": {
+        "num": 29,
+        "den": 29
+      }
+    },
+    {
+      "criterion": "2.4.11",
+      "title": "Focus Not Obscured (Minimum)",
+      "cap": "confirmed_failure",
+      "defects": 1,
+      "recall": {
+        "num": 2,
+        "den": 2
+      },
+      "confirmedPrecision": {
+        "num": 12,
+        "den": 12
+      },
+      "suspectedPrecision": {
+        "num": 0,
+        "den": 0
+      },
+      "inconclusive": {
+        "num": 0,
+        "den": 2
+      },
+      "stability": {
+        "num": 1,
+        "den": 1
+      }
+    },
+    {
+      "criterion": "3.3.1",
+      "title": "Error Identification",
+      "cap": "confirmed_failure",
+      "defects": 1,
+      "recall": {
+        "num": 2,
+        "den": 2
+      },
+      "confirmedPrecision": {
+        "num": 6,
+        "den": 6
+      },
+      "suspectedPrecision": {
+        "num": 0,
+        "den": 0
+      },
+      "inconclusive": {
+        "num": 0,
+        "den": 108
+      },
+      "stability": {
+        "num": 54,
+        "den": 54
+      }
+    },
+    {
+      "criterion": "3.3.2",
+      "title": "Labels or Instructions",
+      "cap": "confirmed_failure",
+      "defects": 1,
+      "recall": {
+        "num": 2,
+        "den": 2
+      },
+      "confirmedPrecision": {
+        "num": 8,
+        "den": 8
+      },
+      "suspectedPrecision": {
+        "num": 0,
+        "den": 0
+      },
+      "inconclusive": {
+        "num": 0,
+        "den": 124
+      },
+      "stability": {
+        "num": 62,
+        "den": 62
+      }
+    },
+    {
+      "criterion": "3.3.3",
+      "title": "Error Suggestion",
+      "cap": "suspected_failure",
+      "defects": 2,
+      "recall": {
+        "num": 4,
+        "den": 4
+      },
+      "confirmedPrecision": {
+        "num": 0,
+        "den": 0
+      },
+      "suspectedPrecision": {
+        "num": 8,
+        "den": 8
+      },
+      "inconclusive": {
+        "num": 8,
+        "den": 104
+      },
+      "stability": {
+        "num": 52,
+        "den": 52
+      }
+    },
+    {
+      "criterion": "3.3.7",
+      "title": "Redundant Entry",
+      "cap": "suspected_failure",
+      "defects": 1,
+      "recall": {
+        "num": 2,
+        "den": 2
+      },
+      "confirmedPrecision": {
+        "num": 0,
+        "den": 0
+      },
+      "suspectedPrecision": {
+        "num": 2,
+        "den": 2
+      },
+      "inconclusive": {
+        "num": 0,
+        "den": 6
+      },
+      "stability": {
+        "num": 3,
+        "den": 3
+      }
+    },
+    {
+      "criterion": "3.3.8",
+      "title": "Accessible Authentication (Minimum)",
+      "cap": "suspected_failure",
+      "defects": 1,
+      "recall": {
+        "num": 2,
+        "den": 2
+      },
+      "confirmedPrecision": {
+        "num": 0,
+        "den": 0
+      },
+      "suspectedPrecision": {
+        "num": 2,
+        "den": 2
+      },
+      "inconclusive": {
+        "num": 0,
+        "den": 56
+      },
+      "stability": {
+        "num": 28,
+        "den": 28
+      }
+    },
+    {
+      "criterion": "4.1.2",
+      "title": "Name, Role, Value",
+      "cap": "confirmed_failure",
+      "defects": 3,
+      "recall": {
+        "num": 6,
+        "den": 6
+      },
+      "confirmedPrecision": {
+        "num": 6,
+        "den": 6
+      },
+      "suspectedPrecision": {
+        "num": 0,
+        "den": 0
+      },
+      "inconclusive": {
+        "num": 2,
+        "den": 122
+      },
+      "stability": {
+        "num": 61,
+        "den": 61
+      }
+    },
+    {
+      "criterion": "4.1.3",
+      "title": "Status Messages",
+      "cap": "suspected_failure",
+      "defects": 1,
+      "recall": {
+        "num": 2,
+        "den": 2
+      },
+      "confirmedPrecision": {
+        "num": 0,
+        "den": 0
+      },
+      "suspectedPrecision": {
+        "num": 2,
+        "den": 2
+      },
+      "inconclusive": {
+        "num": 2,
+        "den": 162
+      },
+      "stability": {
+        "num": 81,
+        "den": 81
+      }
+    }
+  ],
+  "suite": {
+    "confirmedPrecision": {
+      "num": 60,
+      "den": 60
+    },
+    "suspectedPrecision": {
+      "num": 28,
+      "den": 28
+    },
+    "recall": {
+      "num": 48,
+      "den": 48
+    },
+    "lowestCriterionRecall": {
+      "criterion": "1.3.1",
+      "recall": {
+        "num": 6,
+        "den": 6
+      }
+    },
+    "perCriterionFloor": {
+      "recallMin": 0.8,
+      "minDefects": 3
+    },
+    "belowFloorWithFewDefects": [],
+    "recallCriticalSerious": {
+      "num": 24,
+      "den": 24
+    },
+    "correctFixtureFalsePositives": {
+      "confirmed": 0,
+      "suspected": 0
+    },
+    "inconclusiveRate": {
+      "num": 14,
+      "den": 1832
+    },
+    "flowCompletion": {
+      "num": 434,
+      "den": 434
+    },
+    "verdictStability": {
+      "num": 916,
+      "den": 916
+    },
+    "reproducibility": {
+      "num": 52,
+      "den": 52
+    },
+    "expectedTestFailures": {
+      "num": 8,
+      "den": 8
+    },
+    "unexpectedTestFailures": 0,
+    "verdictAgreement": {
+      "num": 48,
+      "den": 48
+    },
+    "regressions": 0
+  },
+  "targets": [
+    {
+      "id": "confirmedPrecisionMin",
+      "label": "Precision of confirmed failures",
+      "value": 1,
+      "display": "60/60 100.0%",
+      "target": "≥ 95.0%",
+      "status": "pass"
+    },
+    {
+      "id": "suspectedPrecisionMin",
+      "label": "Precision of suspected failures",
+      "value": 1,
+      "display": "28/28 100.0%",
+      "target": "≥ 70.0%",
+      "status": "pass"
+    },
+    {
+      "id": "recallOverallMin",
+      "label": "Recall of seeded defects",
+      "value": 1,
+      "display": "48/48 100.0%",
+      "target": "≥ 90.0%",
+      "status": "pass"
+    },
+    {
+      "id": "recallPerCriterionMin",
+      "label": "Lowest per-criterion recall, criteria with ≥ 3 defects (1.3.1)",
+      "value": 1,
+      "display": "6/6 100.0%",
+      "target": "≥ 80.0%",
+      "status": "pass"
+    },
+    {
+      "id": "recallCriticalSeriousMin",
+      "label": "Recall of critical and serious defects",
+      "value": 1,
+      "display": "24/24 100.0%",
+      "target": "≥ 95.0%",
+      "status": "pass"
+    },
+    {
+      "id": "correctFixtureConfirmedMax",
+      "label": "Confirmed false positives on correct fixtures",
+      "value": 0,
+      "display": "0",
+      "target": "≤ 0",
+      "status": "pass"
+    },
+    {
+      "id": "correctFixtureSuspectedMax",
+      "label": "Suspected false positives on correct fixtures",
+      "value": 0,
+      "display": "0",
+      "target": "≤ 2",
+      "status": "pass"
+    },
+    {
+      "id": "verdictStabilityMin",
+      "label": "Verdict stability",
+      "value": 1,
+      "display": "916/916 100.0%",
+      "target": "≥ 95.0%",
+      "status": "pass"
+    },
+    {
+      "id": "reproducibilityMin",
+      "label": "Reproducibility",
+      "value": 1,
+      "display": "52/52 100.0%",
+      "target": "≥ 95.0%",
+      "status": "pass"
+    },
+    {
+      "id": "inconclusiveRateMax",
+      "label": "Inconclusive rate",
+      "value": 0.007641921397379912,
+      "display": "14/1832 0.8%",
+      "target": "≤ 10.0%",
+      "status": "pass"
+    },
+    {
+      "id": "flowCompletionMin",
+      "label": "Flow completion",
+      "value": 1,
+      "display": "434/434 100.0%",
+      "target": "≥ 90.0%",
+      "status": "pass"
+    },
+    {
+      "id": "regressionsMax",
+      "label": "Regressions against the baseline",
+      "value": 0,
+      "display": "0",
+      "target": "≤ 0",
+      "status": "pass"
+    }
+  ],
+  "defects": [
+    {
+      "id": "fx-02.d1",
+      "fixture": "fx-02",
+      "wcag": "1.3.1",
+      "severity": "serious",
+      "expectedVerdict": "confirmed_failure",
+      "runs": 2,
+      "detectedRuns": 2,
+      "verdicts": [
+        "confirmed_failure"
+      ],
+      "elementsListed": 4,
+      "elementsFound": 4
+    },
+    {
+      "id": "fx-02.d2",
+      "fixture": "fx-02",
+      "wcag": "3.3.2",
+      "severity": "serious",
+      "expectedVerdict": "confirmed_failure",
+      "runs": 2,
+      "detectedRuns": 2,
+      "verdicts": [
+        "confirmed_failure"
+      ],
+      "elementsListed": 4,
+      "elementsFound": 4
+    },
+    {
+      "id": "fx-02.d3",
+      "fixture": "fx-02",
+      "wcag": "4.1.2",
+      "severity": "serious",
+      "expectedVerdict": "confirmed_failure",
+      "runs": 2,
+      "detectedRuns": 2,
+      "verdicts": [
+        "confirmed_failure"
+      ],
+      "elementsListed": 1,
+      "elementsFound": 1
+    },
+    {
+      "id": "fx-03.d1",
+      "fixture": "fx-03",
+      "wcag": "3.3.1",
+      "severity": "serious",
+      "expectedVerdict": "confirmed_failure",
+      "runs": 2,
+      "detectedRuns": 2,
+      "verdicts": [
+        "confirmed_failure"
+      ],
+      "elementsListed": 3,
+      "elementsFound": 3
+    },
+    {
+      "id": "fx-04.d1",
+      "fixture": "fx-04",
+      "wcag": "1.3.1",
+      "severity": "moderate",
+      "expectedVerdict": "confirmed_failure",
+      "runs": 2,
+      "detectedRuns": 2,
+      "verdicts": [
+        "confirmed_failure"
+      ],
+      "elementsListed": 3,
+      "elementsFound": 3
+    },
+    {
+      "id": "fx-06.d1",
+      "fixture": "fx-06",
+      "wcag": "2.1.1",
+      "severity": "critical",
+      "expectedVerdict": "confirmed_failure",
+      "runs": 2,
+      "detectedRuns": 2,
+      "verdicts": [
+        "confirmed_failure"
+      ],
+      "elementsListed": 1,
+      "elementsFound": 1
+    },
+    {
+      "id": "fx-06.d2",
+      "fixture": "fx-06",
+      "wcag": "4.1.2",
+      "severity": "serious",
+      "expectedVerdict": "confirmed_failure",
+      "runs": 2,
+      "detectedRuns": 2,
+      "verdicts": [
+        "confirmed_failure"
+      ],
+      "elementsListed": 1,
+      "elementsFound": 1
+    },
+    {
+      "id": "fx-07.d1",
+      "fixture": "fx-07",
+      "wcag": "2.1.2",
+      "severity": "critical",
+      "expectedVerdict": "confirmed_failure",
+      "runs": 2,
+      "detectedRuns": 2,
+      "verdicts": [
+        "confirmed_failure"
+      ],
+      "elementsListed": 1,
+      "elementsFound": 1
+    },
+    {
+      "id": "fx-08.d1",
+      "fixture": "fx-08",
+      "wcag": "4.1.3",
+      "severity": "moderate",
+      "expectedVerdict": "suspected_failure",
+      "runs": 2,
+      "detectedRuns": 2,
+      "verdicts": [
+        "suspected_failure"
+      ],
+      "elementsListed": 0,
+      "elementsFound": 0
+    },
+    {
+      "id": "fx-10.d1",
+      "fixture": "fx-10",
+      "wcag": "1.3.2",
+      "severity": "moderate",
+      "expectedVerdict": "suspected_failure",
+      "runs": 2,
+      "detectedRuns": 2,
+      "verdicts": [
+        "suspected_failure"
+      ],
+      "elementsListed": 0,
+      "elementsFound": 0
+    },
+    {
+      "id": "fx-11.d1",
+      "fixture": "fx-11",
+      "wcag": "2.4.7",
+      "severity": "serious",
+      "expectedVerdict": "suspected_failure",
+      "runs": 2,
+      "detectedRuns": 2,
+      "verdicts": [
+        "suspected_failure"
+      ],
+      "elementsListed": 0,
+      "elementsFound": 0
+    },
+    {
+      "id": "fx-13.d1",
+      "fixture": "fx-13",
+      "wcag": "2.4.11",
+      "severity": "serious",
+      "expectedVerdict": "confirmed_failure",
+      "runs": 2,
+      "detectedRuns": 2,
+      "verdicts": [
+        "confirmed_failure"
+      ],
+      "elementsListed": 6,
+      "elementsFound": 6
+    },
+    {
+      "id": "fx-14.d1",
+      "fixture": "fx-14",
+      "wcag": "1.3.5",
+      "severity": "moderate",
+      "expectedVerdict": "confirmed_failure",
+      "runs": 2,
+      "detectedRuns": 2,
+      "verdicts": [
+        "confirmed_failure"
+      ],
+      "elementsListed": 1,
+      "elementsFound": 1
+    },
+    {
+      "id": "fx-14.d2",
+      "fixture": "fx-14",
+      "wcag": "3.3.8",
+      "severity": "serious",
+      "expectedVerdict": "suspected_failure",
+      "runs": 2,
+      "detectedRuns": 2,
+      "verdicts": [
+        "suspected_failure"
+      ],
+      "elementsListed": 1,
+      "elementsFound": 1
+    },
+    {
+      "id": "fx-17.d1",
+      "fixture": "fx-17",
+      "wcag": "2.4.6",
+      "severity": "moderate",
+      "expectedVerdict": "suspected_failure",
+      "runs": 2,
+      "detectedRuns": 2,
+      "verdicts": [
+        "suspected_failure"
+      ],
+      "elementsListed": 1,
+      "elementsFound": 1
+    },
+    {
+      "id": "fx-18.d1",
+      "fixture": "fx-18",
+      "wcag": "2.4.3",
+      "severity": "moderate",
+      "expectedVerdict": "suspected_failure",
+      "runs": 2,
+      "detectedRuns": 2,
+      "verdicts": [
+        "suspected_failure"
+      ],
+      "elementsListed": 0,
+      "elementsFound": 0
+    },
+    {
+      "id": "fx-19.d1",
+      "fixture": "fx-19",
+      "wcag": "3.3.3",
+      "severity": "moderate",
+      "expectedVerdict": "suspected_failure",
+      "runs": 2,
+      "detectedRuns": 2,
+      "verdicts": [
+        "suspected_failure"
+      ],
+      "elementsListed": 3,
+      "elementsFound": 3
+    },
+    {
+      "id": "fx-20.d1",
+      "fixture": "fx-20",
+      "wcag": "3.3.7",
+      "severity": "minor",
+      "expectedVerdict": "suspected_failure",
+      "runs": 2,
+      "detectedRuns": 2,
+      "verdicts": [
+        "suspected_failure"
+      ],
+      "elementsListed": 1,
+      "elementsFound": 1
+    },
+    {
+      "id": "fx-22.d1",
+      "fixture": "fx-22",
+      "wcag": "1.3.1",
+      "severity": "moderate",
+      "expectedVerdict": "confirmed_failure",
+      "runs": 2,
+      "detectedRuns": 2,
+      "verdicts": [
+        "confirmed_failure"
+      ],
+      "elementsListed": 3,
+      "elementsFound": 3
+    },
+    {
+      "id": "fx-23.d1",
+      "fixture": "fx-23",
+      "wcag": "2.4.3",
+      "severity": "moderate",
+      "expectedVerdict": "suspected_failure",
+      "runs": 2,
+      "detectedRuns": 2,
+      "verdicts": [
+        "suspected_failure"
+      ],
+      "elementsListed": 0,
+      "elementsFound": 0
+    },
+    {
+      "id": "fx-24.d1",
+      "fixture": "fx-24",
+      "wcag": "2.1.1",
+      "severity": "critical",
+      "expectedVerdict": "confirmed_failure",
+      "runs": 2,
+      "detectedRuns": 2,
+      "verdicts": [
+        "confirmed_failure"
+      ],
+      "elementsListed": 1,
+      "elementsFound": 1
+    },
+    {
+      "id": "fx-24.d2",
+      "fixture": "fx-24",
+      "wcag": "4.1.2",
+      "severity": "serious",
+      "expectedVerdict": "confirmed_failure",
+      "runs": 2,
+      "detectedRuns": 2,
+      "verdicts": [
+        "confirmed_failure"
+      ],
+      "elementsListed": 1,
+      "elementsFound": 1
+    },
+    {
+      "id": "fx-27.d1",
+      "fixture": "fx-27",
+      "wcag": "2.4.6",
+      "severity": "moderate",
+      "expectedVerdict": "suspected_failure",
+      "runs": 2,
+      "detectedRuns": 2,
+      "verdicts": [
+        "suspected_failure"
+      ],
+      "elementsListed": 2,
+      "elementsFound": 2
+    },
+    {
+      "id": "fx-29.d1",
+      "fixture": "fx-29",
+      "wcag": "3.3.3",
+      "severity": "moderate",
+      "expectedVerdict": "suspected_failure",
+      "runs": 2,
+      "detectedRuns": 2,
+      "verdicts": [
+        "suspected_failure"
+      ],
+      "elementsListed": 1,
+      "elementsFound": 1
+    }
+  ],
+  "falsePositives": [],
+  "duplicates": [],
+  "additionalInstances": [
+    {
+      "run": "m4-1280x800",
+      "fixture": "fx-11",
+      "wcag": "2.4.7",
+      "verdict": "suspected_failure",
+      "findingId": "m4-1280x800-249d928b07a3",
+      "instanceOf": "m4-1280x800-429eb7fb24ab",
+      "defectId": "fx-11.d1",
+      "target": "textbox \"Work email\""
+    },
+    {
+      "run": "m4-1280x800",
+      "fixture": "fx-11",
+      "wcag": "2.4.7",
+      "verdict": "suspected_failure",
+      "findingId": "m4-1280x800-e9c227df38aa",
+      "instanceOf": "m4-1280x800-429eb7fb24ab",
+      "defectId": "fx-11.d1",
+      "target": "textbox \"Password\""
+    },
+    {
+      "run": "m4-1280x800",
+      "fixture": "fx-11",
+      "wcag": "2.4.7",
+      "verdict": "suspected_failure",
+      "findingId": "m4-1280x800-a48068d91875",
+      "instanceOf": "m4-1280x800-429eb7fb24ab",
+      "defectId": "fx-11.d1",
+      "target": "checkbox \"Email me product tips (optional)\""
+    },
+    {
+      "run": "m4-1280x800",
+      "fixture": "fx-11",
+      "wcag": "2.4.7",
+      "verdict": "suspected_failure",
+      "findingId": "m4-1280x800-7cd45e095598",
+      "instanceOf": "m4-1280x800-429eb7fb24ab",
+      "defectId": "fx-11.d1",
+      "target": "button \"Terms of Service\""
+    },
+    {
+      "run": "m4-1280x800",
+      "fixture": "fx-11",
+      "wcag": "2.4.7",
+      "verdict": "suspected_failure",
+      "findingId": "m4-1280x800-d9f3a77bc09f",
+      "instanceOf": "m4-1280x800-429eb7fb24ab",
+      "defectId": "fx-11.d1",
+      "target": "button \"Create account\""
+    },
+    {
+      "run": "m4-1280x800",
+      "fixture": "fx-11",
+      "wcag": "2.4.7",
+      "verdict": "suspected_failure",
+      "findingId": "m4-1280x800-10db8a43b0e7",
+      "instanceOf": "m4-1280x800-429eb7fb24ab",
+      "defectId": "fx-11.d1",
+      "target": "link \"Privacy\""
+    },
+    {
+      "run": "m4-1280x800",
+      "fixture": "fx-11",
+      "wcag": "2.4.7",
+      "verdict": "suspected_failure",
+      "findingId": "m4-1280x800-5aeaa978a6ba",
+      "instanceOf": "m4-1280x800-429eb7fb24ab",
+      "defectId": "fx-11.d1",
+      "target": "link \"Help\""
+    },
+    {
+      "run": "m4-1280x800",
+      "fixture": "fx-11",
+      "wcag": "2.4.7",
+      "verdict": "suspected_failure",
+      "findingId": "m4-1280x800-777236904e96",
+      "instanceOf": "m4-1280x800-429eb7fb24ab",
+      "defectId": "fx-11.d1",
+      "target": "link \"Contact\""
+    },
+    {
+      "run": "m4-1440x900",
+      "fixture": "fx-11",
+      "wcag": "2.4.7",
+      "verdict": "suspected_failure",
+      "findingId": "m4-1440x900-249d928b07a3",
+      "instanceOf": "m4-1440x900-429eb7fb24ab",
+      "defectId": "fx-11.d1",
+      "target": "textbox \"Work email\""
+    },
+    {
+      "run": "m4-1440x900",
+      "fixture": "fx-11",
+      "wcag": "2.4.7",
+      "verdict": "suspected_failure",
+      "findingId": "m4-1440x900-e9c227df38aa",
+      "instanceOf": "m4-1440x900-429eb7fb24ab",
+      "defectId": "fx-11.d1",
+      "target": "textbox \"Password\""
+    },
+    {
+      "run": "m4-1440x900",
+      "fixture": "fx-11",
+      "wcag": "2.4.7",
+      "verdict": "suspected_failure",
+      "findingId": "m4-1440x900-a48068d91875",
+      "instanceOf": "m4-1440x900-429eb7fb24ab",
+      "defectId": "fx-11.d1",
+      "target": "checkbox \"Email me product tips (optional)\""
+    },
+    {
+      "run": "m4-1440x900",
+      "fixture": "fx-11",
+      "wcag": "2.4.7",
+      "verdict": "suspected_failure",
+      "findingId": "m4-1440x900-7cd45e095598",
+      "instanceOf": "m4-1440x900-429eb7fb24ab",
+      "defectId": "fx-11.d1",
+      "target": "button \"Terms of Service\""
+    },
+    {
+      "run": "m4-1440x900",
+      "fixture": "fx-11",
+      "wcag": "2.4.7",
+      "verdict": "suspected_failure",
+      "findingId": "m4-1440x900-d9f3a77bc09f",
+      "instanceOf": "m4-1440x900-429eb7fb24ab",
+      "defectId": "fx-11.d1",
+      "target": "button \"Create account\""
+    },
+    {
+      "run": "m4-1440x900",
+      "fixture": "fx-11",
+      "wcag": "2.4.7",
+      "verdict": "suspected_failure",
+      "findingId": "m4-1440x900-10db8a43b0e7",
+      "instanceOf": "m4-1440x900-429eb7fb24ab",
+      "defectId": "fx-11.d1",
+      "target": "link \"Privacy\""
+    },
+    {
+      "run": "m4-1440x900",
+      "fixture": "fx-11",
+      "wcag": "2.4.7",
+      "verdict": "suspected_failure",
+      "findingId": "m4-1440x900-5aeaa978a6ba",
+      "instanceOf": "m4-1440x900-429eb7fb24ab",
+      "defectId": "fx-11.d1",
+      "target": "link \"Help\""
+    },
+    {
+      "run": "m4-1440x900",
+      "fixture": "fx-11",
+      "wcag": "2.4.7",
+      "verdict": "suspected_failure",
+      "findingId": "m4-1440x900-777236904e96",
+      "instanceOf": "m4-1440x900-429eb7fb24ab",
+      "defectId": "fx-11.d1",
+      "target": "link \"Contact\""
+    }
+  ],
+  "ruleDifferences": [],
+  "testFailures": [],
+  "regressions": [],
+  "warnings": [],
+  "invalid": []
+}

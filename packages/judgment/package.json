@@ -12,6 +12,7 @@
     "@ally-ai/shared": "*"
   },
   "scripts": {
-    "judge:record": "tsx src/model/record-cli.ts"
+    "judge:record": "tsx src/model/record-cli.ts",
+    "judge:stability": "tsx src/model/stability-cli.ts"
   }
 }

@@ -56,7 +56,7 @@ jobs:
           fi
           tests=true browser=true
           # Only main skips: a PR's own check always runs the tests.
-          if [ -n "$found" ] && git diff --quiet HEAD^1 HEAD -- benchmarks/m3/scorecard.json packages/benchmark/targets.json; then
+          if [ -n "$found" ] && git diff --quiet HEAD^1 HEAD -- benchmarks/m4/scorecard.json packages/benchmark/targets.json; then
             tests=false browser=false
           fi
           # A PR that changes only docs/ and the Markdown files at the root can't change a page's
@@ -98,7 +98,8 @@ jobs:
           wait "$large" || code=1
           exit "$code"
       # A PR must not move the bar it is judged by: on a PR, the baseline and the targets
-      # come from the base branch, not from the PR's own checkout.
+      # come from the base branch, not from the PR's own checkout. A base from before the
+      # milestone 4 baseline (the PR that adds it, decision 0022) has only the milestone 3 one.
       - name: Take the baseline and targets from the base branch
         if: steps.needs.outputs.browser == 'true'
         env:
@@ -106,10 +107,15 @@ jobs:
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             git fetch --depth=1 origin "$BASE_REF"
-            git show FETCH_HEAD:benchmarks/m3/scorecard.json > "$RUNNER_TEMP/baseline.json"
+            baseline=benchmarks/m4/scorecard.json
+            if ! git cat-file -e "FETCH_HEAD:$baseline" 2>/dev/null; then
+              baseline=benchmarks/m3/scorecard.json
+              echo "::notice title=Baseline::the base branch has no benchmarks/m4/scorecard.json, so this PR is scored against $baseline"
+            fi
+            git show "FETCH_HEAD:$baseline" > "$RUNNER_TEMP/baseline.json"
             git show FETCH_HEAD:packages/benchmark/targets.json > "$RUNNER_TEMP/targets.json"
           else
-            cp benchmarks/m3/scorecard.json "$RUNNER_TEMP/baseline.json"
+            cp benchmarks/m4/scorecard.json "$RUNNER_TEMP/baseline.json"
             cp packages/benchmark/targets.json "$RUNNER_TEMP/targets.json"
           fi
       - name: Score against the baseline (fails on a missed target or any regression)
