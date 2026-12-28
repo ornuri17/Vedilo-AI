@@ -3,7 +3,7 @@
 
 import { readFileSync } from "node:fs";
 import { z } from "zod";
-import { PHASE1_CRITERIA, type FailureVerdict } from "@ally-ai/shared";
+import { CRITERION_STATUSES, PHASE1_CRITERIA, type CriterionStatus, type FailureVerdict } from "@ally-ai/shared";
 import type { ExpectedFixture } from "./expected.ts";
 import { matchRun, type FailurePair, type RunMatch } from "./match.ts";
 import type { LoadedRun } from "./results.ts";
@@ -132,9 +132,19 @@ export interface TargetResult {
   status: "pass" | "fail" | "n/a";
 }
 
+/** How many criteria of kb/criteria have each status, from countStatuses in @ally-ai/kb. */
+export type LedgerCounts = Record<CriterionStatus, number>;
+
 export interface Scorecard {
   format: typeof SCORECARD_FORMAT;
   runIds: string[];
+  /** The criteria ledger's counts when the run was scored; null when none was given. */
+  ledger: LedgerCounts | null;
+  /**
+   * The baseline's ledger counts. "not recorded" when the baseline has none (benchmarks/m4 is older
+   * than the ledger); null when there is no baseline.
+   */
+  baselineLedger: LedgerCounts | "not recorded" | null;
   criteria: CriterionRow[];
   suite: {
     confirmedPrecision: Ratio;
@@ -270,10 +280,16 @@ function evaluateTargets(suite: Scorecard["suite"], targets: Targets): TargetRes
   ];
 }
 
+const ledgerCountsSchema = z.strictObject(
+  Object.fromEntries(CRITERION_STATUSES.map((status) => [status, z.number().int().min(0)])) as Record<CriterionStatus, z.ZodNumber>,
+);
+
 export const baselineSchema = z.object({
   format: z.literal(SCORECARD_FORMAT),
   defects: z.array(z.object({ id: z.string(), runs: z.number(), detectedRuns: z.number() })),
   falsePositives: z.array(z.object({ key: z.string() })),
+  // Absent from scorecards written before the ledger, such as benchmarks/m4; null when scored without one.
+  ledger: ledgerCountsSchema.nullable().optional(),
 });
 
 export type Baseline = z.infer<typeof baselineSchema>;
@@ -298,8 +314,12 @@ function compareWithBaseline(defects: DefectSummary[], falsePositives: FalsePosi
   return regressions;
 }
 
-/** Scores one or more runs of the suite. Several runs are pooled; stability and reproducibility need at least two. */
-export function score(runs: LoadedRun[], suite: ExpectedFixture[], targets: Targets, baseline?: Baseline): Scorecard {
+/**
+ * Scores one or more runs of the suite. Several runs are pooled; stability and reproducibility need
+ * at least two. `ledger` is the criteria ledger's counts, recorded so a later run can compare; it
+ * sets no target.
+ */
+export function score(runs: LoadedRun[], suite: ExpectedFixture[], targets: Targets, baseline?: Baseline, ledger?: LedgerCounts): Scorecard {
   const matches = runs.map((run) => matchRun(run, suite));
   const allPairs = matches.flatMap((match) => match.fixtures.flatMap((fixture) => fixture.pairs));
   const allFixtures = matches.flatMap((match) => match.fixtures);
@@ -413,6 +433,8 @@ export function score(runs: LoadedRun[], suite: ExpectedFixture[], targets: Targ
   return {
     format: SCORECARD_FORMAT,
     runIds: runs.map((run) => run.runId),
+    ledger: ledger ? { ...ledger } : null,
+    baselineLedger: baseline ? (baseline.ledger ? { ...baseline.ledger } : "not recorded") : null,
     criteria,
     suite: suiteMetrics,
     targets: evaluateTargets(suiteMetrics, targets),

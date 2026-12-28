@@ -1,7 +1,28 @@
 // Plain-text rendering of a scorecard: the per-criterion table, the suite metrics against targets,
 // then the diagnostics needed to act on a failing run.
 
-import { rate, type Ratio, type Scorecard } from "./metrics.ts";
+import { rate, type LedgerCounts, type Ratio, type Scorecard } from "./metrics.ts";
+
+/** "16 settled, 0 flagged only, 8 need a person, 31 not built yet". */
+export function formatLedgerCounts(counts: LedgerCounts): string {
+  const person = counts["needs a person"];
+  return [
+    `${counts.settled} settled`,
+    `${counts["flagged only"]} flagged only`,
+    `${person} ${person === 1 ? "needs" : "need"} a person`,
+    `${counts["not built yet"]} not built yet`,
+  ].join(", ");
+}
+
+/** The ledger's counts and, against a baseline, how the settled count moved. Informational: no target. */
+function ledgerLines(card: Scorecard): string[] {
+  if (!card.ledger) return [];
+  const total = Object.values(card.ledger).reduce((sum, count) => sum + count, 0);
+  const lines = [`${formatLedgerCounts(card.ledger)} (${total} criteria)`];
+  if (card.baselineLedger === "not recorded") lines.push("baseline has no ledger");
+  else if (card.baselineLedger) lines.push(`settled criteria: ${card.baselineLedger.settled} to ${card.ledger.settled}`);
+  return lines;
+}
 
 const percent = (value: number | null) => (value === null ? "n/a" : `${(value * 100).toFixed(1)}%`);
 const ratio = (value: Ratio | null, empty = "–") => (value === null ? "n/a" : value.den === 0 ? empty : `${value.num}/${value.den} ${percent(rate(value))}`);
@@ -46,6 +67,7 @@ export function formatScorecard(card: Scorecard): string {
     ),
   );
   out.push("Not measured on fixtures: human interventions, recall against the vendor, cost and duration (live run).");
+  out.push(...section("Criteria ledger (kb/criteria, WCAG 2.2 A and AA)", ledgerLines(card)));
 
   const suite = card.suite;
   const floor = suite.perCriterionFloor;
