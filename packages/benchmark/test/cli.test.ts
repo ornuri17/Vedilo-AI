@@ -1,9 +1,9 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { main } from "../src/cli.ts";
-import { RESULTS_DIR } from "./helpers.ts";
+import { RESULTS_DIR, ROOT, RULES_DIR } from "./helpers.ts";
 
 let output = "";
 let scratch: string;
@@ -31,6 +31,58 @@ describe("npm run bench", () => {
   it("validate succeeds on the repository's rules and fixtures", () => {
     expect(main(["validate"])).toBe(0);
     expect(output).toContain("Valid: 19 rules, 29 fixtures (7 correct), 24 seeded defects");
+    expect(output).toContain("Criteria list: 55 criteria, 16 settled, 0 flagged only, 8 need a person, 31 not built yet.");
+  });
+
+  it("validate fails when a rule the criteria list names is removed", () => {
+    const rules = join(scratch, "rules");
+    cpSync(RULES_DIR, rules, { recursive: true });
+    rmSync(join(rules, "auth"), { recursive: true });
+    expect(main(["validate", "--rules", rules])).toBe(1);
+    expect(output).toContain("kb/criteria/wcag-2.2-a-aa.yaml: 3.3.8: lists rule.auth.paste-allowed, but no loaded rule has that id");
+  });
+
+  it("validate fails when a criterion is listed twice", () => {
+    const criteria = join(scratch, "criteria");
+    cpSync(join(ROOT, "kb/criteria"), criteria, { recursive: true });
+    appendFileSync(
+      join(criteria, "wcag-2.2-a-aa.yaml"),
+      [
+        '  - id: "1.1.1"',
+        "    title: Non-text Content",
+        "    level: A",
+        "    url: https://www.w3.org/WAI/WCAG22/Understanding/non-text-content",
+        "    allyCan: settle",
+        "    rules: []",
+        "",
+      ].join("\n"),
+    );
+    expect(main(["validate", "--criteria", criteria])).toBe(1);
+    expect(output).toContain("Found 1 problem:");
+    expect(output).toContain("kb/criteria/wcag-2.2-a-aa.yaml: 1.1.1: listed twice");
+  });
+
+  it("score refuses to run when the criteria list is invalid", () => {
+    const criteria = join(scratch, "criteria");
+    cpSync(join(ROOT, "kb/criteria"), criteria, { recursive: true });
+    rmSync(join(criteria, "wcag-2.2-a-aa.yaml"));
+    expect(main(["score", results("perfect.json"), "--criteria", criteria])).toBe(2);
+    expect(output).toContain("The rules, the criteria list or the fixtures are invalid");
+  });
+
+  it("score prints the ledger, and says so when the baseline has none (benchmarks/m4)", () => {
+    expect(main(["score", results("perfect.json"), "--baseline", join(ROOT, "benchmarks/m4/scorecard.json")])).toBe(0);
+    expect(output).toContain("Criteria ledger (kb/criteria, WCAG 2.2 A and AA)\n  16 settled, 0 flagged only, 8 need a person, 31 not built yet (55 criteria)\n  baseline has no ledger\n");
+  });
+
+  it("score compares the settled count with a baseline that recorded a ledger", () => {
+    const baseline = join(scratch, "baseline.json");
+    expect(main(["score", results("perfect.json"), "--out", baseline])).toBe(0);
+    expect(JSON.parse(readFileSync(baseline, "utf8")).ledger).toEqual({ settled: 16, "flagged only": 0, "needs a person": 8, "not built yet": 31 });
+    output = "";
+    expect(main(["score", results("perfect.json"), "--baseline", baseline])).toBe(0);
+    expect(output).toContain("  settled criteria: 16 to 16\n");
+    expect(output).not.toContain("baseline has no ledger");
   });
 
   it("score exits 0 when every measurable target passes, and writes a scorecard", () => {

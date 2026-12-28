@@ -1,13 +1,13 @@
 // npm run bench -- <command>
 //
-//   validate                     check the rules and every fixture's expected.json
+//   validate                     check the rules, the criteria list and every fixture's expected.json
 //   score <results.json>...      score one or more runs against the fixtures
 //       --baseline <scorecard>   report regressions against an earlier scorecard (target: 0)
 //       --out <scorecard.json>   write the scorecard as JSON, for use as a later baseline
 //   coverage                     regenerate kb/rules/coverage.json, the rule-to-fixture index, from expected.json
 //   lock                         freeze the fixtures by hashing every file (run when the baseline is recorded)
 //
-//   --rules, --fixtures and --targets override the default locations.
+//   --rules, --criteria, --fixtures and --targets override the default locations.
 //
 // Exit codes: 0 every measurable target passes, 1 a target fails or a check fails, 2 invalid input.
 
@@ -15,10 +15,10 @@ import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { COVERAGE_FILE, loadRules } from "@ally-ai/kb";
+import { COVERAGE_FILE, CRITERIA_FILE, checkCriteria, countStatuses, criterionStatuses, loadCriteria, loadRules } from "@ally-ai/kb";
 import { LOCK_FILE, loadFixtures, validateSuite, writeCoverage, writeLock } from "./fixtures.ts";
 import { readBaseline, readTargets, score } from "./metrics.ts";
-import { formatScorecard } from "./print.ts";
+import { formatLedgerCounts, formatScorecard } from "./print.ts";
 import { readResults } from "./results.ts";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
@@ -26,7 +26,7 @@ const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const userPath = (path: string) => resolve(process.env.INIT_CWD ?? process.cwd(), path);
 
 const USAGE = `Usage: npm run bench -- <validate | score <results.json>... [--baseline file] [--out file] | coverage | lock>
-Options: --rules <dir> --fixtures <dir> --targets <file>`;
+Options: --rules <dir> --criteria <dir> --fixtures <dir> --targets <file>`;
 
 export function main(argv: string[]): number {
   const { values, positionals } = parseArgs({
@@ -34,6 +34,7 @@ export function main(argv: string[]): number {
     allowPositionals: true,
     options: {
       rules: { type: "string" },
+      criteria: { type: "string" },
       fixtures: { type: "string" },
       targets: { type: "string" },
       baseline: { type: "string" },
@@ -43,6 +44,7 @@ export function main(argv: string[]): number {
   });
   const [command, ...files] = positionals;
   const rulesDir = values.rules ? userPath(values.rules) : resolve(ROOT, "kb/rules");
+  const criteriaDir = values.criteria ? userPath(values.criteria) : resolve(ROOT, "kb/criteria");
   const fixturesDir = values.fixtures ? userPath(values.fixtures) : resolve(ROOT, "fixtures");
   const targetsFile = values.targets ? userPath(values.targets) : resolve(ROOT, "packages/benchmark/targets.json");
 
@@ -76,9 +78,17 @@ export function main(argv: string[]): number {
     return 0;
   }
 
+  const criteria = loadCriteria(criteriaDir);
+  // The list's own problems, or else the ones that keep it in step with the rules (decision 0037).
+  const criteriaIssues = criteria.ok
+    ? checkCriteria(criteria.list, rules.registry).map((problem) => `kb/criteria/${CRITERIA_FILE}: ${problem}`)
+    : criteria.issues.map((issue) => `kb/criteria/${issue.file}: ${issue.message}`);
+  const ledger = criteria.ok ? countStatuses(criterionStatuses(criteria.list, rules.registry)) : undefined;
+
   if (command === "validate") {
     const issues = [
       ...rules.issues.map((issue) => `kb/rules/${issue.file}: ${issue.message}`),
+      ...criteriaIssues,
       ...validateSuite(fixturesDir, suite, rules.registry, coverageFile),
     ];
     if (issues.length > 0) {
@@ -92,6 +102,7 @@ export function main(argv: string[]): number {
         `(${suite.fixtures.filter((fixture) => fixture.kind === "correct").length} correct), ${defects} seeded defects; ` +
         "every phase 1 criterion has a failing fixture and every rule is exercised.",
     );
+    console.log(`Criteria list: ${criteria.list!.criteria.length} criteria, ${formatLedgerCounts(ledger!)}.`);
     return 0;
   }
 
@@ -100,13 +111,13 @@ export function main(argv: string[]): number {
       console.error("score needs at least one results file.");
       return 2;
     }
-    if (!rules.ok || suite.issues.length > 0) {
-      console.error("The rules or fixtures are invalid; run `npm run bench -- validate`.");
+    if (!rules.ok || suite.issues.length > 0 || criteriaIssues.length > 0) {
+      console.error("The rules, the criteria list or the fixtures are invalid; run `npm run bench -- validate`.");
       return 2;
     }
     const runs = files.map((file) => readResults(userPath(file), rules.registry, suite.fixtures, file));
     const baseline = values.baseline ? readBaseline(userPath(values.baseline)) : undefined;
-    const card = score(runs, suite.fixtures, readTargets(targetsFile), baseline);
+    const card = score(runs, suite.fixtures, readTargets(targetsFile), baseline, ledger);
     process.stdout.write(formatScorecard(card));
     if (values.out) writeFileSync(userPath(values.out), `${JSON.stringify(card, null, 2)}\n`);
     if (card.invalid.length > 0) return 2;

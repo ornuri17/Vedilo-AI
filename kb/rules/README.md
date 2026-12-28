@@ -10,6 +10,7 @@ A rule is the only place that decides what counts as an accessibility failure (d
 - **A published version is never edited.** To change a rule, add `v<N+1>.yaml` next to it. Findings cite `{ id, version }`, so every version stays loadable.
 - **Rule files hold judgment only.** Nothing in a rule changes when fixtures are added, so publishing a version never forces a later edit.
 - Every rule change must pass the full fixture suite with zero regressions (`npm run bench -- score … --baseline …`). During the POC nothing auto-merges.
+- **A new rule also edits the criteria list,** `kb/criteria/wcag-2.2-a-aa.yaml`: it adds the rule id to the `rules` of every criterion its `wcag` names and bumps the list's `version`. `npm run bench -- validate` fails until the two agree (decision 0038).
 
 The `fixtures` field was removed from the format once, at the start of milestone 2. All 18 v1 files lost that line and nothing else. No finding had cited them and no baseline had been recorded.
 
