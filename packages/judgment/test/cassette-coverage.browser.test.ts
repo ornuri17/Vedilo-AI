@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright";
+import { chromium, type Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fixtureIds, startFixtureServer, type FixtureServer } from "@ally-ai/benchmark";
 import { MemoryEvidenceStore } from "@ally-ai/capture";
@@ -31,11 +31,14 @@ function seededFor(fixture: string, ruleId: string): boolean {
   return expected.defects.some((defect) => defect.rule === ruleId);
 }
 
+let browser: Browser;
 let server: FixtureServer;
 beforeAll(async () => {
+  browser = await chromium.launch();
   server = await startFixtureServer(FIXTURES_DIR);
 });
 afterAll(async () => {
+  await browser?.close();
   await server?.close();
 });
 
@@ -45,11 +48,8 @@ describe("model answers for the benchmark fixtures", () => {
     expect(MODEL_FREE_CHECKS.length).toBe(CHECKS.length - MODEL_RULES.length);
   });
 
-  // Both viewports at once (decision 0016), each in its own Chromium, so they share no clipboard or focus.
   for (const viewport of VIEWPORTS) {
-    it.concurrent(`has a recorded answer for every question at ${viewport.width}x${viewport.height}, and finds the seeded defect and nothing else`, { timeout: 600_000 }, async ({ onTestFinished }) => {
-      const browser = await chromium.launch();
-      onTestFinished(() => browser.close());
+    it(`has a recorded answer for every question at ${viewport.width}x${viewport.height}, and finds the seeded defect and nothing else`, { timeout: 600_000 }, async () => {
       const unanswered: string[] = [];
       const wrong: string[] = [];
       const environment: Environment = { browser: `chromium ${browser.version()}`, userAgent: "", viewport, locale: "en-US", timezone: "UTC", featureFlags: [] };
