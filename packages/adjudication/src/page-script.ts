@@ -75,7 +75,7 @@ var saved = {};
 function el(tag, attrs, children) {
   var node = doc.createElement(tag);
   Object.keys(attrs || {}).forEach(function (name) { node.setAttribute(name, attrs[name]); });
-  (children || []).forEach(function (child) { node.appendChild(typeof child === "string" ? doc.createTextNode(child) : child); });
+  fill(node, children || []);
   return node;
 }
 function icon(text) { return el("span", { "aria-hidden": "true" }, [text]); }
