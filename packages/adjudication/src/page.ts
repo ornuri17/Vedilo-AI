@@ -176,6 +176,7 @@ aside { margin-bottom: 1.5rem; }
 .primary { background: var(--accent); color: var(--on-accent); border: 2px solid var(--accent); }
 .secondary { background: var(--bg); color: var(--accent); border: 2px solid var(--accent); }
 .panel .button, .wide { display: flex; width: 100%; }
+.wide { margin-bottom: 1rem; }
 .disclosure { border: 1px solid var(--border); border-radius: 8px; padding: 0 1rem; margin-bottom: 1rem; }
 .disclosure summary { min-height: 48px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
 .disclosure summary::before { content: "▸"; margin-right: 0.5rem; }
