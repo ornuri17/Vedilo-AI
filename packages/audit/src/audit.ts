@@ -7,7 +7,7 @@ import type { Frame, Page } from "playwright";
 import { observeView, scrubText, type ObserveContext } from "@ally-ai/capture";
 import { CHECKS, judge, type Check } from "@ally-ai/judgment";
 import type { RuleRegistry } from "@ally-ai/kb";
-import type { A11ySnapshot, Environment, TestFailure } from "@ally-ai/shared";
+import type { A11ySnapshot, Environment, ObservedScenario, TestFailure } from "@ally-ai/shared";
 import { knowledge } from "./knowledge.ts";
 import { NEED_REASONS, unmetNeed, type Need } from "./needs.ts";
 import { buildResult, type AuditResult, type NotTested } from "./result.ts";
@@ -24,7 +24,7 @@ const VIEW_ONLY: ReadonlySet<Need> = new Set(["view"]);
 
 const CDP_NOTE = "Capture uses the Chrome DevTools Protocol (CDP), which only Chromium has, so Firefox and WebKit don't work. Run this test in a Chromium project.";
 
-const firstLine = (error: unknown) => (error instanceof Error ? error.message : String(error)).split("\n")[0]!.trim();
+export const firstLine = (error: unknown) => (error instanceof Error ? error.message : String(error)).split("\n")[0]!.trim();
 
 export const MESSAGES = {
   closed: "the page was closed before or during the audit. Call audit while the page is still open.",
@@ -37,7 +37,7 @@ export const MESSAGES = {
 };
 
 /** Playwright's and CDP's words for a page whose document went away under a call. */
-const NAVIGATION_ERROR = /execution context was destroyed|because of a navigation|frame was detached|cannot find context with specified id/i;
+export const NAVIGATION_ERROR = /execution context was destroyed|because of a navigation|frame was detached|cannot find context with specified id/i;
 
 /** The checks to run with what this call can offer, and a not_tested entry for every rule left out. */
 export function selectChecks(rules: RuleRegistry, met: ReadonlySet<Need>, checks: readonly Check[] = CHECKS): { run: Check[]; notTested: NotTested[] } {
@@ -62,11 +62,18 @@ export function selectChecks(rules: RuleRegistry, met: ReadonlySet<Need>, checks
 }
 
 /** Every rule as not_tested for one reason: the call ran nothing. */
-function noneTested(rules: RuleRegistry, reason: string, checks: readonly Check[] = CHECKS): NotTested[] {
+export function noneTested(rules: RuleRegistry, reason: string, checks: readonly Check[] = CHECKS): NotTested[] {
   return rules.ids().map((ruleId) => {
     const version = checks.find((check) => check.ruleId === ruleId)?.ruleVersion ?? rules.latest(ruleId)!.version;
     return { ruleId, ruleVersion: version, criteria: [...rules.get(ruleId, version)!.wcag], reason };
   });
+}
+
+/** The result of a call that couldn't run: an environment_error TestFailure, and every rule not tested. */
+export function failedResult(rules: RuleRegistry, call: { runId: string; flowId: string; scenario: ObservedScenario }, detail: string): AuditResult {
+  const stepId = "s1"; // nothing was judged, so the call has only its first step
+  const testFailure: TestFailure = { runId: call.runId, flowId: call.flowId, stepId, reason: "environment_error", detail: scrubText(detail), evidence: [] };
+  return buildResult({ ...call, stepId, findings: [], coverage: [], notTested: noneTested(rules, "the audit couldn't run"), testFailure });
 }
 
 /** The browser engine's name, or undefined when the page's context has no browser object (a persistent context). */
@@ -85,7 +92,7 @@ export function hasContent(snapshot: A11ySnapshot): boolean {
   });
 }
 
-async function environmentOf(page: Page): Promise<Environment> {
+export async function environmentOf(page: Page): Promise<Environment> {
   const browser = page.context().browser();
   const facts = await page.evaluate(() => {
     const intl = Intl.DateTimeFormat().resolvedOptions();
@@ -116,12 +123,7 @@ export async function audit(page: Page, options: AuditOptions = {}): Promise<Aud
 async function judgeView(page: Page, session: AuditSession, flowId: string): Promise<{ result: AuditResult; environment?: Environment }> {
   const { runId } = session;
   const { rules, severity } = knowledge();
-  const failed = (detail: string, environment?: Environment) => {
-    const stepId = "s1"; // nothing was captured, so the call has only its first step
-    const testFailure: TestFailure = { runId, flowId, stepId, reason: "environment_error", detail: scrubText(detail), evidence: [] };
-    const result = buildResult({ runId, flowId, stepId, findings: [], coverage: [], notTested: noneTested(rules, "the audit couldn't run"), testFailure });
-    return { result, ...(environment ? { environment } : {}) };
-  };
+  const failed = (detail: string, environment?: Environment) => ({ result: failedResult(rules, { runId, flowId, scenario: "initial-state" }, detail), ...(environment ? { environment } : {}) });
 
   const engine = engineOf(page);
   if (engine !== undefined && engine !== "chromium") return failed(MESSAGES.notChromium(engine));

@@ -4,11 +4,11 @@
 // and judgment's checks read the observations.
 
 import type { Page } from "playwright";
-import type { EvidenceRef, Environment, Observation, ProbeResult, StepAction } from "@ally-ai/shared";
+import type { EvidenceRef, Environment, Observation, ProbeResult, StepAction, TreeDiff } from "@ally-ai/shared";
 import { diffSnapshots, hasStateChange } from "./diff.ts";
 import type { EvidenceStore } from "./evidence.ts";
 import { focusByKeyboard } from "./focus.ts";
-import { fieldStates, fieldStyleProbes, keyboardTraversal, pasteProbe, pointerProbe, summaryLinkProbe, trapProbe } from "./probes.ts";
+import { fieldStates, fieldStyleProbes, type FieldState, keyboardTraversal, pasteProbe, pointerProbe, summaryLinkProbe, trapProbe } from "./probes.ts";
 import { captureStep } from "./provider.ts";
 import { targetRefFor } from "./resolve.ts";
 import { captureTree, type CapturedTree } from "./snapshot.ts";
@@ -181,30 +181,94 @@ export async function observeActivation(
       action = { type: "pointer" };
     }
   }
-  const styles = fieldStyleProbes(statesBefore, await fieldStates(page, after, fields));
-  probes.push(...styles);
-  // A field whose appearance changed is a response too, even when the tree didn't change (an error
-  // shown only by a border): it counts as a state change for the activation that caused it.
-  const restyled = styles.some((probe) => (Object.keys(probe.before) as (keyof typeof probe.before)[]).some((name) => probe.before[name] !== probe.after[name]) && !probe.focusedBefore && !probe.focusedAfter);
-  const last = probes.filter((probe) => probe.kind === "activation").at(-1);
-  if (restyled && last?.kind === "activation") last.stateChanged = true;
+  probes.push(...(await respondedFields(page, after, fields, statesBefore, probes)));
 
   const evidence = await storeStep(context, stepId, before, after);
   const diff = diffSnapshots(before.snapshot, after.snapshot);
   const browser: Observation["browser"] = { before: before.snapshot, after: after.snapshot, diff, probes, evidence };
   if (settle) browser.settle = settle;
   const observed = observation(context, stepId, intent, browser, action, target);
+  // Activating error-summary links changes the page, so it happens after the step's own evidence is recorded.
+  for (const link of summaryLinks(after, diff, fields)) probes.push(await summaryLinkProbe(page, after, link.linkKey, link.fieldKey));
+  return { observation: observed, tree: after };
+}
 
-  // Error-summary links: links the step added whose #fragment names a field. Activating them
-  // changes the page, so it happens after the step's own evidence is recorded.
-  const fieldById = new Map(fields.map((key) => [after.snapshot.nodes[key]?.dom?.attributes.id, key] as const).filter(([id]) => id));
-  for (const key of diff.added) {
-    const node = after.snapshot.nodes[key]!;
-    const fragment = node.role === "link" ? node.dom?.attributes.href : undefined;
-    const fieldKey = fragment?.startsWith("#") ? fieldById.get(fragment.slice(1)) : undefined;
-    if (fieldKey) probes.push(await summaryLinkProbe(page, after, key, fieldKey));
+/** How the caller says it performed a step: by keyboard, on the element that had focus, or with the pointer. */
+export type StepVia = "keyboard" | "pointer";
+
+export interface StepOptions {
+  /** Unknown by default: the step then records no keyboard fact. */
+  via?: StepVia;
+  /**
+   * Press Enter on each error-summary link the step added, to see where it moves focus. That changes
+   * the page, so it is off by default and each link is recorded as skipped instead.
+   */
+  followSummaryLinks?: boolean;
+  intent?: string;
+  settle?: SettleBudgets;
+}
+
+/**
+ * Records a step the caller performs with `act`: the view before, the view after once the step
+ * settles, their diff, the fields' appearance and validity around it, and the error-summary links it
+ * added. `act` runs once. When it throws, its error is rethrown unchanged and nothing is recorded:
+ * `contextFor` is called only after `act` returns, so a failed step takes no step id.
+ *
+ * The activation is recorded on the element that had focus before `act`: via keyboard when `via` is
+ * "keyboard" and something had focus (the caller vouches it acted there), else via external, which
+ * judgment treats like the pointer and never reads as a keyboard fact.
+ */
+export async function observeStep(
+  page: Page,
+  act: () => unknown,
+  contextFor: () => ObserveContext,
+  { via, followSummaryLinks = false, intent = "perform the step of the test", settle: budgets = {} }: StepOptions = {},
+): Promise<Observed> {
+  const before = await captureTree(page);
+  const fields = fieldKeys(before);
+  const statesBefore = await fieldStates(page, before, fields);
+  const focused = before.snapshot.focusedKey;
+  const byKeyboard = via === "keyboard" && focused !== before.snapshot.rootKey;
+  const { after, diff, settle } = await captureStep(page, async () => {
+    await act();
+  }, { ...budgets, before });
+
+  const context = contextFor();
+  const stepId = nextStepId(context);
+  const probes: ProbeResult[] = [{ kind: "activation", key: focused, via: byKeyboard ? "keyboard" : "external", stateChanged: hasStateChange(diff) }];
+  probes.push(...(await respondedFields(page, after, fields, statesBefore, probes)));
+  const evidence = await storeStep(context, stepId, before, after);
+  const browser: Observation["browser"] = { before: before.snapshot, after: after.snapshot, diff, settle, probes, evidence };
+  const action: StepAction | undefined = byKeyboard ? { type: "keyboard" } : via === "pointer" ? { type: "pointer" } : undefined;
+  const observed = observation(context, stepId, intent, browser, action, byKeyboard ? targetRefFor(before.snapshot, focused) : undefined);
+  for (const { linkKey, fieldKey } of summaryLinks(after, diff, fields)) {
+    probes.push(followSummaryLinks ? await summaryLinkProbe(page, after, linkKey, fieldKey) : { kind: "summary-link", linkKey, targetKey: fieldKey, reached: false, focusedTarget: false, skipped: true });
   }
   return { observation: observed, tree: after };
+}
+
+/**
+ * The fields' appearance and validity after a step, against `statesBefore`. A field whose appearance
+ * changed is a response too, even when the tree didn't change (an error shown only by a border): it
+ * counts as a state change for the last activation in `probes`, the one that caused it.
+ */
+async function respondedFields(page: Page, after: CapturedTree, fields: string[], statesBefore: Map<string, FieldState>, probes: ProbeResult[]): Promise<ProbeResult[]> {
+  const styles = fieldStyleProbes(statesBefore, await fieldStates(page, after, fields));
+  const restyled = styles.some((probe) => (Object.keys(probe.before) as (keyof typeof probe.before)[]).some((name) => probe.before[name] !== probe.after[name]) && !probe.focusedBefore && !probe.focusedAfter);
+  const last = probes.filter((probe) => probe.kind === "activation").at(-1);
+  if (restyled && last?.kind === "activation") last.stateChanged = true;
+  return styles;
+}
+
+/** Error-summary links: links the step added whose #fragment names one of `fields`. */
+function summaryLinks(after: CapturedTree, diff: TreeDiff, fields: string[]): { linkKey: string; fieldKey: string }[] {
+  const fieldById = new Map(fields.map((key) => [after.snapshot.nodes[key]?.dom?.attributes.id, key] as const).filter(([id]) => id));
+  return diff.added.flatMap((linkKey) => {
+    const node = after.snapshot.nodes[linkKey]!;
+    const fragment = node.role === "link" ? node.dom?.attributes.href : undefined;
+    const fieldKey = fragment?.startsWith("#") ? fieldById.get(fragment.slice(1)) : undefined;
+    return fieldKey ? [{ linkKey, fieldKey }] : [];
+  });
 }
 
 /** Clicks a candidate with the real pointer in the current state and records what changed. */

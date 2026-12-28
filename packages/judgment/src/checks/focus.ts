@@ -67,7 +67,8 @@ export const focusOrder: Check = {
         }
       }
       // appliesWhen (second half): an action moves focus. Pointer activations are left out: where a
-      // click leaves focus is the pointer's doing, not the page's.
+      // click leaves focus is the pointer's doing, not the page's. So is a team step not declared
+      // as keyboard (via external): actedKey is undefined for both. A team step is a submit scenario.
       const acted = actedKey(observation);
       const { before, diff } = observation.browser;
       if (!acted || !before || !diff || (!SUBMIT_SCENARIOS.has(observation.context.scenario) && observation.context.scenario !== "open-dialog")) continue;

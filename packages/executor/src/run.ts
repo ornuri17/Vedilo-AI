@@ -450,7 +450,8 @@ async function act(page: Page, context: ObserveContext, flow: PlanFlow, step: Pl
 function focusOf(observation: Observation): TraceStep["focus"] {
   const activation = observation.browser.probes.filter((probe) => probe.kind === "activation").at(-1);
   const reach = observation.browser.probes.filter((probe) => probe.kind === "keyboard-reach").at(-1);
-  if (activation?.kind === "activation") {
+  // The executor never records an external activation: that is a step the team's own test performs (auditStep).
+  if (activation?.kind === "activation" && activation.via !== "external") {
     return { method: activation.via, landed: activation.via !== "pointer", ...(reach?.kind === "keyboard-reach" ? { presses: reach.presses } : {}) };
   }
   if (reach?.kind === "keyboard-reach") return { method: "keyboard", presses: reach.presses, landed: reach.reached };

@@ -1,6 +1,6 @@
 // Helpers shared by the deterministic checks. Nothing here decides a verdict.
 
-import type { A11yNode, A11ySnapshot, EvidenceStrength, Observation, ReadingStream, Rule } from "@ally-ai/shared";
+import { TEAM_STEP, type A11yNode, type A11ySnapshot, type EvidenceStrength, type Observation, type ReadingStream, type Rule } from "@ally-ai/shared";
 import { readingStream } from "@ally-ai/capture";
 import { probesOf } from "../judge.ts";
 import type { Check, CheckResult, ResultVerdict } from "../types.ts";
@@ -12,7 +12,12 @@ export const INTERACTIVE_ROLES = new Set([
 export const FIELD_ROLES = new Set(["textbox", "searchbox", "combobox", "listbox", "spinbutton", "checkbox", "radio"]);
 export const NATIVE_INTERACTIVE_TAGS = new Set(["a", "button", "input", "select", "textarea", "summary", "option", "label"]);
 export const LIVE_ROLES = new Set(["status", "alert", "log", "progressbar", "marquee", "timer"]);
-export const SUBMIT_SCENARIOS = new Set(["empty-submit", "invalid-submit", "valid-submit", "next-step"]);
+/**
+ * Scenarios whose steps are submit attempts. The team step (auditStep) counts as one: the team's
+ * action is judged as a submit, so auditStep is for actions that submit or advance a form. Decision
+ * 0016 lists every use and what the team step changes in each.
+ */
+export const SUBMIT_SCENARIOS = new Set<string>(["empty-submit", "invalid-submit", "valid-submit", "next-step", TEAM_STEP]);
 
 export const normalize = (text: string) => text.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
 
@@ -65,12 +70,13 @@ export function streamOf(observation: Observation): ReadingStream {
 /**
  * The element that had focus when a step's action happened: the control activated by keyboard, or
  * the field Enter was pressed in. The activation that performed the step is the last one recorded
- * (earlier ones are fallbacks that didn't work). Undefined when the pointer performed it, and for
- * steps without an activation.
+ * (earlier ones are fallbacks that didn't work). Undefined when the pointer performed it, when the
+ * team's test performed it without saying it was by keyboard (external), and for steps without an
+ * activation.
  */
 export function actedKey(observation: Observation): string | undefined {
   const activation = probesOf(observation, "activation").at(-1);
-  if (!activation || activation.via === "pointer") return undefined;
+  if (!activation || activation.via === "pointer" || activation.via === "external") return undefined;
   return activation.via === "implicit-submit" ? activation.field : activation.key;
 }
 

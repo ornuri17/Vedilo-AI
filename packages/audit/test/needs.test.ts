@@ -56,6 +56,8 @@ describe("selectChecks for one view", () => {
     expect(reason("rule.labels.descriptive")).toBe(NEED_REASONS.model);
     expect(reason("rule.auth.paste-allowed")).toBe(NEED_REASONS.paste);
     expect(reason("rule.focus.visible")).toBe(NEED_REASONS.keyboard);
+    expect(reason("rule.focus.order")).toBe(NEED_REASONS["keyboard-focus"]);
+    expect(reason("rule.keyboard.operable")).toBe(NEED_REASONS["tab-reach"]);
   });
 
   it("reports a check that asks a model as not tested even when its table entry is met", () => {

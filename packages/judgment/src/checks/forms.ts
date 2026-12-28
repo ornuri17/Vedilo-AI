@@ -156,6 +156,9 @@ export const errorAssociated: Check = {
         const errorMessages = node.relations.errorMessage.map((target) => normalize(target.text ?? ""));
         const associated = candidates.filter((text) => description.includes(normalize(text.name)) || errorMessages.some((message) => message.includes(normalize(text.name))));
         const linked = summaryProbes.find((probe) => probe.targetKey === key && probe.focusedTarget);
+        // A summary link to the field that wasn't followed (the probe was off) may move focus to it:
+        // the check isn't run for this field, so no verdict at all rather than a confirmed failure.
+        if (associated.length === 0 && !linked && summaryProbes.some((probe) => probe.targetKey === key && probe.skipped)) continue;
         if (associated.length > 0 || linked) {
           // pass: the error text is part of the field's description or errormessage, or a summary link moves focus to it.
           const how = associated.length > 0 ? `its description includes "${associated[0]!.name}"` : "an error summary link moves focus to it";

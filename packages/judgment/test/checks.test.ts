@@ -7,6 +7,8 @@ import type { FieldStyle, ProbeResult } from "@ally-ai/shared";
 import { CHECKS, judge, NOT_TESTED } from "../src/index.ts";
 import { pasteAllowed } from "../src/checks/auth.ts";
 import { focusOrder, focusVisible } from "../src/checks/focus.ts";
+import { errorAssociated } from "../src/checks/forms.ts";
+import { messageAnnounced } from "../src/checks/status.ts";
 import { actedKey, erroredFields } from "../src/checks/util.ts";
 import { fakeObservation, fakeSnapshot, rules, severity } from "./fakes.ts";
 
@@ -128,5 +130,61 @@ describe("the element acted on", () => {
     expect(focusOrder.run([withDiff(fallback)], rules.get("rule.focus.order", 1)!)).toEqual([]);
     expect(actedKey(step([{ kind: "activation", key: "go", via: "implicit-submit", stateChanged: true, field: "field" }]))).toBe("field");
     expect(actedKey(step([{ kind: "activation", key: "go", via: "keyboard", stateChanged: true }]))).toBe("go");
+  });
+});
+
+describe("a step the team's test performed (team-step)", () => {
+  const box = (y: number) => ({ x: 0, y, width: 200, height: 30 });
+  const button = { key: "go", role: "button", name: "Create account", bounds: box(40) };
+
+  it("has no element acted on unless it was by keyboard, so focus order has nothing to judge", () => {
+    const snapshot = fakeSnapshot([button], "go");
+    const observation = fakeObservation({ scenario: "team-step", before: snapshot, after: snapshot, probes: [{ kind: "activation", key: "go", via: "external", stateChanged: true }] });
+    observation.browser.diff = { added: [], removed: [], changed: [], focus: { from: "go", to: "go" }, liveRegionChanges: [] };
+    expect(actedKey(observation)).toBeUndefined();
+    expect(focusOrder.run([observation], rules.get("rule.focus.order", 1)!)).toEqual([]);
+    // By keyboard, the team step is a submit attempt like any other: focus staying on the control passes.
+    observation.browser.probes = [{ kind: "activation", key: "go", via: "keyboard", stateChanged: true }];
+    expect(focusOrder.run([observation], rules.get("rule.focus.order", 1)!).map((result) => result.verdict)).toEqual(["pass"]);
+  });
+
+  it("doesn't read focus that stayed where it was as focus moved, for a status message", () => {
+    // The button's description holds the new text, so "focus moved to the button" would pass it.
+    const before = fakeSnapshot([button], "go");
+    const after = fakeSnapshot([
+      { ...button, relations: { labelledBy: [], describedBy: [{ key: "msg" }], errorMessage: [], controls: [] } },
+      { key: "msg", role: "StaticText", name: "We couldn't create your account", bounds: box(80) },
+    ], "go");
+    const observation = fakeObservation({ scenario: "team-step", before, after, probes: [{ kind: "activation", key: "go", via: "external", stateChanged: true }] });
+    observation.browser.diff = { added: ["msg"], removed: [], changed: [], focus: { from: "go", to: "go" }, liveRegionChanges: [] };
+    const verdicts = () => messageAnnounced.run([observation], rules.get("rule.status.message-announced", 2)!).map((result) => result.verdict);
+    expect(verdicts()).toEqual(["suspected_failure"]);
+    // Focus that did arrive at the button during the step is a move.
+    observation.browser.diff.focus.from = "root";
+    expect(verdicts()).toEqual(["pass"]);
+  });
+
+  describe("an error summary link that wasn't followed", () => {
+    const field = { key: "name", role: "textbox", name: "Full name", bounds: box(0), dom: { tag: "input", attributes: { id: "name" }, pointerCursor: false, clickSignals: [], fixedOrSticky: false } };
+    const before = fakeSnapshot([field]);
+    const after = fakeSnapshot([
+      { ...field, states: { invalid: true } },
+      { key: "link", role: "link", name: "Go to Full name", bounds: box(80), dom: { tag: "a", attributes: { href: "#name" }, pointerCursor: true, clickSignals: [], fixedOrSticky: false } },
+      { key: "msg", role: "StaticText", name: "Full name is required", bounds: box(120) },
+    ]);
+    const run = (summary: ProbeResult) => {
+      const observation = fakeObservation({ scenario: "team-step", before, after, probes: [{ kind: "activation", key: "root", via: "external", stateChanged: true }, summary] });
+      observation.browser.diff = { added: ["link", "msg"], removed: [], changed: [{ key: "name", fields: ["states.invalid"] }], focus: { from: "root", to: "root" }, liveRegionChanges: [] };
+      return errorAssociated.run([observation], rules.get("rule.forms.error-associated", 1)!).map((result) => result.verdict);
+    };
+
+    it("gives the field no verdict, rather than a confirmed failure", () => {
+      expect(run({ kind: "summary-link", linkKey: "link", targetKey: "name", reached: false, focusedTarget: false, skipped: true })).toEqual([]);
+    });
+
+    it("still confirms a link that was followed and didn't move focus to the field, and passes one that did", () => {
+      expect(run({ kind: "summary-link", linkKey: "link", targetKey: "name", reached: true, focusedTarget: false })).toEqual(["confirmed_failure"]);
+      expect(run({ kind: "summary-link", linkKey: "link", targetKey: "name", reached: true, focusedTarget: true })).toEqual(["pass"]);
+    });
   });
 });
