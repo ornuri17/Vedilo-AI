@@ -149,7 +149,8 @@ export type MergeResult =
   | { status: "merged"; summary: MergeSummary; file: string }
   | { status: "unsettled"; summary: MergeSummary; message: string };
 
-const byCriterion = (left: string, right: string) => {
+/** Orders WCAG criterion numbers as numbers: 1.4.3 before 1.4.11. */
+export const byCriterion = (left: string, right: string) => {
   const a = left.split(".").map(Number);
   const b = right.split(".").map(Number);
   return a[0]! - b[0]! || a[1]! - b[1]! || a[2]! - b[2]!;

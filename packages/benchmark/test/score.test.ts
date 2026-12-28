@@ -2,13 +2,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { entryMatches, matchRun, sameElement } from "../src/match.ts";
-import { rate, score, type Scorecard } from "../src/metrics.ts";
+import { baselineSchema, rate, readBaseline, score, type LedgerCounts, type Scorecard } from "../src/metrics.ts";
 import { formatScorecard } from "../src/print.ts";
 import { emptyResults, flippedResults, imperfectResults, invalidResults, perfectResults } from "./synthetic.ts";
-import { RESULTS_DIR, load, rules, suite, targets } from "./helpers.ts";
+import { RESULTS_DIR, ROOT, load, rules, suite, targets } from "./helpers.ts";
 import { serialize, syntheticFiles } from "./data/generate.ts";
 
 const status = (card: Scorecard) => Object.fromEntries(card.targets.map((target) => [target.id, target.status]));
+const readBaselineFrom = (data: unknown) => baselineSchema.parse(data);
 const row = (card: Scorecard, criterion: string) => card.criteria.find((entry) => entry.criterion === criterion)!;
 
 describe("a perfect run", () => {
@@ -174,6 +175,59 @@ describe("baseline comparison", () => {
     const card = score([load(perfectResults(suite, rules))], suite, targets, baseline);
     expect(card.suite.regressions).toBe(0);
     expect(status(card).regressionsMax).toBe("pass");
+  });
+});
+
+describe("the criteria ledger", () => {
+  const today: LedgerCounts = { settled: 16, "flagged only": 0, "needs a person": 8, "not built yet": 31 };
+  const oneMore: LedgerCounts = { settled: 17, "flagged only": 0, "needs a person": 8, "not built yet": 30 };
+  const perfect = () => load(perfectResults(suite, rules));
+
+  it("records the counts it was given and prints them, with no baseline line when there is no baseline", () => {
+    const card = score([perfect()], suite, targets, undefined, today);
+    expect(card.ledger).toEqual(today);
+    expect(card.baselineLedger).toBeNull();
+    const text = formatScorecard(card);
+    expect(text).toContain("Criteria ledger (kb/criteria, WCAG 2.2 A and AA)\n  16 settled, 0 flagged only, 8 need a person, 31 not built yet (55 criteria)\n\n");
+    expect(text).not.toContain("settled criteria:");
+  });
+
+  it("leaves the section out when scored without a ledger", () => {
+    const card = score([perfect()], suite, targets);
+    expect(card.ledger).toBeNull();
+    expect(formatScorecard(card)).not.toContain("Criteria ledger");
+  });
+
+  it("prints how the settled count moved against a baseline that recorded a ledger", () => {
+    const baseline = JSON.parse(JSON.stringify(score([perfect()], suite, targets, undefined, today)));
+    const card = score([perfect()], suite, targets, readBaselineFrom(baseline), oneMore);
+    expect(card.baselineLedger).toEqual(today);
+    expect(formatScorecard(card)).toContain("  17 settled, 0 flagged only, 8 need a person, 30 not built yet (55 criteria)\n  settled criteria: 16 to 17\n");
+  });
+
+  it("reads benchmarks/m4, which has no ledger, unchanged and says the baseline has none", () => {
+    const m4 = readBaseline(join(ROOT, "benchmarks/m4/scorecard.json"));
+    expect(m4.ledger).toBeUndefined();
+    const card = score([perfect()], suite, targets, m4, today);
+    expect(card.baselineLedger).toBe("not recorded");
+    expect(card.suite.regressions).toBe(0);
+    expect(formatScorecard(card)).toContain("  baseline has no ledger\n");
+  });
+
+  it("treats a baseline scored without a ledger as having none", () => {
+    const baseline = JSON.parse(JSON.stringify(score([perfect()], suite, targets)));
+    expect(score([perfect()], suite, targets, readBaselineFrom(baseline), today).baselineLedger).toBe("not recorded");
+  });
+
+  it("refuses a baseline whose ledger is missing a status", () => {
+    const baseline = JSON.parse(JSON.stringify(score([perfect()], suite, targets, undefined, today)));
+    delete baseline.ledger["not built yet"];
+    expect(() => readBaselineFrom(baseline)).toThrow(/not built yet/);
+  });
+
+  it("sets no target", () => {
+    const card = score([perfect()], suite, targets, undefined, today);
+    expect(card.targets.map((target) => target.id)).toEqual(score([perfect()], suite, targets).targets.map((target) => target.id));
   });
 });
 
