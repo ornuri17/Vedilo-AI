@@ -164,7 +164,11 @@ export type ProbeResult =
   /** opaque is false when any covering content is translucent (opacity or background alpha below 1). */
   | { kind: "obscured"; key: string; bounds: Bounds; sampledPoints: number; coveredPoints: number; coveredBy: string[]; fullyCovered: boolean; opaque: boolean }
   | { kind: "trap"; containerKey: string; trail: string[]; escaped: boolean; escapedWith?: string; controlsTried: string[] }
-  | { kind: "paste"; key: string; clipboardAvailable: boolean; pasted: boolean }
+  /**
+   * reached is false when Tab couldn't put focus on the field, so nothing was pasted. pasted is
+   * evidence only when clipboardAvailable and reached are both true.
+   */
+  | { kind: "paste"; key: string; clipboardAvailable: boolean; reached: boolean; pasted: boolean }
   | { kind: "pointer"; key: string; stateChanged: boolean; diff: TreeDiff }
   /**
    * A form field's appearance and validity around a step. validAfter is validity.valid (null when

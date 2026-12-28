@@ -23,6 +23,7 @@ export const MODEL_FREE_CHECKS: Check[] = CHECKS.filter((check) => !check.usesMo
 export const NOT_TESTED: { ruleId: string; criteria: string[] }[] = [];
 
 export { roleExposedCandidates } from "./controls.ts";
+export { pasteApplies } from "./auth.ts";
 export { inferPurpose, declaredPurpose, autocompleteToken, PURPOSE_TOKENS } from "./purpose.ts";
 export { erroredFields, errorTextFor } from "./util.ts";
 export { ERROR_SUGGESTION_PROMPT_VERSION } from "./error-suggestion.ts";

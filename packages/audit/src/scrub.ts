@@ -5,7 +5,7 @@
 
 import type { EvidenceStore } from "@ally-ai/capture";
 import { scrubReport, scrubReportText } from "@ally-ai/reporting";
-import type { A11ySnapshot } from "@ally-ai/shared";
+import type { A11ySnapshot, EvidenceRef } from "@ally-ai/shared";
 
 // `?name=value`, `&name=value`, `#name=value` or `;name=value`: the name stays, the value goes.
 const PARAMETER_VALUE = /([?&#;][\w.~%[\]-]+=)[^&#;\s"'<>]+/g;
@@ -32,6 +32,21 @@ export function scrubDocument<T>(value: T): T {
 
 const scrubEvidenceText = (text: string) => maskParameterValues(scrubReportText(text));
 
+/**
+ * Screenshots aren't blurred yet (milestone 6), so they hold whatever the page showed. This store
+ * keeps none unless `screenshots` is true: it says so through accepts(), and refuses a screenshot
+ * that is stored anyway, since a caller that didn't ask first would cite a file never written.
+ */
+export function screenshotGate(inner: EvidenceStore, screenshots: boolean): EvidenceStore {
+  if (screenshots) return inner;
+  return {
+    put: (kind, name, content) => (kind === "screenshot" ? Promise.reject(new Error(`screenshots are off for this audit: ${name} wasn't stored`)) : inner.put(kind, name, content)),
+    putJson: (kind, name, value) => inner.putJson(kind, name, value),
+    putSnapshot: (name, snapshot) => inner.putSnapshot(name, snapshot),
+    accepts: (kind) => kind !== "screenshot" && (inner.accepts?.(kind) ?? true),
+  };
+}
+
 /** A store that applies the folder's scrub before the store's own. Screenshots and other bytes pass through as they are. */
 export function scrubbingStore(inner: EvidenceStore): EvidenceStore {
   return {
@@ -39,5 +54,6 @@ export function scrubbingStore(inner: EvidenceStore): EvidenceStore {
     putJson: (kind, name, value) => inner.putJson(kind, name, mapStrings(value, scrubEvidenceText)),
     // The inner store still replaces password values by the field's type, which this pass can't see.
     putSnapshot: (name, snapshot) => inner.putSnapshot(name, mapStrings<A11ySnapshot>(snapshot, scrubEvidenceText)),
+    ...(inner.accepts ? { accepts: (kind: EvidenceRef["kind"]) => inner.accepts!(kind) } : {}),
   };
 }

@@ -199,8 +199,15 @@ describe("paste probe", () => {
       <main><input aria-label="Open" id="open"><input aria-label="Blocked" id="blocked" type="password"></main>
       <script>document.getElementById("blocked").addEventListener("paste", (event) => event.preventDefault());</script>`);
     const tree = await captureTree(page);
-    expect(await pasteProbe(page, tree, keyOf(tree.snapshot, "textbox", "Open"))).toMatchObject({ clipboardAvailable: true, pasted: true });
-    expect(await pasteProbe(page, tree, keyOf(tree.snapshot, "textbox", "Blocked"))).toMatchObject({ clipboardAvailable: true, pasted: false });
+    expect(await pasteProbe(page, tree, keyOf(tree.snapshot, "textbox", "Open"))).toMatchObject({ clipboardAvailable: true, reached: true, pasted: true });
+    expect(await pasteProbe(page, tree, keyOf(tree.snapshot, "textbox", "Blocked"))).toMatchObject({ clipboardAvailable: true, reached: true, pasted: false });
+    await close();
+  });
+
+  it("says it didn't reach a field Tab can't focus, and pastes nothing", async () => {
+    const { page, close } = await openHtml(browser, `<main><input aria-label="Hidden" type="password" tabindex="-1"></main>`);
+    const tree = await captureTree(page);
+    expect(await pasteProbe(page, tree, keyOf(tree.snapshot, "textbox", "Hidden"))).toMatchObject({ clipboardAvailable: true, reached: false, pasted: false });
     await close();
   });
 });

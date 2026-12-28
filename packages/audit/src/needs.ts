@@ -6,12 +6,12 @@
 /**
  * - view: the current view alone (tree, reading stream, attributes), read-only.
  * - step: an action the team's test performs, captured before and after it.
- * - keyboard: the opt-in keyboard probe, which moves focus on the team's page.
+ * - keyboard: the opt-in keyboard probe (probes.ts), which moves focus on the team's page.
  * - keyboard-focus: focus moved by keyboard, which the keyboard probe's Tab sequence or a step taken
  *   with via: "keyboard" from a focused element gives.
  * - tab-reach: a target reached with Tab and then activated. audit never reaches a target itself,
  *   and auditStep doesn't know how the team's test focused the element it acted on.
- * - paste: the opt-in paste probe, which types into fields and overwrites the clipboard.
+ * - paste: the opt-in paste probe, which pastes into empty fields and overwrites the clipboard.
  * - pointer: a real pointer click, which audit never performs.
  * - model: a model pass, which sends page text off the machine.
  */
@@ -45,10 +45,10 @@ export const NEEDS: Record<string, readonly Need[]> = {
 export const NEED_REASONS: Record<Need, string> = {
   view: "needs a view of the page",
   step: "needs an action captured before and after it, which a view audit doesn't perform",
-  keyboard: "needs the opt-in keyboard probe, which moves focus on the page",
+  keyboard: "needs the opt-in keyboard probe (probes: [\"keyboard\"]), which moves focus on the page",
   "keyboard-focus": "needs focus moved by keyboard: the opt-in keyboard probe, or auditStep with via: \"keyboard\" from a focused element",
   "tab-reach": "needs the target reached with Tab and then activated, which audit doesn't do",
-  paste: "needs the opt-in paste probe, which types into fields",
+  paste: "needs the opt-in paste probe (probes: [\"paste\"]), which pastes into empty fields and overwrites the clipboard",
   pointer: "needs a pointer click, which audit never performs",
   model: "needs a model pass, which is off because it would send page text off the machine",
 };

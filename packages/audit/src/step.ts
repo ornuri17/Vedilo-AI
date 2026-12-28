@@ -12,6 +12,7 @@ import type { RuleRegistry } from "@ally-ai/kb";
 import { TEAM_STEP, type Environment, type Observation } from "@ally-ai/shared";
 import { engineOf, environmentOf, failedResult, firstLine, hasContent, MESSAGES, NAVIGATION_ERROR, noneTested, selectChecks, type AuditOptions } from "./audit.ts";
 import { knowledge } from "./knowledge.ts";
+import type { ViewProbe } from "./probes.ts";
 import type { Need } from "./needs.ts";
 import { buildResult, type AuditResult, type NotTested } from "./result.ts";
 import { sessionForFolder } from "./session.ts";
@@ -21,7 +22,7 @@ import { reportFolder } from "./write.ts";
  * Probes auditStep may run on the team's page, each of which sends input:
  * - keyboard: press Enter on each error-summary link the step added, to see where it moves focus.
  */
-export type AuditProbe = "keyboard";
+export type AuditProbe = Extract<ViewProbe, "keyboard">;
 
 export interface AuditStepOptions extends AuditOptions {
   /**
@@ -104,7 +105,7 @@ export async function auditStep(page: Page, act: () => unknown, options: AuditSt
     const known = environment;
     const contextFor = (): ObserveContext => {
       const id = takeFlowId();
-      return { runId, flowId: id, scenario: TEAM_STEP, evidence: session.evidenceFor(id), environment: known, steps: 0 };
+      return { runId, flowId: id, scenario: TEAM_STEP, evidence: session.evidenceFor(id, { screenshots: options.screenshots }), environment: known, steps: 0 };
     };
     ({ observation } = await observeStep(page, run, contextFor, { via: options.via, followSummaryLinks: options.probes?.includes("keyboard") ?? false, intent: STEP_INTENT }));
   } catch (error) {

@@ -313,3 +313,70 @@ export async function observeDialog(page: Page, context: ObserveContext, openerK
   };
   return { observation: observation(context, stepId, "open the dialog and try to leave it", browser, { type: "keyboard", keys: ["Enter"] }, targetRefFor(before.snapshot, openerKey)), tree: step.after };
 }
+
+/** Modal dialogs open and on screen in the tree, outermost first. */
+export function openModalDialogs(tree: CapturedTree): string[] {
+  const { nodes } = tree.snapshot;
+  const modal = (key: string) => {
+    const node = nodes[key]!;
+    return DIALOG_ROLES.has(node.role) && node.states.modal === true && node.bounds !== undefined && node.bounds.width > 0 && node.bounds.height > 0;
+  };
+  const isInside = (key: string, container: string) => {
+    for (let parent = nodes[key]!.parent; parent; parent = nodes[parent]?.parent) if (parent === container) return true;
+    return false;
+  };
+  const dialogs = tree.snapshot.order.filter(modal);
+  return dialogs.filter((key) => !dialogs.some((other) => other !== key && isInside(key, other)));
+}
+
+/**
+ * Tries to leave a dialog that is already open with the trap probe: Tab, Shift+Tab and Escape, then
+ * Enter and Space on the controls reached inside. If focus isn't inside the dialog, it is first
+ * moved to the dialog's first control with Tab. The probe can change the page: Escape may close the
+ * dialog, and Enter or Space may press a control in it. As in observeDialog, the observation's view
+ * is the dialog as the probe found it, so the dialog is still in it when the probe closed it.
+ */
+export async function observeOpenDialog(page: Page, context: ObserveContext, dialogKey: string, tree?: CapturedTree): Promise<Observed> {
+  const stepId = nextStepId(context);
+  let open = tree ?? (await captureTree(page));
+  const { nodes } = open.snapshot;
+  const inside = (key: string) => {
+    for (let current: string | undefined = key; current; current = nodes[current]?.parent) if (current === dialogKey) return true;
+    return false;
+  };
+  if (!inside(open.snapshot.focusedKey)) {
+    const first = open.snapshot.order.find((key) => key !== dialogKey && inside(key) && nodes[key]!.states.focusable && !nodes[key]!.states.disabled);
+    if (first) open = (await focusByKeyboard(page, first, open)).tree;
+  }
+  const trap = await trapProbe(page, open, dialogKey);
+  const evidence = await storeStep(context, stepId, undefined, open);
+  const browser: Observation["browser"] = { after: open.snapshot, probes: [trap], evidence };
+  return { observation: observation(context, stepId, "try to leave the open dialog by keyboard", browser, { type: "keyboard" }, targetRefFor(open.snapshot, dialogKey)), tree: await captureTree(page) };
+}
+
+/**
+ * Probes paste in each of `keys`: writes known text to the clipboard, reaches the field with Tab and
+ * pastes with the shortcut (pasteProbe), then empties the field again with Ctrl+A and Backspace.
+ * pasteProbe itself clears the field before pasting, so it is meant for fields that are empty; the
+ * caller chooses them. The clipboard keeps the probe's text.
+ */
+export async function observePaste(page: Page, context: ObserveContext, keys: string[], tree?: CapturedTree): Promise<Observed> {
+  const stepId = nextStepId(context);
+  const before = tree ?? (await captureTree(page));
+  let current = before;
+  const probes: ProbeResult[] = [];
+  for (const key of keys) {
+    const probe = await pasteProbe(page, current, key);
+    probes.push(probe);
+    current = await captureTree(page);
+    // Empty the field again, only once focus is confirmed on it.
+    if (probe.clipboardAvailable && current.snapshot.focusedKey === key) {
+      await page.keyboard.press("ControlOrMeta+A");
+      await page.keyboard.press("Backspace");
+      current = await captureTree(page);
+    }
+  }
+  const evidence = await storeStep(context, stepId, before, current);
+  const browser: Observation["browser"] = { before: before.snapshot, after: current.snapshot, diff: diffSnapshots(before.snapshot, current.snapshot), probes, evidence };
+  return { observation: observation(context, stepId, "paste into the fields by keyboard", browser, { type: "keyboard", keys: ["ControlOrMeta+V"] }), tree: current };
+}

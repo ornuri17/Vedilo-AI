@@ -54,3 +54,21 @@ export async function focusByKeyboard(page: Page, targetKey: string, tree?: Capt
   }
   return { reached: false, presses: limit, tree: current };
 }
+
+/**
+ * Presses Tab until focus is back on the element with `backendId`, or on the document when it is
+ * null, up to `maxPresses`. Stops once Tab has gone all the way round. An element Tab never reaches
+ * (tabindex -1, removed or hidden since) can't be returned to, and `returned` is then false.
+ */
+export async function returnFocus(page: Page, backendId: number | null, maxPresses: number): Promise<{ returned: boolean; presses: number }> {
+  if ((await focusedBackendId(page)) === backendId) return { returned: true, presses: 0 };
+  let first: number | null | undefined;
+  for (let presses = 1; presses <= maxPresses; presses++) {
+    await page.keyboard.press("Tab");
+    const now = await focusedBackendId(page);
+    if (now === backendId) return { returned: true, presses };
+    if (first === undefined) first = now;
+    else if (now === first) return { returned: false, presses };
+  }
+  return { returned: false, presses: maxPresses };
+}

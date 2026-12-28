@@ -8,7 +8,7 @@ import { resolve } from "node:path";
 import { LocalEvidenceStore, MemoryEvidenceStore, type EvidenceStore } from "@ally-ai/capture";
 import type { Environment } from "@ally-ai/shared";
 import type { AuditResult } from "./result.ts";
-import { scrubbingStore } from "./scrub.ts";
+import { screenshotGate, scrubbingStore } from "./scrub.ts";
 import { ReportWriter } from "./write.ts";
 
 export interface AuditSession {
@@ -19,8 +19,11 @@ export interface AuditSession {
   readonly calls: number;
   /** Counts a new call and returns its flow id. */
   nextFlowId(): string;
-  /** Where the scrubbed evidence of one call goes: evidence/<flow id>/ in the folder, or memory. */
-  evidenceFor(flowId: string): EvidenceStore;
+  /**
+   * Where the scrubbed evidence of one call goes: evidence/<flow id>/ in the folder, or memory.
+   * Screenshots are kept only with `screenshots: true`.
+   */
+  evidenceFor(flowId: string, options?: { screenshots?: boolean }): EvidenceStore;
   /** Adds the call's result to the report, rewritten whole, and sets the result's reportPath. */
   record(result: AuditResult, environment?: Environment): AuditResult;
 }
@@ -53,8 +56,9 @@ export function createSession(options: SessionOptions = {}): AuditSession {
       calls += 1;
       return `audit-${calls}`;
     },
-    evidenceFor(flowId) {
-      return writer ? scrubbingStore(new LocalEvidenceStore(writer.evidenceRoot(flowId), runId)) : memory!;
+    evidenceFor(flowId, { screenshots = false } = {}) {
+      const store = writer ? scrubbingStore(new LocalEvidenceStore(writer.evidenceRoot(flowId), runId)) : memory!;
+      return screenshotGate(store, screenshots);
     },
     record(result, environment) {
       if (!writer) return result;
