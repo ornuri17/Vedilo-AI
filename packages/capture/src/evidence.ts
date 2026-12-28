@@ -12,6 +12,11 @@ export interface EvidenceStore {
   put(kind: EvidenceRef["kind"], name: string, content: string | Uint8Array): Promise<EvidenceRef>;
   putJson(kind: EvidenceRef["kind"], name: string, value: unknown): Promise<EvidenceRef>;
   putSnapshot(name: string, snapshot: A11ySnapshot): Promise<EvidenceRef>;
+  /**
+   * Whether the store keeps evidence of `kind`; absent means every kind. A builder asks before it
+   * stores optional evidence (screenshots), so no finding cites a file that was never written.
+   */
+  accepts?(kind: EvidenceRef["kind"]): boolean;
 }
 
 const SAFE_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;

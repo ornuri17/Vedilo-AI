@@ -5,3 +5,4 @@ export { confirmedLines, displayPath, NO_REPORT, NOTHING_TO_AUDIT, type AuditRes
 export { DEFAULT_REPORT_ROOT, folderName, folderSegment, NO_TEST_NAME, ReportWriter, reportFolder, UNIT_LABEL, type FolderOptions, type TestIdentity } from "./write.ts";
 export { NEEDS, NEED_REASONS, unmetNeed, type Need } from "./needs.ts";
 export { knowledge } from "./knowledge.ts";
+export { PROBE_REASONS, VIEW_PROBES, type ProbeReport, type ViewProbe } from "./probes.ts";

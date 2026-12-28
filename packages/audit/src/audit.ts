@@ -1,7 +1,9 @@
-// audit(page): judges the view the team's own Playwright page is on now. It sends no input: it
-// captures the tree and the reading stream over CDP and runs only the checks that one view can
-// settle (needs.ts). Everything else is reported as not_tested with its reason. A page that can't
-// be captured gives an environment_error TestFailure, never a finding and never a throw.
+// audit(page): judges the view the team's own Playwright page is on now. By default it sends no
+// input: it captures the tree and the reading stream over CDP and runs only the checks that one
+// view can settle (needs.ts). The opt-in probes (probes.ts) send keyboard input after the view is
+// recorded and put focus and scroll back. Everything not run is reported as not_tested with its
+// reason. A page that can't be captured gives an environment_error TestFailure, never a finding and
+// never a throw.
 
 import type { Frame, Page } from "playwright";
 import { observeView, scrubText, type ObserveContext } from "@ally-ai/capture";
@@ -9,7 +11,8 @@ import { CHECKS, judge, type Check } from "@ally-ai/judgment";
 import type { RuleRegistry } from "@ally-ai/kb";
 import type { A11ySnapshot, Environment, ObservedScenario, TestFailure } from "@ally-ai/shared";
 import { knowledge } from "./knowledge.ts";
-import { NEED_REASONS, unmetNeed, type Need } from "./needs.ts";
+import { NEED_REASONS, NEEDS, unmetNeed, type Need } from "./needs.ts";
+import { checkProbes, needsOf, probeNotTested, runProbes, type Probed, type ViewProbe } from "./probes.ts";
 import { buildResult, type AuditResult, type NotTested } from "./result.ts";
 import { sessionForFolder, type AuditSession } from "./session.ts";
 import { reportFolder, type FolderOptions } from "./write.ts";
@@ -17,10 +20,23 @@ import { reportFolder, type FolderOptions } from "./write.ts";
 export interface AuditOptions extends FolderOptions {
   /** The run this call adds to. By default the session of the report folder, named from `name`, the running Playwright Test test and its project; `name` and `dir` are then ignored. */
   session?: AuditSession;
+  /**
+   * Probes to run after the view is recorded; none by default, and then no input is sent. Each
+   * changes the page while it runs, and can fire the page's blur validation or autosave:
+   * - "keyboard": Tab through the page (2.4.3, 2.4.7, 2.4.11), then the trap probe (2.1.2) on a
+   *   modal dialog that is already open. The trap probe presses Tab, Shift+Tab and Escape, then
+   *   Enter and Space on the controls inside, so Escape may close the dialog.
+   * - "paste": paste into each empty password or one-time-code field (3.3.8), then empty it again.
+   *   It overwrites the clipboard. A field with a value is never probed.
+   * Focus is put back by keyboard and the scroll position restored; `result.probes` says whether it worked.
+   */
+  probes?: readonly ViewProbe[];
+  /** Keep screenshots (focus indicators) in the report folder. Off by default: they aren't blurred yet. */
+  screenshots?: boolean;
 }
 
-/** What a read-only view audit can offer. */
-const VIEW_ONLY: ReadonlySet<Need> = new Set(["view"]);
+/** True for a check one view settles on its own: it is judged on the view, never on a probe's observation. */
+const judgedOnView = (check: Check) => NEEDS[check.ruleId]!.every((need) => need === "view");
 
 const CDP_NOTE = "Capture uses the Chrome DevTools Protocol (CDP), which only Chromium has, so Firefox and WebKit don't work. Run this test in a Chromium project.";
 
@@ -29,6 +45,7 @@ export const firstLine = (error: unknown) => (error instanceof Error ? error.mes
 export const MESSAGES = {
   closed: "the page was closed before or during the audit. Call audit while the page is still open.",
   navigated: "the page navigated while it was being captured. Call audit after the navigation finishes, for example after page.waitForURL or page.waitForLoadState.",
+  probeNavigated: "the page navigated during the opt-in probes: a key they pressed may have followed a link or submitted a form. Call audit without that probe on this view.",
   notChromium: (engine: string) => `the page runs in ${engine}. ${CDP_NOTE}`,
   captureFailed: (error: unknown) => {
     const first = firstLine(error);
@@ -114,13 +131,14 @@ export async function environmentOf(page: Page): Promise<Environment> {
  * be written still throws.
  */
 export async function audit(page: Page, options: AuditOptions = {}): Promise<AuditResult> {
+  const probes = checkProbes(options.probes ?? []);
   const session = options.session ?? sessionForFolder(await reportFolder(options));
   const flowId = session.nextFlowId();
-  const { result, environment } = await judgeView(page, session, flowId);
+  const { result, environment } = await judgeView(page, session, flowId, probes, options.screenshots ?? false);
   return session.record(result, environment);
 }
 
-async function judgeView(page: Page, session: AuditSession, flowId: string): Promise<{ result: AuditResult; environment?: Environment }> {
+async function judgeView(page: Page, session: AuditSession, flowId: string, probes: ViewProbe[], screenshots: boolean): Promise<{ result: AuditResult; environment?: Environment }> {
   const { runId } = session;
   const { rules, severity } = knowledge();
   const failed = (detail: string, environment?: Environment) => ({ result: failedResult(rules, { runId, flowId, scenario: "initial-state" }, detail), ...(environment ? { environment } : {}) });
@@ -137,26 +155,39 @@ async function judgeView(page: Page, session: AuditSession, flowId: string): Pro
   page.on("framenavigated", onNavigation);
   let environment: Environment | undefined;
   let observed: Awaited<ReturnType<typeof observeView>>;
+  let probed: Probed | undefined;
+  let probing = false;
   try {
     environment = await environmentOf(page);
-    const context: ObserveContext = { runId, flowId, scenario: "initial-state", evidence: session.evidenceFor(flowId), environment, steps: 0 };
+    const context: ObserveContext = { runId, flowId, scenario: "initial-state", evidence: session.evidenceFor(flowId, { screenshots }), environment, steps: 0 };
     observed = await observeView(page, context, "audit the view as it is");
+    // The probes start only from a view recorded whole, with something on it to probe.
+    if (probes.length > 0 && !navigated && hasContent(observed.tree.snapshot)) {
+      probing = true;
+      probed = await runProbes(page, context, observed.tree, probes);
+    }
   } catch (error) {
     if (page.isClosed()) return failed(MESSAGES.closed, environment);
-    return failed(navigated || NAVIGATION_ERROR.test(firstLine(error)) ? MESSAGES.navigated : MESSAGES.captureFailed(error), environment);
+    const navigation = navigated || NAVIGATION_ERROR.test(firstLine(error));
+    return failed(navigation ? (probing ? MESSAGES.probeNavigated : MESSAGES.navigated) : MESSAGES.captureFailed(error), environment);
   } finally {
     page.off("framenavigated", onNavigation);
   }
   if (page.isClosed()) return failed(MESSAGES.closed, environment);
-  if (navigated) return failed(MESSAGES.navigated, environment);
+  if (navigated) return failed(probing ? MESSAGES.probeNavigated : MESSAGES.navigated, environment);
 
   const { observation } = observed;
   const stepId = observation.context.stepId;
   if (!hasContent(observation.browser.after)) {
     return { result: buildResult({ runId, flowId, stepId, findings: [], coverage: [], notTested: noneTested(rules, "nothing to audit: the page had no content"), empty: true }), environment };
   }
-  const { run, notTested } = selectChecks(rules, VIEW_ONLY);
-  // Findings aren't folded across calls: each call is judged on its own observation.
-  const { findings, coverage } = judge({ runId, observations: [observation], checks: run, rules, severity });
-  return { result: buildResult({ runId, flowId, stepId, findings, coverage, notTested }), environment };
+  const { run, notTested } = selectChecks(rules, new Set<Need>(["view", ...needsOf(probes)]));
+  // Findings aren't folded across calls: each call is judged on its own observations. The view
+  // rules see only the view as it was; the probe rules see only what the probes recorded.
+  const onView = judge({ runId, observations: [observation], checks: run.filter(judgedOnView), rules, severity });
+  const onProbes = probed ? judge({ runId, observations: probed.observations, checks: run.filter((check) => !judgedOnView(check)), rules, severity }) : { findings: [], coverage: [] };
+  if (probed) notTested.push(...probeNotTested(rules, run, probed.untested));
+  const findings = [...onView.findings, ...onProbes.findings];
+  const coverage = [...onView.coverage, ...onProbes.coverage];
+  return { result: buildResult({ runId, flowId, stepId, findings, coverage, notTested, ...(probed ? { probes: probed.report } : {}) }), environment };
 }

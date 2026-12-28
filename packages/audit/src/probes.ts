@@ -1,0 +1,159 @@
+// The opt-in probes of audit(page). Each one sends trusted input to the team's page, so none runs
+// unless `probes` names it, and each runs after the view has been recorded as it was.
+// - keyboard: Tab through the page (focus order, focus visible, focus not obscured), then the trap
+//   probe on each modal dialog that is already open. The trap probe presses Tab, Shift+Tab and
+//   Escape, then Enter and Space on the controls inside: Escape may close the dialog, and Enter or
+//   Space may press a control in it.
+// - paste: on each empty password or one-time-code field, Ctrl+A and Backspace, then a paste of
+//   known text, then Ctrl+A and Backspace again. It overwrites the clipboard. A field with a value is
+//   never probed, because the probe would delete the value.
+// After each probe, focus is put back with Tab only (never by script) and the scroll position is
+// restored. Whether that worked is reported, never assumed.
+
+import type { Page } from "playwright";
+import {
+  captureTree,
+  fieldKeys,
+  fieldValueFacts,
+  focusedBackendId,
+  observeOpenDialog,
+  observePaste,
+  observeTraversal,
+  openModalDialogs,
+  returnFocus,
+  scrollTo,
+  type CapturedTree,
+  type ObserveContext,
+} from "@ally-ai/capture";
+import { pasteApplies, type Check } from "@ally-ai/judgment";
+import type { RuleRegistry } from "@ally-ai/kb";
+import type { Observation, Scenario } from "@ally-ai/shared";
+import type { Need } from "./needs.ts";
+import type { NotTested } from "./result.ts";
+
+/** Probes audit may run on the team's page. Each sends input; none runs unless named. */
+export type ViewProbe = "keyboard" | "paste";
+
+export const VIEW_PROBES: readonly ViewProbe[] = ["keyboard", "paste"];
+
+/** What the probes did to the page, and whether it was put back. */
+export interface ProbeReport {
+  ran: ViewProbe[];
+  /** Focus is back on the element (or the document) that had it before the probes. */
+  focusRestored: boolean;
+  /** The window's scroll position is back where it was. */
+  scrollRestored: boolean;
+  /** Every field that was in the view has the value, or checked state, it had before. */
+  fieldsRestored: boolean;
+}
+
+export const PROBE_REASONS = {
+  noOpenDialog: "needs a modal dialog that is open when audit is called: the trap probe runs only there in v1",
+  noPasteField: "no empty password or one-time-code field in the view to paste into",
+  fieldHasValue: "a password or one-time-code field has a value, and the paste probe runs only on empty fields because it would delete the value",
+};
+
+const NO_TRAP = "rule.keyboard.no-trap";
+const PASTE_ALLOWED = "rule.auth.paste-allowed";
+
+/** Throws for a probe name audit doesn't know, so a typo never silently runs nothing. */
+export function checkProbes(probes: readonly string[]): ViewProbe[] {
+  const unknown = probes.filter((probe) => !VIEW_PROBES.includes(probe as ViewProbe));
+  if (unknown.length > 0) throw new Error(`unknown probe ${unknown.map((probe) => `"${probe}"`).join(", ")}: audit's probes are ${VIEW_PROBES.map((probe) => `"${probe}"`).join(" and ")}`);
+  return [...new Set(probes as ViewProbe[])];
+}
+
+/** What each probe offers the checks. */
+export function needsOf(probes: readonly ViewProbe[]): Need[] {
+  return probes.flatMap((probe): Need[] => (probe === "keyboard" ? ["keyboard", "keyboard-focus"] : ["paste"]));
+}
+
+export interface Probed {
+  observations: Observation[];
+  report: ProbeReport;
+  /** Rules that ran but that the probes couldn't test here, by rule id, with the reason. */
+  untested: Map<string, string>;
+}
+
+const sameScroll = (a: [number, number], b: [number, number]) => a[0] === b[0] && a[1] === b[1];
+
+async function scrollOf(page: Page): Promise<[number, number]> {
+  return page.evaluate(() => [scrollX, scrollY] as [number, number]);
+}
+
+/**
+ * Runs `probes` from the view in `view`, the tree audit recorded before any input. `context` is the
+ * call's; each probe's observation takes the next step id and the scenario of what it does.
+ */
+export async function runProbes(page: Page, context: ObserveContext, view: CapturedTree, probes: readonly ViewProbe[]): Promise<Probed> {
+  const startFocus = await focusedBackendId(page);
+  const startScroll: [number, number] = [view.snapshot.scroll.x, view.snapshot.scroll.y];
+  const fields = fieldKeys(view);
+  const valuesBefore = await fieldValueFacts(page, view, fields);
+  const observations: Observation[] = [];
+  const untested = new Map<string, string>();
+  const report: ProbeReport = { ran: [...probes], focusRestored: true, scrollRestored: true, fieldsRestored: true };
+
+  const focusable = Object.values(view.snapshot.nodes).filter((node) => node.states.focusable).length;
+  const putBack = async () => {
+    const { returned } = await returnFocus(page, startFocus, 2 * focusable + 10);
+    if (!returned) report.focusRestored = false;
+    // Restoring scroll is a measurement step, not input: it moves no focus.
+    await scrollTo(page, startScroll);
+    if (!sameScroll(await scrollOf(page), startScroll)) report.scrollRestored = false;
+  };
+  const step = async (scenario: Scenario, run: () => Promise<{ observation: Observation }>) => {
+    context.scenario = scenario;
+    observations.push((await run()).observation);
+    await putBack();
+  };
+
+  const initialScenario = context.scenario;
+  try {
+    if (probes.includes("keyboard")) {
+      await step("keyboard-traversal", () => observeTraversal(page, context));
+      const dialogs = openModalDialogs(view);
+      if (dialogs.length === 0) untested.set(NO_TRAP, PROBE_REASONS.noOpenDialog);
+      for (const dialog of dialogs) {
+        const tree = await captureTree(page);
+        if (!openModalDialogs(tree).includes(dialog)) continue; // an earlier probe closed it
+        await step("open-dialog", () => observeOpenDialog(page, context, dialog, tree));
+      }
+    }
+    if (probes.includes("paste")) {
+      const tree = await captureTree(page);
+      const candidates = fieldKeys(tree).filter((key) => pasteApplies(tree.snapshot.nodes[key]!));
+      const facts = await fieldValueFacts(page, tree, candidates);
+      const empty = candidates.filter((key) => facts.get(key)?.empty === true);
+      if (empty.length > 0) await step("fill-form", () => observePaste(page, context, empty, tree));
+      if (empty.length < candidates.length) untested.set(PASTE_ALLOWED, PROBE_REASONS.fieldHasValue);
+      else if (candidates.length === 0) untested.set(PASTE_ALLOWED, PROBE_REASONS.noPasteField);
+    }
+  } finally {
+    context.scenario = initialScenario;
+  }
+
+  const now = await captureTree(page);
+  const valuesAfter = await fieldValueFacts(page, now, fields);
+  report.fieldsRestored = [...valuesBefore].every(([key, before]) => valuesAfter.get(key)?.digest === before.digest);
+  return { observations, report, untested };
+}
+
+/** A not_tested entry for each rule in `untested` that ran, so a rule the probes couldn't reach is never silently absent. */
+export function probeNotTested(rules: RuleRegistry, ran: readonly Check[], untested: ReadonlyMap<string, string>): NotTested[] {
+  return [...untested].flatMap(([ruleId, reason]) => {
+    const check = ran.find((candidate) => candidate.ruleId === ruleId);
+    if (!check) return [];
+    const rule = rules.get(check.ruleId, check.ruleVersion)!;
+    return [{ ruleId, ruleVersion: rule.version, criteria: [...rule.wcag], reason }];
+  });
+}
+
+/** The sentence a result's message gets when a probe couldn't put the page back. Empty when it could. */
+export function restoreNote(report: ProbeReport | undefined): string {
+  if (!report) return "";
+  const left = [!report.focusRestored && "focus", !report.scrollRestored && "the scroll position", !report.fieldsRestored && "the fields' values"].filter(Boolean) as string[];
+  if (left.length === 0) return "";
+  const list = left.length === 1 ? left[0] : `${left.slice(0, -1).join(", ")} and ${left.at(-1)}`;
+  return ` The probes couldn't put back ${list}.`;
+}

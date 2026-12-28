@@ -171,7 +171,7 @@ export function sameFocusStyle(a: FocusStyle, b: FocusStyle): boolean {
 }
 
 /** Scrolls without animation and waits a frame. A measurement step, not input: focus doesn't move. */
-async function scrollTo(page: Page, [x, y]: [number, number]): Promise<void> {
+export async function scrollTo(page: Page, [x, y]: [number, number]): Promise<void> {
   await page.evaluate(([left, top]) => {
     window.scrollTo({ left, top, behavior: "instant" });
     return new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
@@ -215,7 +215,9 @@ export interface TraversalResult {
  * and unfocused appearance (computed styles and a screenshot of its box), and whether overlays
  * cover it. A stop's unfocused sample is taken after Tab moves focus on, at the same scroll.
  */
-export async function keyboardTraversal(page: Page, { maxStops = 60, evidence }: { maxStops?: number; evidence?: EvidenceStore } = {}): Promise<TraversalResult> {
+export async function keyboardTraversal(page: Page, { maxStops = 60, evidence: store }: { maxStops?: number; evidence?: EvidenceStore } = {}): Promise<TraversalResult> {
+  // Screenshots are still taken and compared in memory; they are stored only where the store keeps them.
+  const evidence = store?.accepts?.("screenshot") === false ? undefined : store;
   let tree = await captureTree(page);
   const stops: TabSequence["stops"] = [];
   const focusStyles: FocusStyleProbe[] = [];
@@ -376,6 +378,31 @@ export async function pasteProbe(page: Page, tree: CapturedTree, key: string): P
   return result;
 }
 
+// A digest of each field's value or checked state, so a caller can tell whether a probe changed it
+// without the value leaving the page. Not a secure hash: it is compared in memory, never stored.
+const FIELD_VALUE_FN = `function () {
+  return Array.from(arguments).map((field) => {
+    if (!field) return null;
+    const checkable = field.type === "checkbox" || field.type === "radio";
+    const value = checkable ? String(field.checked) : String(field.value ?? "");
+    let hash = 5381;
+    for (let index = 0; index < value.length; index++) hash = (hash * 33 + value.charCodeAt(index)) >>> 0;
+    return { empty: checkable ? !field.checked : value === "", digest: value.length + ":" + hash };
+  });
+}`;
+
+export interface FieldValueFact {
+  /** Nothing typed, or not checked. */
+  empty: boolean;
+  /** A digest of the value, to compare before and after a probe. Never the value itself. */
+  digest: string;
+}
+
+/** Whether each field is empty, and a digest of its value. Values themselves are never returned. */
+export function fieldValueFacts(page: Page, tree: CapturedTree, keys: string[]): Promise<Map<string, FieldValueFact>> {
+  return perField<FieldValueFact>(page, tree, keys, FIELD_VALUE_FN);
+}
+
 /** Clicks the centre of `key` with the real pointer and reports whether the page state changed. */
 export async function pointerProbe(page: Page, tree: CapturedTree, key: string): Promise<PointerProbe & { after: CapturedTree }> {
   const backendId = tree.backendIdForKey.get(key);
@@ -421,21 +448,26 @@ export interface FieldState {
   requiredEmpty: boolean;
 }
 
-/** Reads each field's appearance, focus and validity. Values themselves are never returned. */
-export async function fieldStates(page: Page, tree: CapturedTree, keys: string[]): Promise<Map<string, FieldState>> {
+/** Runs `fn` (one result per argument, null to skip) over the fields of `keys` still in the page. */
+async function perField<T>(page: Page, tree: CapturedTree, keys: string[], fn: string): Promise<Map<string, T>> {
   const present = keys.filter((key) => tree.backendIdForKey.has(key));
-  const out = new Map<string, FieldState>();
+  const out = new Map<string, T>();
   if (present.length === 0) return out;
   await withObjects(page, present.map((key) => tree.backendIdForKey.get(key)!), async (objectIds) => {
     const usable = objectIds.flatMap((id, index) => (id ? [{ id, key: present[index]! }] : []));
     if (usable.length === 0) return;
-    const states = await callWithObjects<(FieldState | null)[]>(await cdpSession(page), FIELD_STATE_FN, usable.map((entry) => entry.id));
+    const values = await callWithObjects<(T | null)[]>(await cdpSession(page), fn, usable.map((entry) => entry.id));
     usable.forEach((entry, index) => {
-      const state = states[index];
-      if (state) out.set(entry.key, state);
+      const value = values[index];
+      if (value) out.set(entry.key, value);
     });
   });
   return out;
+}
+
+/** Reads each field's appearance, focus and validity. Values themselves are never returned. */
+export function fieldStates(page: Page, tree: CapturedTree, keys: string[]): Promise<Map<string, FieldState>> {
+  return perField<FieldState>(page, tree, keys, FIELD_STATE_FN);
 }
 
 /** Pairs field states from before and after a step into field-style probe results. */

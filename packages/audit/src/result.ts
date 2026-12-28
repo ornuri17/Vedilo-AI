@@ -4,6 +4,7 @@
 import { relative, isAbsolute } from "node:path";
 import { scrubReportText, STANDING_LINE } from "@ally-ai/reporting";
 import { PHASE1_CRITERIA, type CoverageEntry, type ObservedScenario, type TestFailure, type ValidFinding } from "@ally-ai/shared";
+import { restoreNote, type ProbeReport } from "./probes.ts";
 
 /**
  * - failures_found: at least one confirmed or suspected finding.
@@ -38,6 +39,8 @@ export interface AuditResult {
   coverage: CoverageEntry[];
   notTested: NotTested[];
   testFailures: TestFailure[];
+  /** What the opt-in probes ran and whether the page was put back; undefined when no probe ran. */
+  probes?: ProbeReport;
   /** The report.html this call was added to, or undefined when the session writes no report. */
   reportPath: string | undefined;
   /** Throws when the call found a confirmed failure: one line per finding, then the report path. Suspected and inconclusive results never throw. */
@@ -58,6 +61,7 @@ export interface ResultParts {
   testFailure?: TestFailure;
   /** The page had nothing to judge. */
   empty?: boolean;
+  probes?: ProbeReport;
 }
 
 /** Criteria with a coverage entry that isn't not_tested. */
@@ -93,6 +97,7 @@ export function buildResult(parts: ResultParts): AuditResult {
     state = "failures_found";
     message = `${failures} failures found: ${confirmed.length} confirmed and ${suspected.length} suspected.`;
   }
+  message += restoreNote(parts.probes);
   const result: AuditResult = {
     state,
     message,
@@ -107,6 +112,7 @@ export function buildResult(parts: ResultParts): AuditResult {
     coverage,
     notTested,
     testFailures: testFailure ? [testFailure] : [],
+    ...(parts.probes ? { probes: parts.probes } : {}),
     reportPath: undefined,
     assertNoConfirmed: () => assertNoConfirmed(result),
   };
