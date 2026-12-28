@@ -1,0 +1,22 @@
+{
+  "name": "@ally-ai/audit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@ally-ai/capture": "*",
+    "@ally-ai/judgment": "*",
+    "@ally-ai/kb": "*",
+    "@ally-ai/reporting": "*",
+    "@ally-ai/shared": "*"
+  },
+  "peerDependencies": {
+    "playwright": "1.63.0"
+  },
+  "devDependencies": {
+    "@ally-ai/benchmark": "*"
+  }
+}

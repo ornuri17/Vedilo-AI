@@ -1,0 +1,55 @@
+// What each rule needs before audit can judge it. A rule runs only when every one of its needs is
+// met; otherwise it is reported as not_tested with the reason of its first unmet need, never as a
+// pass. Every rule in kb/rules must have an entry (a test enforces it), so a new rule forces a
+// decision here instead of being run or skipped silently. Nothing here says what passes or fails.
+
+/**
+ * - view: the current view alone (tree, reading stream, attributes), read-only.
+ * - step: an action the team's test performs, captured before and after it.
+ * - keyboard: the opt-in keyboard probe, which moves focus on the team's page.
+ * - paste: the opt-in paste probe, which types into fields and overwrites the clipboard.
+ * - pointer: a real pointer click, which audit never performs.
+ * - model: a model pass, which sends page text off the machine.
+ */
+export type Need = "view" | "step" | "keyboard" | "paste" | "pointer" | "model";
+
+export const NEEDS: Record<string, readonly Need[]> = {
+  "rule.forms.label-present": ["view"],
+  "rule.controls.accessible-name": ["view"],
+  "rule.forms.input-purpose": ["view"],
+  "rule.reading.meaningful-sequence": ["view"],
+  "rule.forms.instructions-reachable": ["view"],
+  // Confirms only after a real pointer click shows the element acts as a control.
+  "rule.controls.role-exposed": ["pointer"],
+  "rule.forms.error-described-in-text": ["step"],
+  "rule.forms.error-associated": ["step"],
+  "rule.forms.redundant-entry": ["step"],
+  "rule.status.message-announced": ["step"],
+  "rule.forms.error-suggestion": ["step", "model"],
+  "rule.labels.descriptive": ["model"],
+  // Tab order through the page; focus after an action comes with a step in a later card.
+  "rule.focus.order": ["keyboard"],
+  "rule.focus.visible": ["keyboard"],
+  "rule.focus.not-obscured": ["keyboard"],
+  "rule.keyboard.no-trap": ["keyboard"],
+  // Operable needs a target activated by keyboard, which is a step the team's test performs.
+  "rule.keyboard.operable": ["step"],
+  "rule.auth.paste-allowed": ["paste"],
+};
+
+/** Why a rule wasn't run, by its first unmet need. Plain words, for a CI log. */
+export const NEED_REASONS: Record<Need, string> = {
+  view: "needs a view of the page",
+  step: "needs an action captured before and after it, which a view audit doesn't perform",
+  keyboard: "needs the opt-in keyboard probe, which moves focus on the page",
+  paste: "needs the opt-in paste probe, which types into fields",
+  pointer: "needs a pointer click, which audit never performs",
+  model: "needs a model pass, which is off because it would send page text off the machine",
+};
+
+/** The first need of `ruleId` that `met` doesn't cover, or undefined when it can run. Throws for a rule with no entry. */
+export function unmetNeed(ruleId: string, met: ReadonlySet<Need>): Need | undefined {
+  const needs = NEEDS[ruleId];
+  if (!needs) throw new Error(`${ruleId} has no entry in packages/audit/src/needs.ts: decide what it needs before audit can report on it`);
+  return needs.find((need) => !met.has(need));
+}
