@@ -1,0 +1,147 @@
+{
+  "format": "ally-ai.model-stability/v1",
+  "key": "7600e72ec66037feb5feeb365c02ee526ad6f36d2225efa0b782833e6303bc48",
+  "ruleId": "rule.forms.error-suggestion",
+  "samples": [
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "\"Enter your full name.\" tells the user what to enter. It matches the rubric's own example of a passing message."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "\"Enter your work email address.\" tells the user what to enter: their work email address. This is the same instruction pattern as \"Enter your full name.\""
+          },
+          {
+            "id": "field-3",
+            "verdict": "meets",
+            "reason": "\"Enter a password.\" tells the user what to enter for this missing required field, so it gives an instruction rather than only saying \"Required\". It does not list password rules, but nothing shows the error was about those rules."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 471,
+        "cacheReadTokens": 0,
+        "cacheCreationTokens": 4111,
+        "costUsd": 0.042316
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "\"Enter your full name.\" tells the user what to enter. The word \"full\" adds a requirement, and this wording matches the example the rubric gives for meets."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "\"Enter your work email address.\" tells the user what to enter and adds a requirement: it must be a work address, not just any email. This is the same pattern as \"Enter your full name.\""
+          },
+          {
+            "id": "field-3",
+            "verdict": "cannot_tell",
+            "reason": "\"Enter a password.\" only repeats the field label and lists no rules (length, characters). If the field was left empty, telling the user to enter one is enough. If a password was entered but broke a rule, this text gives no fix. The data doesn't say which error happened."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 752,
+        "cacheReadTokens": 1236,
+        "cacheCreationTokens": 2875,
+        "costUsd": 0.0382952
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "\"Enter your full name.\" tells the user what to enter, including the requirement that the name be complete. This matches the guidance's own example of a passing message."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "\"Enter your work email address.\" tells the user what value is expected (a work email address), not just that the value is wrong. It is worded like the passing full-name example."
+          },
+          {
+            "id": "field-3",
+            "verdict": "cannot_tell",
+            "reason": "\"Enter a password.\" only repeats the field label as an instruction. It would fix an empty field, but it gives no password rules (length, character types). The data doesn't say whether the error was an empty field or a weak password, so the wording alone doesn't settle whether it gives a correction."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 816,
+        "cacheReadTokens": 1236,
+        "cacheCreationTokens": 2875,
+        "costUsd": 0.039575200000000005
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "\"Enter your full name.\" tells the user what to enter. It goes beyond saying the field is wrong or missing, and it matches the rubric's own example of a passing message."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "\"Enter your work email address.\" tells the user what to enter: a work email address. That is a correction, not just a statement that the value is wrong or missing, and it follows the same pattern as the rubric's 'Enter your full name' example."
+          },
+          {
+            "id": "field-3",
+            "verdict": "meets",
+            "reason": "\"Enter a password.\" tells the user what to enter in the empty required field. It follows the same pattern as the rubric's 'Enter your full name' example. It gives no password rules, but nothing in the data says the error was about failing any rules."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 556,
+        "cacheReadTokens": 1236,
+        "cacheCreationTokens": 2875,
+        "costUsd": 0.034375199999999995
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "\"Enter your full name.\" tells the user what to enter. It is the same wording as the meets example in the instructions."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "\"Enter your work email address.\" says what to enter: a work email address. It goes beyond saying the value is wrong or missing."
+          },
+          {
+            "id": "field-3",
+            "verdict": "meets",
+            "reason": "\"Enter a password.\" tells the user to enter a value in this required field, so it is a correction for an empty field, like \"Enter your full name.\" It lists no password rules, but nothing in the data shows the error was about rules rather than a missing value."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 490,
+        "cacheReadTokens": 1236,
+        "cacheCreationTokens": 2875,
+        "costUsd": 0.0330552
+      }
+    }
+  ]
+}

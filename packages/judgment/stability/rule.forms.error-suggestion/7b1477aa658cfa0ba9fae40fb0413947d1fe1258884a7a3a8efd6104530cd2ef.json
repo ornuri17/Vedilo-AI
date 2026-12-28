@@ -1,0 +1,122 @@
+{
+  "format": "ally-ai.model-stability/v1",
+  "key": "7b1477aa658cfa0ba9fae40fb0413947d1fe1258884a7a3a8efd6104530cd2ef",
+  "ruleId": "rule.forms.error-suggestion",
+  "samples": [
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "does_not_meet",
+            "reason": "The error text \"Invalid\" only says the value is wrong. It gives no format, example or requirement for a valid work email."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "\"Use at least 8 characters.\" states a requirement that tells the user how to correct the password."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 170,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 2740,
+        "costUsd": 0.0255742
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "does_not_meet",
+            "reason": "The error text \"Invalid\" only says the work email value is wrong. It gives no format, example or requirement for fixing it."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "The error text \"Use at least 8 characters.\" states a length requirement that tells the user how to correct the password."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 175,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 2740,
+        "costUsd": 0.025674199999999998
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "does_not_meet",
+            "reason": "The error text \"Invalid\" only says the value is wrong. It gives no format, example or requirement for the work email."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "\"Use at least 8 characters.\" states a length requirement, so it tells the user how to correct the password."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 171,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 2740,
+        "costUsd": 0.025594199999999998
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "does_not_meet",
+            "reason": "The error text \"Invalid\" only says the value is wrong. It gives no format, example or requirement for a valid work email."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "\"Use at least 8 characters.\" states a requirement (a minimum length), so it tells the user how to correct the password."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 178,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 2738,
+        "costUsd": 0.0257182
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "does_not_meet",
+            "reason": "The error text \"Invalid\" only says the value is wrong. It gives no format, example or requirement, such as needing an @, so it doesn't tell the user how to fix the email."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "\"Use at least 8 characters.\" states a length requirement, which tells the user how to correct the password."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 190,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 2740,
+        "costUsd": 0.0259742
+      }
+    }
+  ]
+}

@@ -9,7 +9,7 @@ Ally AI is the product. It is built by Or's agent team, [Nuri's Agents](https://
 - Decisions: [docs/decisions/](docs/decisions/)
 - Working notes for Claude Code: [CLAUDE.md](CLAUDE.md)
 
-Status: milestones 1 to 3 are done. Milestone 4 (LLM judgment and reporting) is measured, with 0 regressions on the 29 fixtures, every seeded defect detected and every measurable target met ([benchmarks/m4](benchmarks/m4/README.md)). CI replays recorded model answers, so it does not test the live model; the 5-run stability of the two model rules is measured by hand. Plans: [milestone 1](docs/plans/milestone-1-plan.md), [milestone 2](docs/plans/milestone-2-plan.md), [milestone 2 PR B](docs/plans/milestone-2-pr-b-plan.md), [milestone 3](docs/plans/milestone-3-plan.md), milestone 4 (issue #12).
+Status: milestones 1 to 3 are done. Milestone 4 (LLM judgment and reporting) is measured, with 0 regressions on the 29 fixtures, every seeded defect detected and every measurable target met ([benchmarks/m4](benchmarks/m4/README.md)). CI replays recorded model answers, so it does not test the live model. The 5-run stability of the two model rules is measured live: 98.7% of checks keep the recorded verdict, meeting the 95% bar, with 3.3.3 alone at 93.8% ([stability](benchmarks/m4/stability.md), [decision 0028](docs/decisions/0028-model-rule-stability.md)). Plans: [milestone 1](docs/plans/milestone-1-plan.md), [milestone 2](docs/plans/milestone-2-plan.md), [milestone 2 PR B](docs/plans/milestone-2-pr-b-plan.md), [milestone 3](docs/plans/milestone-3-plan.md), milestone 4 (issue #12).
 
 ## What's here
 

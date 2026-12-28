@@ -1,0 +1,297 @@
+{
+  "format": "ally-ai.model-stability/v1",
+  "key": "23c1e6d9a6315884dc23b6b00c0d65972b205625ec540b8cd3ca51bcbb80ff59",
+  "ruleId": "rule.labels.descriptive",
+  "samples": [
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The single h1 'Create your account' describes the topic of the page section, which is the account sign-up form."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "'Full name' describes what the one text field in form 1 asks for. Where the name comes from is out of scope."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "'Work email' describes what the one email field in form 1 asks for."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "'Password' describes what the one password field in form 1 asks for."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "'Terms of Service' names the topic of the one non-submit button in the sign-up form, most likely to show the terms. No other element shares the name."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "'Create account' describes what the one submit button of form 1 does."
+          },
+          {
+            "id": "name-7",
+            "verdict": "meets",
+            "reason": "'Privacy' describes the topic of the one link, which goes to #privacy on the same page."
+          },
+          {
+            "id": "name-8",
+            "verdict": "meets",
+            "reason": "'Help' describes the one link, which goes to #help on the same page."
+          },
+          {
+            "id": "name-9",
+            "verdict": "meets",
+            "reason": "'Contact' describes the one link, which goes to #contact on the same page."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 550,
+        "cacheReadTokens": 0,
+        "cacheCreationTokens": 5643,
+        "costUsd": 0.056151999999999994
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The h1 'Create your account' describes what the page is about, a sign-up form. It is the only element with this name."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "'Full name' says clearly what the text field asks for. No other element has this name."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "'Work email' says clearly what the email field asks for. No other element has this name."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "'Password' says clearly what the password field asks for. No other element has this name."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "'Terms of Service' names what this non-submit button is about, which is presumably showing the terms. No other element has this name."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "'Create account' says what the submit button for form 1 does. No other element has this name."
+          },
+          {
+            "id": "name-7",
+            "verdict": "meets",
+            "reason": "'Privacy' describes where the link goes (#privacy). No other element has this name."
+          },
+          {
+            "id": "name-8",
+            "verdict": "meets",
+            "reason": "'Help' describes where the link goes (#help). No other element has this name."
+          },
+          {
+            "id": "name-9",
+            "verdict": "meets",
+            "reason": "'Contact' describes where the link goes (#contact). No other element has this name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 540,
+        "cacheReadTokens": 1266,
+        "cacheCreationTokens": 4379,
+        "costUsd": 0.0460932
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The h1 'Create your account' describes what the page is about, a sign-up form. Only one element has this name."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "'Full name' clearly says what to type in this text field. Only one element has this name."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "'Work email' clearly says what to type in this email field. Only one element has this name."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "'Password' clearly says what to type in this password field. Only one element has this name."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "'Terms of Service' names the topic of the button, which is about viewing the terms. Only one element has this name."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "'Create account' describes what this submit button does, which is submitting the sign-up form. Only one element has this name."
+          },
+          {
+            "id": "name-7",
+            "verdict": "meets",
+            "reason": "'Privacy' describes where the link goes (#privacy). Only one element has this name."
+          },
+          {
+            "id": "name-8",
+            "verdict": "meets",
+            "reason": "'Help' describes where the link goes (#help). Only one element has this name."
+          },
+          {
+            "id": "name-9",
+            "verdict": "meets",
+            "reason": "'Contact' describes where the link goes (#contact). Only one element has this name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 551,
+        "cacheReadTokens": 1266,
+        "cacheCreationTokens": 4377,
+        "costUsd": 0.0462972
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The h1 \"Create your account\" describes the sign-up form that follows it. It is the only element with this name."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "\"Full name\" clearly says what this text field asks for. It is the only element with this name, and where the name comes from (a placeholder) is not judged here."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "\"Work email\" clearly says what this email field asks for. It is the only element with this name."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "\"Password\" clearly says what this field asks for. It is the only element with this name."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "\"Terms of Service\" names what this non-submit button is about: it most likely shows the terms. It is the only element with this name."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "\"Create account\" describes what this submit button does, which is to submit form 1, the sign-up form. It is the only element with this name."
+          },
+          {
+            "id": "name-7",
+            "verdict": "meets",
+            "reason": "\"Privacy\" describes where this link goes: the #privacy section of the same page. It is the only element with this name."
+          },
+          {
+            "id": "name-8",
+            "verdict": "meets",
+            "reason": "\"Help\" describes where this link goes: the #help section of the same page. It is the only element with this name."
+          },
+          {
+            "id": "name-9",
+            "verdict": "meets",
+            "reason": "\"Contact\" describes where this link goes: the #contact section of the same page. It is the only element with this name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 657,
+        "cacheReadTokens": 1266,
+        "cacheCreationTokens": 4375,
+        "costUsd": 0.048401200000000005
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The single h1 'Create your account' describes the page's topic, which is the account sign-up form."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "'Full name' describes what the single text field asks for. Where the name comes from (placeholder) is not judged under 2.4.6."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "'Work email' describes what the single email field asks for."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "'Password' describes what the single password field asks for."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "Only one button has this name, and 'Terms of Service' describes its topic: showing or opening the terms of service."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "'Create account' describes what the single submit button for form 1 does."
+          },
+          {
+            "id": "name-7",
+            "verdict": "meets",
+            "reason": "'Privacy' describes the single link's destination, #privacy."
+          },
+          {
+            "id": "name-8",
+            "verdict": "meets",
+            "reason": "'Help' describes the single link's destination, #help."
+          },
+          {
+            "id": "name-9",
+            "verdict": "meets",
+            "reason": "'Contact' describes the single link's destination, #contact."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 527,
+        "cacheReadTokens": 1266,
+        "cacheCreationTokens": 4377,
+        "costUsd": 0.0458172
+      }
+    }
+  ]
+}

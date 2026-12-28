@@ -1,0 +1,372 @@
+{
+  "format": "ally-ai.model-stability/v1",
+  "key": "9f3cedb5f007096de69eb3539747c30977c3c2df5fdc41211350171e311e831b",
+  "ruleId": "rule.labels.descriptive",
+  "samples": [
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The single h1 'Create your account' describes what the page is about: signing up."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "'Full name' clearly describes what goes in this single text field in form 1."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "'Work email' clearly describes what goes in this single email field."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "'Password' clearly describes this single password field in the sign-up form."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "The checkbox label says what checking it does (getting product tip emails) and that it is optional."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "Only one button has this name. 'Terms of Service' describes its topic, most likely showing the terms."
+          },
+          {
+            "id": "name-7",
+            "verdict": "meets",
+            "reason": "Only one submit button has this name, and 'Create account' describes what it does in the sign-up form."
+          },
+          {
+            "id": "name-8",
+            "verdict": "meets",
+            "reason": "Only one link has this name. 'Privacy' describes where it goes, the #privacy section of the page."
+          },
+          {
+            "id": "name-9",
+            "verdict": "meets",
+            "reason": "Only one link has this name. 'Help' describes where it goes, the #help section."
+          },
+          {
+            "id": "name-10",
+            "verdict": "meets",
+            "reason": "Only one link has this name. 'Contact' describes where it goes, the #contact section."
+          },
+          {
+            "id": "name-11",
+            "verdict": "meets",
+            "reason": "Only one button has this name, and 'Accept all cookies' clearly describes what it does."
+          },
+          {
+            "id": "name-12",
+            "verdict": "meets",
+            "reason": "Only one button has this name, and 'Essential cookies only' describes the cookie choice it makes, which is different from 'Accept all'."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 718,
+        "cacheReadTokens": 0,
+        "cacheCreationTokens": 6229,
+        "costUsd": 0.06420000000000001
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The h1 'Create your account' describes the page's topic, a sign-up form. It is the only element with this name."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "'Full name' clearly describes what the text field is for. It is the only element with this name."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "'Work email' clearly describes the email field's purpose. It is the only element with this name."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "'Password' clearly describes the password field. It is the only element with this name."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "'Email me product tips (optional)' describes what checking the box does and says it is optional. It is the only element with this name."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "'Terms of Service' names the topic the button is about, most likely showing the terms. It is the only element with this name."
+          },
+          {
+            "id": "name-7",
+            "verdict": "meets",
+            "reason": "'Create account' describes what the form 1 submit button does. It is the only element with this name."
+          },
+          {
+            "id": "name-8",
+            "verdict": "meets",
+            "reason": "'Privacy' describes where the link goes (#privacy). It is the only element with this name."
+          },
+          {
+            "id": "name-9",
+            "verdict": "meets",
+            "reason": "'Help' describes where the link goes (#help). It is the only element with this name."
+          },
+          {
+            "id": "name-10",
+            "verdict": "meets",
+            "reason": "'Contact' describes where the link goes (#contact). It is the only element with this name."
+          },
+          {
+            "id": "name-11",
+            "verdict": "meets",
+            "reason": "'Accept all cookies' clearly describes what the button does. It is the only element with this name."
+          },
+          {
+            "id": "name-12",
+            "verdict": "meets",
+            "reason": "'Essential cookies only' clearly describes the cookie choice the button makes, and it is different from 'Accept all cookies'. It is the only element with this name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 766,
+        "cacheReadTokens": 1281,
+        "cacheCreationTokens": 4950,
+        "costUsd": 0.0551842
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The h1 'Create your account' describes what the page is for: signing up. Only one element has this name."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "The label 'Full name' clearly says what to type in this text field. Only one element has this name."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "The label 'Work email' clearly says what to type in this email field. Only one element has this name."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "The label 'Password' clearly says what this password field is for. Only one element has this name."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "The checkbox label says what ticking it does and that it is optional. Only one element has this name."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "This is a plain button (not a submit button) named 'Terms of Service'. The name tells you its topic, the terms, which it most likely shows. Only one element has this name."
+          },
+          {
+            "id": "name-7",
+            "verdict": "meets",
+            "reason": "The submit button 'Create account' says what submitting form 1 does. Only one element has this name."
+          },
+          {
+            "id": "name-8",
+            "verdict": "meets",
+            "reason": "The link 'Privacy' goes to #privacy on the same page, so the name matches where it goes. Only one element has this name."
+          },
+          {
+            "id": "name-9",
+            "verdict": "meets",
+            "reason": "The link 'Help' goes to #help on the same page, so the name matches where it goes. Only one element has this name."
+          },
+          {
+            "id": "name-10",
+            "verdict": "meets",
+            "reason": "The link 'Contact' goes to #contact on the same page, so the name matches where it goes. Only one element has this name."
+          },
+          {
+            "id": "name-11",
+            "verdict": "meets",
+            "reason": "The button 'Accept all cookies' says exactly what it does. Only one element has this name."
+          },
+          {
+            "id": "name-12",
+            "verdict": "meets",
+            "reason": "The button 'Essential cookies only' says which cookie choice it makes, and it is clearly different from 'Accept all cookies'. Only one element has this name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 777,
+        "cacheReadTokens": 1281,
+        "cacheCreationTokens": 4952,
+        "costUsd": 0.0554202
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The h1 'Create your account' describes what the page is about, a sign-up form. Only one element has this name."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "'Full name' clearly says what the text field in form 1 is for. Only one element has this name."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "'Work email' clearly says what the email field is for. Only one element has this name."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "'Password' clearly says what the password field is for. Only one element has this name."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "The checkbox name says what checking it does (sign up for product tip emails) and that it is optional. Only one element has this name."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "'Terms of Service' names the topic of the button, which most likely shows the terms. Only one element has this name, so there is nothing to tell apart."
+          },
+          {
+            "id": "name-7",
+            "verdict": "meets",
+            "reason": "'Create account' says what the submit button for form 1 does, and it matches the heading. Only one element has this name."
+          },
+          {
+            "id": "name-8",
+            "verdict": "meets",
+            "reason": "'Privacy' describes where the link goes (#privacy, privacy information). Only one element has this name."
+          },
+          {
+            "id": "name-9",
+            "verdict": "meets",
+            "reason": "'Help' describes where the link goes (#help). Only one element has this name."
+          },
+          {
+            "id": "name-10",
+            "verdict": "meets",
+            "reason": "'Contact' describes where the link goes (#contact). Only one element has this name."
+          },
+          {
+            "id": "name-11",
+            "verdict": "meets",
+            "reason": "'Accept all cookies' clearly says what the button does. Only one element has this name."
+          },
+          {
+            "id": "name-12",
+            "verdict": "meets",
+            "reason": "'Essential cookies only' clearly says which cookie choice the button makes, and it is easy to tell apart from 'Accept all cookies'. Only one element has this name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 765,
+        "cacheReadTokens": 1281,
+        "cacheCreationTokens": 4950,
+        "costUsd": 0.055164200000000004
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "The h1 'Create your account' describes what the page is about, a sign-up form. Only one element has this name."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "'Full name' clearly says what to type into this text field. Only one element has this name."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "'Work email' says what goes in this email field. Only one element has this name."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "'Password' clearly describes this password field. Only one element has this name."
+          },
+          {
+            "id": "name-5",
+            "verdict": "meets",
+            "reason": "The checkbox label says what ticking it does (sign up for product tip emails) and that it is optional. Only one element has this name."
+          },
+          {
+            "id": "name-6",
+            "verdict": "meets",
+            "reason": "'Terms of Service' names what this button is about, which is showing the terms. Only one element has this name."
+          },
+          {
+            "id": "name-7",
+            "verdict": "meets",
+            "reason": "'Create account' describes what this submit button does for form 1. Only one element has this name."
+          },
+          {
+            "id": "name-8",
+            "verdict": "meets",
+            "reason": "'Privacy' describes where the link goes, the #privacy section of the page. Only one element has this name."
+          },
+          {
+            "id": "name-9",
+            "verdict": "meets",
+            "reason": "'Help' describes where the link goes, the #help section. Only one element has this name."
+          },
+          {
+            "id": "name-10",
+            "verdict": "meets",
+            "reason": "'Contact' describes where the link goes, the #contact section. Only one element has this name."
+          },
+          {
+            "id": "name-11",
+            "verdict": "meets",
+            "reason": "'Accept all cookies' clearly says what this button does. Only one element has this name."
+          },
+          {
+            "id": "name-12",
+            "verdict": "meets",
+            "reason": "'Essential cookies only' clearly says which cookie choice this button makes, and it is easy to tell apart from 'Accept all cookies'. Only one element has this name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 723,
+        "cacheReadTokens": 1281,
+        "cacheCreationTokens": 4954,
+        "costUsd": 0.0543562
+      }
+    }
+  ]
+}

@@ -1,0 +1,122 @@
+{
+  "format": "ally-ai.model-stability/v1",
+  "key": "f8710252dc334a86c9248c3f8b89efad3cd20a9d623acc78cfd4895e948697c6",
+  "ruleId": "rule.forms.error-suggestion",
+  "samples": [
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "\"Enter your email address.\" tells the user what to put in the empty required field. It is the same kind of instruction as the rubric's \"Enter your full name\" example, not just a statement that the value is wrong or missing."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "\"Enter a password.\" tells the user what to put in the empty required field, like the rubric's \"Enter your full name\" example. It gives no password rules, but for a missing value, saying what to enter is the correction."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 348,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 2740,
+        "costUsd": 0.0291342
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "\"Enter your email address.\" tells the user what to put in the empty required field. It works like the rubric's \"Enter your full name\" example, which counts as a correction, and is more than a bare \"Required\"."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "\"Enter a password.\" tells the user what to enter in the missing required field, like the rubric's \"Enter your full name\" example. It lists no password rules, but for an empty field the fix is to enter a value, and the text says so."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 387,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 2738,
+        "costUsd": 0.0298982
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "\"Enter your email address.\" tells the user what to put in the empty required field. That matches the guidance example \"Enter your full name\", so it goes beyond just saying the field is wrong or required."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "\"Enter a password.\" tells the user what to put in the empty required field, like \"Enter your full name\". It is minimal and gives no password rules, but for a missing value it says how to correct it rather than only saying \"Required\"."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 359,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 2740,
+        "costUsd": 0.029354199999999997
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "The field is required, and \"Enter your email address.\" tells the user what to enter. It reads as an instruction, not just a statement that the value is wrong or missing, the same way \"Enter your full name\" does in the rubric."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "The field is required, and \"Enter a password.\" tells the user what to supply to fix the empty value. It is an instruction to correct the field, not a bare \"Required\" or \"Invalid\". It gives no password rules, but none are needed to fix a missing value."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 396,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 2738,
+        "costUsd": 0.0300782
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "For a required field, \"Enter your email address.\" tells the user what to enter. It is an instruction, not just \"Required\" or \"Invalid\", and matches the task's own example \"Enter your full name\"."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "For a required field, \"Enter a password.\" tells the user what to provide. It goes beyond saying the value is wrong or missing, in the same way as the \"Enter your full name\" example."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 351,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 2738,
+        "costUsd": 0.0291782
+      }
+    }
+  ]
+}

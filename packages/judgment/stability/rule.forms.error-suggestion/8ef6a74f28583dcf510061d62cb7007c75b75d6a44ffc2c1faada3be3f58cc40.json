@@ -1,0 +1,122 @@
+{
+  "format": "ally-ai.model-stability/v1",
+  "key": "8ef6a74f28583dcf510061d62cb7007c75b75d6a44ffc2c1faada3be3f58cc40",
+  "ruleId": "rule.forms.error-suggestion",
+  "samples": [
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "\"Enter your work email address.\" tells the user what to enter: their work email address. It is worded like the rubric's own passing example, \"Enter your full name\", and gives an instruction rather than just saying the value is wrong or missing."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "\"Enter a password.\" tells the user what to do, which is to enter a password. It follows the same pattern as the passing example \"Enter your full name\" and is an instruction, unlike a bare \"Required\". It lists no password rules, but for an empty required field, telling the user what to enter is the correction."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 522,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 2741,
+        "costUsd": 0.0326222
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "\"Enter your work email address.\" tells the user what to enter: a work email address. It is a direct instruction, like \"Enter your full name\", not a bare \"invalid\" or \"required\"."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "\"Enter a password.\" tells the user to type a password into the empty field, like \"Enter your full name\". It gives no password rules, so it would not be enough if the error were about a password that breaks a rule. As wording for a missing value, it says what to enter."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 679,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 2741,
+        "costUsd": 0.0357622
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "\"Enter your work email address.\" says what to enter: a work email address. It is phrased like the rubric's passing example \"Enter your full name\", so it is more than a bare \"Required\" or \"Invalid\"."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "\"Enter a password.\" tells the user what to do to fix the empty required field, in the same style as \"Enter your full name\". It gives no password rules, but for a missing value, telling the user what to enter counts as the correction."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 463,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 2739,
+        "costUsd": 0.0314262
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "\"Enter your work email address.\" tells the user what to enter, and says it must be a work address rather than any email. That matches the \"Enter your full name\" pattern, which counts as giving a correction."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "\"Enter a password.\" tells the user what to do for a missing required value, in the same way as \"Enter your full name.\" It is more than \"Required\", but it is minimal: it gives no password rules such as length or character types."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 556,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 2739,
+        "costUsd": 0.0332862
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "\"Enter your work email address.\" tells the user what to put in the field: their work email. It reads like the rubric's \"Enter your full name\" example, so it gives a correction and doesn't just say the value is wrong or missing."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "\"Enter a password.\" is an instruction that tells the user what to enter, in the same form as \"Enter your full name\". It doesn't just say \"Required\" or \"Invalid\". It lists no password rules, but nothing in the data shows the field has any, so the instruction counts as a correction."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 555,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 2739,
+        "costUsd": 0.0332662
+      }
+    }
+  ]
+}

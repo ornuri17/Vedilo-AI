@@ -1,0 +1,122 @@
+{
+  "format": "ally-ai.model-stability/v1",
+  "key": "f1bf21949f0c16955cf63de2bb7a6d7e2e59af62ffc5be7e145a63a1326853bf",
+  "ruleId": "rule.labels.descriptive",
+  "samples": [
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "This is an error-summary link under the heading \"There is a problem\". It points to #email, and its text says what is wrong with the email field. Only one element has this name, so there is nothing for it to conflict with."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "This is an error-summary link under the heading \"There is a problem\". It points to #password, and its text describes the password error. Only one element has this name, so there is nothing for it to conflict with."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 218,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 3055,
+        "costUsd": 0.029054200000000002
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "This is a link in an error summary (under the heading 'There is a problem') that points to #email. Its text says which field has the error and how to fix it, so it describes its purpose. Only one element has this name."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "This is a link in an error summary (under the heading 'There is a problem') that points to #password. Its text names the password field and the rule it must follow, so it describes its purpose. Only one element has this name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 219,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 3057,
+        "costUsd": 0.0290902
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "This is a link in an error summary, under the heading \"There is a problem\". Its name describes the email error and the fix, and it points to #email. It is the only element with this name."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "This is a link in an error summary, under the heading \"There is a problem\". Its name describes the password requirement, and it points to #password. It is the only element with this name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 199,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 3057,
+        "costUsd": 0.0286902
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "This is an error-summary link under the heading \"There is a problem\". Its text says what is wrong with the email field and it points to #email. Only one element has this name, so there is nothing to tell apart."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "This is an error-summary link under the heading \"There is a problem\". Its text says what the password needs and it points to #password. Only one element has this name, so it is unique and describes its purpose."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 216,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 3057,
+        "costUsd": 0.0290302
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "This is an error-summary link under 'There is a problem'. Its text names the email field and says what to fix, and it points to #email, which matches. It is the only element with this name."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "This is an error-summary link under 'There is a problem'. Its text names the password requirement, and it points to #password, which matches. It is the only element with this name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 197,
+        "cacheReadTokens": 1231,
+        "cacheCreationTokens": 3055,
+        "costUsd": 0.0286342
+      }
+    }
+  ]
+}

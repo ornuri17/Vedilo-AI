@@ -1,0 +1,172 @@
+{
+  "format": "ally-ai.model-stability/v1",
+  "key": "0c94765a1fd21d6272e5143669aa3f75401ba8fd55c243cfadda5b79774af2a7",
+  "ruleId": "rule.labels.descriptive",
+  "samples": [
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "Single h2 heading in the form above the error links. It is an error summary heading and correctly says the section lists problems with the submission. No other element shares the name."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "Single error summary link to #full-name. Its text names the field and the fix needed, so it describes where it goes. No other element shares the name."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "Single error summary link to #email. Its text names the work email field and the fix needed, so it describes its purpose. No other element shares the name."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "Single error summary link to #password. Its text names the password field and the fix needed, so it describes its purpose. No other element shares the name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 405,
+        "cacheReadTokens": 0,
+        "cacheCreationTokens": 4695,
+        "costUsd": 0.045668
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "A single h2 inside the account-creation form, under 'Create your account'. 'There is a problem' is the standard error-summary heading. It describes its topic: the list of errors that follows it."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "A single link in the error summary that goes to #full-name. Its text says what the error is and what to fix, so it describes where it goes. No other element shares this name."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "A single link in the error summary that goes to #email. Its text names the work email field and the fix needed, so it describes its purpose. No other element shares this name."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "A single link in the error summary that goes to #password. Its text names the password field and the fix needed, so it describes its purpose. No other element shares this name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 405,
+        "cacheReadTokens": 1241,
+        "cacheCreationTokens": 3456,
+        "costUsd": 0.0360042
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "This is an error summary heading inside the account form. \"There is a problem\" says what the section is about: errors that need fixing before the form can be submitted. Only one element has this name."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "This error-summary link, \"Enter your full name.\", states the error and what to do about it. It goes to #full-name, the field it describes. Only one element has this name."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "This error-summary link, \"Enter your work email address.\", states the error and what to do about it. It goes to #email, the matching field. Only one element has this name."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "This error-summary link, \"Enter a password.\", states the error and what to do about it. It goes to #password, the matching field. Only one element has this name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 447,
+        "cacheReadTokens": 1241,
+        "cacheCreationTokens": 3454,
+        "costUsd": 0.0368282
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "A single h2 heading for the error summary inside the account creation form. 'There is a problem' tells the user what the section is about: errors that need fixing. No other element shares this name."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "A single error-summary link to #full-name. Its name states the error and points to the full name field it goes to. No other element shares this name."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "A single error-summary link to #email. Its name describes the error and the work email field it goes to. No other element shares this name."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "A single error-summary link to #password. Its name describes the error and the password field it goes to. No other element shares this name."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 362,
+        "cacheReadTokens": 1241,
+        "cacheCreationTokens": 3456,
+        "costUsd": 0.0351442
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "name-1",
+            "verdict": "meets",
+            "reason": "Single h2 inside the account form that heads an error summary. Its links list the field errors, so \"There is a problem\" describes the section's topic: problems with what was submitted."
+          },
+          {
+            "id": "name-2",
+            "verdict": "meets",
+            "reason": "Single error-summary link to #full-name. The text describes the error and where the link goes, which is the full name field."
+          },
+          {
+            "id": "name-3",
+            "verdict": "meets",
+            "reason": "Single error-summary link to #email. The text describes the error and where the link goes, which is the work email field."
+          },
+          {
+            "id": "name-4",
+            "verdict": "meets",
+            "reason": "Single error-summary link to #password. The text describes the error and where the link goes, which is the password field."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 375,
+        "cacheReadTokens": 1241,
+        "cacheCreationTokens": 3456,
+        "costUsd": 0.0354042
+      }
+    }
+  ]
+}

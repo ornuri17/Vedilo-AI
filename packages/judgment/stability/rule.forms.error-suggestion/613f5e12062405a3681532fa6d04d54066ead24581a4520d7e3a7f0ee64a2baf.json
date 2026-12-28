@@ -1,0 +1,147 @@
+{
+  "format": "ally-ai.model-stability/v1",
+  "key": "613f5e12062405a3681532fa6d04d54066ead24581a4520d7e3a7f0ee64a2baf",
+  "ruleId": "rule.forms.error-suggestion",
+  "samples": [
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "\"Enter your full name.\" says exactly what to enter, a full name. This matches the example of a passing message. The generic label \"Field 1\" doesn't matter, because the error text itself says what is needed."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "\"Enter your work email address.\" tells the user what to enter: an email address, and specifically a work one. That is an instruction for fixing the field, not just a note that the value is wrong or missing."
+          },
+          {
+            "id": "field-3",
+            "verdict": "meets",
+            "reason": "\"Enter a password.\" tells the user what to do to fix an empty required field. It is a borderline pass: it adds little beyond the label and gives no password rules (length, characters). It would not be enough if the error were about the password's format or strength."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 948,
+        "cacheReadTokens": 1236,
+        "cacheCreationTokens": 2876,
+        "costUsd": 0.0422232
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "\"Enter your full name.\" says what to enter, and \"full\" adds a requirement. It is the same wording the guidance gives as an example that meets."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "\"Enter your work email address.\" says what to enter: a work email address. It is a correction, not just a note that the value is wrong. It does not give a format, but it still tells the user what value to supply."
+          },
+          {
+            "id": "field-3",
+            "verdict": "meets",
+            "reason": "\"Enter a password.\" tells the user what to do for a required password field: enter a password. That is more than saying the value is wrong. It is a weak case because it gives no password rules, but it follows the same \"Enter X\" pattern as the example that meets."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 741,
+        "cacheReadTokens": 1236,
+        "cacheCreationTokens": 2872,
+        "costUsd": 0.0380512
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "\"Enter your full name.\" says what to enter: a full name. It matches the rubric's own example of text that meets. The generic label \"Field 1\" doesn't change the wording of the error."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "\"Enter your work email address.\" says exactly what to enter: a work email address, not just any email. That is a correction, not just a note that the value is wrong or missing."
+          },
+          {
+            "id": "field-3",
+            "verdict": "cannot_tell",
+            "reason": "\"Enter a password.\" only repeats the field label and gives no requirement, such as length or character rules. If the field was left empty, it says what to enter. If the password was rejected for breaking a rule, it gives no correction. The data doesn't say which error was found."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 854,
+        "cacheReadTokens": 1236,
+        "cacheCreationTokens": 2874,
+        "costUsd": 0.0403272
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "\"Enter your full name.\" tells the user exactly what to enter (their full name), which is a correction and not just a statement that the value is wrong. It matches the guidance's own passing example."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "\"Enter your work email address.\" names the specific value to supply (a work email address), so it tells the user what to enter and doesn't just flag an error."
+          },
+          {
+            "id": "field-3",
+            "verdict": "cannot_tell",
+            "reason": "\"Enter a password.\" only repeats the field label. It works if the field was empty, but if the password broke a rule it gives no requirement (length, characters). The data doesn't show which error happened, so the wording alone doesn't settle it."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 1053,
+        "cacheReadTokens": 1236,
+        "cacheCreationTokens": 2876,
+        "costUsd": 0.0443232
+      }
+    },
+    {
+      "answer": {
+        "answers": [
+          {
+            "id": "field-1",
+            "verdict": "meets",
+            "reason": "\"Enter your full name.\" tells the user what to enter: their full name. This matches the guidance's own example of a passing message. The generic label \"Field 1\" doesn't change what the error text says."
+          },
+          {
+            "id": "field-2",
+            "verdict": "meets",
+            "reason": "\"Enter your work email address.\" says what value to supply, so it goes beyond saying the field is wrong or missing. It doesn't give a format, but it tells the user how to fix the missing value."
+          },
+          {
+            "id": "field-3",
+            "verdict": "meets",
+            "reason": "\"Enter a password.\" tells the user what to supply for a missing required value, the same way \"Enter your full name\" does. It's minimal and lists no password rules, but nothing in the data shows the error was about anything other than a missing value."
+          }
+        ]
+      },
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 669,
+        "cacheReadTokens": 1236,
+        "cacheCreationTokens": 2876,
+        "costUsd": 0.0366432
+      }
+    }
+  ]
+}
