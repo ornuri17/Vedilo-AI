@@ -56,7 +56,7 @@ The two runs ran side by side. In replay nothing is spent: the cost is what the 
 
 The cassette keeps the first recorded answer, and that is what CI replays. Stability is measured separately: each of the 28 requests is asked 5 more times live, the answers go in a stability record (`packages/judgment/stability/`) and never into a cassette, and each answer is compared with the cassette's, question by question. CI's replay is deterministic, so this is the real stability measure.
 
-The table is in [`stability.md`](stability.md), measured on 2026-12-28 (issue #52, decision 0024).
+The table is in [`stability.md`](stability.md), measured on 2026-12-28 (issue #52, [decision 0028](../../docs/decisions/0028-model-rule-stability.md)).
 
 | Rule | Requests | Questions | Checks with the cassette's verdict | Questions with every run the same |
 | --- | --- | --- | --- | --- |

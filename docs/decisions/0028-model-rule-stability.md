@@ -1,4 +1,4 @@
-# 0024 — The 5-run stability of the two model rules
+# 0028 — The 5-run stability of the two model rules
 
 Date: 2026-12-28 · Status: Agent-decided (engineer, issue #52, follows #41 in milestone 4, #12). Waits for Or's merge: `benchmarks/` is protected.
 
