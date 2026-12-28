@@ -32,6 +32,9 @@ export const pasteAllowed: Check = {
         if (!probe.clipboardAvailable) {
           // inconclusiveWhen: the clipboard isn't available in the test browser.
           out.push(result(this, rule, { observation, element, verdict: "inconclusive", strength: "browser_interaction", observed: `the test browser's clipboard wasn't available when pasting into ${describe(node)}` }));
+        } else if (!probe.reached) {
+          // Nothing was pasted, so neither verdict's required evidence exists: inconclusive, never a guess.
+          out.push(result(this, rule, { observation, element, verdict: "inconclusive", strength: "browser_interaction", observed: `Tab couldn't reach ${describe(node)}, so nothing was pasted into it` }));
         } else if (probe.pasted) {
           // pass: the pasted text appears in the input.
           out.push(result(this, rule, { observation, element, verdict: "pass", strength: "browser_interaction", observed: `text pasted with the keyboard shortcut appeared in ${describe(node)}` }));

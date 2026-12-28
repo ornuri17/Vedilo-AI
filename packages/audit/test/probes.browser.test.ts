@@ -247,6 +247,45 @@ describe("the paste probe", () => {
   });
 });
 
+describe("the paste probe on a field Tab can't reach", () => {
+  // Both fields accept paste. The probe can't focus them, so it pastes nothing, and that must never
+  // read as a field that refused the paste.
+  const UNREACHABLE = {
+    "a field taken out of the tab order": `
+      <main><label for="password">Password</label><input id="password" type="password" tabindex="-1"></main>
+      <script>${PASTE_RECORDER}</script>`,
+    "a field behind a scripted modal that keeps Tab inside": `
+      <main><label for="password">Password</label><input id="password" type="password"></main>
+      <div role="dialog" aria-modal="true" aria-label="Cookies" id="cookies">
+        <p>We use cookies.</p><button id="accept">Accept</button><button id="reject">Reject</button>
+      </div>
+      <script>
+        const buttons = [document.getElementById("accept"), document.getElementById("reject")];
+        document.addEventListener("keydown", (event) => {
+          if (event.key !== "Tab") return;
+          event.preventDefault();
+          const next = (buttons.indexOf(document.activeElement) + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length;
+          buttons[next].focus();
+        });
+        buttons[0].focus();
+        ${PASTE_RECORDER}
+      </script>`,
+  };
+
+  for (const [label, body] of Object.entries(UNREACHABLE)) {
+    it(`is inconclusive, never a failure, for ${label}`, async () => {
+      const page = await openPage(body);
+      const result = await audit(page, { ...at(`paste-unreached-${label.split(" ").at(-1)}`), probes: ["paste"] });
+      const reached = await pastes(page);
+      await page.context().close();
+
+      expect(reached).toEqual([]);
+      expect(ruleOutcomes(result, "rule.auth.paste-allowed")).toEqual(["inconclusive"]);
+      expect(result.findings.filter((finding) => finding.rule.id === "rule.auth.paste-allowed").map((finding) => finding.verdict)).toEqual(["inconclusive"]);
+    });
+  }
+});
+
 describe("what the probes leave in the report folder", () => {
   it("keeps no screenshot, and no typed secret anywhere, with both probes on", async () => {
     const page = await openPage(FORM);

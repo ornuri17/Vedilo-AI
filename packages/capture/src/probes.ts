@@ -352,10 +352,13 @@ export async function trapProbe(page: Page, tree: CapturedTree, containerKey: st
   return result;
 }
 
-/** Writes known text to the clipboard, focuses `key` by keyboard, pastes with the shortcut and checks the value. */
+/**
+ * Writes known text to the clipboard, focuses `key` by keyboard, pastes with the shortcut and checks the value.
+ * When Tab can't reach the field, `reached` is false and nothing is pasted.
+ */
 export async function pasteProbe(page: Page, tree: CapturedTree, key: string): Promise<PasteProbe> {
   const text = "Paste-check-2026";
-  const result: PasteProbe = { kind: "paste", key, clipboardAvailable: false, pasted: false };
+  const result: PasteProbe = { kind: "paste", key, clipboardAvailable: false, reached: false, pasted: false };
   try {
     await page.evaluate((value) => navigator.clipboard.writeText(value), text);
     result.clipboardAvailable = true;
@@ -365,6 +368,7 @@ export async function pasteProbe(page: Page, tree: CapturedTree, key: string): P
   const attempt = await focusByKeyboard(page, key, tree);
   const backendId = attempt.tree.backendIdForKey.get(key);
   if (!attempt.reached || backendId === undefined) return result;
+  result.reached = true;
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.press("Backspace");
   await page.keyboard.press("ControlOrMeta+V");

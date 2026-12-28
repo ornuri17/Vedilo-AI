@@ -49,6 +49,7 @@ export interface ProbeReport {
 
 export const PROBE_REASONS = {
   noOpenDialog: "needs a modal dialog that is open when audit is called: the trap probe runs only there in v1",
+  dialogClosed: "a modal dialog that was open when audit was called closed during an earlier probe, before its trap probe could run",
   noPasteField: "no empty password or one-time-code field in the view to paste into",
   fieldHasValue: "a password or one-time-code field has a value, and the paste probe runs only on empty fields because it would delete the value",
 };
@@ -116,7 +117,10 @@ export async function runProbes(page: Page, context: ObserveContext, view: Captu
       if (dialogs.length === 0) untested.set(NO_TRAP, PROBE_REASONS.noOpenDialog);
       for (const dialog of dialogs) {
         const tree = await captureTree(page);
-        if (!openModalDialogs(tree).includes(dialog)) continue; // an earlier probe closed it
+        if (!openModalDialogs(tree).includes(dialog)) {
+          untested.set(NO_TRAP, PROBE_REASONS.dialogClosed);
+          continue;
+        }
         await step("open-dialog", () => observeOpenDialog(page, context, dialog, tree));
       }
     }

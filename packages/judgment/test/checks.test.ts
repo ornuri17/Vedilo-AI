@@ -66,11 +66,22 @@ describe("rule.focus.visible on comparisons that couldn't be made (condition 3)"
   });
 });
 
-describe("rule.auth.paste-allowed without a clipboard", () => {
-  it("is inconclusive", () => {
-    const snapshot = fakeSnapshot([{ key: "pw", role: "textbox", name: "Password", dom: { tag: "input", attributes: { type: "password" }, pointerCursor: false, clickSignals: [], fixedOrSticky: false }, bounds: { x: 0, y: 0, width: 200, height: 30 } }]);
-    const observation = fakeObservation({ scenario: "fill-form", after: snapshot, probes: [{ kind: "paste", key: "pw", clipboardAvailable: false, pasted: false }] });
-    expect(pasteAllowed.run([observation], rules.get("rule.auth.paste-allowed", 1)!).map((result) => result.verdict)).toEqual(["inconclusive"]);
+describe("rule.auth.paste-allowed", () => {
+  const snapshot = fakeSnapshot([{ key: "pw", role: "textbox", name: "Password", dom: { tag: "input", attributes: { type: "password" }, pointerCursor: false, clickSignals: [], fixedOrSticky: false }, bounds: { x: 0, y: 0, width: 200, height: 30 } }]);
+  const verdictFor = (probe: { clipboardAvailable: boolean; reached: boolean; pasted: boolean }) =>
+    pasteAllowed.run([fakeObservation({ scenario: "fill-form", after: snapshot, probes: [{ kind: "paste", key: "pw", ...probe }] })], rules.get("rule.auth.paste-allowed", 1)!).map((result) => result.verdict);
+
+  it("is inconclusive without a clipboard", () => {
+    expect(verdictFor({ clipboardAvailable: false, reached: false, pasted: false })).toEqual(["inconclusive"]);
+  });
+
+  it("is inconclusive, never a failure, when Tab couldn't reach the field", () => {
+    expect(verdictFor({ clipboardAvailable: true, reached: false, pasted: false })).toEqual(["inconclusive"]);
+  });
+
+  it("suspects a reached field the paste left unchanged, and passes one it filled", () => {
+    expect(verdictFor({ clipboardAvailable: true, reached: true, pasted: false })).toEqual(["suspected_failure"]);
+    expect(verdictFor({ clipboardAvailable: true, reached: true, pasted: true })).toEqual(["pass"]);
   });
 });
 
