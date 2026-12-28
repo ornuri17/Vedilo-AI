@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -5,10 +6,17 @@ import { describe, expect, it } from "vitest";
 import { EMPTY_SET_MESSAGE, KEY_FILE, OverwriteError, build, oneSidedEvidence, parseBuildArgs } from "../src/build.ts";
 import { EXIT, main, type Output } from "../src/cli.ts";
 import { collect, loadSources } from "../src/collect.ts";
-import { PAGE_FILE, renderPage } from "../src/page.ts";
+import { PAGE_FILE, PAGE_SCRIPT, renderPage } from "../src/page.ts";
 import { RepoPathError } from "../src/paths.ts";
 import { keySchema, type AdjudicationKey } from "../src/schema.ts";
 import { FAKE_TOKEN, RUN_ID, SEED, finding, report, reviewInputs, tempDir, vendor, vendorIssue, writeSources } from "./helpers.ts";
+
+/** The page with its one script element taken out, which must be exactly the page script. */
+function withoutPageScript(html: string): string {
+  const element = `<script>${PAGE_SCRIPT}</script>`;
+  expect(html.split(element)).toHaveLength(2);
+  return html.replace(element, "");
+}
 
 const REPO = fileURLToPath(new URL("../../../", import.meta.url)).replace(/\/$/, "");
 const NOW = new Date("2026-12-28T10:00:00Z");
@@ -120,18 +128,20 @@ describe("adjudicate build", () => {
     expect(html).toContain("built 28 December 2026");
   });
 
-  it("is one self-contained file: no script, no request, nothing loaded from elsewhere", () => {
+  it("is one self-contained file: only its own script, no request, nothing loaded from elsewhere", () => {
     const { html } = built();
-    expect(html).not.toMatch(/<script|<link|<iframe|<object|<embed|@import|url\(/i);
-    for (const match of html.matchAll(/\b(?:src|href)="([^"]*)"/g)) expect(match[1]).toMatch(/^(#i-[0-9a-z]{6}|#export-title|data:image\/(png|jpeg);base64,)/);
-    expect(html).toContain(`content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"`);
+    const markup = withoutPageScript(html);
+    expect(markup).not.toMatch(/<script|<link|<iframe|<object|<embed|@import|url\(/i);
+    for (const match of markup.matchAll(/\b(?:src|href)="([^"]*)"/g)) expect(match[1]).toMatch(/^(#i-[0-9a-z]{6}|#export-title|data:image\/(png|jpeg);base64,)/);
+    const hash = createHash("sha256").update(PAGE_SCRIPT, "utf8").digest("base64");
+    expect(html).toContain(`content="default-src 'none'; script-src 'sha256-${hash}'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"`);
   });
 
   it("escapes text from the tested page and the vendor list, and scrubs it", () => {
     const inputs = reviewInputs();
     inputs.vendor.issues[2] = vendorIssue({ id: "V-3", where: { page: `Sign-up "page" <script>alert(1)</script>` }, observed: `Saw ${FAKE_TOKEN} & <img src=x onerror=alert(2)>`, steps: undefined, evidence: { images: [{ file: "v2.png", caption: `"><b>caption</b>` }] } });
     const { html } = built(inputs);
-    expect(html).not.toMatch(/<script|<img src=x|<b>caption/);
+    expect(withoutPageScript(html)).not.toMatch(/<script|<img src=x|<b>caption/);
     expect(html).toContain("Sign-up &quot;page&quot; &lt;script&gt;alert(1)&lt;/script&gt;");
     expect(html).toContain("&amp; &lt;img src=x onerror=alert(2)&gt;");
     expect(html).not.toContain(FAKE_TOKEN);
