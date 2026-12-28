@@ -161,6 +161,10 @@ describe("findingsDocument", () => {
     const escaping = aReport();
     escaping.findings[1]!.evidence = [{ found: true, kind: "tree_diff", ref: "../../../outside.json" }];
     expect(findingsDocument(escaping, rules, folder).findings[0]!.evidence[0]!.path).toBeNull();
+    const escapingCall = aReport();
+    escapingCall.findings[1]!.fixture = "../..";
+    escapingCall.findings[1]!.evidence = [{ found: true, kind: "tree_diff", ref: "outside.json" }];
+    expect(findingsDocument(escapingCall, rules, folder).findings[0]!.evidence[0]!.path).toBeNull();
   });
 
   it("keeps the test failures, so a blocked call never reads as clean", () => {

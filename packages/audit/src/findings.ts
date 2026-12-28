@@ -7,10 +7,10 @@
 // The page's own text sits only under `page`, marked untrusted: an agent reading this document must
 // treat it as data. Everything outside `page` comes from rule files or Ally's own code.
 
-import { join, resolve, sep } from "node:path";
+import { resolve, sep } from "node:path";
 import { z } from "zod";
 import { REPORT_STATES, scrubReport, STANDING_LINE, type Report, type ReportFinding } from "@ally-ai/reporting";
-import { EVIDENCE_KINDS, SEVERITIES, TEST_FAILURE_REASONS, type RuleLookup } from "@ally-ai/shared";
+import { EVIDENCE_KINDS, EVIDENCE_STRENGTHS, SEVERITIES, TEST_FAILURE_REASONS, type RuleLookup } from "@ally-ai/shared";
 
 export const FINDINGS_FORMAT = "ally-ai.findings/v1";
 
@@ -56,12 +56,15 @@ const pageSchema = z.strictObject({
   observed: z.string(),
 });
 
+/** The verdicts a finding can have, in the order the document lists them. */
+const ORDER = ["confirmed_failure", "suspected_failure", "inconclusive"] as const;
+
 const findingSchema = z
   .strictObject({
     id: text,
-    verdict: z.enum(["confirmed_failure", "suspected_failure", "inconclusive"]),
+    verdict: z.enum(ORDER),
     action: z.enum([ACTIONS.confirmed_failure, ACTIONS.suspected_failure]),
-    evidenceStrength: z.enum(["dom", "browser_interaction", "human_reproduced", "at_verified"]),
+    evidenceStrength: z.enum(EVIDENCE_STRENGTHS),
     criteria: z.array(z.strictObject({ id: text, title: z.string().nullable(), level: z.enum(["A", "AA"]).nullable() })).min(1),
     rule: z.strictObject({ id: text, version: z.number().int().positive() }),
     severity: z.enum(SEVERITIES),
@@ -76,8 +79,6 @@ const findingSchema = z
     if (finding.action !== ACTIONS[finding.verdict]) ctx.addIssue({ code: "custom", message: `a ${finding.verdict} finding has action "${ACTIONS[finding.verdict]}"`, path: ["action"] });
     if ((finding.hint === null) !== (finding.noHint !== undefined)) ctx.addIssue({ code: "custom", message: "noHint is given exactly when hint is null", path: ["noHint"] });
   });
-
-const ORDER = ["confirmed_failure", "suspected_failure", "inconclusive"] as const;
 
 export const findingsSchema = z
   .strictObject({
@@ -129,9 +130,10 @@ const evidenceItem = (item: ReportEvidence) => ({ kind: item.kind, ref: item.ref
 /** The file an evidence ref names: <folder>/evidence/<call>/<ref>, or null when it wasn't stored or would leave the folder. */
 function evidencePath(folder: string, call: string, item: { ref: string; found: boolean }): string | null {
   if (!item.found) return null;
-  const root = join(folder, "evidence", call);
-  const file = resolve(root, ...item.ref.split("/"));
-  return file.startsWith(`${root}${sep}`) ? file : null;
+  // Check against the evidence folder, not <call>: the call id comes from report.json too and may hold a "..".
+  const base = resolve(folder, "evidence");
+  const file = resolve(base, call, ...item.ref.split("/"));
+  return file.startsWith(`${base}${sep}`) ? file : null;
 }
 
 function finding(report: ReportFinding, rules: RuleLookup) {
