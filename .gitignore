@@ -9,3 +9,7 @@ traces/
 screenshots/
 runs/
 ally-ai-report/
+# blind review (packages/adjudication): built pages, keys and returned judgments stay outside the repo
+adjudicate.html
+key.json
+adjudication-*.json
