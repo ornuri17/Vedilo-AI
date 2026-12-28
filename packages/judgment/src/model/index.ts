@@ -7,4 +7,4 @@ export { createCliProvider, DEFAULT_MODEL_ID, type CliProviderOptions } from "./
 export { addLedgers } from "./ledger.ts";
 export { RECORD_JOBS, runRecord, type RecordJob } from "./recorder.ts";
 export { askStep, MODEL_CONFIDENCE, VERDICT_FOR, type ModelItem, type ModelStep } from "./check.ts";
-export { defaultModelPort, logRequests } from "./default.ts";
+export { defaultGuards, defaultModelPort, logRequests } from "./default.ts";

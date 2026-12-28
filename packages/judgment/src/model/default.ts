@@ -1,9 +1,10 @@
 // The port a run uses when the caller gives none: mode from ALLY_JUDGMENT_MODEL (replay by default),
-// limits from guard.model-budget, cassettes from packages/judgment/cassettes.
+// limits from guard.model-budget, cassettes from packages/judgment/cassettes. Also the repository's
+// guards, which judgment reads but never changes.
 
 import { appendFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { loadGuards } from "@ally-ai/kb";
+import { loadGuards, type Guards } from "@ally-ai/kb";
 import { scrubRequest } from "./key.ts";
 import { modelPortFromEnv } from "./port.ts";
 import type { ModelPort, ModelRequest } from "./types.ts";
@@ -22,10 +23,18 @@ export function logRequests(port: ModelPort, file: string): ModelPort {
   };
 }
 
-export function defaultModelPort(env: NodeJS.ProcessEnv = process.env): ModelPort {
+let guards: Guards | undefined;
+
+/** The guards in kb/guards, loaded once. Throws when they don't load. */
+export function defaultGuards(): Guards {
+  if (guards) return guards;
   const loaded = loadGuards(GUARDS_DIR);
   if (!loaded.ok) throw new Error(`the guards don't load: ${loaded.issues.join("; ")}`);
-  const port = modelPortFromEnv(loaded.guards.model, env);
+  return (guards = loaded.guards);
+}
+
+export function defaultModelPort(env: NodeJS.ProcessEnv = process.env): ModelPort {
+  const port = modelPortFromEnv(defaultGuards().model, env);
   const file = env["ALLY_JUDGMENT_REQUEST_LOG"];
   return file ? logRequests(port, file) : port;
 }

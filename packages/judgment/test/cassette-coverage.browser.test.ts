@@ -2,7 +2,7 @@
 // viewports. It runs the same pipeline as `npm run fixtures:run` in replay, so a missing cassette,
 // a stale one (the prompt or the question builder changed) or an invalid one fails here with the
 // fixture, viewport and key. Record what it lists with `ALLY_JUDGMENT_MODEL=record npm run
-// fixtures:run -- --viewport <v>` (decision 0012), never by hand.
+// fixtures:run -- --viewport <v>` (decisions 0012 and 0013), never by hand.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -24,7 +24,8 @@ const VIEWPORTS = [{ width: 1280, height: 800 }, { width: 1440, height: 900 }];
 const guards = loadGuards(join(ROOT, "kb", "guards"));
 if (!guards.ok) throw new Error(guards.issues.join("; "));
 
-/** The fixtures whose expected.json seeds a 3.3.3 defect: the only ones where error-suggestion may find one. */
+/** The rules a model judges, and the fixtures whose expected.json seeds a defect under one: the only places that rule may find one. */
+const MODEL_RULES = ["rule.forms.error-suggestion", "rule.labels.descriptive"];
 function seededFor(fixture: string, ruleId: string): boolean {
   const expected = JSON.parse(readFileSync(join(FIXTURES_DIR, fixture, "expected.json"), "utf8")) as { defects: { rule: string }[] };
   return expected.defects.some((defect) => defect.rule === ruleId);
@@ -43,8 +44,8 @@ afterAll(async () => {
 
 describe("model answers for the benchmark fixtures", () => {
   it("knows which checks ask a model", () => {
-    expect(CHECKS.filter((check) => check.usesModel).map((check) => check.ruleId)).toEqual(["rule.forms.error-suggestion"]);
-    expect(MODEL_FREE_CHECKS.length).toBe(CHECKS.length - 1);
+    expect(CHECKS.filter((check) => check.usesModel).map((check) => check.ruleId)).toEqual(MODEL_RULES);
+    expect(MODEL_FREE_CHECKS.length).toBe(CHECKS.length - MODEL_RULES.length);
   });
 
   for (const viewport of VIEWPORTS) {
@@ -69,15 +70,19 @@ describe("model answers for the benchmark fixtures", () => {
           return reply;
         } };
         const { findings } = judge({ runId: `coverage-${fixture}`, observations: pageRun.observations, checks: CHECKS, rules, severity, model: port });
-        const suggestion = findings.filter((finding) => finding.rule.id === "rule.forms.error-suggestion" && finding.verdict === "suspected_failure");
-        if (seededFor(fixture, "rule.forms.error-suggestion")) {
-          if (unanswered.length + wrong.length === problems && suggestion.length === 0) wrong.push(`${fixture} @ ${viewport.width}x${viewport.height}: the seeded 3.3.3 defect is not found`);
-        } else if (suggestion.length > 0) {
-          wrong.push(`${fixture} @ ${viewport.width}x${viewport.height}: a 3.3.3 finding on a fixture with no such defect`);
+        const where = `${fixture} @ ${viewport.width}x${viewport.height}`;
+        const answered = unanswered.length + wrong.length === problems;
+        for (const ruleId of MODEL_RULES) {
+          const suspected = findings.filter((finding) => finding.rule.id === ruleId && finding.verdict === "suspected_failure");
+          if (seededFor(fixture, ruleId)) {
+            if (answered && suspected.length === 0) wrong.push(`${where}: the seeded ${ruleId} defect is not found`);
+          } else if (suspected.length > 0) {
+            wrong.push(`${where}: ${suspected.length} ${ruleId} finding(s) on a fixture with no such defect: ${suspected.map((finding) => finding.element?.name ?? "page").join(", ")}`);
+          }
         }
       }
       expect(wrong, "answers that don't fit").toEqual([]);
-      expect(unanswered, "missing cassettes: record them (decision 0012)").toEqual([]);
+      expect(unanswered, "missing cassettes: record them (decisions 0012 and 0013)").toEqual([]);
     });
   }
 });
