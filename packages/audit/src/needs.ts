@@ -13,7 +13,7 @@
  *   and auditStep doesn't know how the team's test focused the element it acted on.
  * - paste: the opt-in paste probe, which pastes into empty fields and overwrites the clipboard.
  * - pointer: a real pointer click, which audit never performs.
- * - model: a model pass, which sends page text off the machine.
+ * - model: a model pass, which sends the page's text, scrubbed, to Claude: only with model: "claude-code".
  */
 export type Need = "view" | "step" | "keyboard" | "keyboard-focus" | "tab-reach" | "paste" | "pointer" | "model";
 
@@ -50,7 +50,7 @@ export const NEED_REASONS: Record<Need, string> = {
   "tab-reach": "needs the target reached with Tab and then activated, which audit doesn't do",
   paste: "needs the opt-in paste probe (probes: [\"paste\"]), which pastes into empty fields and overwrites the clipboard",
   pointer: "needs a pointer click, which audit never performs",
-  model: "needs a model pass, which is off because it would send page text off the machine",
+  model: "needs a model pass, which is off by default because it sends the page's text, scrubbed, to Claude; turn it on with model: \"claude-code\" (it uses the claude CLI logged in on this machine)",
 };
 
 /** The first need of `ruleId` that `met` doesn't cover, or undefined when it can run. Throws for a rule with no entry. */

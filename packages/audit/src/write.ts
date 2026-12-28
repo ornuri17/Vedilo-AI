@@ -1,5 +1,6 @@
-// Writes the report folder of a session: results.json (one entry per audit call), run-meta.json,
-// evidence/<call>/, and report.json and report.html built by `reporting` from those files, as
+// Writes the report folder of a session: results.json (one entry per audit call), run-meta.json
+// (with the model passes' cost once they ran), evidence/<call>/, and report.json and report.html
+// built by `reporting` from those files, as
 // `npm run report` builds them. A plain function has no end-of-test hook, so the whole report is
 // rewritten after every call, each file atomically (a temp file, then a rename).
 
@@ -8,6 +9,7 @@ import { mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:
 import { join, resolve } from "node:path";
 import { buildReport, HTML_FILE, readRun, reportSchema, RESULTS_FORMAT, RUN_META_FORMAT, renderHtml, type Report } from "@ally-ai/reporting";
 import type { Environment } from "@ally-ai/shared";
+import { CASSETTE_FOLDER, type ModelCost } from "./model.ts";
 import { NOTHING_TO_AUDIT, type AuditResult } from "./result.ts";
 import { scrubDocument } from "./scrub.ts";
 
@@ -120,6 +122,7 @@ export class ReportWriter {
   readonly htmlFile: string;
   private readonly calls: CallEntry[] = [];
   private environment: Environment | undefined;
+  private cost: ModelCost | undefined;
 
   constructor(folder: string, runId: string) {
     this.folder = resolve(folder);
@@ -137,6 +140,9 @@ export class ReportWriter {
   private clear(): void {
     mkdirSync(this.folder, { recursive: true });
     for (const file of [RESULTS_FILE, RUN_META_FILE, REPORT_FILE, HTML_FILE]) rmSync(join(this.folder, file), { force: true });
+    // The model answers of a previous run go too (cassettes/, written by the model port): this run
+    // asks again and replays only its own answers.
+    rmSync(join(this.folder, CASSETTE_FOLDER), { recursive: true, force: true });
     const evidence = join(this.folder, "evidence");
     let entries: string[] = [];
     try {
@@ -147,8 +153,8 @@ export class ReportWriter {
     for (const entry of entries) if (CALL_FOLDER.test(entry)) rmSync(join(evidence, entry), { recursive: true, force: true });
   }
 
-  /** Adds one call and rewrites the folder. Synchronous, so two calls in flight never interleave a write. */
-  record(result: AuditResult, environment?: Environment): Report {
+  /** Adds one call and rewrites the folder. Synchronous, so two calls in flight never interleave a write. `cost` is what the run's model passes spent so far. */
+  record(result: AuditResult, environment?: Environment, cost?: ModelCost): Report {
     const call = Number(result.flow.flowId.slice("audit-".length));
     this.calls.push({
       call,
@@ -161,6 +167,7 @@ export class ReportWriter {
     });
     this.calls.sort((a, b) => a.call - b.call);
     this.environment ??= environment;
+    this.cost = cost ?? this.cost;
     return this.write();
   }
 
@@ -169,7 +176,7 @@ export class ReportWriter {
     // Scrubbed like the evidence (scrub.ts): results.json sits in the folder too.
     const resultsFile = join(this.folder, RESULTS_FILE);
     writeAtomic(resultsFile, json(scrubDocument({ format: RESULTS_FORMAT, runId: this.runId, fixtures })));
-    writeAtomic(join(this.folder, RUN_META_FILE), json(scrubDocument({ format: RUN_META_FORMAT, runId: this.runId, ...(this.environment ? { environment: this.environment } : {}) })));
+    writeAtomic(join(this.folder, RUN_META_FILE), json(scrubDocument({ format: RUN_META_FORMAT, runId: this.runId, ...(this.cost ? { cost: this.cost } : {}), ...(this.environment ? { environment: this.environment } : {}) })));
 
     let report = buildReport(readRun(resultsFile));
     // Every call found an empty page: say so, rather than "no failures found" over nothing.
