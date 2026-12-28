@@ -1,0 +1,142 @@
+{
+  "format": "ally-ai.model-cassette/v1",
+  "key": "0c94765a1fd21d6272e5143669aa3f75401ba8fd55c243cfadda5b79774af2a7",
+  "modelId": "claude-opus-5-5",
+  "request": {
+    "ruleId": "rule.labels.descriptive",
+    "ruleVersion": 1,
+    "promptVersion": "descriptive-2",
+    "instructions": "You help judge WCAG 2.2 success criterion 2.4.6, Headings and Labels: headings and labels describe their topic or purpose.\nEach item in the data is one name in one view of a page, with every element in that view that has the name: a control's accessible name (for a form field, usually its label) or a heading's text. For each element the data gives its role, HTML tag and type, where its name came from, the form it is in (forms are numbered in the view), its link target, and the nearest heading before it.\nA link target is a place in the same page (such as \"#help\"), \"not recorded\" when the link goes to an address the data does not give, or null when the element is not a link. Two targets that are both \"not recorded\" may be the same place or different places.\nAnswer meets when the name describes the topic or purpose of every element that has it, and elements that share it do the same thing, such as identical submit buttons at the top and bottom of one form, or links to the same place.\nAnswer does_not_meet when the name does not describe the topic or purpose (\"Click here\", \"Field 1\", \"Button\"), or when elements that share the name do different things: they submit different forms, go to different places, or one submits a form while another starts something else.\nAnswer cannot_tell when the data does not settle it, for example when what the elements that share a name do cannot be compared, as when one of them is a link whose target is \"not recorded\".\nJudge only whether the names describe and tell apart what they name, never whether a name exists, is associated with its field, or is visible.",
+    "questions": [
+      {
+        "id": "name-1",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-2",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-3",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-4",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      }
+    ],
+    "input": {
+      "items": [
+        {
+          "id": "name-1",
+          "kind": "heading",
+          "name": "There is a problem",
+          "elements": [
+            {
+              "role": "heading",
+              "tag": "h2",
+              "type": null,
+              "nameFrom": "contents",
+              "level": 2,
+              "form": {
+                "number": 1,
+                "name": null
+              },
+              "linkTarget": null,
+              "nearestHeading": "Create your account"
+            }
+          ]
+        },
+        {
+          "id": "name-2",
+          "kind": "control",
+          "name": "Enter your full name.",
+          "elements": [
+            {
+              "role": "link",
+              "tag": "a",
+              "type": null,
+              "nameFrom": "contents",
+              "form": {
+                "number": 1,
+                "name": null
+              },
+              "linkTarget": "#full-name",
+              "nearestHeading": "There is a problem"
+            }
+          ]
+        },
+        {
+          "id": "name-3",
+          "kind": "control",
+          "name": "Enter your work email address.",
+          "elements": [
+            {
+              "role": "link",
+              "tag": "a",
+              "type": null,
+              "nameFrom": "contents",
+              "form": {
+                "number": 1,
+                "name": null
+              },
+              "linkTarget": "#email",
+              "nearestHeading": "There is a problem"
+            }
+          ]
+        },
+        {
+          "id": "name-4",
+          "kind": "control",
+          "name": "Enter a password.",
+          "elements": [
+            {
+              "role": "link",
+              "tag": "a",
+              "type": null,
+              "nameFrom": "contents",
+              "form": {
+                "number": 1,
+                "name": null
+              },
+              "linkTarget": "#password",
+              "nearestHeading": "There is a problem"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "raw": "{\"answers\":[{\"id\":\"name-1\",\"verdict\":\"meets\",\"reason\":\"One h2 in form 1, placed after 'Create your account', that heads an error summary. Its links list field errors, so 'There is a problem' accurately describes what the section is about: errors in the form submission.\"},{\"id\":\"name-2\",\"verdict\":\"meets\",\"reason\":\"A single error-summary link to #full-name. Its name says what the error is and which field it leads to, so the link's purpose is clear. No other element shares this name.\"},{\"id\":\"name-3\",\"verdict\":\"meets\",\"reason\":\"A single error-summary link to #email. Its name says what the error is and that it leads to the work email field. No other element shares this name.\"},{\"id\":\"name-4\",\"verdict\":\"meets\",\"reason\":\"A single error-summary link to #password. Its name says what the error is and that it leads to the password field. No other element shares this name.\"}]}",
+  "answer": {
+    "answers": [
+      {
+        "id": "name-1",
+        "verdict": "meets",
+        "reason": "One h2 in form 1, placed after 'Create your account', that heads an error summary. Its links list field errors, so 'There is a problem' accurately describes what the section is about: errors in the form submission."
+      },
+      {
+        "id": "name-2",
+        "verdict": "meets",
+        "reason": "A single error-summary link to #full-name. Its name says what the error is and which field it leads to, so the link's purpose is clear. No other element shares this name."
+      },
+      {
+        "id": "name-3",
+        "verdict": "meets",
+        "reason": "A single error-summary link to #email. Its name says what the error is and that it leads to the work email field. No other element shares this name."
+      },
+      {
+        "id": "name-4",
+        "verdict": "meets",
+        "reason": "A single error-summary link to #password. Its name says what the error is and that it leads to the password field. No other element shares this name."
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 2,
+    "outputTokens": 416,
+    "cacheReadTokens": 0,
+    "cacheCreationTokens": 5621,
+    "costUsd": 0.053295999999999996
+  }
+}
