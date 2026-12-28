@@ -11,6 +11,8 @@ import { VENDOR_FORMAT, type VendorIssue, type VendorIssues } from "../src/schem
 export const SEED = "0f".repeat(32);
 export const OTHER_SEED = "a1".repeat(32);
 export const RUN_ID = "run-1";
+/** A run id shaped like a real audit's (`packages/audit/src/session.ts`); its finding ids look like tokens to the scrubber. */
+export const AUDIT_RUN_ID = "audit_20261228120000_3f9a1b2c";
 
 export function tempDir(): string {
   return mkdtempSync(join(tmpdir(), "ally-adjudication-"));

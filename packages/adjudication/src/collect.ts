@@ -167,10 +167,12 @@ function scrubDeep<T>(value: T, keep: ReadonlySet<string>, key?: string): T {
   return value;
 }
 
-// Everything else is scrubbed, our own short ids too (scrubbing leaves them as they are). The image
-// bytes and the seed would be masked as tokens, and neither comes from the page.
+// Everything else is scrubbed. The image bytes, the seed and the key's finding and vendor ids would be
+// masked as tokens (a real finding id, `audit_<14 digits>_<8 hex>-<12 hex>`, looks like one), and
+// none of them comes from the page: the ids come from our own report and Or's typed list, as with
+// scrubReport's identifier keys.
 const ISSUE_KEEP = new Set(["dataUrl"]);
-const KEY_KEEP = new Set(["seed"]);
+const KEY_KEEP = new Set(["seed", "findingId", "vendorId"]);
 
 // ----- the set ------------------------------------------------------------------------------
 

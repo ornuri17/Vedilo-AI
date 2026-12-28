@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { CollectError, collect, loadSources, newSeed, setIdFor, type CollectInput } from "../src/collect.ts";
 import { RepoPathError } from "../src/paths.ts";
 import { ISSUE_ID, SET_ID, issueSchema, keySchema } from "../src/schema.ts";
-import { FAKE_TOKEN, OTHER_SEED, RUN_ID, SEED, finding, jpegWithExif, pngWithText, report, tempDir, vendor, vendorIssue } from "./helpers.ts";
+import { AUDIT_RUN_ID, FAKE_TOKEN, OTHER_SEED, RUN_ID, SEED, finding, jpegWithExif, pngWithText, report, tempDir, vendor, vendorIssue } from "./helpers.ts";
 
 const png = pngWithText().bytes;
 
@@ -114,6 +114,34 @@ describe("collect", () => {
     expect(all).toContain("[email]");
     // The key's titles come from the same scrubbed text.
     expect(set.key.entries.some((entry) => entry.title.includes("[token]"))).toBe(true);
+  });
+
+  it("keeps a real audit's finding ids in the key as written, while page text is still scrubbed", () => {
+    const [alone, matchedFailure, matchedOpen] = ["0123456789ab", "fedcba987654", "a1b2c3d4e5f6"].map((hash) => `${AUDIT_RUN_ID}-${hash}`);
+    const vendorId = "VENDOR-2026-0001_abcdef0123456789";
+    const set = collect(
+      input({
+        report: report(
+          [finding({ id: alone, observed: `see ${FAKE_TOKEN}` }), finding({ id: matchedFailure })],
+          [finding({ id: matchedOpen, verdict: "inconclusive" })],
+        ),
+        vendor: vendor([
+          vendorIssue({ matchedFindingId: matchedFailure }),
+          vendorIssue({ id: "V-2", matchedFindingId: matchedOpen, observed: `see ${FAKE_TOKEN}` }),
+          vendorIssue({ id: vendorId }),
+        ]),
+      }),
+    );
+    expect(set.key.entries.map((entry) => entry.findingId).filter(Boolean).sort()).toEqual([alone, matchedOpen].sort());
+    expect(set.key.entries.find((entry) => entry.findingId === alone)?.source).toBe("agent");
+    expect(set.key.entries.find((entry) => entry.findingId === matchedOpen)).toMatchObject({ source: "both", vendorId: "V-2" });
+    expect(set.key.entries.find((entry) => entry.source === "vendor")?.vendorId).toBe(vendorId);
+    expect(set.key.reportedByBoth).toEqual([expect.objectContaining({ findingId: matchedFailure, vendorId: "V-1" })]);
+    // The token-shaped text in observed is still masked, and the ids never reach the page.
+    const page = JSON.stringify(set.issues);
+    expect(page.match(/\[token\]/g)).toHaveLength(2);
+    expect(page + JSON.stringify(set.key)).not.toContain(FAKE_TOKEN);
+    for (const id of [alone, matchedFailure, matchedOpen, AUDIT_RUN_ID]) expect(page).not.toContain(id);
   });
 
   it("leaves inconclusive results out", () => {
