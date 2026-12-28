@@ -4,6 +4,16 @@ Ally AI takes a product URL, explores it like a keyboard and screen-reader user,
 
 Full design: `docs/architecture-brief.md`. What to build first and how it is judged: `docs/poc-spec.md`. Read both before starting a milestone.
 
+## Product goal
+
+**Find 100% of a website's accessibility violations.** (Or, 28 December 2026.) Plan and rank features by how much closer they bring Ally to it.
+
+- **What it means.** Every WCAG 2.2 A and AA criterion that applies, on every kind of page, state and flow of the site, ends in a verdict or in an explicit "needs a person". Nothing is skipped in silence, and "not tested" is never shown as a pass.
+- **Where we are.** The 16 criteria in `docs/poc-spec.md` are the start, not the limit. Each new criterion still changes the spec, its rule and its fixtures in PRs that Or merges.
+- **How we measure it.** Recall on seeded fixtures shows that no known defect is missed. The share found on real pages needs an independent list of their violations (a person's audit). Always say which of the two a number is.
+- **What doesn't change.** The core invariant below and the precision targets. Finding more never means guessing more.
+- **Not now.** An installable package (#69, closed).
+
 ## Core invariant
 
 The agent decides **where and when** to test. It never decides **what counts as an accessibility failure**. That comes only from versioned rules in `kb/rules/`. When evidence is insufficient or contradictory, or a test can't be completed, the result is `inconclusive` or a `TestFailure`, never a guess.
