@@ -5,6 +5,7 @@ import { z } from "zod";
 import { ruleDefinesVerdict, type RuleLookup } from "./rule.ts";
 import { CAP_LIFTING_STRENGTH, EVIDENCE_STRENGTHS, getPhase1Criterion, isPhase1Criterion, meetsStrength } from "./scope.ts";
 import {
+  COVERAGE_REASON_CODES,
   EVIDENCE_KINDS,
   SEVERITIES,
   TEST_FAILURE_REASONS,
@@ -100,6 +101,7 @@ export const coverageEntrySchema = z.strictObject({
   outcome: z.enum([...VERDICTS, "not_tested"]),
   findingIds: z.array(nonEmptyString),
   reason: nonEmptyString.optional(),
+  reasonCode: z.enum(COVERAGE_REASON_CODES).optional(),
 });
 
 // The schemas must describe exactly the contract types; this fails to compile if they drift apart.
@@ -224,7 +226,10 @@ export function validateCoverageEntry(input: unknown, rules: RuleLookup): Valida
     issues.push({ code: "COVERAGE_FINDINGS_MISMATCH", path: "findingIds", message: `a ${entry.outcome} outcome cannot list findings` });
   }
   if (entry.reason !== undefined && entry.outcome !== "not_tested") {
-    issues.push({ code: "COVERAGE_REASON_MISMATCH", path: "reason", message: `only a not_tested outcome gives a reason, not ` });
+    issues.push({ code: "COVERAGE_REASON_MISMATCH", path: "reason", message: `only a not_tested outcome gives a reason, not ${entry.outcome}` });
+  }
+  if (entry.reasonCode !== undefined && entry.outcome !== "not_tested") {
+    issues.push({ code: "COVERAGE_REASON_MISMATCH", path: "reasonCode", message: `only a not_tested outcome gives a reason code, not ${entry.outcome}` });
   }
   if (issues.length > 0) return { ok: false, issues };
   return { ok: true, value: entry };

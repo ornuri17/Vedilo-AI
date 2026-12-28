@@ -6,9 +6,11 @@
 // key, so no source, rule, verdict, finding id or file name can reach it. Both sources go through the
 // same functions, so they render the same fields with the same markup.
 //
-// This card renders the static page: what a reviewer sees on opening the file. Saving, restoring,
-// exporting and loading (the buttons' behaviour) is the page script of card #65.
+// The buttons' behaviour (saving, restoring, exporting and loading) is the page script
+// (page-script.ts, card #65), inlined at the end of the body and allowed by its hash.
 
+import { createHash } from "node:crypto";
+import { pageScript } from "./page-script.ts";
 import type { Issue } from "./schema.ts";
 
 export const PAGE_FILE = "adjudicate.html";
@@ -24,13 +26,21 @@ export interface PageInput {
 }
 
 export const CHOICE_TEXT = {
-  real: { label: "Real issue", hint: "It fails the criterion as described." },
-  not_real: { label: "Not a real issue (false positive)", hint: "The page meets the criterion here, or the issue is wrong." },
-  out_of_scope: { label: "Out of scope", hint: "Not part of this review: outside the criteria or the tested flow." },
+  real: { label: "Real issue", short: "Real", hint: "It fails the criterion as described." },
+  not_real: { label: "Not a real issue (false positive)", short: "False positive", hint: "The page meets the criterion here, or the issue is wrong." },
+  out_of_scope: { label: "Out of scope", short: "Out of scope", hint: "Not part of this review: outside the criteria or the tested flow." },
 } as const;
 
 export const NOSCRIPT_TEXT = "This page needs JavaScript to keep and export your judgments. Open it in Chrome, Edge, Firefox or Safari with JavaScript turned on.";
 export const NOT_JUDGED = "Not judged";
+
+/** The page script and its CSP source. The script is the same for every page, so its hash is too. */
+export const PAGE_SCRIPT = pageScript({
+  real: { label: CHOICE_TEXT.real.label, short: CHOICE_TEXT.real.short },
+  not_real: { label: CHOICE_TEXT.not_real.label, short: CHOICE_TEXT.not_real.short },
+  out_of_scope: { label: CHOICE_TEXT.out_of_scope.label, short: CHOICE_TEXT.out_of_scope.short },
+});
+const SCRIPT_SOURCE = `'sha256-${createHash("sha256").update(PAGE_SCRIPT, "utf8").digest("base64")}'`;
 
 const esc = (value: string | number): string =>
   String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -133,11 +143,13 @@ function exportSection(n: number): string {
 <input type="text" id="reviewer-name" name="reviewer-name" autocomplete="name" aria-describedby="reviewer-name-hint">
 <p class="hint after-field" id="reviewer-name-hint">It goes in the file, so whoever collects the files knows whose it is.</p>
 <button type="button" class="primary wide" id="export-button">Export my judgments</button>
+<div class="message" id="export-done"></div>
 <details class="disclosure"><summary>Continue from a file you exported</summary>
 <label class="field-label" for="load-file">Choose your judgments file</label>
 <input type="file" id="load-file" name="load-file" accept=".json,application/json" aria-describedby="load-file-hint">
 <p class="hint after-field" id="load-file-hint">Use this on another device, or to change a judgment after you exported. It replaces the judgments in this browser.</p>
 <button type="button" class="secondary" id="load-button">Load judgments</button>
+<div class="message" id="load-message"></div>
 </details>
 </section>`;
 }
@@ -212,6 +224,17 @@ textarea, input[type="text"] { display: block; width: 100%; min-height: 48px; pa
 input[type="file"] { display: block; max-width: 100%; min-height: 48px; margin-bottom: 0.375rem; font: inherit; }
 .after-field { margin-bottom: 1rem; }
 .message:empty { display: none; }
+.message { margin: 0 0 1rem; }
+.message p { margin: 0.5rem 0 0; }
+.message.ok { color: var(--ok); font-weight: 600; }
+.message.error { color: var(--error); font-weight: 600; }
+.message a, .error-box a { display: inline-flex; align-items: center; min-height: 44px; }
+.pill.judged { border-style: solid; border-color: var(--ok); background: var(--ok-bg); color: var(--ok); }
+.storage.warning { border: 2px solid var(--error); background: var(--error-bg); border-radius: 8px; padding: 0.75rem; }
+.error-box { border: 2px solid var(--error); background: var(--error-bg); border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
+.error-box h3 { font-size: 1.125rem; margin: 0 0 0.5rem; }
+.error-box ul { margin: 0; padding-left: 1.25rem; }
+input[aria-invalid="true"] { border-color: var(--error); }
 .export { border-top: 2px solid var(--text); padding-top: 1.25rem; }
 @media (min-width: 64rem) {
   .page { max-width: 68rem; display: grid; grid-template-columns: 19rem minmax(0, 46rem); column-gap: 2.5rem; align-items: start; }
@@ -221,7 +244,7 @@ input[type="file"] { display: block; max-width: 100%; min-height: 48px; margin-b
   .wide { width: auto; }
 }
 @media (forced-colors: active) {
-  .panel, .disclosure, .issue, .choice, .pill, pre, textarea, input[type="text"], .noscript, .bar, img { border-color: CanvasText; }
+  .panel, .disclosure, .issue, .choice, .pill, .pill.judged, pre, textarea, input[type="text"], .noscript, .bar, img, .storage.warning, .error-box, input[aria-invalid="true"] { border-color: CanvasText; }
   .fill { background: Highlight; forced-color-adjust: none; }
   .choice:has(:checked) { border-color: Highlight; }
   .primary, .secondary { border-color: ButtonText; }
@@ -244,9 +267,11 @@ export function renderPage(input: PageInput): string {
   const tieBreak = input.mode === "tie-break";
   const heading = tieBreak ? `Break ${n} ${plural(n, "tie", "ties")}` : `Review ${n} accessibility ${plural(n, "issue", "issues")}`;
   const intro = tieBreak ? `<p>Two reviewers judged these issues differently. You don't see their judgments.</p>` : "";
+  // data-round gives the tie-break page its own localStorage entry (page-script.ts): in a browser
+  // that held the first page, it neither restores those judgments nor writes over them.
   // No request can leave the page: images are data URLs, and the policy forbids everything else.
-  // The page script (#65) adds itself to script-src by its hash.
-  const policy = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
+  // The page script runs because script-src names its hash; no other script can.
+  const policy = `default-src 'none'; script-src ${SCRIPT_SOURCE}; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -257,7 +282,7 @@ export function renderPage(input: PageInput): string {
 <title>Blind review: ${n} accessibility ${plural(n, "issue", "issues")}, 0 judged</title>
 <style>${CSS}</style>
 </head>
-<body data-set="${esc(setId)}">
+<body data-set="${esc(setId)}"${tieBreak ? ` data-round="tie-break"` : ""}>
 <a class="skip" id="skip-link" href="#${issues[0]!.id}">Skip to the next issue not judged</a>
 <div class="page">
 <header>
@@ -273,6 +298,7 @@ ${exportSection(n)}
 </main>
 </div>
 <div class="visually-hidden" role="status" id="announcer"></div>
+<script>${PAGE_SCRIPT}</script>
 </body>
 </html>
 `;

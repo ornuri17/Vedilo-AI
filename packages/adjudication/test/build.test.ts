@@ -1,14 +1,36 @@
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { EMPTY_SET_MESSAGE, KEY_FILE, OverwriteError, build, oneSidedEvidence, parseBuildArgs } from "../src/build.ts";
+import {
+  EMPTY_SET_MESSAGE,
+  ISSUES_FILE,
+  KEY_FILE,
+  OverwriteError,
+  TIE_BREAK_PAGE_FILE,
+  TIE_BREAK_USAGE,
+  TieBreakError,
+  build,
+  buildTieBreak,
+  noTiesMessage,
+  oneSidedEvidence,
+  parseBuildArgs,
+  parseTieBreakArgs,
+} from "../src/build.ts";
 import { EXIT, main, type Output } from "../src/cli.ts";
 import { collect, loadSources } from "../src/collect.ts";
-import { PAGE_FILE, renderPage } from "../src/page.ts";
+import { PAGE_FILE, PAGE_SCRIPT, renderPage } from "../src/page.ts";
 import { RepoPathError } from "../src/paths.ts";
-import { keySchema, type AdjudicationKey } from "../src/schema.ts";
+import { ADJUDICATION_FORMAT, adjudicationSchema, issuesFileSchema, keySchema, type Adjudication, type AdjudicationKey, type Choice } from "../src/schema.ts";
 import { FAKE_TOKEN, RUN_ID, SEED, finding, report, reviewInputs, tempDir, vendor, vendorIssue, writeSources } from "./helpers.ts";
+
+/** The page with its one script element taken out, which must be exactly the page script. */
+function withoutPageScript(html: string): string {
+  const element = `<script>${PAGE_SCRIPT}</script>`;
+  expect(html.split(element)).toHaveLength(2);
+  return html.replace(element, "");
+}
 
 const REPO = fileURLToPath(new URL("../../../", import.meta.url)).replace(/\/$/, "");
 const NOW = new Date("2026-12-28T10:00:00Z");
@@ -120,18 +142,20 @@ describe("adjudicate build", () => {
     expect(html).toContain("built 28 December 2026");
   });
 
-  it("is one self-contained file: no script, no request, nothing loaded from elsewhere", () => {
+  it("is one self-contained file: only its own script, no request, nothing loaded from elsewhere", () => {
     const { html } = built();
-    expect(html).not.toMatch(/<script|<link|<iframe|<object|<embed|@import|url\(/i);
-    for (const match of html.matchAll(/\b(?:src|href)="([^"]*)"/g)) expect(match[1]).toMatch(/^(#i-[0-9a-z]{6}|#export-title|data:image\/(png|jpeg);base64,)/);
-    expect(html).toContain(`content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"`);
+    const markup = withoutPageScript(html);
+    expect(markup).not.toMatch(/<script|<link|<iframe|<object|<embed|@import|url\(/i);
+    for (const match of markup.matchAll(/\b(?:src|href)="([^"]*)"/g)) expect(match[1]).toMatch(/^(#i-[0-9a-z]{6}|#export-title|data:image\/(png|jpeg);base64,)/);
+    const hash = createHash("sha256").update(PAGE_SCRIPT, "utf8").digest("base64");
+    expect(html).toContain(`content="default-src 'none'; script-src 'sha256-${hash}'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"`);
   });
 
   it("escapes text from the tested page and the vendor list, and scrubs it", () => {
     const inputs = reviewInputs();
     inputs.vendor.issues[2] = vendorIssue({ id: "V-3", where: { page: `Sign-up "page" <script>alert(1)</script>` }, observed: `Saw ${FAKE_TOKEN} & <img src=x onerror=alert(2)>`, steps: undefined, evidence: { images: [{ file: "v2.png", caption: `"><b>caption</b>` }] } });
     const { html } = built(inputs);
-    expect(html).not.toMatch(/<script|<img src=x|<b>caption/);
+    expect(withoutPageScript(html)).not.toMatch(/<script|<img src=x|<b>caption/);
     expect(html).toContain("Sign-up &quot;page&quot; &lt;script&gt;alert(1)&lt;/script&gt;");
     expect(html).toContain("&amp; &lt;img src=x onerror=alert(2)&gt;");
     expect(html).not.toContain(FAKE_TOKEN);
@@ -149,6 +173,7 @@ describe("adjudicate build", () => {
     expect(existsSync(inside)).toBe(false);
     expect(existsSync(join(REPO, PAGE_FILE))).toBe(false);
     expect(existsSync(join(REPO, KEY_FILE))).toBe(false);
+    expect(existsSync(join(REPO, ISSUES_FILE))).toBe(false);
   });
 
   it("never replaces a page or key a build already wrote", () => {
@@ -226,7 +251,8 @@ describe("the build command", () => {
     expect(output.lines[0]).toMatch(/^out: Built set s-[0-9a-z]{8}: 5 issues to review\.$/);
     expect(output.lines).toContain(`out:   ${join(outDir, PAGE_FILE)}: send this page to the reviewers.`);
     expect(output.lines).toContain(`out:   ${join(outDir, KEY_FILE)}: keep this key, and never send it. The merge needs it.`);
-    expect(existsSync(join(outDir, PAGE_FILE)) && existsSync(join(outDir, KEY_FILE))).toBe(true);
+    expect(output.lines).toContain(`out:   ${join(outDir, ISSUES_FILE)}: keep this beside the key. A tie-break page is built from it.`);
+    expect([PAGE_FILE, KEY_FILE, ISSUES_FILE].every((name) => existsSync(join(outDir, name)))).toBe(true);
   });
 
   it("prints the empty-set message, writes nothing and exits non-zero", async () => {
@@ -266,5 +292,177 @@ describe("the build command", () => {
     const output = buffer();
     expect(await main(["build", "--report", "r.json"], output)).toBe(EXIT.usage);
     expect(output.lines[0]).toBe("err: Missing --vendor, --out.");
+  });
+});
+
+// ----- the tie-break round (#67) ------------------------------------------------------------
+
+const NOTE_A = "Reviewer A's note: the label sits in a quokka tooltip";
+const NOTE_B = "Reviewer B's note: the name comes from a wombat attribute";
+
+/** A's and B's exported files for a built set: A says real to all, B differs on the issues at `tieAt`. */
+function firstRound(outDir: string, key: AdjudicationKey, tieAt: number[], tieChoice: Choice = "not_real") {
+  const file = (reviewer: string, note: string, choiceAt: (index: number) => Choice) =>
+    adjudicationSchema.parse({
+      format: ADJUDICATION_FORMAT,
+      setId: key.setId,
+      reviewer,
+      exportedAt: "2026-12-28T10:00:00Z",
+      judgments: key.entries.map((entry, index) => ({ id: entry.id, choice: choiceAt(index), note })),
+    });
+  const write = (name: string, value: Adjudication) => {
+    const path = join(tempDir(), name);
+    writeFileSync(path, JSON.stringify(value));
+    return path;
+  };
+  const fileA = write("adjudication-a.json", file("Dana Reviewer", NOTE_A, () => "real"));
+  const fileB = write("adjudication-b.json", file("Noa Reviewer", NOTE_B, (index) => (tieAt.includes(index) ? tieChoice : "real")));
+  return { fileA, fileB, keyFile: join(outDir, KEY_FILE), ties: tieAt.map((index) => key.entries[index]!.id) };
+}
+
+describe("the issues file", () => {
+  it("goes beside the key: the page's issues in page order, readable by Or alone, with nothing the page doesn't show", () => {
+    const { result, key, outDir } = built();
+    expect(result.status === "built" && result.issuesFile).toBe(join(outDir, ISSUES_FILE));
+    const stored = issuesFileSchema.parse(JSON.parse(readFileSync(join(outDir, ISSUES_FILE), "utf8")));
+    expect(stored.setId).toBe(key.setId);
+    expect(stored.issues.map((issue) => issue.id)).toEqual(key.entries.map((entry) => entry.id));
+    expect(statSync(join(outDir, ISSUES_FILE)).mode & 0o077).toBe(0);
+    // The same blindness as the page: no source, rule or finding id.
+    const raw = readFileSync(join(outDir, ISSUES_FILE), "utf8");
+    for (const word of ["agent", "vendor", "rule.forms.label-present", "run-1-f1", "V-1", "focus-k1-focused.png"]) expect(raw).not.toContain(word);
+  });
+
+  it("is never replaced either", () => {
+    const { sources, outDir, result } = built();
+    const before = readFileSync(join(outDir, ISSUES_FILE), "utf8");
+    rmSync(result.status === "built" ? result.page : "");
+    rmSync(result.status === "built" ? result.key : "");
+    expect(() => build({ ...sources, outDir, seed: SEED, now: NOW })).toThrow(OverwriteError);
+    expect(readFileSync(join(outDir, ISSUES_FILE), "utf8")).toBe(before);
+  });
+});
+
+describe("the tie-break build", () => {
+  it("holds only the disagreed issues, under the first page's ids and in its order, with the Break {n} ties heading", () => {
+    const { html, key, outDir } = built();
+    const round = firstRound(outDir, key, [3, 1]);
+    const result = buildTieBreak({ judgmentFiles: [round.fileA, round.fileB], keyFile: round.keyFile, now: NOW });
+    expect(result).toEqual({ status: "built", setId: key.setId, ties: 2, issues: 5, page: join(outDir, TIE_BREAK_PAGE_FILE) });
+    const tieBreak = readFileSync(join(outDir, TIE_BREAK_PAGE_FILE), "utf8");
+    const ids = articles(tieBreak, key).map((item) => item.id);
+    expect(ids).toEqual([key.entries[1]!.id, key.entries[3]!.id]);
+    expect(ids.every((id) => articles(html, key).some((item) => item.id === id))).toBe(true);
+    expect(tieBreak).toContain("<h1>Break 2 ties</h1>");
+    expect(tieBreak).toContain("<p>Two reviewers judged these issues differently. You don't see their judgments.</p>");
+    expect(tieBreak).toContain(`<body data-set="${key.setId}" data-round="tie-break">`);
+    // The first page is untouched.
+    expect(readFileSync(join(outDir, PAGE_FILE), "utf8")).toBe(html);
+  });
+
+  it("holds no earlier judgment in its text or attributes: no note, name or choice of A or B", () => {
+    const { key, outDir } = built();
+    const round = firstRound(outDir, key, [0, 2, 4]);
+    expect(buildTieBreak({ judgmentFiles: [round.fileA, round.fileB], keyFile: round.keyFile, now: NOW }).status).toBe("built");
+    const tieBreak = withoutPageScript(readFileSync(join(outDir, TIE_BREAK_PAGE_FILE), "utf8"));
+    for (const earlier of [NOTE_A, NOTE_B, "quokka", "wombat", "Dana", "Noa", "Reviewer A", "Reviewer B", "adjudication-a", "adjudication-b"]) {
+      expect(tieBreak, earlier).not.toContain(earlier);
+    }
+    // No radio is chosen, no status says judged, and no attribute carries a choice.
+    expect(tieBreak).not.toMatch(/<input[^>]*\schecked/);
+    expect(tieBreak.match(/<input type="radio"/g)).toHaveLength(9);
+    expect(tieBreak).not.toMatch(/data-(choice|judg|saved)/);
+    expect(tieBreak).toContain('<p class="count"><span id="done-count">0</span> of 3 judged</p>');
+    expect(tieBreak.match(/○ <\/span>Not judged/g)).toHaveLength(3);
+  });
+
+  it("is the same page, byte for byte, whatever A and B chose: only the ids of the ties reach it", () => {
+    const pages = (["not_real", "out_of_scope"] as const).map((tieChoice) => {
+      const { key, outDir } = built();
+      const round = firstRound(outDir, key, [1, 3], tieChoice);
+      buildTieBreak({ judgmentFiles: [round.fileA, round.fileB], keyFile: round.keyFile, now: NOW });
+      return readFileSync(join(outDir, TIE_BREAK_PAGE_FILE), "utf8");
+    });
+    expect(pages[0]).toBe(pages[1]);
+    // And it is the review page in its tie-break mode, rendered from the stored issues alone.
+    const { key, outDir } = built();
+    const stored = issuesFileSchema.parse(JSON.parse(readFileSync(join(outDir, ISSUES_FILE), "utf8")));
+    const ties = [stored.issues[1]!, stored.issues[3]!];
+    expect(pages[0]).toBe(renderPage({ setId: key.setId, issues: ties, builtAt: NOW, mode: "tie-break" }));
+  });
+
+  it("builds nothing when the two reviewers agree, and says so plainly", async () => {
+    const { key, outDir } = built();
+    const round = firstRound(outDir, key, []);
+    expect(buildTieBreak({ judgmentFiles: [round.fileA, round.fileB], keyFile: round.keyFile, now: NOW })).toEqual({ status: "no ties", message: noTiesMessage(5, key.setId) });
+    expect(noTiesMessage(5, key.setId)).toBe(`No ties to break: the two reviewers judged all 5 issues of set ${key.setId} the same way. Nothing was built. Merge without --tie-break.`);
+    expect(existsSync(join(outDir, TIE_BREAK_PAGE_FILE))).toBe(false);
+    const output = buffer();
+    expect(await main(["build", "--tie-break", round.fileA, round.fileB, "--key", round.keyFile], output)).toBe(EXIT.ok);
+    expect(output.lines).toEqual([`out: ${noTiesMessage(5, key.setId)}`]);
+    expect(existsSync(join(outDir, TIE_BREAK_PAGE_FILE))).toBe(false);
+  });
+
+  it("refuses the reviewers' files the merge would refuse, in the same words, ending Nothing was built.", () => {
+    const { key, outDir } = built();
+    const round = firstRound(outDir, key, [1]);
+    const short = adjudicationSchema.parse({ ...JSON.parse(readFileSync(round.fileB, "utf8")) });
+    short.judgments = short.judgments.slice(1);
+    writeFileSync(round.fileB, JSON.stringify(short));
+    expect(() => buildTieBreak({ judgmentFiles: [round.fileA, round.fileB], keyFile: round.keyFile })).toThrow(
+      `${round.fileB} has no judgment for 1 issue of set ${key.setId}: ${key.entries[0]!.id}. Nothing was built.`,
+    );
+    const otherKey = join(tempDir(), "key.json");
+    writeFileSync(otherKey, JSON.stringify({ ...key, setId: "s-9z8y7x6w" }));
+    expect(() => buildTieBreak({ judgmentFiles: [round.fileA, round.fileA], keyFile: otherKey })).toThrow(`The key file doesn't match set ${key.setId}. Nothing was built.`);
+    expect(existsSync(join(outDir, TIE_BREAK_PAGE_FILE))).toBe(false);
+  });
+
+  it("refuses an issues file that is missing or isn't the key's set, and writes nothing", () => {
+    const { key, outDir } = built();
+    const round = firstRound(outDir, key, [1]);
+    const issuesFile = join(outDir, ISSUES_FILE);
+    const stored = issuesFileSchema.parse(JSON.parse(readFileSync(issuesFile, "utf8")));
+    writeFileSync(issuesFile, JSON.stringify({ ...stored, issues: stored.issues.slice(1) }));
+    const run = () => buildTieBreak({ judgmentFiles: [round.fileA, round.fileB], keyFile: round.keyFile });
+    expect(run).toThrow(TieBreakError);
+    expect(run).toThrow(`The issues file ${issuesFile} doesn't match the key of set ${key.setId}. Nothing was built.`);
+    writeFileSync(issuesFile, JSON.stringify({ ...stored, issues: [...stored.issues].reverse() }));
+    expect(run).toThrow(/doesn't match the key/);
+    rmSync(issuesFile);
+    expect(run).toThrow(`The issues file ${issuesFile} couldn't be read: ENOENT. The tie-break page is built from the issues.json the build wrote beside the key, so keep the two together. Nothing was built.`);
+    expect(existsSync(join(outDir, TIE_BREAK_PAGE_FILE))).toBe(false);
+  });
+
+  it("writes to --out when given, refuses a folder inside the repository and never replaces a tie-break page", () => {
+    const { key, outDir } = built();
+    const round = firstRound(outDir, key, [1]);
+    const options = { judgmentFiles: [round.fileA, round.fileB] as [string, string], keyFile: round.keyFile, now: NOW };
+    const elsewhere = join(tempDir(), "tie-break");
+    expect(buildTieBreak({ ...options, outDir: elsewhere })).toMatchObject({ status: "built", page: join(elsewhere, TIE_BREAK_PAGE_FILE) });
+    const inside = join(REPO, "packages", "adjudication", "tie-break-out");
+    expect(() => buildTieBreak({ ...options, outDir: inside })).toThrow(RepoPathError);
+    expect(existsSync(inside)).toBe(false);
+    expect(buildTieBreak(options).status).toBe("built");
+    expect(() => buildTieBreak(options)).toThrow(OverwriteError);
+  });
+
+  it("prints where the page is and who it goes to, and exits 2 for broken arguments", async () => {
+    const { key, outDir } = built();
+    const round = firstRound(outDir, key, [0, 1]);
+    const output = buffer();
+    expect(await main(["build", "--key", round.keyFile, "--tie-break", round.fileA, round.fileB], output)).toBe(EXIT.ok);
+    expect(output.lines).toEqual([
+      `out: Built the tie-break page of set ${key.setId}: 2 of 5 issues to settle.`,
+      `out:   ${join(outDir, TIE_BREAK_PAGE_FILE)}: send this page to a third reviewer, not to either of the first two.`,
+      "out: Merge with --tie-break and the file the third reviewer sends back.",
+    ]);
+    expect(parseTieBreakArgs(["--tie-break", "a.json", "b.json", "--key", "k.json", "--out", "o"])).toEqual({ judgmentFiles: ["a.json", "b.json"], keyFile: "k.json", outDir: "o" });
+    expect(parseTieBreakArgs(["--tie-break", "a.json", "--key", "k.json"])).toEqual({ error: "--tie-break needs the two reviewers' judgments files." });
+    expect(parseTieBreakArgs(["--tie-break", "a.json", "b.json"])).toEqual({ error: "Missing --key." });
+    expect(parseTieBreakArgs(["--tie-break", "a.json", "b.json", "--key", "k.json", "--report", "r.json"])).toEqual({ error: "Unknown argument: --report" });
+    const usage = buffer();
+    expect(await main(["build", "--tie-break", "a.json", "b.json"], usage)).toBe(EXIT.usage);
+    expect(usage.lines).toEqual(["err: Missing --key.", `err: usage: ${TIE_BREAK_USAGE}`]);
   });
 });

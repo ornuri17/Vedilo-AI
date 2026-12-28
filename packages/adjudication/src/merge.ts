@@ -34,10 +34,17 @@ export const MERGE_USAGE =
 /** The spec's pass targets ("Pass targets" in docs/poc-spec.md). Printed beside the numbers, never changed here. */
 export const TARGETS = { confirmed: 0.95, suspected: 0.7, recall: 0.8 } as const;
 
-/** Input the merge refuses. The message is for Or, ends with "Nothing was merged." where nothing was, and exits 1. */
+/**
+ * Input the merge, or the tie-break build that reads the same files, refuses. The message is for Or,
+ * ends with what wasn't done ("Nothing was merged." or "Nothing was built."), and exits 1.
+ */
 export class MergeError extends Error {
   override name = "MergeError";
 }
+
+/** The end of a refused message: the merge and the tie-break build check the same files. */
+export type NothingDone = "Nothing was merged." | "Nothing was built.";
+const NOT_MERGED: NothingDone = "Nothing was merged.";
 
 // ----- the outcomes -------------------------------------------------------------------------
 
@@ -56,7 +63,7 @@ export function outcomeOf(source: Source, choice: Choice): Outcome {
 /**
  * The ids of the issues two reviewers judged differently, in page order (the key's). Both files
  * must already hold a judgment for every issue of the key (checkJudgments); the tie-break build
- * (#67) makes its page from this list.
+ * (build.ts) makes its page from this list.
  */
 export function disagreements(key: AdjudicationKey, a: Adjudication, b: Adjudication): string[] {
   const choicesOf = (file: Adjudication) => new Map(file.judgments.map((judgment) => [judgment.id, judgment.choice]));
@@ -73,24 +80,24 @@ const issueCount = (count: number) => `${count} ${count === 1 ? "issue" : "issue
  * Refuses a judgments file that doesn't hold exactly `ids`: the designer's message for the ones it
  * lacks, and one in the same words for ones it has that it shouldn't (`what` says what those are).
  */
-export function checkJudgments(file: Adjudication, label: string, ids: readonly string[], what: "in set" | "ties in set"): void {
+export function checkJudgments(file: Adjudication, label: string, ids: readonly string[], what: "in set" | "ties in set", nothing: NothingDone = NOT_MERGED): void {
   const wanted = new Set(ids);
   const judged = new Set(file.judgments.map((judgment) => judgment.id));
   const missing = ids.filter((id) => !judged.has(id));
   if (missing.length > 0) {
-    throw new MergeError(`${label} has no judgment for ${issueCount(missing.length)} of set ${file.setId}: ${missing.join(", ")}. Nothing was merged.`);
+    throw new MergeError(`${label} has no judgment for ${issueCount(missing.length)} of set ${file.setId}: ${missing.join(", ")}. ${nothing}`);
   }
   const extra = file.judgments.map((judgment) => judgment.id).filter((id) => !wanted.has(id));
   if (extra.length > 0) {
-    throw new MergeError(`${label} has judgments for ${issueCount(extra.length)} that aren't ${what} ${file.setId}: ${extra.join(", ")}. Nothing was merged.`);
+    throw new MergeError(`${label} has judgments for ${issueCount(extra.length)} that aren't ${what} ${file.setId}: ${extra.join(", ")}. ${nothing}`);
   }
 }
 
-function sameSet(file: Adjudication, label: string, first: Adjudication, firstLabel: string): void {
-  if (file.setId !== first.setId) throw new MergeError(`${label} is for set ${file.setId} but ${firstLabel} is for set ${first.setId}. Nothing was merged.`);
+function sameSet(file: Adjudication, label: string, first: Adjudication, firstLabel: string, nothing: NothingDone = NOT_MERGED): void {
+  if (file.setId !== first.setId) throw new MergeError(`${label} is for set ${file.setId} but ${firstLabel} is for set ${first.setId}. ${nothing}`);
 }
 
-export const keyMismatch = (setId: string) => `The key file doesn't match set ${setId}. Nothing was merged.`;
+export const keyMismatch = (setId: string, nothing: NothingDone = NOT_MERGED) => `The key file doesn't match set ${setId}. ${nothing}`;
 
 // ----- counting -----------------------------------------------------------------------------
 
@@ -192,7 +199,7 @@ function summarize(key: AdjudicationKey, merged: Merged["issues"], parts: Omit<M
 
 // ----- reading and merging ------------------------------------------------------------------
 
-function readJson(path: string): { ok: true; value: unknown } | { ok: false; reason: string } {
+export function readJson(path: string): { ok: true; value: unknown } | { ok: false; reason: string } {
   let raw: string;
   try {
     raw = readFileSync(path, "utf8");
@@ -206,18 +213,44 @@ function readJson(path: string): { ok: true; value: unknown } | { ok: false; rea
   }
 }
 
-function readJudgments(path: string): Adjudication {
+function readJudgments(path: string, nothing: NothingDone): Adjudication {
   const read = readJson(path);
-  if (!read.ok) throw new MergeError(`The judgments file ${path} ${read.reason}. Nothing was merged.`);
+  if (!read.ok) throw new MergeError(`The judgments file ${path} ${read.reason}. ${nothing}`);
   return parseFormat(adjudicationSchema, read.value, `The judgments file ${path}`);
 }
 
 /** The key, or the designer's "Missing or wrong key" message for a key that is missing, broken or for another set. */
-function readKey(path: string, setId: string): AdjudicationKey {
+function readKey(path: string, setId: string, nothing: NothingDone): AdjudicationKey {
   const read = readJson(path);
   const key = read.ok ? keySchema.safeParse(read.value) : null;
-  if (!key?.success || key.data.setId !== setId) throw new MergeError(keyMismatch(setId));
+  if (!key?.success || key.data.setId !== setId) throw new MergeError(keyMismatch(setId, nothing));
   return key.data;
+}
+
+/** The key and the two reviewers' files of one set, checked against each other, and the issues they disagree on. */
+export interface FirstRound {
+  key: AdjudicationKey;
+  a: Adjudication;
+  b: Adjudication;
+  /** In page order (disagreements()). */
+  disagreed: string[];
+}
+
+/**
+ * Reads the key and the two reviewers' files, refuses them unless they are for one set and each
+ * holds exactly one judgment per issue of the key, and finds the ties. The merge and the tie-break
+ * build both start here, so both refuse the same files with the same words. The paths must already
+ * be checked against the repository (refuseInsideRepo).
+ */
+export function readFirstRound(keyFile: string, [fileA, fileB]: readonly [string, string], nothing: NothingDone): FirstRound {
+  const a = readJudgments(fileA, nothing);
+  const b = readJudgments(fileB, nothing);
+  sameSet(b, fileB, a, fileA, nothing);
+  const key = readKey(keyFile, a.setId, nothing);
+  const ids = key.entries.map((entry) => entry.id);
+  checkJudgments(a, fileA, ids, "in set", nothing);
+  checkJudgments(b, fileB, ids, "in set", nothing);
+  return { key, a, b, disagreed: disagreements(key, a, b) };
 }
 
 /** A name typed by a reviewer, safe for the console and the merged file: scrubbed, with control characters taken out. */
@@ -252,18 +285,14 @@ export function merge(options: MergeOptions): MergeResult {
   const fileC = options.tieBreakFile === undefined ? undefined : refuseInsideRepo(options.tieBreakFile, "judgments file", root);
   const outFile = options.outFile === undefined ? undefined : refuseInsideRepo(options.outFile, "merged file", root);
 
-  const a = readJudgments(fileA);
-  const b = readJudgments(fileB);
-  sameSet(b, fileB, a, fileA);
-  const c = fileC === undefined ? undefined : readJudgments(fileC);
-  if (c) sameSet(c, fileC!, a, fileA);
-  const key = readKey(keyFile, a.setId);
-
-  const ids = key.entries.map((entry) => entry.id);
-  checkJudgments(a, fileA, ids, "in set");
-  checkJudgments(b, fileB, ids, "in set");
-  const disagreed = disagreements(key, a, b);
-  if (c) checkJudgments(c, fileC!, disagreed, "ties in set");
+  const { key, a, b, disagreed } = readFirstRound(keyFile, [fileA, fileB], NOT_MERGED);
+  // The tie-break must hold exactly the ties: one judgment more would be a judgment of an issue
+  // the two reviewers already settled, one less a tie left open.
+  const c = fileC === undefined ? undefined : readJudgments(fileC, NOT_MERGED);
+  if (c) {
+    sameSet(c, fileC!, a, fileA);
+    checkJudgments(c, fileC!, disagreed, "ties in set");
+  }
 
   const choiceIn = (file: Adjudication | undefined) => new Map(file?.judgments.map((judgment) => [judgment.id, judgment.choice]));
   const [choicesA, choicesB, choicesC] = [choiceIn(a), choiceIn(b), choiceIn(c)];

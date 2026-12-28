@@ -70,7 +70,13 @@ export interface CoverageEntry {
   findingIds: string[];
   /** Why the rule wasn't tested, in plain words. Only on not_tested entries, and optional, so older files still read. */
   reason?: string;
+  /** Why the rule wasn't tested, as a code a report can count. Only on not_tested entries, and optional. */
+  reasonCode?: CoverageReasonCode;
 }
+
+/** needs_person: the check needs a person's judgment, so the run left it to one. */
+export const COVERAGE_REASON_CODES = ["needs_person"] as const;
+export type CoverageReasonCode = (typeof COVERAGE_REASON_CODES)[number];
 
 export type Severity = Finding["severity"];
 export type FailureVerdict = "confirmed_failure" | "suspected_failure";
