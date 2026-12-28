@@ -4,6 +4,7 @@
 // the check is green, and it turns red only when a pull request makes the audit find one.
 // The page is read from fixtures/ and served with page.route; fixtures/ is never written.
 // Run it from the repository root: npx tsx docs/examples/sample/sign-up.ts
+// Then read a report folder it wrote: npm run ally-ai -- check ally-ai-report/sample-sign-up
 
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
