@@ -139,6 +139,6 @@ describe("the merged file", () => {
 describe(".gitignore", () => {
   it("keeps built pages, keys and returned judgments out of git", () => {
     const lines = readFileSync(new URL("../../../.gitignore", import.meta.url), "utf8").split("\n").map((line) => line.trim());
-    for (const entry of ["adjudicate.html", "key.json", "adjudication-*.json"]) expect(lines).toContain(entry);
+    for (const entry of ["adjudicate.html", "adjudicate-tie-break.html", "key.json", "issues.json", "adjudication-*.json"]) expect(lines).toContain(entry);
   });
 });

@@ -1,6 +1,7 @@
-// The five formats of a blind review (feature #26, decision 0030):
+// The six formats of a blind review (feature #26, decision 0030):
 //   - ally-ai.vendor-issues/v1: the vendor's issue list, typed up by Or (input);
 //   - Issue: the neutral issue the page shows, with the same fields whichever side reported it;
+//   - ally-ai.adjudication-issues/v1: the set's neutral issues, kept to build the tie-break page from (#67);
 //   - ally-ai.adjudication-key/v1: which side reported each issue, kept by Or and never sent out;
 //   - ally-ai.adjudication/v1: one reviewer's judgments, the file the page exports;
 //   - ally-ai.adjudication-merged/v1: the protocol outcome of each issue after the merge.
@@ -11,6 +12,7 @@ export const VENDOR_FORMAT = "ally-ai.vendor-issues/v1";
 export const KEY_FORMAT = "ally-ai.adjudication-key/v1";
 export const ADJUDICATION_FORMAT = "ally-ai.adjudication/v1";
 export const MERGED_FORMAT = "ally-ai.adjudication-merged/v1";
+export const ISSUES_FORMAT = "ally-ai.adjudication-issues/v1";
 
 /** The three choices a reviewer has on the page. Who reported an issue is hidden, so "missed" can't be one. */
 export const CHOICES = ["real", "not_real", "out_of_scope"] as const;
@@ -124,6 +126,19 @@ export const issueSchema = z.strictObject({
 export type Issue = z.infer<typeof issueSchema>;
 
 export const issuesSchema = z.array(issueSchema).superRefine((issues, ctx) => uniqueIds(issues, ctx, []));
+
+// ----- ally-ai.adjudication-issues/v1 -------------------------------------------------------
+
+/**
+ * The page's issues, in page order, written beside the key so a tie-break page can be built from
+ * them (decision 0037). It holds what the page holds and nothing more: no source, no judgment.
+ */
+export const issuesFileSchema = z.strictObject({
+  format: format(ISSUES_FORMAT),
+  setId,
+  issues: issuesSchema,
+});
+export type IssuesFile = z.infer<typeof issuesFileSchema>;
 
 // ----- ally-ai.adjudication-key/v1 ----------------------------------------------------------
 

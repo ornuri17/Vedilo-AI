@@ -2,9 +2,10 @@
 // folder by the test; no page is built.
 
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { build, buildTieBreak } from "../src/build.ts";
 import { EXIT, main, type Output } from "../src/cli.ts";
 import { disagreements, merge, mergedFileName, metricLines, outcomeOf, parseMergeArgs } from "../src/merge.ts";
 import {
@@ -19,7 +20,7 @@ import {
   type KeyEntry,
   type ReportedByBoth,
 } from "../src/schema.ts";
-import { SEED, tempDir } from "./helpers.ts";
+import { SEED, tempDir, writeSources } from "./helpers.ts";
 
 const REPO = fileURLToPath(new URL("../../../", import.meta.url)).replace(/\/$/, "");
 const SET = "s-4k2m9x7q";
@@ -421,3 +422,42 @@ describe("adjudicate merge: arguments (exit 2)", () => {
   });
 });
 
+
+describe("the whole tie-break round: build, judge, tie-break build, merge", () => {
+  /** A built set on disk, A's and B's files that disagree on its second and fourth issue, and the tie-break page from them. */
+  function builtRound() {
+    const outDir = join(tempDir(), "review");
+    const result = build({ ...writeSources(), outDir, seed: SEED });
+    if (result.status !== "built") throw new Error(result.message);
+    const theKey = keySchema.parse(JSON.parse(readFileSync(result.key, "utf8")));
+    const ids = theKey.entries.map((entry) => entry.id);
+    const all = (choice: Choice) => Object.fromEntries(ids.map((id) => [id, choice]));
+    const dir = tempDir();
+    const fileA = write(dir, "adjudication-a.json", judgments("Reviewer A", all("real"), theKey.setId));
+    const fileB = write(dir, "adjudication-b.json", judgments("Reviewer B", { ...all("real"), [ids[1]!]: "not_real", [ids[3]!]: "out_of_scope" }, theKey.setId));
+    const tieBreak = buildTieBreak({ judgmentFiles: [fileA, fileB], keyFile: result.key });
+    if (tieBreak.status !== "built") throw new Error(tieBreak.message);
+    return { dir, keyFile: result.key, setId: theKey.setId, ids, ties: [ids[1]!, ids[3]!], fileA, fileB, page: readFileSync(tieBreak.page, "utf8") };
+  }
+
+  it("settles the ties with a tie-break file for exactly the page's issues, and exits 0", async () => {
+    const round = builtRound();
+    const onPage = [...round.page.matchAll(/<article class="issue"[^>]*aria-labelledby="(i-[0-9a-z]{6})">/g)].map((match) => match[1]);
+    expect(onPage).toEqual(round.ties);
+    const fileC = write(round.dir, "adjudication-c.json", judgments("Reviewer C", { [round.ties[0]!]: "real", [round.ties[1]!]: "out_of_scope" }, round.setId));
+    const { code, out } = await run(["--key", round.keyFile, round.fileA, round.fileB, "--tie-break", fileC]);
+    expect(code).toBe(EXIT.ok);
+    expect(out).toContain("Settled by tie-break: 2 of 2");
+    expect(out.at(-1)).toBe(`Merged file: ${join(dirname(round.keyFile), mergedFileName(round.setId))}`);
+  });
+
+  it("refuses a tie-break file judged on the first page instead, naming the issues that aren't ties", async () => {
+    const round = builtRound();
+    const settled = round.ids.filter((id) => !round.ties.includes(id));
+    const fileC = write(round.dir, "adjudication-c.json", judgments("Reviewer C", Object.fromEntries(round.ids.map((id) => [id, "real" as Choice])), round.setId));
+    const { code, err } = await run(["--key", round.keyFile, round.fileA, round.fileB, "--tie-break", fileC]);
+    expect(code).toBe(EXIT.refused);
+    expect(err.at(-1)).toBe(`${fileC} has judgments for 3 issues that aren't ties in set ${round.setId}: ${settled.join(", ")}. Nothing was merged.`);
+    expect(existsSync(join(dirname(round.keyFile), mergedFileName(round.setId)))).toBe(false);
+  });
+});

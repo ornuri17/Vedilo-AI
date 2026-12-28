@@ -4,8 +4,9 @@
 // are the same under every transpiler (tsx and vitest add different helpers) and the page's
 // Content-Security-Policy can allow it by its hash (page.ts).
 //
-// The script reads everything it needs from the page's own markup: the set id from `body[data-set]`,
-// the issues from the `article.issue` elements, in page order. It never reads or writes anything but
+// The script reads everything it needs from the page's own markup: the set id from `body[data-set]`
+// (and `body[data-round]` on a tie-break page), the issues from the `article.issue` elements, in
+// page order. It never reads or writes anything but
 // this page, its `localStorage` entry and the file the reviewer chooses.
 //
 // Rules it keeps:
@@ -21,7 +22,7 @@ import { ADJUDICATION_FORMAT, CHOICES, ISSUE_ID, NOTE_MAX, SET_ID, type Choice }
 /** How a choice reads: `label` on the radio and in sentences, `short` in the issue list ("✓ Real"). */
 export type ChoiceWords = Record<Choice, { label: string; short: string }>;
 
-/** The key of a set's judgments in `localStorage`. */
+/** The key of a set's judgments in `localStorage`: the prefix and the set id, then "/tie-break" on a tie-break page. */
 export const STORAGE_PREFIX = "ally-ai.adjudication/";
 
 export const MESSAGES = {
@@ -110,7 +111,10 @@ function nextOpen(after) {
 }
 
 // ----- storage ---------------------------------------------------------------------------
-var key = D.prefix + setId;
+// A tie-break page has the first page's set id and issue ids, so it keeps its judgments apart:
+// it must not show a first-round judgment saved in this browser, nor replace one.
+var round = doc.body.getAttribute("data-round");
+var key = D.prefix + setId + (round ? "/" + round : "");
 var storage = null;
 try {
   var probe = window.localStorage;
