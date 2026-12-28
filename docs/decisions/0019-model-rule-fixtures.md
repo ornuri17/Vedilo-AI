@@ -1,6 +1,6 @@
 # 0019 — Fixtures fx-27 to fx-29 for the two model rules
 
-Date: 2026-12-28 · Status: Agent-decided (engineer, issue #40, milestone 4 card 6; technical plan in #12)
+Date: 2026-12-28 · Status: Agent-decided (engineer, issue #40, PR #44, milestone 4 card 6; technical plan in #12)
 
 **Decision.** Three new fixtures measure the 2.4.6 pass (`rule.labels.descriptive` v1, decision 0013) and the 3.3.3 pass (`rule.forms.error-suggestion` v1, decision 0012) on more than one page each. All three are fx-01 with small changes. They were written from the rule text before the agent ran on them, and they are added to the lock without changing a locked fixture (decision 0007, log entry of 2026-12-28).
 
