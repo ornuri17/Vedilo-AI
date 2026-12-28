@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { COMMENT_AUTHOR, eventTarget, publish, type Fetch } from "../src/github.ts";
+import { COMMENT_AUTHOR, eventTarget, fillCommitIds, publish, type Fetch } from "../src/github.ts";
 import { PR_MARKER } from "../src/pr-text.ts";
 import { API, fakeGitHub, REPO, TOKEN } from "./github-fake.ts";
 import { CODE, EMAIL, LONG_TOKEN, SECRETS, URL_TOKEN } from "./secrets.ts";
@@ -156,5 +156,26 @@ describe("nothing secret is sent or written", () => {
     await publish(leaky, { token: TOKEN, env, fetch: fakeGitHub().fetch });
     expect(summary()).toContain("[code]");
     for (const secret of SECRETS) expect(summary().includes(secret), secret).toBe(false);
+  });
+});
+
+describe("commit ids", () => {
+  const SLOT = "⟦commit abcdefghijkl⟧";
+
+  it("puts an all-digit short id in after the scrub, which still masks the page's code", async () => {
+    const github = fakeGitHub();
+    const { env, summary } = job();
+    const text = `### Ally AI\n\nOn the base (${SLOT}). Your code is ${CODE}.\n${PR_MARKER}\n`;
+    await publish(text, { token: TOKEN, env, fetch: github.fetch, commitIds: { [SLOT]: "5986241" } });
+    expect(github.comments[0]!.body).toBe(`### Ally AI\n\nOn the base (5986241). Your code is [code].\n${PR_MARKER}\n`);
+    await publish(text, { env, commitIds: { [SLOT]: "5986241" } });
+    expect(summary()).toContain("On the base (5986241). Your code is [code].");
+  });
+
+  it("takes only a slot of letters and a hex id, so it can't carry page text", () => {
+    expect(fillCommitIds(`a ${SLOT} b ${SLOT}`, { [SLOT]: "0123abc" })).toBe("a 0123abc b 0123abc");
+    expect(() => fillCommitIds("x", { [SLOT]: EMAIL })).toThrow(/hex/);
+    expect(() => fillCommitIds("x", { [SLOT]: CODE.slice(0, 5) })).toThrow(/hex/);
+    expect(() => fillCommitIds("x", { "Your code is": "5986241" })).toThrow(/letters/);
   });
 });

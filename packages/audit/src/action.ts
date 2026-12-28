@@ -15,18 +15,20 @@
 //            that were there before the pull request.
 //
 // The steps share a state file under $RUNNER_TEMP. It holds no token, no page text and no output of
-// the team's commands, only commit ids, exit codes and our own reasons.
+// the team's commands, only commit ids, exit codes and our own reasons. Our text names the base
+// commit by a slot that publish fills in after its scrub (ActionState.slot).
 //
 // npx tsx packages/audit/src/action.ts <fetch|tests|publish>
 
 import { spawnSync, type SpawnSyncOptions } from "node:child_process";
+import { randomInt } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, posix, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { STANDING_LINE } from "@ally-ai/reporting";
 import { compareRuns, EXIT, readReports, type ExitCode, type ReadReports } from "./cli.ts";
-import { publish, type Fetch, type Published } from "./github.ts";
+import { fillCommitIds, publish, publishedText, type Fetch, type Published } from "./github.ts";
 import { inert, PR_MARKER, prText } from "./pr-text.ts";
 import { displayPath } from "./result.ts";
 import { scrubDocument } from "./scrub.ts";
@@ -78,7 +80,14 @@ export interface RunRecord {
 }
 
 export interface ActionState {
-  base: { sha: string } | { reason: string };
+  /**
+   * Where our own text names the base commit. The scrub would mask an all-digit short id (1 in
+   * about 27) as a one-time code, so the text holds this slot and publish puts the id in after its
+   * scrub. Random letters, made by the fetch step: page text can't hold it.
+   */
+  slot?: string;
+  /** The base commit; with a reason when it can't be used. */
+  base: { sha: string } | { reason: string; sha?: string };
   runs?: { reportFolder: string; worktree?: string; base: RunRecord; head: RunRecord };
 }
 
@@ -129,6 +138,12 @@ export function baseCommit(env: Env): { sha: string } | { reason: string } {
 
 const short = (sha: string) => sha.slice(0, 7);
 
+/** A slot for the base commit's short id: 12 random letters in ⟦ ⟧, which the scrub leaves alone. */
+export const newSlot = () => `⟦commit ${Array.from({ length: 12 }, () => String.fromCharCode(97 + randomInt(26))).join("")}⟧`;
+
+/** Where the base commit goes in our own text: its slot, filled in after the scrub, or the id itself in a log line. */
+const baseRef = (state: Pick<ActionState, "slot">, sha: string) => state.slot ?? short(sha);
+
 /** The environment for the team's commands: the job's, with every token variable taken out. */
 export function teamEnv(env: Env): Record<string, string> {
   const drop = new Set<string>(TOKEN_VARIABLES);
@@ -169,13 +184,14 @@ export function fetchBase(options: ActionOptions = {}): number {
   const checkout = options.checkout ?? env.GITHUB_WORKSPACE ?? process.cwd();
   const log = options.log ?? console.log;
   const base = baseCommit(env);
+  const slot = newSlot();
   if ("reason" in base) {
-    writeState(env, { base });
+    writeState(env, { slot, base });
     log(`Ally AI: no base commit: ${base.reason}`);
     return 0;
   }
   if (git(["cat-file", "-e", `${base.sha}^{commit}`], checkout, { ...options, stdio: "ignore" }).status === 0) {
-    writeState(env, { base });
+    writeState(env, { slot, base });
     return 0;
   }
   const fetchArgs = ["-c", "protocol.version=2", "fetch", "--no-tags", "--no-recurse-submodules", "--depth=1", "origin", base.sha];
@@ -187,7 +203,7 @@ export function fetchBase(options: ActionOptions = {}): number {
     const withToken = { ...env, GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `http.${server}/.extraheader`, GIT_CONFIG_VALUE_0: header };
     fetched = git(fetchArgs, checkout, options, withToken).status === 0;
   }
-  writeState(env, fetched ? { base } : { base: { reason: `the base commit ${short(base.sha)} couldn't be fetched from origin` } });
+  writeState(env, { slot, base: fetched ? base : { sha: base.sha, reason: `the base commit ${slot} couldn't be fetched from origin` } });
   if (!fetched) log(`Ally AI: the base commit ${short(base.sha)} couldn't be fetched from origin`);
   return 0;
 }
@@ -228,7 +244,7 @@ export function runTests(options: ActionOptions = {}): number {
 
   let base: RunRecord = { reason: "reason" in state.base ? state.base.reason : "not run" };
   let worktree: string | undefined;
-  if ("sha" in state.base) {
+  if (!("reason" in state.base)) {
     worktree = join(stateDir(env), "base");
     rmSync(worktree, { recursive: true, force: true });
     git(["worktree", "prune"], checkout, { ...options, stdio: "ignore" });
@@ -237,7 +253,7 @@ export function runTests(options: ActionOptions = {}): number {
       log(`Ally AI: running the tests on the base commit ${short(state.base.sha)}`);
       base = runOne(worktree, folder.folder, command, setup, childEnv, options);
     } else {
-      base = { reason: `a worktree for the base commit ${short(state.base.sha)} couldn't be added` };
+      base = { reason: `a worktree for the base commit ${baseRef(state, state.base.sha)} couldn't be added` };
     }
   }
   log("Ally AI: running the tests on the pull request");
@@ -254,7 +270,7 @@ const exitWords = (code: number | null | undefined) => (code === undefined ? "di
 export function runNotes(state: ActionState): string[] {
   const runs = state.runs;
   if (!runs) return [];
-  const baseName = "sha" in state.base ? `the base (${short(state.base.sha)})` : "the base";
+  const baseName = state.base.sha ? `the base (${baseRef(state, state.base.sha)})` : "the base";
   const notes = [
     `Your tests ${exitWords(runs.base.command)} on ${baseName} and ${exitWords(runs.head.command)} on this pull request. Their exit code doesn't decide this check: a new confirmed finding does.`,
   ];
@@ -268,10 +284,15 @@ export function noResultText(reason: string, notes: readonly string[]): string {
   return scrubDocument([NO_REPORT_HEADING, "", `${reason}.`, "", ...notes.flatMap((note) => [note, ""]), STANDING_LINE, PR_MARKER, ""].join("\n"));
 }
 
-async function deliver(text: string, env: Env, options: ActionOptions): Promise<Published> {
-  const published = await publish(text, { ...(env[INPUT_ENV.token] ? { token: env[INPUT_ENV.token] } : {}), env, ...(options.fetch ? { fetch: options.fetch } : {}) });
+/** The base commit's short id by its slot, for publish to put in after the scrub. */
+export function commitIds(state: ActionState | undefined): Record<string, string> {
+  return state?.slot && state.base.sha ? { [state.slot]: short(state.base.sha) } : {};
+}
+
+async function deliver(text: string, ids: Record<string, string>, env: Env, options: ActionOptions): Promise<Published> {
+  const published = await publish(text, { ...(env[INPUT_ENV.token] ? { token: env[INPUT_ENV.token] } : {}), env, commitIds: ids, ...(options.fetch ? { fetch: options.fetch } : {}) });
   // The comment went out: the job summary gets the same text, so the run's page shows it too.
-  if (published.where === "comment" && env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, scrubDocument(text));
+  if (published.where === "comment" && env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, publishedText(text, ids));
   const log = options.log ?? console.log;
   log(published.where === "comment" ? `Ally AI: ${published.action} the pull request comment` : `Ally AI: wrote the job summary (${published.reason})`);
   return published;
@@ -283,9 +304,10 @@ export async function publishResult(options: ActionOptions = {}): Promise<ExitCo
   const checkout = resolve(options.checkout ?? env.GITHUB_WORKSPACE ?? process.cwd());
   const log = options.log ?? console.log;
   const state = readState(env);
+  const ids = commitIds(state);
   const fail = async (reason: string, notes: string[] = []) => {
-    log(`Ally AI: no result: ${reason}`);
-    await deliver(noResultText(reason, notes), env, options);
+    log(`Ally AI: no result: ${fillCommitIds(reason, ids)}`);
+    await deliver(noResultText(reason, notes), ids, env, options);
     return EXIT.invalid;
   };
   if (!state?.runs) return fail("The tests step didn't finish, so there is nothing to compare");
@@ -308,7 +330,7 @@ export async function publishResult(options: ActionOptions = {}): Promise<ExitCo
   const result = compareRuns(olds, news);
   const code = result.fails ? EXIT.confirmed : EXIT.noConfirmed;
   log(`Ally AI: compared ${displayPath(baseRoot)} with ${displayPath(headRoot)}: new ${result.new.length} (confirmed ${result.newConfirmed}), fixed ${result.fixed.length}, exit ${code}`);
-  await deliver(prText(result, { reportFolder, notes: [...baseNotes, ...notes] }), env, options);
+  await deliver(prText(result, { reportFolder, notes: [...baseNotes, ...notes] }), ids, env, options);
   return code;
 }
 

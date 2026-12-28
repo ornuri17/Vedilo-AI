@@ -5,16 +5,17 @@
 // backend on a local port, which refuses any request without the token.
 
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { baseCommit, INPUT_ENV, noResultText, reportFolderInput, runNotes, teamEnv, TOKEN_VARIABLES } from "../src/action.ts";
+import { baseCommit, INPUT_ENV, newSlot, noResultText, publishResult, reportFolderInput, runNotes, STATE_FILE, STATE_FOLDER, teamEnv, TOKEN_VARIABLES, type ActionState } from "../src/action.ts";
 import { PR_MARKER } from "../src/pr-text.ts";
 import { NO_BASELINE } from "../src/cli.ts";
-import { TOKEN } from "./github-fake.ts";
+import { API, fakeGitHub, REPO, TOKEN } from "./github-fake.ts";
+import { folder, labelFinding } from "./report-folder.ts";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
 const temp = mkdtempSync(join(tmpdir(), "ally-action-unit-"));
@@ -201,7 +202,7 @@ describe("fetching the base commit", () => {
       expect(code).toBe(0);
       expect(git(checkout, "cat-file", "-t", base)).toBe("commit");
       const state = JSON.parse(readFileSync(join(temp, "private-runner", "ally-ai-action", "state.json"), "utf8"));
-      expect(state).toEqual({ base: { sha: base } });
+      expect(state).toEqual({ slot: expect.stringMatching(/^⟦commit [a-z]{12}⟧$/), base: { sha: base } });
       // First as the remote allows (refused), then with the token.
       expect(seen[0]).toBeUndefined();
       expect(seen).toContain(AUTH);
@@ -210,5 +211,70 @@ describe("fetching the base commit", () => {
     } finally {
       await new Promise((done) => server.close(done));
     }
+  });
+});
+
+describe("the base commit in the comment", () => {
+  // 1 short id in about 27 is all digits, which the scrub masks as a one-time code ("[code]").
+  const SHA = `5986241${"a".repeat(33)}`;
+  let cases = 0;
+
+  /** The publish step on a state the earlier steps could have written, with a comment and a summary to read. */
+  async function publishOn(state: (dir: string) => ActionState) {
+    const dir = join(temp, `digits-${++cases}`);
+    const checkout = join(dir, "checkout");
+    mkdirSync(join(dir, "runner", STATE_FOLDER), { recursive: true });
+    mkdirSync(checkout, { recursive: true });
+    const written = state(dir);
+    writeFileSync(join(dir, "runner", STATE_FOLDER, STATE_FILE), JSON.stringify(written));
+    const event = join(dir, "event.json");
+    writeFileSync(event, JSON.stringify({ pull_request: { number: 7, base: { sha: SHA, repo: { full_name: REPO } }, head: { repo: { full_name: REPO } } } }));
+    const summary = join(dir, "summary.md");
+    writeFileSync(summary, "");
+    const github = fakeGitHub();
+    const env = { GITHUB_EVENT_PATH: event, GITHUB_STEP_SUMMARY: summary, GITHUB_API_URL: API, RUNNER_TEMP: join(dir, "runner"), [INPUT_ENV.token]: TOKEN };
+    const code = await publishResult({ env, checkout, fetch: github.fetch, log: () => {} });
+    expect(github.comments).toHaveLength(1);
+    return { code, dir, checkout, texts: [github.comments[0]!.body, readFileSync(summary, "utf8")], slot: written.slot! };
+  }
+
+  const expectId = (texts: string[], slot: string, ...phrases: string[]) => {
+    for (const text of texts) {
+      for (const phrase of phrases) expect(text).toContain(phrase);
+      expect(text).not.toContain("[code]");
+      expect(text).not.toContain(slot);
+      expect(text).not.toContain("⟦");
+    }
+  };
+
+  it("keeps an all-digit short id in a comparison's comment and summary", async () => {
+    const slot = newSlot();
+    const run = await publishOn((dir) => {
+      folder(join(dir, "checkout", "ally-ai-report"), "sign-up", [labelFinding("main/form/textbox[email]")]);
+      mkdirSync(join(dir, "worktree"));
+      return { slot, base: { sha: SHA }, runs: { reportFolder: "ally-ai-report", worktree: join(dir, "worktree"), base: { command: 0 }, head: { command: 1 } } };
+    });
+    expect(run.code).toBe(0);
+    expectId(run.texts, slot, "Your tests exited 0 on the base (5986241) and exited 1 on this pull request.");
+  });
+
+  it("keeps it in the reason when the base couldn't be fetched", async () => {
+    const slot = newSlot();
+    const run = await publishOn(() => ({ slot, base: { sha: SHA, reason: `the base commit ${slot} couldn't be fetched from origin` }, runs: { reportFolder: "ally-ai-report", base: { reason: `the base commit ${slot} couldn't be fetched from origin` }, head: { command: 0 } } }));
+    expect(run.code).toBe(2);
+    expectId(run.texts, slot, "There is no base to compare with: the base commit 5986241 couldn't be fetched from origin.", "on the base (5986241)");
+  });
+
+  it("keeps it in the reason when the base's worktree couldn't be added", async () => {
+    const slot = newSlot();
+    const run = await publishOn(() => ({ slot, base: { sha: SHA }, runs: { reportFolder: "ally-ai-report", base: { reason: `a worktree for the base commit ${slot} couldn't be added` }, head: { command: 0 } } }));
+    expect(run.code).toBe(2);
+    expectId(run.texts, slot, "There is no base to compare with: a worktree for the base commit 5986241 couldn't be added.", "On the base: a worktree for the base commit 5986241 couldn't be added.");
+  });
+
+  it("makes a slot of letters that the scrub leaves as it is", () => {
+    const slots = new Set(Array.from({ length: 50 }, newSlot));
+    expect(slots.size).toBe(50);
+    for (const slot of slots) expect(slot).toMatch(/^⟦commit [a-z]{12}⟧$/);
   });
 });

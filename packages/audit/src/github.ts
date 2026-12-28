@@ -29,6 +29,27 @@ export interface PublishOptions {
   /** GITHUB_API_URL, GITHUB_EVENT_PATH and GITHUB_STEP_SUMMARY; process.env by default. */
   env?: Readonly<Record<string, string | undefined>>;
   fetch?: Fetch;
+  /**
+   * Commit ids to put in after the scrub, each by the slot that stands for it in the text (see
+   * fillCommitIds). The scrub would mask an all-digit short id as a one-time code.
+   */
+  commitIds?: Readonly<Record<string, string>>;
+}
+
+const SLOT = /^⟦[a-z ]{8,40}⟧$/;
+const COMMIT_ID = /^[0-9a-f]{7,64}$/;
+
+/**
+ * Puts each commit id in where its slot is, after the text was scrubbed. Only a slot of letters in
+ * ⟦ ⟧ and a hex commit id are taken, so nothing here can carry page text or undo the scrub.
+ */
+export function fillCommitIds(text: string, commitIds: Readonly<Record<string, string>> = {}): string {
+  let out = text;
+  for (const [slot, id] of Object.entries(commitIds)) {
+    if (!SLOT.test(slot) || !COMMIT_ID.test(id)) throw new Error("a commit id slot must be letters in ⟦ ⟧, and its id 7 to 64 hex digits");
+    out = out.split(slot).join(id);
+  }
+  return out;
 }
 
 export type Published = { where: "comment"; action: "created" | "updated"; id: number } | { where: "summary"; reason: string };
@@ -131,6 +152,11 @@ export function ownComment(comments: readonly Comment[]): Comment | undefined {
   return comments.find((comment) => comment.login === COMMENT_AUTHOR && comment.body.includes(PR_MARKER));
 }
 
+/** The text as it is published: scrubbed, commit ids put in, capped. */
+export function publishedText(text: string, commitIds?: Readonly<Record<string, string>>): string {
+  return capText(fillCommitIds(scrubDocument(text), commitIds));
+}
+
 function writeSummary(path: string | undefined, text: string, reason: string): Published {
   if (!path) throw new Error(`the text can't be published: ${reason}, and GITHUB_STEP_SUMMARY isn't set`);
   appendFileSync(path, text);
@@ -143,7 +169,7 @@ function writeSummary(path: string | undefined, text: string, reason: string): P
  */
 export async function publish(text: string, options: PublishOptions = {}): Promise<Published> {
   const env = options.env ?? process.env;
-  const body = capText(scrubDocument(text));
+  const body = publishedText(text, options.commitIds);
   const summary = (reason: string) => writeSummary(env.GITHUB_STEP_SUMMARY, body, reason);
 
   const target = readEvent(env.GITHUB_EVENT_PATH);
