@@ -20,6 +20,7 @@
 
 import type { A11ySnapshot, Observation } from "@ally-ai/shared";
 import { scrubText } from "@ally-ai/capture";
+import { probesOf } from "../judge.ts";
 import type { Check, CheckResult } from "../types.ts";
 import { actedKey, ancestors, attributedField, erroredFields, FIELD_ROLES, isVisible, isWithin, LIVE_ROLES, result, submitAttempts } from "./util.ts";
 
@@ -81,7 +82,11 @@ export const messageAnnounced: Check = {
         continue;
       }
       // Focus moved when it ends somewhere other than the element that had it when the action happened.
-      const focusMoved = diff.focus.to !== actedKey(observation) && diff.focus.to !== after.rootKey && after.nodes[diff.focus.to] !== undefined;
+      // For a team step not declared as keyboard (external) that element isn't known, so focus moved
+      // when it ends somewhere other than where it was before the step.
+      const external = probesOf(observation, "activation").at(-1)?.via === "external";
+      const stayedOn = external ? diff.focus.from : actedKey(observation);
+      const focusMoved = diff.focus.to !== stayedOn && diff.focus.to !== after.rootKey && after.nodes[diff.focus.to] !== undefined;
       const focusTarget = focusMoved ? after.nodes[diff.focus.to]! : undefined;
       const added = new Set(diff.added);
       const describedKeys = (key: string) => {
