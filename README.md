@@ -9,7 +9,7 @@ Ally AI is the product. It is built by Or's agent team, [Nuri's Agents](https://
 - Decisions: [docs/decisions/](docs/decisions/)
 - Working notes for Claude Code: [CLAUDE.md](CLAUDE.md)
 
-Status: milestones 1 and 2 are done. Milestone 3 (constrained executor) is built and measured, in review: on the 26 fixtures there are 0 regressions, every expected test failure is reported and every measurable target passes ([benchmarks/m3](benchmarks/m3/README.md)). Plans: [milestone 1](docs/plans/milestone-1-plan.md), [milestone 2](docs/plans/milestone-2-plan.md), [milestone 2 PR B](docs/plans/milestone-2-pr-b-plan.md), [milestone 3](docs/plans/milestone-3-plan.md).
+Status: milestones 1 to 3 are done. Milestone 4 (LLM judgment and reporting) is measured, with 0 regressions on the 29 fixtures, every seeded defect detected and every measurable target met ([benchmarks/m4](benchmarks/m4/README.md)). CI replays recorded model answers, so it does not test the live model; the 5-run stability of the two model rules is measured by hand. Plans: [milestone 1](docs/plans/milestone-1-plan.md), [milestone 2](docs/plans/milestone-2-plan.md), [milestone 2 PR B](docs/plans/milestone-2-pr-b-plan.md), [milestone 3](docs/plans/milestone-3-plan.md), milestone 4 (issue #12).
 
 ## What's here
 
@@ -23,10 +23,11 @@ Status: milestones 1 and 2 are done. Milestone 3 (constrained executor) is built
 | `packages/executor` | The constrained executor: runs approved plans under guards and writes a trace per step ([README](packages/executor/README.md), [decision 0009](docs/decisions/0009-plans-and-guards.md)) |
 | `kb/rules` | The 18 versioned rules: the only place that decides what counts as a failure ([format](kb/rules/README.md)), plus the derived rule-to-fixture index `coverage.json` |
 | `kb/severity` | The versioned severity map: a default per rule and the keyboard-blocking escalation ([README](kb/severity/README.md)) |
-| `fixtures` | 26 locked benchmark pages with `expected.json` and Chromium self-checks, the reference planner, and the harness that runs its plans through the executor ([index](fixtures/README.md)) |
+| `fixtures` | 29 locked benchmark pages with `expected.json` and Chromium self-checks, the reference planner, and the harness that runs its plans through the executor ([index](fixtures/README.md)) |
 | `packages/benchmark` | Validates the suite, serves fixture pages for runs, and scores results files against the suite, per criterion and against the spec's targets |
 | `benchmarks/m2` | The milestone 2 measurement: raw results at two viewports, the scorecard and the report |
 | `benchmarks/m3` | The milestone 3 measurement, and the baseline it was compared with |
+| `benchmarks/m4` | The milestone 4 measurement with the model rules, and CI's baseline |
 
 ## Development
 

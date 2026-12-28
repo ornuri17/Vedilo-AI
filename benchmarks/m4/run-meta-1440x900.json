@@ -1,0 +1,24 @@
+{
+  "format": "ally-ai.run-meta/v1",
+  "runId": "m4-1440x900",
+  "startedAt": "2026-12-28T09:12:27.367Z",
+  "finishedAt": "2026-12-28T09:15:01.160Z",
+  "durationMs": 153793,
+  "cost": {
+    "usd": 5.771779,
+    "modelCalls": 111,
+    "inputTokens": 222,
+    "outputTokens": 52555
+  },
+  "environment": {
+    "browser": "chromium 153.0.8010.12",
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.8010.12 Safari/537.36",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "locale": "en-US",
+    "timezone": "UTC",
+    "featureFlags": []
+  }
+}
