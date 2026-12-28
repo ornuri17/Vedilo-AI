@@ -7,28 +7,21 @@
 
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { BUILD_USAGE, buildCommand } from "./build.ts";
+import { EXIT, type Command, type ExitCode, type Output } from "./command.ts";
 
 export const USAGE = [
-  "usage: npm run adjudicate -- build --report <report.json> --vendor <vendor issues file> --out <folder outside the repo>",
+  `usage: ${BUILD_USAGE}`,
   "       npm run adjudicate -- merge --key <key.json> <judgments A.json> <judgments B.json> [--tie-break <judgments C.json>]",
 ].join("\n");
 
-export const EXIT = { ok: 0, refused: 1, usage: 2 } as const;
-export type ExitCode = (typeof EXIT)[keyof typeof EXIT];
-
-/** Where the CLI writes: stdout and stderr by default, a buffer in tests. */
-export interface Output {
-  out(line: string): void;
-  err(line: string): void;
-}
-
-export type Command = (args: string[], output: Output) => Promise<ExitCode>;
+export { EXIT, type Command, type ExitCode, type Output } from "./command.ts";
 
 export const COMMAND_NAMES = ["build", "merge"] as const;
 export type CommandName = (typeof COMMAND_NAMES)[number];
 
 /** One entry per command, added by the card that builds it (build: #64, merge: #66). */
-export const COMMANDS: Partial<Record<CommandName, Command>> = {};
+export const COMMANDS: Partial<Record<CommandName, Command>> = { build: buildCommand };
 
 const isCommandName = (name: string): name is CommandName => (COMMAND_NAMES as readonly string[]).includes(name);
 
