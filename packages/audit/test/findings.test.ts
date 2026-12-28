@@ -8,9 +8,10 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { reportSchema, STANDING_LINE, type Report, type ReportFinding } from "@ally-ai/reporting";
+import { reportSchema, scrubReport, STANDING_LINE, type Report, type ReportFinding } from "@ally-ai/reporting";
 import { EXIT, main, type Output } from "../src/cli.ts";
 import { ACTIONS, FINDINGS_FORMAT, findingsDocument, findingsSchema, knowledge, noHintReason, UNTRUSTED, type FindingsDocument } from "../src/index.ts";
+import { withoutPaths } from "./document.ts";
 
 const RULES_DIR = resolve(import.meta.dirname, "../../../kb/rules");
 const temp = mkdtempSync(join(tmpdir(), "ally-findings-unit-"));
@@ -165,6 +166,17 @@ describe("findingsDocument", () => {
     escapingCall.findings[1]!.fixture = "../..";
     escapingCall.findings[1]!.evidence = [{ found: true, kind: "tree_diff", ref: "outside.json" }];
     expect(findingsDocument(escapingCall, rules, folder).findings[0]!.evidence[0]!.path).toBeNull();
+  });
+
+  it("leaves nothing to scrub outside the evidence paths, even when the run id looks like a one-time code", () => {
+    const digits = aReport();
+    digits.runId = "run_12345678";
+    for (const finding of [...digits.findings, ...digits.inconclusive]) finding.evidence = finding.evidence.map((item) => ({ ...item, ref: item.ref.replace("run_1/", "run_12345678/") }));
+    const built = findingsDocument(digits, rules, folder);
+    // The path is built after the scrub, so it keeps the run id the scrub would mask.
+    expect(built.findings[0]!.evidence[0]!.path).toBe(join(folder, "evidence", "audit-1", "run_12345678", "tree_diff", "view.json"));
+    expect(scrubReport(built)).not.toEqual(built);
+    expect(scrubReport(withoutPaths(built))).toEqual(withoutPaths(built));
   });
 
   it("keeps the test failures, so a blocked call never reads as clean", () => {

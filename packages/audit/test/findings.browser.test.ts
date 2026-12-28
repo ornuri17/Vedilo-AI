@@ -15,6 +15,7 @@ import { fixtureIds, startFixtureServer, type FixtureServer } from "@ally-ai/ben
 import { reportSchema, scrubReport, type Report, type ReportFinding } from "@ally-ai/reporting";
 import { check, EXIT, main, type Output } from "../src/cli.ts";
 import { ACTIONS, audit, findingsSchema, folderName, knowledge, UNTRUSTED, type FindingsDocument } from "../src/index.ts";
+import { withoutPaths } from "./document.ts";
 
 const REPO = resolve(import.meta.dirname, "../../..");
 const FIXTURES_DIR = join(REPO, "fixtures");
@@ -122,7 +123,8 @@ describe("check <folder> --json on every fixture's audit folder", () => {
       if (jsonCode === EXIT.confirmed) failing ??= folder;
 
       const document = findingsSchema.parse(JSON.parse(json.stdout[0]!));
-      expect(scrubReport(document)).toEqual(document); // nothing left to scrub
+      // Nothing left to scrub, outside the paths built after the scrub; expectNothingMadeUp checks those.
+      expect(scrubReport(withoutPaths(document))).toEqual(withoutPaths(document));
       expectNothingMadeUp(document, report, folder);
 
       const ranks = document.findings.map((finding) => ["confirmed_failure", "suspected_failure", "inconclusive"].indexOf(finding.verdict));
