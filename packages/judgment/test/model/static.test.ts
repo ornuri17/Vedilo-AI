@@ -5,6 +5,9 @@ import { describe, expect, it } from "vitest";
 
 const PACKAGES = fileURLToPath(new URL("../../../", import.meta.url));
 const PROVIDER = "judgment/src/model/cli-provider.ts";
+// The pull-request action runs git and the team's own commands through bash (decision 0027), and nothing else.
+const ACTION = "audit/src/action.ts";
+const ACTION_PROGRAMS = ["bash", "git"];
 
 function sources(): { file: string; text: string }[] {
   const found: { file: string; text: string }[] = [];
@@ -39,9 +42,14 @@ describe("only the CLI provider reaches a model", () => {
     expect(all.length).toBeGreaterThan(30);
   });
 
-  it("is the only source that imports child_process", () => {
+  it("is the only source that imports child_process, apart from the action, which starts only git and bash", () => {
     expect(all.find(({ file }) => file === PROVIDER)?.text).toMatch(CHILD_PROCESS);
-    expect(others.filter(({ text }) => CHILD_PROCESS.test(text)).map(({ file }) => file)).toEqual([]);
+    expect(others.filter(({ text }) => CHILD_PROCESS.test(text)).map(({ file }) => file)).toEqual([ACTION]);
+    const action = all.find(({ file }) => file === ACTION)!.text;
+    expect(action).toMatch(/import \{ spawnSync, type SpawnSyncOptions \} from "node:child_process";/);
+    const calls = [...action.matchAll(/\bspawnSync\(\s*([^,]+),/g)].map((match) => match[1]!.trim());
+    expect(calls.sort()).toEqual(ACTION_PROGRAMS.map((program) => JSON.stringify(program)));
+    expect(action).not.toMatch(/\b(spawn|exec|execSync|execFile|execFileSync|fork)\(/);
   });
 
   it("is the only source that names a model client", () => {

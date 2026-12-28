@@ -1,0 +1,19 @@
+# A sample, not a workflow of this repository: copy it to .github/workflows/ally-pr.yml.
+# Never use `pull_request_target` here: it hands a write token to a fork's code.
+# See packages/audit/README.md, "On every pull request".
+name: Ally AI
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  ally:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./
+        with:
+          setup: npm ci && npx playwright install --with-deps --only-shell chromium
+          command: npx playwright test

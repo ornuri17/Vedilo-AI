@@ -33,6 +33,11 @@ export const NOTHING_CHANGED = "No finding is new, fixed, not checked or no long
 export interface PrTextOptions {
   /** The new run's folder of report folders, as the reader finds it; ally-ai-report by default. */
   reportFolder?: string;
+  /**
+   * Paragraphs of the caller's own Markdown, put before the standing line, such as the exit codes of
+   * the team's tests (action.ts). Page text never goes in one unless it went through inert() first.
+   */
+  notes?: readonly string[];
 }
 
 // Characters a page could use to change how its text reads or renders: controls, and the
@@ -143,6 +148,7 @@ export function prText(result: Comparison, options: PrTextOptions = {}): string 
     omitted > 0 ? `…and ${omitted} more, not shown here. Every finding is in the report folder ${inert(reportFolder)}.` : undefined,
     result.unchanged.length > 0 ? `${plural(result.unchanged.length, "finding")} unchanged since the base, not listed.` : undefined,
     result.baseline && (result.new.length > 0 || result.fixed.length > 0) ? RENAME_NOTE : undefined,
+    ...(options.notes ?? []),
   ];
   for (const line of closing) if (line !== undefined) [line, ""].forEach(add);
   add(STANDING_LINE);

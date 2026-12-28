@@ -103,3 +103,39 @@ npm run ally-ai -- compare <old> <new>
 | 2 | A path is missing or isn't a folder, a `report.json` can't be read or isn't a valid report, or `<new>` holds no report. The reason is on one line. |
 
 `compareReports(old, new)` in `@ally-ai/reporting` is the same comparison on report objects, with no file access.
+
+## On every pull request
+
+`action.yml` at the root of this repository is a GitHub Action. On a pull request it runs your tests that call `audit()` twice: on the pull request's base commit, then on the pull request. It compares the two report folders as `compare` does and comments what changed on the pull request, as one comment that each push updates. The same text goes to the job summary.
+
+```yaml
+name: Ally AI
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  ally:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./
+        with:
+          setup: npm ci && npx playwright install --with-deps --only-shell chromium
+          command: npx playwright test
+```
+
+The same workflow is in `docs/examples/ally-pr.yml`. Copy it to `.github/workflows/` in your repository and change `command` to the command that runs your tests that call `audit()`.
+
+> **Warning: never run it on `pull_request_target`.** That event runs with a token that can write to your repository, and this action runs the pull request's code, so a fork's pull request could take the token. Use `pull_request`, as above.
+
+- **Inputs.** `command` runs your tests. `setup` runs before it, in each checkout. `report-folder` is the folder your `audit()` calls write, inside the repository (`ally-ai-report` by default). `github-token` writes the comment (`github.token` by default).
+- **The check.** It fails (exit 1) only on a new confirmed finding. Exit 0 means no new confirmed finding, or no baseline. Exit 2 means there was nothing to compare: the pull request's run wrote no report, or the base commit couldn't be fetched. The comment says why. Your tests' own exit code is shown in the comment but doesn't decide the check, since `assertNoConfirmed()` also fails on findings that were there before the pull request.
+- **No baseline.** When the base commit's run writes no report, for example because the base has no Ally AI tests yet, the check passes and the comment says "No baseline yet; all findings are shown as new".
+- **Your tests never get a token.** The step that runs them has none in its environment, and the action also takes out `GITHUB_TOKEN`, `GH_TOKEN`, every `INPUT_` variable and the runner's own tokens before it starts your commands. `persist-credentials: false` keeps the token out of `.git/config`. To fetch the base commit of a private repository, the action hands the token to that one `git fetch` only.
+- **A fork's pull request** gets a read-only token, so the text goes to the job summary instead of a comment.
+- **Twice the test time.** The base runs in a git worktree outside your checkout, in the same job, so the comparison is against the exact base commit.
+
+**v1 works only in this repository.** Your tests import `@ally-ai/audit`, which resolves only inside this workspace until the package is built and published to npm, which no card covers yet. The action is also not reachable from other repositories, so `uses: ./` names it from the checkout.
