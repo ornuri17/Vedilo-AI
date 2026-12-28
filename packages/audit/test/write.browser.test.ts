@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { reportSchema, type Report } from "@ally-ai/reporting";
 import { audit, createSession, folderName, NO_REPORT, NOTHING_TO_AUDIT, type AuditResult } from "../src/index.ts";
 import { buildResult } from "../src/result.ts";
+import { CODE, EMAIL, LONG_TOKEN, PASSWORD, SECRETS, TYPED_CODE, TYPED_EMAIL, URL_TOKEN } from "./secrets.ts";
 
 const ORIGIN = "https://audit.test";
 
@@ -132,16 +133,6 @@ describe("the report folder", () => {
 });
 
 describe("nothing secret reaches the folder", () => {
-  const PASSWORD = "Hunter2-Secret-Pass";
-  const URL_TOKEN = "abcSecretTok99";
-  // Made up, and built at run time: 40 letters and digits, the shape capture masks as opaque.
-  const LONG_TOKEN = "f7".repeat(20);
-  const EMAIL = "jordan.doe@example.org";
-  const TYPED_EMAIL = "sam.lee@example.net";
-  const CODE = "482913";
-  const TYPED_CODE = "731842";
-  const SECRETS = [PASSWORD, URL_TOKEN, LONG_TOKEN, EMAIL, TYPED_EMAIL, CODE, TYPED_CODE];
-
   it("a typed password, a token in the URL, an email and a one-time code appear in no file, evidence included", async () => {
     const body = `<main><h1>Check your inbox</h1><p>We sent a code to ${EMAIL}. Your code is ${CODE}.</p>
       <form><label for="pw">Password</label><input id="pw" type="password">
