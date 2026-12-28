@@ -95,7 +95,7 @@ export async function reportFolder(options: FolderOptions, info?: PlaywrightTest
 
 let temps = 0;
 /** Writes `file` whole or not at all: a reader never sees half a report. */
-function writeAtomic(file: string, content: string): void {
+export function writeAtomic(file: string, content: string): void {
   const temp = `${file}.${process.pid}.${++temps}.tmp`;
   writeFileSync(temp, content);
   renameSync(temp, file);
