@@ -1,9 +1,11 @@
 // npm run fixtures:run -- [--viewport 1280x800] [--out runs/<id>/results.json] [--only id,id]
 //
 // Runs the generic harness on every page in the fixture suite, judges the observations with the
-// deterministic checks and writes a milestone 1 results file. Fixture directories are enumerated
-// and served page-only; the harness never reads what any page is expected to contain. Evidence
-// goes next to the results file, under evidence/<page>/ (runs/ is never committed).
+// checks (the model pass replays its cassettes by default) and writes a milestone 1 results file.
+// Fixture directories are enumerated and served page-only; the harness never reads what any page
+// is expected to contain. Evidence goes next to the results file, under evidence/<page>/ (runs/ is
+// never committed), and so does run-meta.json: the run's times, model cost and environment
+// (run-meta.ts).
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -12,11 +14,13 @@ import { parseArgs } from "node:util";
 import { chromium } from "playwright";
 import { fixtureIds, RESULTS_FORMAT, startFixtureServer } from "@ally-ai/benchmark";
 import { LocalEvidenceStore } from "@ally-ai/capture";
-import { CHECKS, judge, NOT_TESTED } from "@ally-ai/judgment";
+import { CHECKS, defaultModelPort, judge, NOT_TESTED, type LedgerSnapshot } from "@ally-ai/judgment";
 import { loadRules, loadSeverity } from "@ally-ai/kb";
 import type { Environment } from "@ally-ai/shared";
+import { writeRunMeta } from "./run-meta.ts";
 import { runPage } from "./run.ts";
 
+const startedAt = new Date();
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const FIXTURES_DIR = join(ROOT, "fixtures");
 
@@ -47,6 +51,7 @@ const server = await startFixtureServer(FIXTURES_DIR);
 const browser = await chromium.launch();
 const environment: Environment = { browser: `chromium ${browser.version()}`, userAgent: "", viewport, locale: "en-US", timezone: "UTC", featureFlags: [] };
 const entries = [];
+const ledgers: LedgerSnapshot[] = [];
 try {
   for (const id of pages) {
     const started = Date.now();
@@ -63,7 +68,10 @@ try {
     // The plan and its approval, kept beside the evidence for review. Neither holds typed values.
     mkdirSync(join(dirname(outFile), "plans"), { recursive: true });
     writeFileSync(join(dirname(outFile), "plans", `${id}.json`), `${JSON.stringify({ plan: pageRun.plan, approval: pageRun.approval }, null, 2)}\n`);
-    const { findings, coverage } = judge({ runId, observations: pageRun.observations, checks: CHECKS, rules, severity: severityLoad.map, notTested: NOT_TESTED });
+    // The port judge would make for itself, one per page so the call cap stays per page; made here to read its ledger.
+    const model = defaultModelPort();
+    const { findings, coverage } = judge({ runId, observations: pageRun.observations, checks: CHECKS, rules, severity: severityLoad.map, model, notTested: NOT_TESTED });
+    ledgers.push(model.ledger());
     entries.push({ fixture: id, flows: pageRun.flows, findings, testFailures: pageRun.testFailures, coverage });
     const failures = findings.filter((finding) => finding.verdict === "confirmed_failure" || finding.verdict === "suspected_failure").length;
     console.log(`${id}: ${pageRun.observations.length} observations, ${failures} failure findings, ${pageRun.testFailures.length} test failures (${((Date.now() - started) / 1000).toFixed(1)} s)`);
@@ -72,7 +80,9 @@ try {
   await browser.close();
   await server.close();
 }
+const finishedAt = new Date();
 
 mkdirSync(dirname(outFile), { recursive: true });
 writeFileSync(outFile, `${JSON.stringify({ format: RESULTS_FORMAT, runId, fixtures: entries }, null, 2)}\n`);
 console.log(`wrote ${outFile}`);
+console.log(`wrote ${writeRunMeta(dirname(outFile), { runId, startedAt, finishedAt, ledgers, environment })}`);
