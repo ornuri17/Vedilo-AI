@@ -17,7 +17,7 @@ concurrency:
 
 permissions:
   contents: read
-  actions: read # to find the PR run that tested the same content (decision 0016)
+  actions: read # to find the PR run that tested the same content (decision 0017)
 
 jobs:
   # No `paths-ignore`: the merge gate needs a check on every commit, so the job always runs and

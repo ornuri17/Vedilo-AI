@@ -1,4 +1,4 @@
-# 0016 — CI runs that cost less and check the same things
+# 0017 — CI runs that cost less and check the same things
 
 Date: 2026-12-28 · Status: accepted (Or approved the plan; prepared by Claude in a cloud session)
 
