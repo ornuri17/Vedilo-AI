@@ -1,4 +1,4 @@
-# 0035 — Blind review: the page script (save, restore, export, load)
+# 0036 — Blind review: the page script (save, restore, export, load)
 
 Date: 2026-12-28 · Status: Agent-decided (engineer, issue #65, PR for #65). Feature C, card 3 of 5. The states, copy and focus rules come from the designer's UX spec on #26 ("States", "Keyboard and screen reader"). The choices below are the engineer's, made where the spec left room.
 
