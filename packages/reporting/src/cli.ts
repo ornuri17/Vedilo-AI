@@ -1,13 +1,28 @@
 // npm run report -- <results.json> [--out <file>]
 // Writes report.json and report.html next to the results file (or next to --out). Exit 0 on success, 1 on bad input.
 // The HTML links evidence by relative path, so open it with the evidence folder beside it.
+// The criteria ledger comes from the repo's own kb/criteria and kb/rules (decision 0040).
 
 import { writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { criterionStatuses, loadCriteria, loadRules } from "@ally-ai/kb";
 import { buildReport } from "./build.ts";
 import { HTML_FILE, renderHtml } from "./html.ts";
+import { ledgerSummary, type LedgerInput } from "./ledger.ts";
 import { InputError, readRun } from "./read.ts";
+
+const KB_DIR = fileURLToPath(new URL("../../../kb/", import.meta.url));
+
+/** The criteria list's statuses, or an error naming every file that doesn't load. */
+function ledgerInput(): LedgerInput {
+  const rules = loadRules(join(KB_DIR, "rules"));
+  if (rules.issues.length > 0) throw new InputError(`the rules in ${join(KB_DIR, "rules")} don't load: ${rules.issues.map((issue) => `${issue.file}: ${issue.message}`).join("; ")}`);
+  const criteria = loadCriteria(join(KB_DIR, "criteria"));
+  if (!criteria.ok) throw new InputError(`the criteria list in ${join(KB_DIR, "criteria")} doesn't load: ${criteria.issues.map((issue) => `${issue.file}: ${issue.message}`).join("; ")}`);
+  return { version: criteria.list.version, statuses: criterionStatuses(criteria.list, rules.registry) };
+}
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: "string" } } });
 const [resultsFile, ...extra] = positionals;
@@ -17,7 +32,7 @@ if (!resultsFile || extra.length > 0) {
 }
 
 try {
-  const report = buildReport(readRun(resultsFile));
+  const report = buildReport(readRun(resultsFile), { ledger: ledgerInput() });
   const runDir = dirname(resolve(resultsFile));
   const outFile = resolve(values.out ?? join(runDir, "report.json"));
   writeFileSync(outFile, `${JSON.stringify(report, null, 2)}\n`);
@@ -26,6 +41,7 @@ try {
   const s = report.summary;
   console.log(`${report.stateMessage}`);
   console.log(`confirmed ${s.confirmed}, suspected ${s.suspected}, inconclusive ${s.inconclusive}, test failures ${s.testFailures}; flows ${s.flowsCompleted}/${s.flowsTotal} completed`);
+  if (report.ledger) console.log(`criteria ledger: ${ledgerSummary(report.ledger)}`);
   for (const warning of report.warnings) console.warn(`warning: ${warning}`);
   console.log(`wrote ${outFile}`);
   console.log(`wrote ${htmlFile}`);

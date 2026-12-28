@@ -10,7 +10,7 @@ import { MemoryEvidenceStore, captureTree, observeView } from "@ally-ai/capture"
 import { CHECKS, NOT_TESTED, judge } from "@ally-ai/judgment";
 import { loadRules, loadSeverity } from "@ally-ai/kb";
 import { buildReport, readRun, renderHtml } from "../src/index.ts";
-import { approval, coverage, finding, plan, tempDir, testFailure, writeFile, writeResults } from "./helpers.ts";
+import { approval, coverage, finding, plan, repoLedger, tempDir, testFailure, writeFile, writeResults } from "./helpers.ts";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const rules = loadRules(join(ROOT, "kb", "rules")).registry;
@@ -63,8 +63,17 @@ function reportHtml(): string {
   return renderHtml(buildReport(readRun(join(dir, "results.json"))));
 }
 
+/** A run with no failures, with the criteria ledger: the page a clean run gives. */
+function ledgerHtml(): string {
+  const dir = tempDir();
+  writeResults(dir, [{ coverage: [coverage(), coverage({ wcag: "2.4.3", ruleId: "rule.focus.order", outcome: "not_tested", reason: "needs keyboard steps the call didn't take" })] }]);
+  return renderHtml(buildReport(readRun(join(dir, "results.json")), { ledger: repoLedger() }));
+}
+
 const pages: [string, () => string][] = [
   ["a report with findings", reportHtml],
+  ["a clean run with the criteria ledger", ledgerHtml],
+  ["the milestone 3 benchmark report with the criteria ledger", () => renderHtml(buildReport(readRun(join(ROOT, "benchmarks", "m3", "results-1280x800.json")), { ledger: repoLedger() }))],
   ["the milestone 3 benchmark report", () => renderHtml(buildReport(readRun(join(ROOT, "benchmarks", "m3", "results-1280x800.json"))))],
 ];
 
@@ -105,6 +114,72 @@ describe.each(pages)("the report page for %s", (_name, make) => {
     expect(confirmed.map((entry) => `${entry.rule.id}: ${entry.observed}`)).toEqual([]);
     await close();
   });
+});
+
+describe("the criteria ledger in the browser", () => {
+  const wrapper = 'div[role="region"][aria-label="Criteria ledger table"]';
+
+  it("is a labelled region holding a named table, and the keyboard reaches it", async () => {
+    const { page, close } = await open(ledgerHtml());
+    const { snapshot } = await captureTree(page);
+    const nodes = Object.values(snapshot.nodes);
+    expect(nodes.some((node) => node.role === "region" && node.name === "Criteria ledger table")).toBe(true);
+    expect(nodes.some((node) => node.role === "table" && node.name.startsWith("Every WCAG 2.2 level A and AA criterion (55)"))).toBe(true);
+    // Tab from the top until the region has focus; it is the only stop that isn't a link.
+    let reached = false;
+    for (let i = 0; i < 40 && !reached; i++) {
+      await page.keyboard.press("Tab");
+      reached = await page.evaluate((selector) => document.activeElement === document.querySelector(selector), wrapper);
+    }
+    expect(reached).toBe(true);
+    const outline = await page.locator(wrapper).evaluate((element) => getComputedStyle(element).outlineStyle);
+    expect(outline).toBe("solid");
+    await close();
+  });
+
+  it("scrolls inside its own region at 320 px, so the page itself never scrolls sideways", async () => {
+    const { page, close } = await open(ledgerHtml(), { width: 320, height: 640 });
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    const region = await page.locator(wrapper).evaluate((element) => ({ scrollable: element.scrollWidth > element.clientWidth, right: element.getBoundingClientRect().right }));
+    expect(region.scrollable).toBe(true);
+    expect(region.right).toBeLessThanOrEqual(320);
+    // The keyboard scrolls it: focus the region, then the arrow key moves it sideways.
+    await page.locator(wrapper).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => page.locator(wrapper).evaluate((element) => element.scrollLeft), { timeout: 3000 }).toBeGreaterThan(0);
+    await close();
+  });
+
+  it("stays readable in forced colors: text and borders take the system colours, status stays in words", async () => {
+    const { page, close } = await open(ledgerHtml(), { width: 320, height: 640 });
+    await page.emulateMedia({ forcedColors: "active" });
+    expect(await page.evaluate(() => matchMedia("(forced-colors: active)").matches)).toBe(true);
+    const cells = await page.locator(`${wrapper} tbody tr`).first().evaluate((row) =>
+      Array.from(row.children, (cell) => {
+        const style = getComputedStyle(cell);
+        return { text: cell.textContent ?? "", color: style.color, background: style.backgroundColor, border: style.borderTopStyle };
+      }),
+    );
+    expect(cells.map((cell) => cell.text)).toEqual(["1.1.1", "Non-text Content", "A", "Not built yet", "No rule tests this criterion yet; a person checks it."]);
+    for (const cell of cells) {
+      expect(cell.color).not.toBe(cell.background);
+      expect(cell.border).toBe("solid");
+    }
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    await close();
+  });
+
+  for (const viewport of [{ width: 1000, height: 700 }, { width: 320, height: 640 }]) {
+    it(`has no failure the repo's own checks find, confirmed or suspected, at ${viewport.width} px`, async () => {
+      const { page, close } = await open(ledgerHtml(), viewport);
+      const judgment = await judged(page, viewport);
+      const failures = judgment.findings.filter((entry) => entry.verdict === "confirmed_failure" || entry.verdict === "suspected_failure");
+      expect(failures.map((entry) => `${entry.verdict} ${entry.rule.id}: ${entry.observed}`)).toEqual([]);
+      await close();
+    });
+  }
 });
 
 describe("the harness itself", () => {

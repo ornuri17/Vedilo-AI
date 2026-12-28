@@ -151,7 +151,16 @@ describe("what audit reports", () => {
     const result = await audit(page, at("case-4"));
     await page.context().close();
     expect(result.state).toBe("no_failures");
-    expect(result.message).toMatch(/^No failures found\. This is not a pass: \d+ checks were inconclusive and \d+ criteria were not tested\.$/);
+    expect(result.message).toMatch(
+      /^No failures found\. This is not a pass: \d+ checks were inconclusive and \d+ criteria were not tested; of the 55 criteria, \d+ (is|are) settled by Ally, .*\d+ (is|are) not built yet(?: and \d+ (was|were) not tested in this run)?\.$/,
+    );
+    // The ledger counts every criterion of the list once, and none of its statuses is a pass.
+    const { total, counts } = result.ledger;
+    expect(total).toBe(55);
+    expect(Object.values(counts).reduce((sum, n) => sum + n, 0)).toBe(55);
+    expect(Object.keys(counts)).not.toContain("pass");
+    expect(counts["needs a person"]).toBe(8);
+    expect(counts["not built yet"]).toBe(31);
   });
 });
 

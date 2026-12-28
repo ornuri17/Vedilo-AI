@@ -1,7 +1,10 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { criterionStatuses, loadCriteria, loadRules } from "@ally-ai/kb";
 import type { CoverageEntry, Finding, Plan, PlanApproval, TestFailure } from "@ally-ai/shared";
+import type { LedgerInput } from "../src/index.ts";
 
 export const RUN_ID = "run-1";
 
@@ -94,4 +97,15 @@ export function plan(overrides: Partial<Plan> = {}): Plan {
 
 export function approval(overrides: Partial<PlanApproval> = {}): PlanApproval {
   return { planHash: "a".repeat(64), kind: "fixture", approvedBy: "fixture-harness", approvedAt: "2026-12-20T10:00:01Z", fingerprint: [], ...overrides };
+}
+
+const KB_DIR = fileURLToPath(new URL("../../../kb/", import.meta.url));
+
+/** The ledger input of the repo's own kb/criteria and kb/rules, as `npm run report` loads it. */
+export function repoLedger(): LedgerInput {
+  const rules = loadRules(join(KB_DIR, "rules"));
+  if (rules.issues.length > 0) throw new Error(JSON.stringify(rules.issues));
+  const criteria = loadCriteria(join(KB_DIR, "criteria"));
+  if (!criteria.ok) throw new Error(JSON.stringify(criteria.issues));
+  return { version: criteria.list.version, statuses: criterionStatuses(criteria.list, rules.registry) };
 }
