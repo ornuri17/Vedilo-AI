@@ -1,6 +1,6 @@
 # 0040 — Discovery: pattern entries, classification without a model, and approval through a file
 
-Date: 2026-12-28 · Status: Agent-decided (tech lead, on #68, "Technical plan"; engineer, issue #105, the PR for #105). Feature F (#68), milestone 5, discovery and approval. The eight decisions below are the tech lead's, recorded here by Card 1. The pattern entry format after them is the engineer's.
+Date: 2026-12-28 · Status: Agent-decided (tech lead, on #68, "Technical plan"; engineer, issue #105, PR #110). Feature F (#68), milestone 5, discovery and approval. The eight decisions below are the tech lead's, recorded here by Card 1. The pattern entry format after them is the engineer's.
 
 **Decision.** Discovery reads the scenario-to-rule map from `kb/patterns`, as decision 0009 said it would. `packages/kb` loads those entries strictly (`loadPatterns`), classification matches a view's facts against their signals in code, and a person approves the plan through an answers file. Nothing in v1 calls a model, adds a dependency or needs a new host or secret.
 
