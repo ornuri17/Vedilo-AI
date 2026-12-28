@@ -7,7 +7,7 @@ Date: 2026-12-28 · Status: accepted (Or approved the plan; prepared by Claude i
 **Decision.**
 
 - **No second test of the same content.** A green PR run leaves an artifact `tested-<git tree>`, kept 3 days. The run on `main` looks for one with its own tree, from a successful `pull_request` run of `ci.yml`, and then finishes without the tests. It still tests when the merge changed `benchmarks/m3/scorecard.json` or `packages/benchmark/targets.json`, because a PR is scored against its base's copies and `main` against its own. Any doubt, an API error included, tests. A PR's own check never skips because of an artifact.
-- **Side by side.** The browser test files run several at a time (`--fileParallelism` on the command line; the config, and a plain `npm run test:browser`, stay serial), and the two viewports of the fixture suite run at once. Each has its own Chromium and its own server on a free port.
+- **Side by side.** The browser test files run several at a time (`--fileParallelism` on the command line; the config, and a plain `npm run test:browser`, stay serial), and the two viewports run at once in the fixture suite and in the cassette coverage test, the longest file. Each has its own Chromium and its own server on a free port.
 - **Docs-only PRs** (only `docs/` and the Markdown files at the root) run the typecheck, the unit tests and the rule validation, and skip the browser tests and the fixture suite. Nothing those run reads these files.
 - **Chromium's headless build only** is installed.
 
