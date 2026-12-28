@@ -1,0 +1,44 @@
+# Ally AI on this repository's own pull requests: the action at the root (action.yml) run on the
+# sample in docs/examples/sample/, the same way docs/examples/ally-pr.yml runs it on a team's tests.
+# It is proof that the action works, not a gate (decision 0029):
+# - Not a required check. The paths filter means it doesn't run on every commit, and the merge gate
+#   needs a check on every commit (see the ci.yml header). The required checks stay in ci.yml.
+# - The sample has no confirmed finding on main, so it fails only when a pull request makes the
+#   audit find one. A base without the sample is "No baseline yet" and passes.
+# Never `pull_request_target`: the action runs the pull request's code, and that event would hand
+# it a token that can write to this repository.
+name: Ally AI pull request check
+
+on:
+  pull_request:
+    paths:
+      - packages/audit/**
+      - packages/reporting/**
+      - action.yml
+      - docs/examples/**
+      - .github/workflows/ally-pr.yml
+
+# One group per pull request: a new push cancels the older run.
+concurrency:
+  group: ally-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write # the one comment the action updates on each push
+
+jobs:
+  ally:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      # `uses: ./` installs the action in the checkout, so only the base's worktree needs `npm ci`.
+      # A second `npm ci` here would delete node_modules under the running action.
+      - uses: ./
+        with:
+          setup: "[ -d node_modules ] || npm ci --no-audit --no-fund; npx playwright install --with-deps --only-shell chromium"
+          command: npx tsx docs/examples/sample/sign-up.ts

@@ -1,6 +1,7 @@
 # A sample, not a workflow of this repository: copy it to .github/workflows/ally-pr.yml.
 # Never use `pull_request_target` here: it hands a write token to a fork's code.
 # See packages/audit/README.md, "On every pull request".
+# This repository runs the same workflow on itself, on docs/examples/sample/: .github/workflows/ally-pr.yml.
 name: Ally AI
 on: pull_request
 permissions:

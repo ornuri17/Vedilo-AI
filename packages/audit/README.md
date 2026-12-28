@@ -127,7 +127,7 @@ jobs:
           command: npx playwright test
 ```
 
-The same workflow is in `docs/examples/ally-pr.yml`. Copy it to `.github/workflows/` in your repository and change `command` to the command that runs your tests that call `audit()`.
+The same workflow is in `docs/examples/ally-pr.yml`. Copy it to `.github/workflows/` in your repository and change `command` to the command that runs your tests that call `audit()`. This repository runs the same workflow on itself, on the sample in `docs/examples/sample/` (`.github/workflows/ally-pr.yml`).
 
 > **Warning: never run it on `pull_request_target`.** That event runs with a token that can write to your repository, and this action runs the pull request's code, so a fork's pull request could take the token. Use `pull_request`, as above.
 
