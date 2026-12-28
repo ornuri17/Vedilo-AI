@@ -194,6 +194,29 @@ describe("validateCoverageEntry", () => {
     expect(validateCoverageEntry({ ...entry, ruleId: "rule.forms.nope" }, rules).ok).toBe(false);
     expect(validateCoverageEntry({ ...entry, wcag: "1.4.3" }, rules).ok).toBe(false);
   });
+
+  it("accepts reasonCode needs_person on not_tested only, and an entry without it", () => {
+    const notTested = { ...entry, outcome: "not_tested", findingIds: [] };
+    expect(validateCoverageEntry(notTested, rules)).toEqual({ ok: true, value: notTested });
+    expect(validateCoverageEntry({ ...notTested, reasonCode: "needs_person", reason: "a person judges it" }, rules).ok).toBe(true);
+    for (const outcome of ["pass", "inconclusive", "confirmed_failure"] as const) {
+      const findingIds = outcome === "confirmed_failure" ? ["f1"] : [];
+      const result = validateCoverageEntry({ ...entry, outcome, findingIds, reasonCode: "needs_person" }, rules);
+      expect(result.ok ? [] : result.issues.map((issue) => [issue.code, issue.path, issue.message])).toEqual([
+        ["COVERAGE_REASON_MISMATCH", "reasonCode", `only a not_tested outcome gives a reason code, not ${outcome}`],
+      ]);
+    }
+  });
+
+  it("rejects a reasonCode it doesn't know", () => {
+    const result = validateCoverageEntry({ ...entry, outcome: "not_tested", findingIds: [], reasonCode: "skipped" }, rules);
+    expect(result.ok ? [] : result.issues.map((issue) => [issue.code, issue.path])).toEqual([["SCHEMA", "reasonCode"]]);
+  });
+
+  it("names the outcome when a reason is on one other than not_tested", () => {
+    const result = validateCoverageEntry({ ...entry, reason: "needs a step" }, rules);
+    expect(result.ok ? [] : result.issues.map((issue) => issue.message)).toEqual(["only a not_tested outcome gives a reason, not confirmed_failure"]);
+  });
 });
 
 describe("validateRunOutput", () => {
