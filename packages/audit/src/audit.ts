@@ -7,10 +7,11 @@
 
 import type { Frame, Page } from "playwright";
 import { observeView, scrubText, type ObserveContext } from "@ally-ai/capture";
-import { CHECKS, judge, type Check } from "@ally-ai/judgment";
+import { CHECKS, judge, type Check, type Judgment } from "@ally-ai/judgment";
 import type { RuleRegistry } from "@ally-ai/kb";
 import type { A11ySnapshot, Environment, ObservedScenario, TestFailure } from "@ally-ai/shared";
 import { knowledge } from "./knowledge.ts";
+import { checkModel, startPass, type AuditModel } from "./model.ts";
 import { NEED_REASONS, NEEDS, unmetNeed, type Need } from "./needs.ts";
 import { checkProbes, needsOf, probeNotTested, runProbes, type Probed, type ViewProbe } from "./probes.ts";
 import { buildResult, type AuditResult, type NotTested } from "./result.ts";
@@ -33,10 +34,17 @@ export interface AuditOptions extends FolderOptions {
   probes?: readonly ViewProbe[];
   /** Keep screenshots (focus indicators) in the report folder. Off by default: they aren't blurred yet. */
   screenshots?: boolean;
+  /**
+   * Turn the model passes on for this call: "claude-code" runs the rules that need a model (2.4.6,
+   * and 3.3.3 in auditStep) by sending the page's text, scrubbed, to Claude through the claude CLI
+   * logged in on this machine. Off by default, and then nothing is sent anywhere. The answers are
+   * kept under cassettes/ in the report folder. A call that fails leaves the rule not_tested.
+   */
+  model?: AuditModel;
 }
 
-/** True for a check one view settles on its own: it is judged on the view, never on a probe's observation. */
-const judgedOnView = (check: Check) => NEEDS[check.ruleId]!.every((need) => need === "view");
+/** True for a check one view settles on its own, or with a model pass: it is judged on the view, never on a probe's observation. */
+const judgedOnView = (check: Check) => NEEDS[check.ruleId]!.every((need) => need === "view" || need === "model");
 
 const CDP_NOTE = "Capture uses the Chrome DevTools Protocol (CDP), which only Chromium has, so Firefox and WebKit don't work. Run this test in a Chromium project.";
 
@@ -132,13 +140,14 @@ export async function environmentOf(page: Page): Promise<Environment> {
  */
 export async function audit(page: Page, options: AuditOptions = {}): Promise<AuditResult> {
   const probes = checkProbes(options.probes ?? []);
+  const model = checkModel(options.model);
   const session = options.session ?? sessionForFolder(await reportFolder(options));
   const flowId = session.nextFlowId();
-  const { result, environment } = await judgeView(page, session, flowId, probes, options.screenshots ?? false);
+  const { result, environment } = await judgeView(page, session, flowId, probes, options.screenshots ?? false, model);
   return session.record(result, environment);
 }
 
-async function judgeView(page: Page, session: AuditSession, flowId: string, probes: ViewProbe[], screenshots: boolean): Promise<{ result: AuditResult; environment?: Environment }> {
+async function judgeView(page: Page, session: AuditSession, flowId: string, probes: ViewProbe[], screenshots: boolean, model: AuditModel | undefined): Promise<{ result: AuditResult; environment?: Environment }> {
   const { runId } = session;
   const { rules, severity } = knowledge();
   const failed = (detail: string, environment?: Environment) => ({ result: failedResult(rules, { runId, flowId, scenario: "initial-state" }, detail), ...(environment ? { environment } : {}) });
@@ -181,13 +190,20 @@ async function judgeView(page: Page, session: AuditSession, flowId: string, prob
   if (!hasContent(observation.browser.after)) {
     return { result: buildResult({ runId, flowId, stepId, findings: [], coverage: [], notTested: noneTested(rules, "nothing to audit: the page had no content"), empty: true }), environment };
   }
-  const { run, notTested } = selectChecks(rules, new Set<Need>(["view", ...needsOf(probes)]));
+  const pass = startPass(session, model);
+  const { run, notTested } = selectChecks(rules, new Set<Need>(["view", ...needsOf(probes), ...pass.needs]));
   // Findings aren't folded across calls: each call is judged on its own observations. The view
   // rules see only the view as it was; the probe rules see only what the probes recorded.
-  const onView = judge({ runId, observations: [observation], checks: run.filter(judgedOnView), rules, severity });
-  const onProbes = probed ? judge({ runId, observations: probed.observations, checks: run.filter((check) => !judgedOnView(check)), rules, severity }) : { findings: [], coverage: [] };
+  const onView = judge({ runId, observations: [observation], checks: run.filter(judgedOnView), rules, severity, ...pass.input });
+  const onProbes: Judgment = probed
+    ? judge({ runId, observations: probed.observations, checks: run.filter((check) => !judgedOnView(check)), rules, severity, ...pass.input })
+    : { findings: [], coverage: [], results: [] };
   if (probed) notTested.push(...probeNotTested(rules, run, probed.untested));
-  const findings = [...onView.findings, ...onProbes.findings];
-  const coverage = [...onView.coverage, ...onProbes.coverage];
+  const { judgment, notTested: unanswered } = pass.settle(
+    { findings: [...onView.findings, ...onProbes.findings], coverage: [...onView.coverage, ...onProbes.coverage], results: [...onView.results, ...onProbes.results] },
+    rules,
+  );
+  notTested.push(...unanswered);
+  const { findings, coverage } = judgment;
   return { result: buildResult({ runId, flowId, stepId, findings, coverage, notTested, ...(probed ? { probes: probed.report } : {}) }), environment };
 }

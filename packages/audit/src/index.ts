@@ -6,3 +6,4 @@ export { DEFAULT_REPORT_ROOT, folderName, folderSegment, NO_TEST_NAME, ReportWri
 export { NEEDS, NEED_REASONS, unmetNeed, type Need } from "./needs.ts";
 export { knowledge } from "./knowledge.ts";
 export { PROBE_REASONS, VIEW_PROBES, type ProbeReport, type ViewProbe } from "./probes.ts";
+export { AUDIT_MODELS, CASSETTE_FOLDER, modelFailedReason, type AuditModel, type ModelCost } from "./model.ts";

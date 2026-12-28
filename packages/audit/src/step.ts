@@ -12,6 +12,7 @@ import type { RuleRegistry } from "@ally-ai/kb";
 import { TEAM_STEP, type Environment, type Observation } from "@ally-ai/shared";
 import { engineOf, environmentOf, failedResult, firstLine, hasContent, MESSAGES, NAVIGATION_ERROR, noneTested, selectChecks, type AuditOptions } from "./audit.ts";
 import { knowledge } from "./knowledge.ts";
+import { checkModel, startPass } from "./model.ts";
 import type { ViewProbe } from "./probes.ts";
 import type { Need } from "./needs.ts";
 import { buildResult, type AuditResult, type NotTested } from "./result.ts";
@@ -69,6 +70,7 @@ function unfollowedLinks(observation: Observation, checks: readonly Check[], res
  * nothing is recorded. A bug in a check, a missing test name or a folder that can't be written throws.
  */
 export async function auditStep(page: Page, act: () => unknown, options: AuditStepOptions = {}): Promise<AuditResult> {
+  const model = checkModel(options.model);
   const session = options.session ?? sessionForFolder(await reportFolder(options));
   const { rules, severity } = knowledge();
   const { runId } = session;
@@ -121,8 +123,10 @@ export async function auditStep(page: Page, act: () => unknown, options: AuditSt
   if (!hasContent(observation.browser.after)) {
     return session.record(buildResult({ ...call, findings: [], coverage: [], notTested: noneTested(rules, "nothing to audit: the page had no content after the step"), empty: true }), environment);
   }
-  const { run: checks, notTested } = selectChecks(rules, needsMet(observation));
-  const { findings, coverage, results } = judge({ runId, observations: [observation], checks, rules, severity });
-  notTested.push(...unfollowedLinks(observation, checks, results, rules));
+  const pass = startPass(session, model);
+  const { run: checks, notTested } = selectChecks(rules, new Set([...needsMet(observation), ...pass.needs]));
+  const { judgment, notTested: unanswered } = pass.settle(judge({ runId, observations: [observation], checks, rules, severity, ...pass.input }), rules);
+  const { findings, coverage, results } = judgment;
+  notTested.push(...unanswered, ...unfollowedLinks(observation, checks, results, rules));
   return session.record(buildResult({ ...call, findings, coverage, notTested }), environment);
 }

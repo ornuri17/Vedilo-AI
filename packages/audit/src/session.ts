@@ -1,12 +1,15 @@
 // Per-test run state. Calls in one test share a session: one run id, one report folder, and a call
 // counter that gives each call its own flow id (audit-1, audit-2, ...). By default there is one
 // session per report folder in this process, so every call of a test adds to one report, even from
-// two pages. A caller can pass its own session instead.
+// two pages. A caller can pass its own session instead. A session also holds the run's model port
+// (model.ts), made on the first call that turns the model passes on, so their cap is per run.
 
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { LocalEvidenceStore, MemoryEvidenceStore, type EvidenceStore } from "@ally-ai/capture";
+import type { ModelPort, ModelProvider } from "@ally-ai/judgment";
 import type { Environment } from "@ally-ai/shared";
+import { runModel, type ModelCost, type RunModel } from "./model.ts";
 import type { AuditResult } from "./result.ts";
 import { screenshotGate, scrubbingStore } from "./scrub.ts";
 import { ReportWriter } from "./write.ts";
@@ -24,6 +27,14 @@ export interface AuditSession {
    * Screenshots are kept only with `screenshots: true`.
    */
   evidenceFor(flowId: string, options?: { screenshots?: boolean }): EvidenceStore;
+  /**
+   * The run's model port, made on first use: record mode, limits from guard.model-budget, answers
+   * kept under cassettes/ in the folder (in memory for a session with no folder). Only a call with
+   * `model` set asks for it.
+   */
+  modelPort(): ModelPort;
+  /** What the run's model passes spent, or undefined when no call turned them on. The folder's run-meta.json carries it. */
+  modelCost(): ModelCost | undefined;
   /** Adds the call's result to the report, rewritten whole, and sets the result's reportPath. */
   record(result: AuditResult, environment?: Environment): AuditResult;
 }
@@ -35,6 +46,8 @@ export interface SessionOptions {
   folder?: string;
   /** A store to keep evidence in instead, with no report written (for tests). Not with `folder`. */
   evidence?: EvidenceStore;
+  /** What answers the model passes instead of the claude CLI (for tests). Only calls that set `model` use it. */
+  modelProvider?: ModelProvider;
 }
 
 const RUN_ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -46,6 +59,7 @@ export function createSession(options: SessionOptions = {}): AuditSession {
   const writer = options.folder !== undefined ? new ReportWriter(options.folder, runId) : undefined;
   const memory = writer ? undefined : scrubbingStore(options.evidence ?? new MemoryEvidenceStore(runId));
   let calls = 0;
+  let model: RunModel | undefined;
   return {
     runId,
     folder: writer?.folder,
@@ -60,9 +74,14 @@ export function createSession(options: SessionOptions = {}): AuditSession {
       const store = writer ? scrubbingStore(new LocalEvidenceStore(writer.evidenceRoot(flowId), runId)) : memory!;
       return screenshotGate(store, screenshots);
     },
+    modelPort() {
+      model ??= runModel(writer?.folder, options.modelProvider);
+      return model.port;
+    },
+    modelCost: () => model?.cost(),
     record(result, environment) {
       if (!writer) return result;
-      writer.record(result, environment);
+      writer.record(result, environment, model?.cost());
       result.reportPath = writer.htmlFile;
       return result;
     },

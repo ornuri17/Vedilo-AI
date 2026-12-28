@@ -37,8 +37,19 @@ Inside a Playwright Test test you can leave out `name`: the test's title names t
 - **Chromium only.** Capture uses CDP, which Firefox and WebKit don't have. In another browser the call is a test failure that says so.
 - **Used from this repo for now.** The packages export TypeScript source, and Node won't run that from `node_modules`. Use it from a test in this workspace or a clone of it. It isn't on npm and has no build.
 - **No screenshots unless asked.** They aren't blurred yet, so pass `screenshots: true` to keep them. The rest of the evidence is scrubbed of passwords, codes, tokens and emails, but it holds your page's text. Don't commit the report folder (`ally-ai-report/` is in `.gitignore`).
-- **No model passes.** Rules that need a model are `not_tested`, because a model pass would send page text off the machine.
+- **No model passes unless you opt in.** Rules that need a model are `not_tested` until you pass `model: "claude-code"` (see below).
 - **It doesn't open URLs, log in or solve CAPTCHAs.** Your test brings the page to the view to check.
+
+## Model passes
+
+Two rules need a model to judge them: whether headings and labels describe their purpose (2.4.6, `rule.labels.descriptive`) and whether error text says how to correct the value (3.3.3, `rule.forms.error-suggestion`, in `auditStep` only). They are off by default, and then nothing is sent anywhere.
+
+`audit(page, { name, model: "claude-code" })` and `auditStep(page, act, { name, model: "claude-code" })` turn them on for that call. **This sends your page's text to Claude**: the names, headings and error text the rules ask about, scrubbed first of passwords, one-time codes, tokens, emails and URL parameter values. It goes through the `claude` CLI logged in on your machine, under your own login. Nothing else in the audit leaves the machine.
+
+- The `claude` CLI must be installed and logged in where the test runs. If it isn't, or a call fails or reaches the call cap of `guard.model-budget` (60 calls per test run), the rule is `not_tested` with the reason, never a finding.
+- A model can only make a finding suspected, never confirmed, so `assertNoConfirmed()` doesn't fail on these rules.
+- The answers are kept in the report folder, under `cassettes/`, scrubbed like the rest of it. A new run of the test clears them and asks again.
+- What the calls cost is in `run-meta.json` and in the report's summary.
 
 ## Check a report folder
 
