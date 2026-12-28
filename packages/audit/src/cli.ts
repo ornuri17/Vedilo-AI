@@ -1,20 +1,24 @@
-// npm run ally-ai -- check <folder>
+// npm run ally-ai -- check <folder> [--json]
 // Reads the report folder audit(page) wrote, validates report.json, rewrites report.html from it and
 // exits 0 when no confirmed failure is in it, 1 when one is, and 2 when the folder can't be read or
-// its report.json isn't a valid report. It opens no page and sends nothing anywhere.
+// its report.json isn't a valid report. It opens no page and sends nothing anywhere. With --json,
+// stdout holds only the folder's findings as one ally-ai.findings/v1 document (findings.ts), and on
+// exit 2 it stays empty.
 
 import { readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
 import { HTML_FILE, renderHtml, reportSchema, scrubReportText, type Report, type ReportFinding } from "@ally-ai/reporting";
+import { findingsDocument } from "./findings.ts";
+import { knowledge } from "./knowledge.ts";
 import { displayPath } from "./result.ts";
 import { REPORT_FILE, UNIT_LABEL, writeAtomic } from "./write.ts";
 
 export const EXIT = { noConfirmed: 0, confirmed: 1, invalid: 2 } as const;
 export type ExitCode = (typeof EXIT)[keyof typeof EXIT];
 
-export const USAGE = "usage: npm run ally-ai -- check <report folder>";
+export const USAGE = "usage: npm run ally-ai -- check <report folder> [--json]";
 
 /** Where the CLI writes: stdout and stderr by default, a buffer in tests. */
 export interface Output {
@@ -70,14 +74,29 @@ function findingLine(finding: ReportFinding): string {
   return oneLine(`- ${finding.rule.id} v${finding.rule.version}, WCAG ${finding.criteria.map((criterion) => criterion.id).join(" and ")}${element} (${finding.flowId})`);
 }
 
+export interface CheckOptions {
+  /** Print the findings as one ally-ai.findings/v1 document instead of the lines for a CI log. */
+  json?: boolean;
+}
+
 /** `check <folder>`: validates the report, rewrites report.html from it and returns the exit code. */
-export function check(folder: string, output: Output = consoleOutput): ExitCode {
+export function check(folder: string, output: Output = consoleOutput, options: CheckOptions = {}): ExitCode {
   const read = readReport(folder);
   if (!read.ok) {
     output.err(read.reason);
     return EXIT.invalid;
   }
   const { report, file } = read;
+  // Built before report.html is rewritten, so a document that can't be made leaves the folder as it was.
+  let document: string | undefined;
+  if (options.json) {
+    try {
+      document = JSON.stringify(findingsDocument(report, knowledge().rules, folder), null, 2);
+    } catch (error) {
+      output.err(`the findings of ${displayPath(file)} can't be printed (${oneLine((error as Error).message)}).`);
+      return EXIT.invalid;
+    }
+  }
   const htmlFile = join(resolve(folder), HTML_FILE);
   try {
     writeAtomic(htmlFile, renderHtml(report, "", { unitLabel: UNIT_LABEL }));
@@ -86,15 +105,22 @@ export function check(folder: string, output: Output = consoleOutput): ExitCode 
     return EXIT.invalid;
   }
 
+  const confirmed = report.findings.filter((finding) => finding.verdict === "confirmed_failure");
+  const code = confirmed.length > 0 ? EXIT.confirmed : EXIT.noConfirmed;
+  if (document !== undefined) {
+    for (const warning of report.warnings) output.err(`warning: ${oneLine(warning)}`);
+    output.out(document);
+    return code;
+  }
+
   const s = report.summary;
   output.out(oneLine(report.stateMessage));
   output.out(`confirmed ${s.confirmed}, suspected ${s.suspected}, inconclusive ${s.inconclusive}, test failures ${s.testFailures}; calls ${s.flowsCompleted}/${s.flowsTotal} completed`);
-  const confirmed = report.findings.filter((finding) => finding.verdict === "confirmed_failure");
   for (const finding of confirmed) output.out(findingLine(finding));
   for (const warning of report.warnings) output.err(`warning: ${oneLine(warning)}`);
   output.out(report.standingLine);
   output.out(`checked ${displayPath(file)}, wrote ${displayPath(htmlFile)}`);
-  return confirmed.length > 0 ? EXIT.confirmed : EXIT.noConfirmed;
+  return code;
 }
 
 /**
@@ -104,8 +130,11 @@ export function check(folder: string, output: Output = consoleOutput): ExitCode 
  */
 export function main(args: readonly string[], output: Output = consoleOutput, cwd = process.env.INIT_CWD ?? process.cwd()): ExitCode {
   let positionals: string[];
+  let json: boolean;
   try {
-    positionals = parseArgs({ args: [...args], allowPositionals: true, options: {} }).positionals;
+    const parsed = parseArgs({ args: [...args], allowPositionals: true, options: { json: { type: "boolean", default: false } } });
+    positionals = parsed.positionals;
+    json = parsed.values.json;
   } catch (error) {
     output.err(`${oneLine((error as Error).message)}. ${USAGE}`);
     return EXIT.invalid;
@@ -115,7 +144,7 @@ export function main(args: readonly string[], output: Output = consoleOutput, cw
     output.err(USAGE);
     return EXIT.invalid;
   }
-  return check(resolve(cwd, folder), output);
+  return check(resolve(cwd, folder), output, { json });
 }
 
 const invokedDirectly = process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;

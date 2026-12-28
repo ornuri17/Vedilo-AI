@@ -7,3 +7,4 @@ export { NEEDS, NEED_REASONS, unmetNeed, type Need } from "./needs.ts";
 export { knowledge } from "./knowledge.ts";
 export { PROBE_REASONS, VIEW_PROBES, type ProbeReport, type ViewProbe } from "./probes.ts";
 export { AUDIT_MODELS, CASSETTE_FOLDER, modelFailedReason, type AuditModel, type ModelCost } from "./model.ts";
+export { ACTIONS, FINDINGS_FORMAT, findingsDocument, findingsSchema, noHintReason, UNTRUSTED, type FindingsDocument } from "./findings.ts";

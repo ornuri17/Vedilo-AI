@@ -16,8 +16,9 @@ function captured(): Output & { stdout: string[]; stderr: string[] } {
   return { stdout, stderr, out: (line) => stdout.push(line), err: (line) => stderr.push(line) };
 }
 
-it("exits 2 with the usage line for no command, another command, no folder, two folders or an unknown flag", () => {
-  for (const args of [[], ["report", "x"], ["check"], ["check", "a", "b"], ["check", "--fix", "a"]]) {
+it("exits 2 with the usage line for no command, another command, no folder, two folders, an unknown flag, --json with no folder or --json given a value", () => {
+  const mistakes = [[], ["report", "x"], ["check"], ["check", "a", "b"], ["check", "--fix", "a"], ["check", "--json"], ["--json"], ["check", "--json=yes", "a"]];
+  for (const args of mistakes) {
     const output = captured();
     expect(main(args, output, temp), args.join(" ")).toBe(EXIT.invalid);
     expect(output.stderr, args.join(" ")).toHaveLength(1);
