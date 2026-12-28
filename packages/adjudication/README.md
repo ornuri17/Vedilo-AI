@@ -20,7 +20,7 @@ npm run adjudicate -- build --report <run>/report.json --vendor ~/review/vendor.
 - **Nothing to review:** with no findings and no vendor issues, the build says "No issues to review: the report has no findings and the vendor file has no issues. Nothing was built.", writes nothing and exits 1.
 - Exit codes: 0 built, 1 refused (a path inside the repo, a broken input, an empty set, a folder already holding a build), 2 a usage error.
 
-The page follows the designer's UX spec on #26 (layout, states, colours, `forced-colors`, the `noscript` text) and decision 0032. Saving, restoring, exporting and loading judgments come with the page script (#65), and the merge with #66.
+The page follows the designer's UX spec on #26 (layout, states, colours, `forced-colors`, the `noscript` text) and decision 0034. Saving, restoring, exporting and loading judgments come with the page script (#65), and the merge with #66.
 
 ## Code
 
