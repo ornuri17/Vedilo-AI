@@ -18,6 +18,7 @@ concurrency:
 permissions:
   contents: read
   actions: read # to find the PR run that tested the same content (decision 0017)
+  pull-requests: read # to find the PR a commit merged
 
 jobs:
   # No `paths-ignore`: the merge gate needs a check on every commit, so the job always runs and
@@ -32,7 +33,7 @@ jobs:
       # A merge often puts on main exactly the files its PR's run tested. A PR's green run leaves an
       # artifact named after those files' git tree; on main, that tree is not tested again, unless
       # the merge moved the baseline or the targets, which a PR is scored against from its base.
-      # Any doubt (no artifact, a run that isn't this workflow's green PR run, an API error) tests.
+      # Any doubt (no artifact, one from another PR's run or a run that isn't green, an API error) tests.
       - name: Decide what this change needs
         id: needs
         env:
@@ -40,19 +41,27 @@ jobs:
         run: |
           tree=$(git rev-parse 'HEAD^{tree}')
           echo "tree=$tree" >> "$GITHUB_OUTPUT"
-          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=tested-$tree" --jq '[.artifacts[] | select(.expired | not)][0].workflow_run.id // empty') || run=
           found=
-          if [ -n "$run" ]; then
-            found=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq 'select(.event == "pull_request" and .conclusion == "success" and .path == ".github/workflows/ci.yml") | .html_url') || found=
+          # Only the PR this commit merged: another PR could edit ci.yml and name any tree.
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '[.[] | select(.merge_commit_sha == env.GITHUB_SHA)][0].head.sha // empty') || head=
+            runs=
+            if [ -n "$head" ]; then
+              runs=$(HEAD_SHA=$head gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=tested-$tree" --jq '.artifacts[] | select((.expired | not) and .workflow_run.head_sha == env.HEAD_SHA and .workflow_run.head_repository_id == .workflow_run.repository_id) | .workflow_run.id') || runs=
+            fi
+            for run in $runs; do
+              found=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq 'select(.event == "pull_request" and .conclusion == "success" and .path == ".github/workflows/ci.yml") | .html_url') || found=
+              if [ -n "$found" ]; then break; fi
+            done
           fi
           tests=true browser=true
           # Only main skips: a PR's own check always runs the tests.
-          if [ "$GITHUB_EVENT_NAME" = push ] && [ -n "$found" ] && git diff --quiet HEAD^1 HEAD -- benchmarks/m3/scorecard.json packages/benchmark/targets.json; then
+          if [ -n "$found" ] && git diff --quiet HEAD^1 HEAD -- benchmarks/m3/scorecard.json packages/benchmark/targets.json; then
             tests=false browser=false
           fi
           # A PR that changes only docs/ and the Markdown files at the root can't change a page's
-          # result: no code, rule or fixture reads them.
-          if [ "$GITHUB_EVENT_NAME" = pull_request ] && changed=$(git diff --name-only HEAD^1 HEAD) && [ -n "$changed" ] && ! grep -qvE '^(docs/.*|[^/]+\.md)$' <<<"$changed"; then
+          # result: no code, rule or fixture reads them. A file moved into docs/ also counts where it was.
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && changed=$(git diff --no-renames --name-only HEAD^1 HEAD) && [ -n "$changed" ] && ! grep -qvE '^(docs/.*|[^/]+\.md)$' <<<"$changed"; then
             browser=false
           fi
           echo "tests=$tests" >> "$GITHUB_OUTPUT"
