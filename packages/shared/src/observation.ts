@@ -209,6 +209,10 @@ export type ProbeResult =
    * `content` lists the outermost nodes that appeared, keys of the snapshot in `evidence`; `bounds`
    * is their union in document coordinates. `coversOther` is true when that box overlaps text or a
    * control that isn't part of the content (the exception for content that obscures nothing).
+   * `reproduced` is true when the content went once the pointer or focus left, stayed gone, and came
+   * back when the pointer or focus returned: evidence that the element showed it, and not a timer.
+   * It is false when the content stayed once the pointer left, so nothing tells what showed it; the
+   * three conditions are then all null. Content that didn't come back has no result at all.
    */
   | {
       kind: "hover-content";
@@ -217,6 +221,7 @@ export type ProbeResult =
       content: string[];
       bounds: Bounds;
       coversOther: boolean;
+      reproduced: boolean;
       persistent: boolean | null;
       hoverable: boolean | null;
       dismissible: boolean | null;

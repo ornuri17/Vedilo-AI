@@ -27,7 +27,7 @@ const RULE: Rule = {
 type HoverProbe = Extract<ProbeResult, { kind: "hover-content" }>;
 const BOX = { x: 10, y: 40, width: 200, height: 30 };
 const probe = (over: Partial<HoverProbe> = {}): HoverProbe => ({
-  kind: "hover-content", key: "help", via: "pointer", content: ["tip"], bounds: BOX, coversOther: true,
+  kind: "hover-content", key: "help", via: "pointer", content: ["tip"], bounds: BOX, coversOther: true, reproduced: true,
   persistent: true, hoverable: true, dismissible: true, waitedMs: 2000, evidence: [{ kind: "tree_diff", ref: "run/tree_diff/f-s1-hover-content-1.json" }], ...over,
 });
 const snapshot = fakeSnapshot([{ key: "help", role: "button", name: "Help", bounds: { x: 10, y: 10, width: 60, height: 30 } }]);
@@ -64,6 +64,14 @@ describe("rule.hover.content-on-hover check", () => {
     expect(verdicts(probe({ hoverable: null }))).toEqual(["inconclusive"]);
     expect(verdicts(probe({ dismissible: null }))).toEqual(["inconclusive"]);
     expect(verdicts(probe({ persistent: null, hoverable: null, dismissible: null }))).toEqual(["inconclusive"]);
+  });
+
+  it("is inconclusive for content the probe couldn't show came from the element, whatever the conditions say", () => {
+    const [result] = contentOnHover.run([observe(probe({ reproduced: false, persistent: null, hoverable: null, dismissible: null }))], RULE);
+    expect(result).toMatchObject({ verdict: "inconclusive" });
+    expect(result!.observed).toMatch(/stayed once the pointer left/);
+    // Even a probe result that claims a failed condition: without the reproduction, it isn't evidence.
+    expect(verdicts(probe({ reproduced: false, persistent: false }), probe({ reproduced: false }))).toEqual(["inconclusive", "inconclusive"]);
   });
 
   it("says nothing about a trigger the observation's view doesn't hold", () => {

@@ -4,6 +4,10 @@
 // - persistent: still there after a wait, with the pointer or focus left in place;
 // - hoverable: still there once the pointer moves onto its box (pointer only);
 // - dismissible: Escape, with the pointer and focus left in place, hides it.
+// Before any of them, the probe checks that the element showed the content, and not a timer: the
+// pointer goes to rest (or Tab moves focus on), the content must go and stay gone, and it must come
+// back when the pointer (or focus) returns. Content that doesn't come back is dropped. Content that
+// stays once the pointer has left gets a result with `reproduced: false` and no condition tested.
 // Persistence is tested first: content that hides itself would otherwise read as not hoverable or
 // as dismissed. Afterwards the page is put back (pointer at rest, focus by Tab, scroll) and checked;
 // a page that isn't back is an error, which the executor records as a TestFailure.
@@ -146,8 +150,8 @@ function pointerCandidates(tree: CapturedTree, limit: number): string[] {
     return POINTER_ROLES.has(node.role) || node.states.focusable === true || node.relations.describedBy.length > 0;
   });
   // Elements described by another element first: that is how a tooltip is wired.
-  const described = eligible.filter((key) => nodes[key]!.relations.describedBy.length > 0);
-  return [...described, ...eligible.filter((key) => !described.includes(key))].slice(0, limit);
+  const described = new Set(eligible.filter((key) => nodes[key]!.relations.describedBy.length > 0));
+  return [...described, ...eligible.filter((key) => !described.has(key))].slice(0, limit);
 }
 
 /** Viewport rects of `keys`, null for each one that is gone or has no box. */
@@ -245,13 +249,27 @@ export async function hoverProbe(page: Page, options: HoverOptions = {}): Promis
     }
     return tree;
   };
-  const record = async (key: string, via: HoverContentProbe["via"], open: CapturedTree, content: string[]) => {
+  /**
+   * Once the pointer or focus has left the element: "stayed" when the content still shows after
+   * hideWaitMs, "returned" when it went and came back by itself within another hideWaitMs, and
+   * "gone" when it went and stayed gone. Only "gone" lets the probe test whether the element shows it.
+   */
+  const withdrawn = async (content: string[]): Promise<"stayed" | "returned" | "gone"> => {
+    if (showing((await awaitGone(content)).snapshot, content)) return "stayed";
+    const started = Date.now();
+    while (Date.now() - started < hideWaitMs) {
+      await sleep(100);
+      if (showing((await captureTree(page)).snapshot, content)) return "returned";
+    }
+    return "gone";
+  };
+  const record = async (key: string, via: HoverContentProbe["via"], open: CapturedTree, content: string[], reproduced: boolean) => {
     for (const root of content) opened.add(root);
     const bounds = unionBounds(open.snapshot, content);
     const evidence: EvidenceRef[] = [];
     if (options.evidence) evidence.push(await options.evidence.putSnapshot(`${options.prefix ? `${options.prefix}-` : ""}hover-content-${(stored += 1)}.json`, open.snapshot));
     const probe: HoverContentProbe = {
-      kind: "hover-content", key, via, content, bounds, coversOther: coversOther(open.snapshot, content, bounds),
+      kind: "hover-content", key, via, content, bounds, coversOther: coversOther(open.snapshot, content, bounds), reproduced,
       persistent: null, hoverable: null, dismissible: null, waitedMs: persistMs, evidence,
     };
     results.push(probe);
@@ -286,8 +304,21 @@ export async function hoverProbe(page: Page, options: HoverOptions = {}): Promis
     await sleep(showWaitMs);
     const open = await captureTree(page);
     const content = newContent(current.snapshot, open.snapshot, key);
+    // Did the hover show it? The pointer goes to rest, then back onto the element.
+    let shown: CapturedTree | undefined;
     if (content.length > 0) {
-      const probe = await record(key, "pointer", open, content);
+      await rest();
+      const away = await withdrawn(content);
+      if (away === "stayed") await record(key, "pointer", open, content, false);
+      if (away === "gone") {
+        await page.mouse.move(...target);
+        await sleep(showWaitMs);
+        const again = await captureTree(page);
+        if (showing(again.snapshot, content)) shown = again;
+      }
+    }
+    if (shown) {
+      const probe = await record(key, "pointer", shown, content, true);
       await sleep(persistMs);
       const later = await captureTree(page);
       probe.persistent = showing(later.snapshot, content);
@@ -319,25 +350,17 @@ export async function hoverProbe(page: Page, options: HoverOptions = {}): Promis
   }
 
   // The focus pass: Tab from where focus is, each stop compared with the tree before it. Content
-  // still showing once focus has moved on wasn't shown by focus: Tab fires blur handlers, and an
-  // error a blur validator shows stays. Such a result is dropped, and its content is the page's own
-  // change, not something the probe must close again.
+  // that appears is checked the way the pointer pass checks it: Tab moves focus on, the content must
+  // go and stay gone, and Shift+Tab must bring it back. Content still showing once focus has moved
+  // on is dropped, not kept unreproduced: Tab fires blur handlers, and an error a blur validator
+  // shows stays. It is the page's own change, not something the probe must close again.
   let tabTried = 0;
   let previous = await captureTree(page);
   const stops = new Set<string>();
-  let pending: { probe: HoverContentProbe; content: string[] } | undefined;
-  const dropIfStayed = (snapshot: A11ySnapshot) => {
-    if (pending && snapshot.focusedKey !== pending.probe.key && showing(snapshot, pending.content)) {
-      results.splice(results.indexOf(pending.probe), 1);
-      for (const root of pending.content) opened.delete(root);
-    }
-    pending = undefined;
-  };
   for (let presses = 0; presses < maxTab; presses++) {
     await page.keyboard.press("Tab");
     await sleep(showWaitMs);
     const open = await captureTree(page);
-    dropIfStayed(open.snapshot);
     const key = open.snapshot.focusedKey;
     if (key === open.snapshot.rootKey || stops.has(key)) break; // focus left the page, or came round
     stops.add(key);
@@ -345,8 +368,17 @@ export async function hoverProbe(page: Page, options: HoverOptions = {}): Promis
     const content = newContent(previous.snapshot, open.snapshot, key);
     previous = open;
     if (content.length === 0 || !baseline.snapshot.nodes[key]) continue;
-    const probe = await record(key, "focus", open, content);
-    pending = { probe, content };
+    // Did focus show it? Tab moves focus on, then Shift+Tab brings it back.
+    await page.keyboard.press("Tab");
+    const away = await withdrawn(content);
+    await page.keyboard.press("Shift+Tab");
+    await sleep(showWaitMs);
+    const shown = await captureTree(page);
+    if (away !== "gone" || shown.snapshot.focusedKey !== key || !showing(shown.snapshot, content)) {
+      previous = shown;
+      continue;
+    }
+    const probe = await record(key, "focus", shown, content, true);
     await sleep(persistMs);
     probe.persistent = showing((await captureTree(page)).snapshot, content);
     if (probe.persistent) probe.dismissible = await escape(content);
@@ -357,7 +389,6 @@ export async function hoverProbe(page: Page, options: HoverOptions = {}): Promis
   await rest();
   const focusable = Object.values(baseline.snapshot.nodes).filter((node) => node.states.focusable).length;
   await returnFocus(page, startFocus, 2 * focusable + 10);
-  if (pending) dropIfStayed((await captureTree(page)).snapshot);
   await scrollTo(page, startScroll);
   const shownAtStart = new Set([...opened].filter((key) => visible(baseline.snapshot, key)));
   const final = await awaitGone([...opened].filter((key) => !shownAtStart.has(key)));

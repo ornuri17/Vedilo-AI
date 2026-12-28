@@ -72,7 +72,7 @@ const pointerResult = async (body: string) => {
 describe("hover probe, one condition per page", () => {
   it("reports a correct tooltip clean, by pointer and by focus", async () => {
     const { run, help, pointer } = await pointerResult(CORRECT);
-    expect(pointer).toMatchObject({ persistent: true, hoverable: true, dismissible: true, coversOther: true });
+    expect(pointer).toMatchObject({ reproduced: true, persistent: true, hoverable: true, dismissible: true, coversOther: true });
     expect(run.baseline.snapshot.nodes[pointer!.content[0]!]).toBeUndefined(); // the tooltip wasn't in the view the probe found
     expect(run.results.find((result) => result.via === "focus" && result.key === help)).toMatchObject({ persistent: true, hoverable: null, dismissible: true });
     expect(run.results).toHaveLength(2);
@@ -91,7 +91,13 @@ describe("hover probe, one condition per page", () => {
 
   it("reports a tooltip that disappears by itself, and leaves the other conditions untested", async () => {
     const { pointer } = await pointerResult(NOT_PERSISTENT);
-    expect(pointer).toMatchObject({ persistent: false, hoverable: null, dismissible: null });
+    expect(pointer).toMatchObject({ reproduced: true, persistent: false, hoverable: null, dismissible: null });
+  });
+
+  it("keeps a tooltip that stays once the pointer leaves, unreproduced and with no condition tested", async () => {
+    const sticky = page(`.wrap.open .tip { display: block; }`, `document.querySelector(".wrap").addEventListener("mouseenter", (event) => event.currentTarget.classList.add("open"));`);
+    const { pointer } = await pointerResult(sticky);
+    expect(pointer).toMatchObject({ reproduced: false, persistent: null, hoverable: null, dismissible: null });
   });
 
   it("leaves browser title tooltips out: the browser draws them, not the page", async () => {
@@ -111,6 +117,64 @@ describe("hover probe, one condition per page", () => {
     expect(stored).toContain("Your name as it appears on your card");
     expect(stored).not.toContain("person@example.com");
     await close();
+  });
+});
+
+// Pages with no content on hover or focus, only content a timer shows. `window.shown` counts how
+// often the timer showed it, so a test can tell the probe met the content and didn't just miss it.
+const timerPage = (script: string, toast = "") => `
+  <style>body { margin: 40px; font: 16px sans-serif; } #toast { position: fixed; bottom: 20px; left: 20px; }</style>
+  <main><h1>Account</h1><a href="#one">One</a> <a href="#two">Two</a> <button>Save</button></main>
+  <div id="toast">${toast}</div>
+  <script>window.shown = 0; const toast = document.querySelector("#toast"); ${script}</script>`;
+// Shows a status message once, 50 ms after the page's first event of `type` on a link or button,
+// and removes it 450 ms later, while the probe is still resting on that element.
+const toastOnce = (type: string) => timerPage(`
+  let started = false;
+  document.addEventListener("${type}", (event) => {
+    if (started || !event.target.closest("a, button")) return;
+    started = true;
+    setTimeout(() => { toast.innerHTML = '<p role="status">Your changes were saved</p>'; window.shown += 1; }, 50);
+    setTimeout(() => { toast.innerHTML = ""; }, 500);
+  });`);
+// A banner, there from the start, that swaps its message every 120 ms, faster than the probe's show
+// wait: every hover and every Tab stop sees a message that wasn't there before.
+const CYCLING = timerPage(`
+  const messages = ["Free delivery this week", "New: gift cards", "Sale ends Sunday"];
+  const status = document.querySelector("#status");
+  setInterval(() => { status.textContent = messages[window.shown % 3]; window.shown += 1; }, 120);`, '<p role="status" id="status">Welcome</p>');
+
+describe("hover probe, content a timer shows", () => {
+  const run = async (body: string) => {
+    const { page: tab, close } = await openHtml(browser, body);
+    const result = await hoverProbe(tab, FAST);
+    const shown = await tab.evaluate(() => (window as unknown as { shown: number }).shown);
+    await close();
+    return { ...result, shown };
+  };
+
+  it("drops a toast a timer shows while the pointer rests on an element: it doesn't come back on the next hover", async () => {
+    const result = await run(toastOnce("mouseover"));
+    expect(result.shown).toBe(1);
+    expect(result.pointerTried).toBe(3);
+    expect(result.results).toEqual([]);
+    expect(result.restore.content).toBe(true);
+  });
+
+  it("drops a toast a timer shows while focus rests on an element: it doesn't come back when focus does", async () => {
+    const result = await run(toastOnce("focusin"));
+    expect(result.shown).toBe(1);
+    expect(result.tabTried).toBe(3);
+    expect(result.results).toEqual([]);
+  });
+
+  it("drops a banner that changes by itself, by pointer and by focus: it comes back with nothing on the element", async () => {
+    const result = await run(CYCLING);
+    expect(result.shown).toBeGreaterThan(10);
+    expect(result.pointerTried).toBe(3);
+    expect(result.tabTried).toBe(3);
+    expect(result.results).toEqual([]);
+    expect(result.restore.content).toBe(true);
   });
 });
 

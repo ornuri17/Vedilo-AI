@@ -26,6 +26,13 @@ export const contentOnHover: Check = {
         const shown = `content appeared when ${HOW[probe.via]} on ${describe(node)}`;
         const base = { observation, element, evidence, strength: "browser_interaction" as const };
 
+        // Content that stayed once the pointer left may be the page's own (a timer, a toast), so
+        // no condition counts, whatever the probe says.
+        if (!probe.reproduced) {
+          out.push(result(this, rule, { ...base, verdict: "inconclusive", observed: `${shown}; it stayed once the pointer left, so nothing shows that this element showed it` }));
+          continue;
+        }
+
         // Each condition the probe tested and found failing, with the exception the rule allows.
         const failed: string[] = [];
         const unsure: string[] = [];
