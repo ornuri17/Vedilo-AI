@@ -29,6 +29,15 @@ export function ancestors(snapshot: A11ySnapshot, key: string): A11yNode[] {
   return out;
 }
 
+const LANDMARK_ROLES = new Set(["banner", "navigation", "main", "contentinfo", "complementary", "search"]);
+
+/** The outermost landmark around a node, or undefined when it sits outside every landmark. */
+export function landmarkOf(snapshot: A11ySnapshot, key: string): string | undefined {
+  const own = snapshot.nodes[key];
+  const chain = own ? [own, ...ancestors(snapshot, key)] : [];
+  return chain.filter((node) => LANDMARK_ROLES.has(node.role)).at(-1)?.key;
+}
+
 export function isWithin(snapshot: A11ySnapshot, key: string, containerKey: string): boolean {
   return key === containerKey || ancestors(snapshot, key).some((node) => node.key === containerKey);
 }

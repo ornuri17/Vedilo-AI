@@ -3,15 +3,7 @@
 import type { A11ySnapshot } from "@ally-ai/shared";
 import { probesOf } from "../judge.ts";
 import type { Check, CheckResult } from "../types.ts";
-import { actedKey, ancestors, describe, erroredFields, isVisible, isWithin, result, SUBMIT_SCENARIOS } from "./util.ts";
-
-const LANDMARK_ROLES = new Set(["banner", "navigation", "main", "contentinfo", "complementary", "search"]);
-
-/** The outermost landmark around a node, or undefined when it sits outside every landmark. */
-function landmarkOf(snapshot: A11ySnapshot, key: string): string | undefined {
-  const chain = [snapshot.nodes[key]!, ...ancestors(snapshot, key)];
-  return chain.filter((node) => LANDMARK_ROLES.has(node.role)).at(-1)?.key;
-}
+import { actedKey, describe, erroredFields, isVisible, isWithin, landmarkOf, result, SUBMIT_SCENARIOS } from "./util.ts";
 
 const positiveTabindex = (snapshot: A11ySnapshot, key: string) => Number.parseInt(snapshot.nodes[key]?.dom?.attributes.tabindex ?? "", 10) > 0;
 
