@@ -5,7 +5,8 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium, type Browser, type Page } from "playwright";
+import { MemoryEvidenceStore, type EvidenceStore } from "@ally-ai/capture";
+import { chromium, type Browser, type Frame, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { audit, createSession, knowledge, NOTHING_TO_AUDIT } from "../src/index.ts";
 
@@ -39,6 +40,42 @@ async function openPage(body: string | Record<string, string>, initScript?: stri
   });
   await page.goto(`${ORIGIN}/`);
   return page;
+}
+
+/** Resolves when the main frame of `page` next navigates; it listens from the moment of the call. */
+function mainFrameNavigated(page: Page): Promise<void> {
+  return new Promise((resolve) => {
+    const onNavigation = (frame: Frame) => {
+      if (frame !== page.mainFrame()) return;
+      page.off("framenavigated", onNavigation);
+      resolve();
+    };
+    page.on("framenavigated", onNavigation);
+  });
+}
+
+/**
+ * `inner`, except that capture's first write of evidence starts a navigation of `page` to `url` and
+ * waits until the main frame has navigated. Capture reads the tree before it writes, with no
+ * navigation pending, and can't end before the navigation commits: it commits inside capture,
+ * whatever the timing. `navigation()` is that page.goto.
+ */
+function navigateOnFirstWrite(page: Page, url: string, inner: EvidenceStore): { evidence: EvidenceStore; navigation: () => Promise<unknown> } {
+  let goto: Promise<unknown> | undefined;
+  let committed: Promise<void> | undefined;
+  const held = () => {
+    if (!committed) {
+      committed = mainFrameNavigated(page);
+      goto = page.goto(url);
+    }
+    return committed;
+  };
+  const evidence: EvidenceStore = {
+    put: (kind, name, content) => held().then(() => inner.put(kind, name, content)),
+    putJson: (kind, name, value) => held().then(() => inner.putJson(kind, name, value)),
+    putSnapshot: (name, snapshot) => held().then(() => inner.putSnapshot(name, snapshot)),
+  };
+  return { evidence, navigation: () => goto ?? Promise.reject(new Error("capture wrote no evidence, so the page never navigated")) };
 }
 
 const FORM = `
@@ -227,12 +264,10 @@ describe("pages audit can't judge", () => {
   });
 
   it("a page that navigates during capture returns an environment_error test failure", async () => {
-    // Enough content that capture is still running when the navigation commits.
-    const big = `<main>${Array.from({ length: 1500 }, (_, index) => `<p><label for="f${index}">Field ${index}</label><input id="f${index}"></p>`).join("")}</main>`;
-    const page = await openPage({ "/": big, "/next": "<main><h1>Next page</h1></main>" });
-    const pending = audit(page, at("case-10"));
-    await page.goto(`${ORIGIN}/next`);
-    const result = await pending;
+    const page = await openPage({ "/": "<main><h1>First page</h1></main>", "/next": "<main><h1>Next page</h1></main>" });
+    const { evidence, navigation } = navigateOnFirstWrite(page, `${ORIGIN}/next`, new MemoryEvidenceStore("case-10"));
+    const result = await audit(page, { session: createSession({ evidence }) });
+    await navigation();
     await page.context().close();
     expect(result.state).toBe("test_failure");
     expect(result.testFailures[0]).toMatchObject({ reason: "environment_error" });
