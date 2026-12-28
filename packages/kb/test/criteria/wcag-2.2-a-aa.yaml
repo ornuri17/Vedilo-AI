@@ -1,0 +1,39 @@
+# A small synthetic criteria list for packages/kb/test/criteria.test.ts. Not the real list: it
+# holds one criterion of each status, against the synthetic rules the test builds.
+format: ally-ai.criteria/v1
+version: 1
+criteria:
+  - id: "1.2.1"
+    title: Audio-only and Video-only (Prerecorded)
+    level: A
+    url: https://www.w3.org/WAI/WCAG22/Understanding/audio-only-and-video-only-prerecorded
+    allyCan: flag
+    rules: []
+    personReason: Whether an alternative matches the media needs a person to watch or listen.
+    lookAt: Each audio or video element and the text or track offered beside it.
+  - id: "1.3.1"
+    title: Info and Relationships
+    level: A
+    url: https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships
+    allyCan: settle
+    rules: [rule.forms.label-exposed]
+  - id: "1.3.2"
+    title: Meaningful Sequence
+    level: A
+    url: https://www.w3.org/WAI/WCAG22/Understanding/meaningful-sequence
+    allyCan: settle
+    rules: [rule.reading.order-matches]
+  - id: "1.4.3"
+    title: Contrast (Minimum)
+    level: AA
+    url: https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum
+    allyCan: settle
+    rules: []
+  - id: "2.3.1"
+    title: Three Flashes or Below Threshold
+    level: A
+    url: https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold
+    allyCan: flag
+    rules: [rule.motion.flash-count]
+    personReason: A flash count can point at content, but whether it is safe needs a person.
+    lookAt: Content that flashes, and how often and how large.
