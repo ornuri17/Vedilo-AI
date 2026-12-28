@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fixtureIds, startFixtureServer, type FixtureServer } from "@ally-ai/benchmark";
 import { MemoryEvidenceStore } from "@ally-ai/capture";
 import { loadGuards } from "@ally-ai/kb";
@@ -47,7 +47,7 @@ describe("model answers for the benchmark fixtures", () => {
 
   // Both viewports at once (decision 0016), each in its own Chromium, so they share no clipboard or focus.
   for (const viewport of VIEWPORTS) {
-    it.concurrent(`has a recorded answer for every question at ${viewport.width}x${viewport.height}, and finds the seeded defect and nothing else`, { timeout: 600_000 }, async () => {
+    it.concurrent(`has a recorded answer for every question at ${viewport.width}x${viewport.height}, and finds the seeded defect and nothing else`, { timeout: 600_000 }, async ({ onTestFinished }) => {
       const browser = await chromium.launch();
       onTestFinished(() => browser.close());
       const unanswered: string[] = [];
