@@ -36,6 +36,45 @@ describe("rule.reading.meaningful-sequence", () => {
     await test.close();
     expect(verdicts(run(meaningfulSequence, [observation]))).toEqual({ Password: ["pass"] });
   });
+
+  // A sidebar read before main, with its last link lower on screen than the field's hint (#80).
+  const sidebar = `<nav aria-label="Contents" style="width: 200px">${Array.from({ length: 12 }, (_, index) => `<p><a href="#s${index}">Section ${index + 1}</a></p>`).join("")}</nav>`;
+  const withSidebar = (main: string) => `
+    <style>body { display: flex; gap: 24px; margin: 0; } main { width: 320px; display: flex; flex-direction: column; }</style>
+    ${sidebar}
+    <main>${main}</main>`;
+
+  async function sequenceResults(body: string) {
+    const test = await openHtml(browser, body);
+    const { observation } = await observeView(test.page, test.context("initial-state"));
+    await test.close();
+    return run(meaningfulSequence, [observation]);
+  }
+
+  it("passes a hint read after a taller sidebar's links: they are in another landmark", async () => {
+    const results = await sequenceResults(withSidebar(`
+      <label for="n">Note</label><textarea id="n" aria-describedby="n-hint"></textarea>
+      <p id="n-hint">Up to 200 characters.</p>`));
+    expect(verdicts(results)).toEqual({ Note: ["pass"] });
+  });
+
+  it("still suspects a hint read after a control in its own landmark but shown above it, beside a sidebar", async () => {
+    const results = await sequenceResults(withSidebar(`
+      <style>#hint { order: 2; } #go { order: 3; }</style>
+      <label for="p">Password</label><input id="p" type="password" aria-describedby="hint">
+      <button id="go" type="button">Create account</button><p id="hint">At least 8 characters.</p>`));
+    expect(verdicts(results)).toEqual({ Password: ["suspected_failure"] });
+    expect(results[0]!.observed).toMatch(/read after button "Create account" but is shown above it/);
+  });
+
+  it("still suspects a hint in another landmark that is read after its own field but shown above it", async () => {
+    const results = await sequenceResults(`
+      <style>body { display: flex; flex-direction: column; width: 320px; } aside { order: -1; }</style>
+      <main><label for="e">Work email</label><input id="e" type="email" aria-describedby="e-hint"></main>
+      <aside><p id="e-hint">Use the address you sign in with.</p></aside>`);
+    expect(verdicts(results)).toEqual({ "Work email": ["suspected_failure"] });
+    expect(results[0]!.observed).toMatch(/read after that control but is shown above it/);
+  });
 });
 
 describe("rule.auth.paste-allowed", () => {

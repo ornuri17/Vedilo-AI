@@ -2,7 +2,7 @@
 
 import type { A11ySnapshot, Bounds, Observation, ReadingStream } from "@ally-ai/shared";
 import type { Check, CheckResult } from "../types.ts";
-import { describe, isWithin, normalize, result, streamOf } from "./util.ts";
+import { describe, isWithin, landmarkOf, normalize, result, streamOf } from "./util.ts";
 
 // Positions are compared with a small tolerance so that touching boxes don't count as overlapping.
 const TOLERANCE = 2;
@@ -75,7 +75,13 @@ function judgeView(check: Check, rule: Parameters<Check["run"]>[1], observation:
     judged.add(pairKey);
     const control = snapshot.nodes[belonging.control]!;
     const element = { key: control.key, snapshot };
-    const readBefore = stream.items.slice(0, belonging.textIndex).filter((item) => item.kind === "control");
+    // pass (departures that don't change meaning): a control in another landmark than the text is
+    // self-contained content, so it doesn't count as one the text was read after. The text's own
+    // control always counts, wherever the text is. Text and controls outside every landmark share one region.
+    const textLandmark = landmarkOf(snapshot, stream.items[belonging.textIndex]!.key);
+    const readBefore = stream.items
+      .slice(0, belonging.textIndex)
+      .filter((item) => item.kind === "control" && (item.key === belonging.control || landmarkOf(snapshot, item.key) === textLandmark));
     if (!belonging.textBounds || readBefore.some((item) => !(snapshot.nodes[item.key]?.bounds ?? item.bounds))) {
       // inconclusiveWhen: on-screen positions can't be recorded.
       out.push(result(check, rule, { observation, element, verdict: "inconclusive", strength: "dom", observed: `the ${belonging.kind} of ${describe(control)} or a control read before it has no on-screen position` }));
