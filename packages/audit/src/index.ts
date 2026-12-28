@@ -1,3 +1,4 @@
+export { auditStep, STEP_INTENT, UNFOLLOWED_LINK_REASON, type AuditProbe, type AuditStepOptions } from "./step.ts";
 export { audit, engineOf, hasContent, MESSAGES, selectChecks, type AuditOptions } from "./audit.ts";
 export { createSession, sessionForFolder, type AuditSession, type SessionOptions } from "./session.ts";
 export { confirmedLines, displayPath, NO_REPORT, NOTHING_TO_AUDIT, type AuditResult, type AuditState, type NotTested } from "./result.ts";

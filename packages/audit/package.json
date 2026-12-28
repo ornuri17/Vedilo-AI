@@ -17,6 +17,7 @@
     "playwright": "1.63.0"
   },
   "devDependencies": {
-    "@ally-ai/benchmark": "*"
+    "@ally-ai/benchmark": "*",
+    "@ally-ai/discovery": "*"
   }
 }

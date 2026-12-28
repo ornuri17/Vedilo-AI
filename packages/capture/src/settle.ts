@@ -56,6 +56,11 @@ export async function armSettle(page: Page): Promise<void> {
   await page.evaluate(ARM);
 }
 
+/** Stops watching without waiting: for a step whose action threw. */
+export async function disarmSettle(page: Page): Promise<void> {
+  await page.evaluate("window.__allySettle && window.__allySettle.stop()");
+}
+
 async function waitWithin(page: Page, budgetMs: number, startedAt: number): Promise<Signal | null> {
   while (Date.now() - startedAt < budgetMs) {
     const state = (await page.evaluate(READ)) as { signals: Signal[]; busy: boolean; sinceMutation: number } | null;
@@ -81,6 +86,6 @@ export async function waitForSettle(
     retried = true;
     signal = await waitWithin(page, budgetMs + retryBudgetMs, startedAt);
   }
-  await page.evaluate("window.__allySettle && window.__allySettle.stop()");
+  await disarmSettle(page);
   return { signal, elapsedMs: Date.now() - startedAt, budgetMs: retried ? budgetMs + retryBudgetMs : budgetMs, retried };
 }

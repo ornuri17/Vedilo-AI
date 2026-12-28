@@ -180,15 +180,21 @@ export type ProbeResult =
       validAfter: boolean | null;
       requiredEmptyAfter: boolean;
     }
-  /** An error-summary link activated by keyboard: did focus land on the field its fragment points at? */
-  | { kind: "summary-link"; linkKey: string; targetKey: string; reached: boolean; focusedTarget: boolean }
+  /**
+   * An error-summary link activated by keyboard: did focus land on the field its fragment points at?
+   * skipped is set when the link was found but not activated (the probe was off): nothing is known
+   * about where it moves focus, so judgment must treat the link as untested, never as a failure.
+   */
+  | { kind: "summary-link"; linkKey: string; targetKey: string; reached: boolean; focusedTarget: boolean; skipped?: true }
   /** Whether a step's target was reached with Tab, and in how many presses. */
   | { kind: "keyboard-reach"; key: string; reached: boolean; presses: number }
   /**
    * How a step's activation was performed and whether it changed the page. implicit-submit is Enter
    * in a form field, tried when the target itself can't be reached by keyboard; `field` is that field.
+   * external is an action the team's own test performed (auditStep) without saying it was by
+   * keyboard: `key` is the element that had focus before it, which the action may not have touched.
    */
-  | { kind: "activation"; key: string; via: "keyboard" | "implicit-submit" | "pointer"; stateChanged: boolean; field?: string };
+  | { kind: "activation"; key: string; via: "keyboard" | "implicit-submit" | "pointer" | "external"; stateChanged: boolean; field?: string };
 
 export interface TargetRef {
   role: string;

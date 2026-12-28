@@ -3,7 +3,7 @@
 
 import { relative, isAbsolute } from "node:path";
 import { scrubReportText, STANDING_LINE } from "@ally-ai/reporting";
-import { PHASE1_CRITERIA, type CoverageEntry, type Scenario, type TestFailure, type ValidFinding } from "@ally-ai/shared";
+import { PHASE1_CRITERIA, type CoverageEntry, type ObservedScenario, type TestFailure, type ValidFinding } from "@ally-ai/shared";
 
 /**
  * - failures_found: at least one confirmed or suspected finding.
@@ -28,7 +28,7 @@ export interface AuditResult {
   standingLine: string;
   runId: string;
   /** One flow per call, in the shape a results file lists flows. */
-  flow: { flowId: string; scenario: Scenario; status: "completed" | "test_failure" };
+  flow: { flowId: string; scenario: ObservedScenario; status: "completed" | "test_failure" };
   stepId: string;
   findings: ValidFinding[];
   confirmed: ValidFinding[];
@@ -50,6 +50,8 @@ export interface ResultParts {
   runId: string;
   flowId: string;
   stepId: string;
+  /** initial-state for a view audit (the default), team-step for auditStep. */
+  scenario?: ObservedScenario;
   findings: ValidFinding[];
   coverage: CoverageEntry[];
   notTested: NotTested[];
@@ -65,9 +67,9 @@ function criteriaTested(coverage: CoverageEntry[]): number {
 }
 
 export function buildResult(parts: ResultParts): AuditResult {
-  const { runId, flowId, stepId, findings, notTested, testFailure } = parts;
+  const { runId, flowId, stepId, findings, notTested, testFailure, scenario = "initial-state" } = parts;
   const notTestedCoverage: CoverageEntry[] = notTested.flatMap(({ ruleId, criteria, reason }) =>
-    criteria.map((wcag) => ({ wcag, ruleId, scenario: "initial-state", outcome: "not_tested" as const, findingIds: [], reason })),
+    criteria.map((wcag) => ({ wcag, ruleId, scenario, outcome: "not_tested" as const, findingIds: [], reason })),
   );
   const coverage = [...parts.coverage, ...notTestedCoverage];
   const confirmed = findings.filter((finding) => finding.verdict === "confirmed_failure");
@@ -96,7 +98,7 @@ export function buildResult(parts: ResultParts): AuditResult {
     message,
     standingLine: STANDING_LINE,
     runId,
-    flow: { flowId, scenario: "initial-state", status: testFailure ? "test_failure" : "completed" },
+    flow: { flowId, scenario, status: testFailure ? "test_failure" : "completed" },
     stepId,
     findings,
     confirmed,

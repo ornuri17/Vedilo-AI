@@ -7,11 +7,15 @@
  * - view: the current view alone (tree, reading stream, attributes), read-only.
  * - step: an action the team's test performs, captured before and after it.
  * - keyboard: the opt-in keyboard probe, which moves focus on the team's page.
+ * - keyboard-focus: focus moved by keyboard, which the keyboard probe's Tab sequence or a step taken
+ *   with via: "keyboard" from a focused element gives.
+ * - tab-reach: a target reached with Tab and then activated. audit never reaches a target itself,
+ *   and auditStep doesn't know how the team's test focused the element it acted on.
  * - paste: the opt-in paste probe, which types into fields and overwrites the clipboard.
  * - pointer: a real pointer click, which audit never performs.
  * - model: a model pass, which sends page text off the machine.
  */
-export type Need = "view" | "step" | "keyboard" | "paste" | "pointer" | "model";
+export type Need = "view" | "step" | "keyboard" | "keyboard-focus" | "tab-reach" | "paste" | "pointer" | "model";
 
 export const NEEDS: Record<string, readonly Need[]> = {
   "rule.forms.label-present": ["view"],
@@ -27,13 +31,13 @@ export const NEEDS: Record<string, readonly Need[]> = {
   "rule.status.message-announced": ["step"],
   "rule.forms.error-suggestion": ["step", "model"],
   "rule.labels.descriptive": ["model"],
-  // Tab order through the page; focus after an action comes with a step in a later card.
-  "rule.focus.order": ["keyboard"],
+  // Tab order through the page, or where focus goes after an action taken by keyboard.
+  "rule.focus.order": ["keyboard-focus"],
   "rule.focus.visible": ["keyboard"],
   "rule.focus.not-obscured": ["keyboard"],
   "rule.keyboard.no-trap": ["keyboard"],
-  // Operable needs a target activated by keyboard, which is a step the team's test performs.
-  "rule.keyboard.operable": ["step"],
+  // Operable needs a target reached with Tab and activated, which neither audit nor auditStep does.
+  "rule.keyboard.operable": ["tab-reach"],
   "rule.auth.paste-allowed": ["paste"],
 };
 
@@ -42,6 +46,8 @@ export const NEED_REASONS: Record<Need, string> = {
   view: "needs a view of the page",
   step: "needs an action captured before and after it, which a view audit doesn't perform",
   keyboard: "needs the opt-in keyboard probe, which moves focus on the page",
+  "keyboard-focus": "needs focus moved by keyboard: the opt-in keyboard probe, or auditStep with via: \"keyboard\" from a focused element",
+  "tab-reach": "needs the target reached with Tab and then activated, which audit doesn't do",
   paste: "needs the opt-in paste probe, which types into fields",
   pointer: "needs a pointer click, which audit never performs",
   model: "needs a model pass, which is off because it would send page text off the machine",

@@ -4,7 +4,7 @@
 import type { Page } from "playwright";
 import type { A11ySnapshot, Environment, SettleResult, TreeDiff, Utterance } from "@ally-ai/shared";
 import { diffSnapshots } from "./diff.ts";
-import { armSettle, waitForSettle } from "./settle.ts";
+import { armSettle, disarmSettle, waitForSettle } from "./settle.ts";
 import { captureTree, type CapturedTree } from "./snapshot.ts";
 
 export interface CaptureProvider {
@@ -29,7 +29,10 @@ export interface StepCapture {
   settle: SettleResult;
 }
 
-/** Snapshots, performs `act`, waits for the step's signal, snapshots again and diffs. */
+/**
+ * Snapshots, performs `act`, waits for the step's signal, snapshots again and diffs. When `act`
+ * throws, the watcher is stopped and the error is rethrown unchanged.
+ */
 export async function captureStep(
   page: Page,
   act: () => Promise<void>,
@@ -37,7 +40,13 @@ export async function captureStep(
 ): Promise<StepCapture> {
   const before = options.before ?? (await captureTree(page));
   await armSettle(page);
-  await act();
+  try {
+    await act();
+  } catch (error) {
+    // The page may be gone or mid-navigation; the error that matters is the action's own.
+    await disarmSettle(page).catch(() => undefined);
+    throw error;
+  }
   const settle = await waitForSettle(page, options);
   const after = await captureTree(page);
   return { before, after, diff: diffSnapshots(before.snapshot, after.snapshot), settle };
