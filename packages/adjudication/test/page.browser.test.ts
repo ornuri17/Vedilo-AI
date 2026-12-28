@@ -521,3 +521,32 @@ describe.each([
     await close();
   });
 });
+
+describe("the tie-break page", () => {
+  const TIES = [SET.issues[1]!, SET.issues[2]!];
+  const TIE_HTML = renderPage({ setId: SET.setId, issues: TIES, builtAt: new Date("2026-12-28T10:00:00Z"), mode: "tie-break" });
+  const stored = (page: Page, key: string) => page.evaluate((name) => JSON.parse(localStorage.getItem(name) ?? "null")?.judgments ?? null, key);
+
+  it("passes the same checks, and neither shows nor replaces the first page's judgments saved in the same browser", async () => {
+    const { page, viewport, close } = await open({ html: SMALL_HTML });
+    await saveIssue(page, 1, "not_real", "First-round note");
+    await saveIssue(page, 2, "real");
+    const firstRound = await storedJudgments(page);
+    expect(firstRound).toHaveLength(2);
+
+    // The same origin, so the same localStorage, as when one browser opens both files.
+    await page.route(`${ORIGIN}/tie-break`, (route) => route.fulfill({ status: 200, contentType: "text/html", body: TIE_HTML }));
+    await page.goto(`${ORIGIN}/tie-break`);
+    await page.waitForLoadState("load");
+    expect(await page.locator("h1").innerText()).toBe("Break 2 ties");
+    expect(await page.locator(".count").innerText()).toBe("0 of 2 judged");
+    expect(await page.locator("input[type=radio]:checked").count()).toBe(0);
+    expect(await page.locator(`#${TIES[0]!.id}-note`).inputValue()).toBe("");
+    expect(await failures(page, viewport)).toEqual([]);
+
+    await saveIssue(page, 1, "out_of_scope");
+    expect(await stored(page, `${STORAGE_PREFIX}${SET.setId}/tie-break`)).toEqual([{ id: TIES[0]!.id, choice: "out_of_scope" }]);
+    expect(await storedJudgments(page)).toEqual(firstRound);
+    await close();
+  });
+});

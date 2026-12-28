@@ -8,8 +8,9 @@ function buffer(): Output & { lines: string[] } {
 }
 
 describe("adjudicate", () => {
-  it("lists build and merge in its usage", () => {
+  it("lists build, the tie-break build and merge in its usage", () => {
     expect(USAGE).toMatch(/npm run adjudicate -- build --report/);
+    expect(USAGE).toMatch(/npm run adjudicate -- build --tie-break/);
     expect(USAGE).toMatch(/npm run adjudicate -- merge --key/);
   });
 

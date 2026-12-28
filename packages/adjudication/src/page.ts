@@ -267,6 +267,8 @@ export function renderPage(input: PageInput): string {
   const tieBreak = input.mode === "tie-break";
   const heading = tieBreak ? `Break ${n} ${plural(n, "tie", "ties")}` : `Review ${n} accessibility ${plural(n, "issue", "issues")}`;
   const intro = tieBreak ? `<p>Two reviewers judged these issues differently. You don't see their judgments.</p>` : "";
+  // data-round gives the tie-break page its own localStorage entry (page-script.ts): in a browser
+  // that held the first page, it neither restores those judgments nor writes over them.
   // No request can leave the page: images are data URLs, and the policy forbids everything else.
   // The page script runs because script-src names its hash; no other script can.
   const policy = `default-src 'none'; script-src ${SCRIPT_SOURCE}; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'`;
@@ -280,7 +282,7 @@ export function renderPage(input: PageInput): string {
 <title>Blind review: ${n} accessibility ${plural(n, "issue", "issues")}, 0 judged</title>
 <style>${CSS}</style>
 </head>
-<body data-set="${esc(setId)}">
+<body data-set="${esc(setId)}"${tieBreak ? ` data-round="tie-break"` : ""}>
 <a class="skip" id="skip-link" href="#${issues[0]!.id}">Skip to the next issue not judged</a>
 <div class="page">
 <header>
