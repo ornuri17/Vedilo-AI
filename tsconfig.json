@@ -22,6 +22,7 @@
     "packages/*/test",
     "fixtures/selfcheck",
     "fixtures/harness",
+    "docs/examples/sample",
     "vitest.config.ts",
     "vitest.browser.config.ts"
   ]
