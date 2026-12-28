@@ -82,3 +82,24 @@ npm run ally-ai -- check ally-ai-report/sign-up-form --json
 ### A skill for coding agents
 
 [`skill/SKILL.md`](skill/SKILL.md) is the loop for a coding agent: add `audit(page)` to the screen's test, run it, read `check --json`, fix only confirmed findings, take suspected and inconclusive ones to a person as questions, and rerun until `check` exits 0. Copy it to `.claude/skills/ally-ai/SKILL.md`, or wherever your agent reads skills. It works only where `@ally-ai/audit` resolves, so in this workspace or a clone of it. A test runs every command in it (`test/skill.test.ts`), and `test/loop.browser.test.ts` runs the loop on a page with a scripted fix in place of a model.
+
+## Compare two runs
+
+```sh
+npm run ally-ai -- compare <old> <new>
+```
+
+`compare` reads two runs and lists the findings that are **new**, **fixed**, **unchanged**, **not checked** and **no longer run**. Each side is one report folder, or a folder that holds them such as `ally-ai-report/`, read one level deep. Report folders are matched by name. Two single report folders are compared with each other, whatever their names. It writes nothing and sends nothing anywhere.
+
+- **What matches.** A finding is the same one when its report folder, rule id, criteria and element tree path match. Counts are compared, so two identical findings stay two. A page change that renames a control shows as one fixed and one new finding.
+- **Suspected that becomes confirmed** is a new confirmed finding. Confirmed that becomes suspected is unchanged, with the old verdict noted. Inconclusive results are compared too but never fail the check.
+- **Fixed means checked.** An old finding is fixed only if the new run has its folder, the call that found it completed with no test failure, and its rule was tested. Otherwise it is listed under "not checked" with the reason, never as fixed, so a blocked run never reads as a fix. A report folder the new run doesn't have is listed as "no longer run".
+- **No baseline.** If `<old>` exists but holds no report, it prints "No baseline yet; all findings are shown as new" and exits 0.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | No new confirmed finding, or no baseline. |
+| 1 | At least one new confirmed finding. |
+| 2 | A path is missing or isn't a folder, a `report.json` can't be read or isn't a valid report, or `<new>` holds no report. The reason is on one line. |
+
+`compareReports(old, new)` in `@ally-ai/reporting` is the same comparison on report objects, with no file access.

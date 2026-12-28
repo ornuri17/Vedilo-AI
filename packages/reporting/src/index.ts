@@ -3,3 +3,4 @@ export * from "./build.ts";
 export * from "./read.ts";
 export * from "./scrub.ts";
 export * from "./html.ts";
+export * from "./compare.ts";
