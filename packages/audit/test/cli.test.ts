@@ -1,0 +1,33 @@
+// The command line without a browser: usage mistakes and where a relative folder is read from. The
+// exit codes on real report folders are in cli.browser.test.ts.
+
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, expect, it } from "vitest";
+import { EXIT, main, USAGE, type Output } from "../src/cli.ts";
+
+const temp = mkdtempSync(join(tmpdir(), "ally-cli-unit-"));
+afterAll(() => rmSync(temp, { recursive: true, force: true }));
+
+function captured(): Output & { stdout: string[]; stderr: string[] } {
+  const stdout: string[] = [];
+  const stderr: string[] = [];
+  return { stdout, stderr, out: (line) => stdout.push(line), err: (line) => stderr.push(line) };
+}
+
+it("exits 2 with the usage line for no command, another command, no folder, two folders or an unknown flag", () => {
+  for (const args of [[], ["report", "x"], ["check"], ["check", "a", "b"], ["check", "--fix", "a"]]) {
+    const output = captured();
+    expect(main(args, output, temp), args.join(" ")).toBe(EXIT.invalid);
+    expect(output.stderr, args.join(" ")).toHaveLength(1);
+    expect(output.stderr[0], args.join(" ")).toContain(USAGE);
+    expect(output.stdout).toEqual([]);
+  }
+});
+
+it("reads a relative folder from the directory the command was typed in", () => {
+  const output = captured();
+  expect(main(["check", "ally-ai-report/missing"], output, temp)).toBe(EXIT.invalid);
+  expect(output.stderr[0]).toContain(join(temp, "ally-ai-report/missing"));
+});
