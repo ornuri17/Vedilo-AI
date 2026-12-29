@@ -68,13 +68,52 @@ describe("judgeSite", () => {
     const pages = site((id, regions) => (id === "/docs" ? { banner: [["Contact us", "mailto:"]], ...regions, contentinfo: [["Privacy", "/privacy"]] } : regions));
     expect(failing(pages)).toEqual([{ wcag: ["3.2.6"], pages: ["/docs"] }]);
     const finding = judged(pages).findings[0]!;
-    expect(finding.observed).toMatch(/"Contact us" \(a mailto: link\) is in contentinfo, after 1 repeated links on most pages \(first: \/\), but on \/docs it is in banner/);
+    expect(finding.observed).toMatch(/"Contact us" \(a mailto: link\) is in contentinfo on most pages \(first: \/\), but on \/docs it is in banner/);
   });
 
   it("gives 3.2.6 only for a help link that moves inside the navigation on one page", () => {
     const withHelp: Link[] = [...NAV_LINKS, ["Help", "/help"]];
     const pages = site((id, regions) => ({ ...regions, [NAV]: id === "/pricing" ? [["Help", "/help"], ...NAV_LINKS] : withHelp }));
     expect(failing(pages)).toEqual([{ wcag: ["3.2.6"], pages: ["/pricing"] }]);
+  });
+
+  it("lets a page have its help in the main content as well, without firing 3.2.6", () => {
+    const pages = site((id, regions) => (id === "/docs" ? { ...regions, main: [...regions.main!, ["Contact us", "/contact"], ["Email support", "mailto:"]], contentinfo: [...FOOTER, ["Contact us", "/contact"]] } : { ...regions, contentinfo: [...FOOTER, ["Contact us", "/contact"]] }));
+    expect(failing(pages)).toEqual([]);
+    expect(verdictsFor(pages, "3.2.6")).toEqual(["pass", "pass"]);
+  });
+
+  it("gives 3.2.6 inconclusive, not a failure, for a page that has its help only in the main content", () => {
+    const pages = site((id, regions) => (id === "/docs" ? { ...regions, main: [...regions.main!, ["Contact us", "mailto:"]], contentinfo: [["Privacy", "/privacy"]] } : regions));
+    expect(failing(pages)).toEqual([]);
+    const finding = judged(pages).findings.find((item) => item.wcag.includes("3.2.6"))!;
+    expect(finding).toMatchObject({ verdict: "inconclusive", pages: ["/docs"] });
+    expect(finding.observed).toMatch(/only in the main content on \/docs, and in contentinfo on \/;.*a person checks/);
+  });
+
+  it("lets a page lack a navigation link before the help link without firing 3.2.6", () => {
+    const withHelp: Link[] = [...NAV_LINKS, ["Help", "/help"]];
+    const pages = site((id, regions) => ({ ...regions, [NAV]: id === "/about" ? withHelp.filter(([, target]) => target !== "/about") : id === "/pricing" ? withHelp.filter(([, target]) => target !== "/pricing") : withHelp }));
+    expect(failing(pages)).toEqual([]);
+    expect(verdictsFor(pages, "3.2.6")).toContain("pass");
+  });
+
+  it("names the link the help mechanism moved past when it changes order inside a landmark", () => {
+    const withHelp: Link[] = [...NAV_LINKS.slice(0, 3), ["Help", "/help"], NAV_LINKS[3]!];
+    const pages = site((id, regions) => ({ ...regions, [NAV]: id === "/docs" ? [...NAV_LINKS.slice(0, 2), ["Help", "/help"], ...NAV_LINKS.slice(2)] : withHelp }));
+    expect(failing(pages)).toEqual([{ wcag: ["3.2.6"], pages: ["/docs"] }]);
+    expect(judged(pages).findings[0]!.observed).toBe(`"Help" (to /help) is in ${NAV} on most pages (first: /), but on /docs it comes before "Docs" (to /docs) in ${NAV}, not after it as on /.`);
+  });
+
+  it("lets a page drop or add one of two links to a target without firing 3.2.4, and still fires on a rename", () => {
+    const banner = (links: Link[]): Regions => ({ banner: links, [NAV]: NAV_LINKS, main: [], contentinfo: FOOTER });
+    const both: Link[] = [["Acme", "/"], ["Home", "/"]];
+    const dropped = IDS.map((id) => page(id, banner(id === "/docs" ? [["Acme", "/"]] : both)));
+    expect(failing(dropped)).toEqual([]);
+    const added = IDS.map((id) => page(id, banner(id === "/docs" ? both : [["Acme", "/"]])));
+    expect(failing(added)).toEqual([]);
+    const renamed = IDS.map((id) => page(id, banner(id === "/docs" ? [["Acme", "/"], ["Start", "/"]] : both)));
+    expect(failing(renamed)).toEqual([{ wcag: ["3.2.4"], pages: ["/docs"] }]);
   });
 
   it("gives 3.2.4 only, not 3.2.3, for a navigation item renamed on one page", () => {

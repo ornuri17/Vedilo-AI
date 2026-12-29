@@ -148,9 +148,16 @@ export const consistentIdentification: SiteCheck = {
       for (const [target, byPage] of names) {
         if (byPage.size < 2) continue;
         const named = (page: string) => [...byPage.get(page)!].map((name) => `"${name}"`).join(" and ");
-        const values = [...byPage].map(([page, set]) => ({ page, value: [...new Set([...set].map(comparable))].sort().join("\n") }));
-        const { reference, deviating } = majority(values);
-        const pages = values.map(({ page }) => page);
+        const namesOn = new Map([...byPage].map(([page, set]) => [page, new Set([...set].map(comparable))]));
+        const { reference } = majority([...namesOn].map(([page, set]) => ({ page, value: [...set].sort().join("\n") })));
+        // A page deviates only for a rename: it uses a name the reference page doesn't and lacks one
+        // the reference page uses. Dropping or adding one of two links to the target (a logo and a
+        // "Home" link) keeps the names the target has, so it is consistent, as 3.2.3 lets links come and go.
+        const usual = namesOn.get(reference)!;
+        const deviating = [...namesOn]
+          .filter(([, set]) => [...set].some((name) => !usual.has(name)) && [...usual].some((name) => !set.has(name)))
+          .map(([page]) => page);
+        const pages = [...namesOn.keys()];
         const subject = `links to ${target} in ${region}`;
         if (isScrubbedPageId(target)) {
           if (deviating.length === 0) continue;
@@ -170,7 +177,7 @@ export const consistentIdentification: SiteCheck = {
             evidence: evidenceOfPages(site, [...deviating, reference]),
           }));
         } else {
-          results.push(result({ verdict: "pass", subject, pages, observed: `In ${region}, the link to ${target} is named ${named(reference)} on ${pageList(pages)}.`, evidence: evidenceOfPages(site, pages) }));
+          results.push(result({ verdict: "pass", subject, pages, observed: `In ${region}, the link to ${target} is named ${named(reference)} on most pages (first: ${reference}), and no page of ${pageList(pages)} gives it a name in place of those.`, evidence: evidenceOfPages(site, pages) }));
         }
       }
     }

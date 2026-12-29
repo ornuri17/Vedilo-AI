@@ -1,8 +1,9 @@
 // 3.2.6 Consistent Help (decision 0043, point 6; decision 0044). A help mechanism is a mailto: or
-// tel: link, or a link whose name is in the short English list below. Each one repeated on two or
-// more pages is compared by its region and its place among the region's repeated links; the pages
-// that put it somewhere else than most pages do deviate. No help recognised is inconclusive: the
-// help may be a widget, a form or in another language, so a person checks.
+// tel: link, or a link whose name is in the short English list below. Each one on two or more pages
+// is compared by the landmarks outside the main content it is in, and, pair by pair, by whether it
+// comes before or after each other link both pages have there; the pages that differ from most
+// pages deviate. No help recognised is inconclusive: the help may be a widget, a form or in another
+// language, so a person checks.
 
 import type { LinkFact } from "@ally-ai/shared";
 import {
@@ -11,6 +12,7 @@ import {
   comparable,
   evidenceOfPages,
   inCrawlOrder,
+  isContentRegion,
   majority,
   pageList,
   scrubbedTarget,
@@ -61,34 +63,34 @@ function describe(link: LinkFact): string {
   }
 }
 
-/** Where each help link of a page is: its region and how many repeated links of that region come before it. */
-function placesOf(site: SiteView): Map<string, { page: string; link: LinkFact; place: string }[]> {
-  // region -> link identity -> pages it is on, to tell repeated links from ones of a single page.
-  const seenOn = new Map<string, Map<string, Set<string>>>();
-  for (const page of site.fetched) {
-    for (const link of page.links) {
-      const identity = linkIdentity(link);
-      if (identity === undefined) continue;
-      const inRegion = seenOn.get(link.region) ?? new Map<string, Set<string>>();
-      seenOn.set(link.region, inRegion.set(identity, (inRegion.get(identity) ?? new Set()).add(page.id)));
-    }
-  }
-  const repeated = (region: string, identity: string | undefined) =>
-    identity !== undefined && (seenOn.get(region)?.get(identity)?.size ?? 0) >= 2;
+/** A page's links by region and identity, each at the index (in the page's links) of its first link there. */
+type FirstLinks = Map<string, Map<string, number>>;
 
-  const places = new Map<string, { page: string; link: LinkFact; place: string }[]>();
+function firstLinksOf(links: LinkFact[]): FirstLinks {
+  const regions: FirstLinks = new Map();
+  links.forEach((link, index) => {
+    const identity = linkIdentity(link);
+    if (identity === undefined) return;
+    const inRegion = regions.get(link.region) ?? new Map<string, number>();
+    regions.set(link.region, inRegion);
+    if (!inRegion.has(identity)) inRegion.set(identity, index);
+  });
+  return regions;
+}
+
+/** Each help mechanism, as its first link seen, and the pages it is on. */
+function helpMechanisms(site: SiteView): Map<string, { link: LinkFact; pages: Set<string> }> {
+  const help = new Map<string, { link: LinkFact; pages: Set<string> }>();
   for (const page of site.fetched) {
-    const before = new Map<string, number>();
     for (const link of page.links) {
       const identity = linkIdentity(link);
-      if (isHelpLink(link) && identity !== undefined) {
-        const place = `${link.region}, after ${before.get(link.region) ?? 0} repeated links`;
-        places.set(identity, [...(places.get(identity) ?? []), { page: page.id, link, place }]);
-      }
-      if (repeated(link.region, identity)) before.set(link.region, (before.get(link.region) ?? 0) + 1);
+      if (identity === undefined || !isHelpLink(link)) continue;
+      const entry = help.get(identity) ?? { link, pages: new Set<string>() };
+      help.set(identity, entry);
+      entry.pages.add(page.id);
     }
   }
-  return places;
+  return help;
 }
 
 export const consistentHelp: SiteCheck = {
@@ -102,28 +104,72 @@ export const consistentHelp: SiteCheck = {
       ruleId: RULE.id, ruleVersion: RULE.version, criteria: [RULE.criterion], expected: EXPECTED, assumptions: [], confidence: CONFIDENCE, strength: "dom", ...over,
     });
     const results: SiteCheckResult[] = [];
+    const firstLinks = new Map(site.fetched.map((page) => [page.id, firstLinksOf(page.links)]));
+    const linksOf = new Map(site.fetched.map((page) => [page.id, page.links]));
+    const at = (page: string, region: string, identity: string) => firstLinks.get(page)!.get(region)?.get(identity);
 
-    for (const [identity, entries] of placesOf(site)) {
-      // A page with the mechanism twice (header and footer) has both places in its value.
-      const byPage = new Map<string, string[]>();
-      for (const { page, place } of entries) byPage.set(page, [...(byPage.get(page) ?? []), place]);
-      if (byPage.size < 2) continue;
-      const values = inCrawlOrder(site, byPage.keys()).map((page) => ({ page, value: byPage.get(page)!.sort().join("; ") }));
-      const { value, reference, deviating } = majority(values);
-      const name = describe(entries[0]!.link);
+    for (const [identity, { link, pages: on }] of helpMechanisms(site)) {
+      if (on.size < 2) continue;
+      const name = describe(link);
       const subject = `the help mechanism ${identity}`;
-      if (deviating.length === 0) {
-        results.push(result({ verdict: "pass", subject, pages: values.map(({ page }) => page), observed: `${name} is in ${value} on every page that has it.`, evidence: evidenceOfPages(site, values.map(({ page }) => page)) }));
-        continue;
-      }
-      const elsewhere = deviating.map((page) => `on ${page} it is in ${byPage.get(page)!.join("; ")}`).join("; ");
-      results.push(result({
-        verdict: "suspected_failure",
-        subject,
-        pages: deviating,
-        observed: `${name} is in ${value} on most pages (first: ${reference}), but ${elsewhere}.`,
-        evidence: evidenceOfPages(site, [...deviating, reference]),
+      // Only the parts of a page that repeat are compared, as by 3.2.3 and 3.2.4. Help in the main
+      // content as well is extra help, which 3.2.6 allows; help only there is left to a person.
+      const placed = inCrawlOrder(site, on).map((page) => ({
+        page,
+        regions: [...firstLinks.get(page)!].filter(([region, links]) => !isContentRegion(region) && links.has(identity)).map(([region]) => region).sort().join("; "),
       }));
+      const repeated = placed.filter(({ regions }) => regions !== "");
+      const contentOnly = placed.filter(({ regions }) => regions === "").map(({ page }) => page);
+
+      if (repeated.length >= 2) {
+        const { value, reference, deviating: moved } = majority(repeated.map(({ page, regions }) => ({ page, value: regions })));
+        // On the pages with the usual landmarks, pair by pair as by 3.2.3: does the mechanism come
+        // before or after each other link of the landmark that two or more of them have? So a link
+        // one page adds or lacks never moves it; only the order of what both pages have does.
+        const usual = repeated.filter(({ regions }) => regions === value).map(({ page }) => page);
+        const reordered = new Map<string, string>();
+        for (const region of value.split("; ")) {
+          const others = new Set(usual.flatMap((page) => [...firstLinks.get(page)!.get(region)!.keys()]));
+          others.delete(identity);
+          for (const other of [...others].sort()) {
+            const values = usual
+              .filter((page) => at(page, region, other) !== undefined)
+              .map((page) => ({ page, value: at(page, region, identity)! < at(page, region, other)! ? "before" : "after" }));
+            if (values.length < 2) continue;
+            const pair = majority(values);
+            for (const page of pair.deviating) {
+              if (reordered.has(page)) continue;
+              const neighbour = describe(linksOf.get(page)![at(page, region, other)!]!);
+              reordered.set(page, `on ${page} it comes ${pair.value === "before" ? "after" : "before"} ${neighbour} in ${region}, not ${pair.value} it as on ${pair.reference}`);
+            }
+          }
+        }
+        const deviating = inCrawlOrder(site, [...moved, ...reordered.keys()]);
+        if (deviating.length === 0) {
+          const pages = repeated.map(({ page }) => page);
+          results.push(result({ verdict: "pass", subject, pages, observed: `${name} is in ${value}, in the same order relative to the repeated links there, on every page that has it there.`, evidence: evidenceOfPages(site, pages) }));
+        } else {
+          const regionsOf = new Map(repeated.map(({ page, regions }) => [page, regions]));
+          const elsewhere = deviating.map((page) => reordered.get(page) ?? `on ${page} it is in ${regionsOf.get(page)}`).join("; ");
+          results.push(result({
+            verdict: "suspected_failure",
+            subject,
+            pages: deviating,
+            observed: `${name} is in ${value} on most pages (first: ${reference}), but ${elsewhere}.`,
+            evidence: evidenceOfPages(site, [...deviating, reference]),
+          }));
+        }
+      }
+      if (contentOnly.length > 0) {
+        const other = repeated[0];
+        results.push(result({
+          verdict: "inconclusive",
+          subject: `${subject} in the main content`,
+          pages: contentOnly,
+          observed: `${name} is only in the main content on ${pageList(contentOnly)}${other !== undefined ? `, and in ${other.regions} on ${other.page}` : ""}; the main content differs from page to page and isn't compared, so a person checks.`,
+          evidence: evidenceOfPages(site, other !== undefined ? [...contentOnly, other.page] : contentOnly),
+        }));
+      }
     }
 
     const ambiguous = site.fetched.filter((page) => page.links.some((link) => isHelpLink(link) && scrubbedTarget(link) !== undefined)).map((page) => page.id);
