@@ -289,7 +289,7 @@ async function isolatedWorld(cdp: CDPSession): Promise<number> {
 }
 
 /** Evaluates `expression` in the session's isolated world, where the page's scripts can't reach. */
-async function evaluateIsolated(cdp: CDPSession, expression: string, awaitPromise = false): Promise<unknown> {
+export async function evaluateIsolated(cdp: CDPSession, expression: string, awaitPromise = false): Promise<unknown> {
   const evaluate = async () => cdp.send("Runtime.evaluate", { expression, contextId: await isolatedWorld(cdp), returnByValue: true, awaitPromise });
   let response;
   try {
