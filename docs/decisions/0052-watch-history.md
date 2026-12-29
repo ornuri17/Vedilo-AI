@@ -16,9 +16,9 @@ Date: 2026-12-29 · Status: Agent-decided (engineer, issue #136, feature #27 car
 - **The trade-off.** A finding that appears and goes away inside the window (absent, present, absent) is flaky, not "new, then fixed". With a window of 7, a defect fixed the night after it appeared reads as flaky until the window holds only one flip. One clean night after a sighting doesn't prove a fix, and one sighting after clean nights may be noise. Flaky says that plainly instead of a "fixed" that may not hold.
 - **The other classes**, for keys with fewer than 2 flips:
   - **new:** present in the latest run, and the previous known state is absent or there is none (a first sighting counts). A rise in verdict from the previous known state is also new, with the old verdict in `was`, so suspected to confirmed is new (decision 0025).
-  - **fixed:** absent in the latest run and present in the previous known state.
+  - **fixed:** absent in the latest run and present in the previous known state, so only on the night the fix is first seen (as `new` is only on the night a finding appears). A key fixed on an earlier night and absent since is in no list, as `compareReports` lists nothing absent on both sides. Card 2's quiet line ("Nothing new or fixed since <run>") then shows the night after a fix.
   - **still open:** present in the latest run and not new. A drop in verdict keeps the old one in `was`.
-  - **not checked:** the latest run is unknown for the key, with the reason. It is never shown as fixed.
+  - **not checked:** the latest run is unknown for the key and its previous known state is present, with the reason. It is never shown as fixed. "Present before" in the card is read as the previous known state: a key already seen fixed (present, absent, then a run that didn't check it) is in no list, because the fix stands and the gap says nothing new about it.
 - **Trend.** Each cell is the count of confirmed findings in `report.findings` that name the criterion, summed over the run's folders. A cell is a gap (`null`, never `0`) when the run is a gap, or when no report of the run tested the criterion (coverage row missing or `notTested`).
 - **`fails`** is true only when there is a baseline and at least one new confirmed finding.
 
@@ -37,7 +37,7 @@ Date: 2026-12-29 · Status: Agent-decided (engineer, issue #136, feature #27 car
 
 `packages/reporting/test/watch.test.ts` runs on reports that `buildReport` built from results files written for the test, as `compare.test.ts` does. It covers:
 - appears (new, and fails with a baseline), a first sighting with no baseline, and a new folder;
-- still open, fixed, flickers (flaky, never new or fixed twice, never fails), suspected to confirmed and back, the strongest verdict within a run, and inconclusive results;
+- still open, fixed (only on the night of the fix; a fix from an earlier night, with clean or unchecked runs since, is in no list), flickers (flaky, never new or fixed twice, never fails), suspected to confirmed and back, the strongest verdict within a run, and inconclusive results;
 - a blocked call and an untested rule in the latest run (not checked, with the reason);
 - a missing run, an empty run and a missing folder (unknown: skipped in the middle, not checked at the end), and a blocked or untested run between two sightings, which isn't a flip;
 - trend counts against the confirmed findings in each run's reports, summed over folders, and a gap for a missing run, an untested criterion and a criterion no rule ran for;

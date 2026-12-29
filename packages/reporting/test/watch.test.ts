@@ -81,6 +81,14 @@ describe("watchRuns", () => {
       expect(result.fails).toBe(false);
     });
 
+    it("a finding fixed on an earlier night is in no list, also when the latest run didn't check it", () => {
+      expect(lists(watchRuns(nights(report([at(NAME)]), clean(), clean()), { last: 7 }))).toEqual(none);
+      expect(lists(watchRuns(nights(report([at(NAME)]), clean(), clean(), clean(), clean()), { last: 7 }))).toEqual(none);
+      // Present, clean, then a run that didn't check it: the fix stands, so not "not checked".
+      expect(lists(watchRuns(nights(report([at(NAME)]), clean(), blocked()), { last: 7 }))).toEqual(none);
+      expect(lists(watchRuns(nights(report([at(NAME)]), clean(), { gap: "no report.json" }), { last: 7 }))).toEqual(none);
+    });
+
     it("a finding that flickers is flaky, never new or fixed twice, and never fails", () => {
       const back = watchRuns(nights(report([at(NAME)]), clean(), report([at(NAME)])), { last: 7 });
       expect(lists(back)).toEqual({ ...none, flaky: [`confirmed_failure ${NAME}`] });
@@ -208,11 +216,16 @@ describe("watchRuns", () => {
         { name: "2", reports: [{ folder: "a", report: report([at(NAME)]) }] },
         { name: "1", reports: [{ folder: "a", report: clean() }] },
       ];
-      // 1 clean, 2 present, 9 clean, 10 clean: flaky over all four, fixed over the last three.
+      // 1 clean, 2 present, 9 clean, 10 clean: flaky over all four.
       expect(lists(watchRuns(runs, { last: 4 }))).toEqual({ ...none, flaky: [`confirmed_failure ${NAME}`] });
+      // Over the last three the fix was in run 9, a night before the latest: in no list.
       const cut = watchRuns(runs, { last: 3 });
       expect(cut.runs).toEqual(["2", "9", "10"]);
-      expect(lists(cut)).toEqual({ ...none, fixed: [`confirmed_failure ${NAME}`] });
+      expect(lists(cut)).toEqual(none);
+      // A window that ends on the night of the fix shows it as fixed.
+      const night = watchRuns(runs.filter((run) => run.name !== "10"), { last: 2 });
+      expect(night.runs).toEqual(["2", "9"]);
+      expect(lists(night)).toEqual({ ...none, fixed: [`confirmed_failure ${NAME}`] });
       // Cut to two, the finding is outside the window and isn't listed at all.
       expect(lists(watchRuns(runs, { last: 2 }))).toEqual(none);
 

@@ -159,11 +159,15 @@ export function watchRuns(runs: readonly WatchRun[], options: WatchOptions): Wat
     const latestFinding = seen[latestIndex]!.get(key);
     const entry: WatchedFinding = { folder, key, finding: latestFinding ?? lastSeen, states };
 
+    // The last known state before the latest run: a fix, a gap and a change of verdict are measured against it.
+    const previous = states.slice(0, latestIndex).filter((state) => state.state !== "unknown").at(-1);
+
     if (flips >= 2) result.flaky.push(entry);
+    // Fixed on an earlier night, and absent or unknown since: in no list, as compareReports lists nothing absent on both sides.
+    else if (latest.state !== "present" && previous?.state !== "present") continue;
     else if (latest.state === "unknown") result.notChecked.push({ ...entry, reason: latest.reason });
     else if (latest.state === "absent") result.fixed.push(entry);
     else {
-      const previous = states.slice(0, latestIndex).filter((state) => state.state !== "unknown").at(-1);
       if (previous?.state === "present" && previous.verdict !== latest.verdict) entry.was = previous.verdict;
       if (previous?.state === "present" && RANK[latest.verdict] <= RANK[previous.verdict]) result.stillOpen.push(entry);
       else result.new.push(entry);
