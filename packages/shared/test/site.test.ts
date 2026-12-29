@@ -99,7 +99,7 @@ describe("validateSiteResults", () => {
     const [root, about, help, robots, cap] = site().pages;
     expect(codes(site({ pages: [root!, about!, help!, { id: "/private", fetched: false }, cap!] }))).toEqual(["NOT_FETCHED_REASON"]);
     expect(codes(site({ pages: [{ ...root!, notFetchedReason: "cap" }, about!, help!, robots!, cap!] }))).toEqual(["NOT_FETCHED_REASON"]);
-    expect(codes(site({ pages: [root!, about!, help!, { ...robots!, template: "t2" }, cap!] }))).toEqual(["UNKNOWN_TEMPLATE"]);
+    expect(codes(site({ pages: [root!, about!, help!, { ...robots!, template: "t2" }, cap!] }))).toEqual(["NOT_FETCHED_TEMPLATE"]);
     expect(codes(site({ pages: [root!, about!, help!, { ...robots!, notFetchedReason: "timeout" as never }, cap!] }))).toEqual(["SCHEMA"]);
   });
 

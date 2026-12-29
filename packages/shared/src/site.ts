@@ -5,6 +5,7 @@
 // and the site report all read these types.
 
 import { z } from "zod";
+import { nonEmptyString, type Equals } from "./schema-helpers.ts";
 import type { RuleLookup } from "./rule.ts";
 import type { Finding } from "./types.ts";
 import { pageIdSchema, validateFinding, type IssueCode, type ValidationIssue, type ValidFinding } from "./validate.ts";
@@ -72,7 +73,6 @@ export interface SiteResults {
   coverage: SiteCoverage;
 }
 
-const nonEmptyString = z.string().refine((value) => value.trim().length > 0, "must not be empty");
 const count = z.number().int().nonnegative();
 
 export const sitePageSchema = z.strictObject({
@@ -106,7 +106,6 @@ export const siteResultsSchema = z.strictObject({
 });
 
 // The schemas must describe exactly the contract types; this fails to compile if they drift apart.
-type Equals<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 const schemasMatchTypes: [
   Equals<z.infer<typeof sitePageSchema>, SitePage>,
   Equals<z.infer<typeof linkFactSchema>, LinkFact>,
@@ -120,6 +119,7 @@ export type SiteIssueCode =
   | IssueCode
   | "DUPLICATE_PAGE"
   | "NOT_FETCHED_REASON"
+  | "NOT_FETCHED_TEMPLATE"
   | "UNKNOWN_TEMPLATE"
   | "TEMPLATE_REPRESENTATIVE"
   | "DUPLICATE_TEMPLATE"
@@ -162,7 +162,7 @@ export function validateSiteResults(input: unknown, rules: RuleLookup): SiteVali
       add("NOT_FETCHED_REASON", `pages.${index}.notFetchedReason`, `page ${page.id} was not fetched and must say why (cap or robots)`);
     }
     if (!page.fetched && page.template !== undefined) {
-      add("UNKNOWN_TEMPLATE", `pages.${index}.template`, `page ${page.id} was not fetched, so it has no template`);
+      add("NOT_FETCHED_TEMPLATE", `pages.${index}.template`, `page ${page.id} was not fetched, so it has no template`);
     }
   });
 

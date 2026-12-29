@@ -39,6 +39,20 @@ export function pageIdFor(url: URL): string {
   return path.startsWith("/") ? path : `/${path}`;
 }
 
+/** The markers scrubText writes in place of a token, an email or a code. */
+const SCRUB_MARKER = /\[(?:token|email|code)\]/;
+
+/**
+ * True when a page id holds a scrub marker, so it may stand for many pages: two long slugs with a
+ * digit both become `/blog/[token]`, and two order numbers both become `/orders/[code]`. Such an id
+ * is ambiguous (decision 0043): the crawl must not merge pages on it without saying so, and the site
+ * rules must not match links by it; there the result is `inconclusive`, never a finding. A path that
+ * holds a bracketed marker as written counts too, which errs toward `inconclusive`.
+ */
+export function isScrubbedPageId(id: string): boolean {
+  return SCRUB_MARKER.test(id);
+}
+
 function safeDecode(part: string): string {
   try {
     return decodeURIComponent(part);
@@ -112,7 +126,7 @@ async function baseOf(cdp: CDPSession, tree: CapturedTree, page: Page): Promise<
 }
 
 export interface ReadLinksOptions {
-  /** The site's origin. Defaults to the page's own origin. */
+  /** The site's origin, or any URL of it (`https://site.test/` too). Defaults to the page's own origin. */
   origin?: string;
 }
 
@@ -126,7 +140,7 @@ export async function readLinks(page: Page, tree: CapturedTree, options: ReadLin
   const keys = snapshot.order.filter((key) => snapshot.nodes[key]!.role === "link");
   if (keys.length === 0) return [];
   const cdp = await cdpSession(page);
-  const origin = options.origin ?? new URL(page.url()).origin;
+  const origin = new URL(options.origin ?? page.url()).origin;
   const base = await baseOf(cdp, tree, page);
   const hrefs = await Promise.all(keys.map((key) => hrefOf(cdp, tree.backendIdForKey.get(key))));
   const regions = regionsOf(snapshot);

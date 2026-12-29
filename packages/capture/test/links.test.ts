@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linkTarget, pageIdFor } from "../src/index.ts";
+import { isScrubbedPageId, linkTarget, pageIdFor } from "../src/index.ts";
 
 const BASE = "https://site.test/docs/start";
 const ORIGIN = "https://site.test";
@@ -50,5 +50,24 @@ describe("pageIdFor", () => {
 
   it("re-encodes a scrubbed part so the id never holds a query or fragment mark", () => {
     expect(pageIdFor(new URL("https://site.test/x%3F482913%23y"))).toBe("/x%3F[code]%23y");
+  });
+});
+
+describe("isScrubbedPageId", () => {
+  it("flags an id that holds a scrub marker, since two pages can share it", () => {
+    const first = pageIdFor(new URL("https://site.test/blog/top-10-tips-for-accessible-forms-in-2026"));
+    const second = pageIdFor(new URL("https://site.test/blog/how-we-cut-load-times-by-40-percent-today"));
+    expect(first).toBe("/blog/[token]");
+    expect(second).toBe(first);
+    expect(isScrubbedPageId(first)).toBe(true);
+    expect(isScrubbedPageId(pageIdFor(new URL("https://site.test/orders/482913")))).toBe(true);
+    expect(isScrubbedPageId(pageIdFor(new URL("https://site.test/u/a%40b.test")))).toBe(true);
+    expect(isScrubbedPageId(pageIdFor(new URL("https://site.test/x%3F482913%23y")))).toBe(true);
+  });
+
+  it("leaves an id with no marker unflagged", () => {
+    for (const id of ["/", "/about", "/2026/12/notes", "/blog/short-post-2026", "/caf%C3%A9/a%20b/", "/docs/%5Btoken%5D"]) {
+      expect(isScrubbedPageId(id)).toBe(false);
+    }
   });
 });

@@ -99,6 +99,10 @@ describe("readLinks", () => {
       { kind: "external" },
       { kind: "page", page: "/x" },
     ]);
+    expect((await readLinks(page, tree, { origin: "https://capture.test/" })).map((link) => link.target)).toEqual([
+      { kind: "page", page: "/docs/guide" },
+      { kind: "external" },
+    ]);
     await close();
   });
 

@@ -2,6 +2,7 @@
 // "Enforced in code, not prompts"). Everything that produces or consumes findings goes through here.
 
 import { z } from "zod";
+import { nonEmptyString, type Equals } from "./schema-helpers.ts";
 import { ruleDefinesVerdict, type RuleLookup } from "./rule.ts";
 import { CAP_LIFTING_STRENGTH, EVIDENCE_STRENGTHS, getPhase1Criterion, isPhase1Criterion, meetsStrength } from "./scope.ts";
 import {
@@ -49,8 +50,6 @@ export type Validation<T> = { ok: true; value: T } | { ok: false; issues: Valida
 declare const validFindingBrand: unique symbol;
 /** A finding that passed validateFinding. Consumers that must only see valid findings take this type. */
 export type ValidFinding = Finding & { readonly [validFindingBrand]: true };
-
-const nonEmptyString = z.string().refine((value) => value.trim().length > 0, "must not be empty");
 
 /**
  * A page of a site: its same-origin path, with no query or fragment (decision 0043). The path is
@@ -125,7 +124,6 @@ export const coverageEntrySchema = z.strictObject({
 });
 
 // The schemas must describe exactly the contract types; this fails to compile if they drift apart.
-type Equals<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 const schemasMatchTypes: [
   Equals<z.infer<typeof evidenceRefSchema>, EvidenceRef>,
   Equals<z.infer<typeof findingSchema>, Finding>,
