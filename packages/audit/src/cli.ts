@@ -1,5 +1,6 @@
 // npm run ally-ai -- check <folder> [--json]
 // npm run ally-ai -- compare <old> <new>
+// npm run ally-ai -- watch <runs-folder> [--last <n>]
 //
 // `check` reads the report folder audit(page) wrote, validates report.json, rewrites report.html from
 // it and exits 0 when no confirmed failure is in it, 1 when one is, and 2 when the folder can't be
@@ -12,12 +13,19 @@
 // in packages/reporting). It exits like `check`: 0 with no new confirmed finding, 1 with one, 2 for
 // a missing path or a bad report.json. An <old> that holds no report is no baseline: every finding
 // is shown as new and it exits 0. It writes nothing.
+//
+// `watch` reads a folder of runs, each a copy of one night's ally-ai-report/, and prints Markdown on
+// what is new, fixed, still open, flaky and not checked since the last run, with a per-criterion
+// trend (watchRuns in packages/reporting, watch-text.ts). It exits like `compare`; a flaky finding
+// never sets the exit code. An older run that can't be read is a gap, not a reason to stop; the
+// latest must hold a valid report. It writes nothing. Decision 0055.
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
 import {
+  compareNames,
   compareReports,
   HTML_FILE,
   renderHtml,
@@ -30,10 +38,14 @@ import {
   type Report,
   type ReportFinding,
   type ReportVerdict,
+  type WatchResult,
+  type WatchRun,
+  watchRuns,
 } from "@ally-ai/reporting";
 import { findingsDocument } from "./findings.ts";
 import { knowledge } from "./knowledge.ts";
 import { displayPath } from "./result.ts";
+import { watchText } from "./watch-text.ts";
 import { REPORT_FILE, UNIT_LABEL, writeAtomic } from "./write.ts";
 
 export const EXIT = { noConfirmed: 0, confirmed: 1, invalid: 2 } as const;
@@ -42,6 +54,7 @@ export type ExitCode = (typeof EXIT)[keyof typeof EXIT];
 export const USAGE = [
   "usage: npm run ally-ai -- check <report folder> [--json]",
   "       npm run ally-ai -- compare <old> <new>   (each a report folder, or a folder of them such as ally-ai-report)",
+  "       npm run ally-ai -- watch <runs-folder> [--last <n>]   (each folder in it a copy of one run's ally-ai-report; the last 7 runs by default)",
 ].join("\n");
 
 export const NO_BASELINE = "No baseline yet; all findings are shown as new";
@@ -243,6 +256,77 @@ export function compare(oldPath: string, newPath: string, output: Output = conso
   return result.fails ? EXIT.confirmed : EXIT.noConfirmed;
 }
 
+// ----- watch --------------------------------------------------------------------------------
+
+/** How many of the latest runs `watch` reads when --last isn't given. */
+export const DEFAULT_LAST = 7;
+
+export interface WatchCommandOptions {
+  /** How many of the latest runs the window holds; DEFAULT_LAST by default. */
+  last?: number;
+}
+
+/** One run folder for watchRuns: its reports, or a gap with the reason it can't be read. */
+function readRunFolder(dir: string, name: string): WatchRun {
+  const read = readReports(join(dir, name));
+  if (!read.ok) return { name, reports: { gap: read.reason } };
+  // A run is a copy of a whole ally-ai-report/. A lone report folder would be named after the run, so its findings would never match another night's.
+  if (read.kind === "folder") return { name, reports: { gap: `${displayPath(join(dir, name))} is one report folder, not a run: a run is a copy of a whole ally-ai-report folder, with the report folders in it.` } };
+  return { name, reports: read.reports };
+}
+
+/**
+ * `watch <runs-folder>`: reads each folder directly inside it as one run, the last `last` of them by
+ * name, prints what is new, fixed, still open, flaky and not checked since the last run, with the
+ * per-criterion trend, and returns the exit code. The latest run must hold a valid report (exit 2
+ * otherwise); an older run that can't be read is a gap, named on stderr and in the text.
+ */
+export function watch(path: string, output: Output = consoleOutput, options: WatchCommandOptions = {}): ExitCode {
+  const last = options.last ?? DEFAULT_LAST;
+  const dir = resolve(path);
+  let names: string[];
+  try {
+    if (!statSync(dir).isDirectory()) {
+      output.err(`${displayPath(dir)} isn't a folder. Pass the folder that holds one copy of ally-ai-report per run.`);
+      return EXIT.invalid;
+    }
+    names = readdirSync(dir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
+  } catch (error) {
+    const missing = (error as NodeJS.ErrnoException).code === "ENOENT";
+    output.err(missing ? `${displayPath(dir)} doesn't exist. Pass the folder that holds one copy of ally-ai-report per run.` : `${displayPath(dir)} can't be read (${oneLine((error as Error).message)}).`);
+    return EXIT.invalid;
+  }
+  // Runs outside the window are not read at all, so a bad one there never shows.
+  const window = names.sort(compareNames).slice(-last);
+  if (window.length === 0) {
+    output.err(`${displayPath(dir)} holds no run: there is no folder in it. Copy each run's ally-ai-report folder into it, one folder per run.`);
+    return EXIT.invalid;
+  }
+  const runs = window.map((name) => readRunFolder(dir, name));
+  const latest = runs.at(-1)!;
+  if (!Array.isArray(latest.reports)) {
+    output.err(oneLine(`the latest run ${latest.name} can't be read: ${(latest.reports as { gap: string }).gap}`));
+    return EXIT.invalid;
+  }
+  if (latest.reports.length === 0) {
+    output.err(oneLine(`the latest run ${latest.name} holds no report: there is no report.json in a folder in ${displayPath(join(dir, latest.name))}. Copy the whole ally-ai-report folder of the run.`));
+    return EXIT.invalid;
+  }
+
+  let result: WatchResult;
+  try {
+    result = watchRuns(runs, { last });
+  } catch (error) {
+    output.err(`the runs in ${displayPath(dir)} can't be compared (${oneLine((error as Error).message)}).`);
+    return EXIT.invalid;
+  }
+  for (const gap of result.gaps) output.err(`warning: ${oneLine(`the run ${gap.run} is not counted: ${gap.reason}`)}`);
+  for (const line of watchText(result).split("\n")) output.out(line);
+  return result.fails ? EXIT.confirmed : EXIT.noConfirmed;
+}
+
 /**
  * The command line, without `node` and the script. A usage mistake exits 2, like a bad folder. A
  * relative folder is read from where the command was typed: `npm run` moves to the repo root and
@@ -251,17 +335,31 @@ export function compare(oldPath: string, newPath: string, output: Output = conso
 export function main(args: readonly string[], output: Output = consoleOutput, cwd = process.env.INIT_CWD ?? process.cwd()): ExitCode {
   let positionals: string[];
   let json: boolean;
+  let last: string | undefined;
   try {
-    const parsed = parseArgs({ args: [...args], allowPositionals: true, options: { json: { type: "boolean", default: false } } });
+    const parsed = parseArgs({ args: [...args], allowPositionals: true, options: { json: { type: "boolean", default: false }, last: { type: "string" } } });
     positionals = parsed.positionals;
     json = parsed.values.json;
+    last = parsed.values.last;
   } catch (error) {
     output.err(`${oneLine((error as Error).message)}. ${USAGE}`);
     return EXIT.invalid;
   }
   const [command, ...paths] = positionals;
+  if (command === "watch" && paths.length === 1 && !json) {
+    if (last !== undefined && !(/^\d+$/.test(last) && Number(last) >= 1)) {
+      output.err(`--last takes a whole number of runs, at least 1 (got ${oneLine(JSON.stringify(last))}). ${USAGE}`);
+      return EXIT.invalid;
+    }
+    return watch(resolve(cwd, paths[0]!), output, { last: last === undefined ? DEFAULT_LAST : Number(last) });
+  }
+  // --last is only for watch.
+  if (last !== undefined) {
+    output.err(USAGE);
+    return EXIT.invalid;
+  }
   if (command === "check" && paths.length === 1) return check(resolve(cwd, paths[0]!), output, { json });
-  // No --json on compare yet: its format is decided when a reader needs it.
+  // No --json on compare or watch yet: its format is decided when a reader needs it.
   if (command === "compare" && paths.length === 2 && !json) return compare(resolve(cwd, paths[0]!), resolve(cwd, paths[1]!), output);
   output.err(USAGE);
   return EXIT.invalid;
