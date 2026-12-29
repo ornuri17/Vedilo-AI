@@ -9,6 +9,7 @@
   "dependencies": {
     "@ally-ai/capture": "*",
     "@ally-ai/judgment": "*",
+    "@ally-ai/kb": "*",
     "@ally-ai/shared": "*"
   }
 }
