@@ -8,8 +8,9 @@
 //   - no href, an href that doesn't parse, or any other scheme (javascript:, data:, ftp:…) is `other`.
 //
 // Each link is keyed by its node's semantic key and placed in its landmark region. The href is read
-// over CDP (DOM.describeNode), so no page script runs and no event is sent. The raw href never
-// leaves this file: only the classified, scrubbed target does.
+// over CDP (DOM.describeNode), so no page script runs and no event is sent. A result holds only the
+// classified, scrubbed target. The raw href leaves this file in one place, `readLinkHrefs`, for the
+// site crawl to request the page a link names; it is never put in a result.
 
 import type { CDPSession, Page } from "playwright";
 import type { A11ySnapshot, LinkFact, LinkTarget } from "@ally-ai/shared";
@@ -61,15 +62,19 @@ function safeDecode(part: string): string {
   }
 }
 
+/** An href resolved against `base`, as a link is followed; undefined when it doesn't parse. */
+export function linkUrl(href: string, base: string): URL | undefined {
+  try {
+    return new URL(href.trim(), base);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Classifies an href, resolved against `base`, for a page of `origin`. Keeps no URL or address. */
 export function linkTarget(href: string | null, base: string, origin: string): LinkTarget {
-  if (href === null) return { kind: "other" };
-  let url: URL;
-  try {
-    url = new URL(href.trim(), base);
-  } catch {
-    return { kind: "other" };
-  }
+  const url = href === null ? undefined : linkUrl(href, base);
+  if (!url) return { kind: "other" };
   if (url.protocol === "mailto:") return { kind: "mailto" };
   if (url.protocol === "tel:") return { kind: "tel" };
   if (url.protocol !== "http:" && url.protocol !== "https:") return { kind: "other" };
@@ -125,6 +130,48 @@ async function baseOf(cdp: CDPSession, tree: CapturedTree, page: Page): Promise<
   return page.url();
 }
 
+/**
+ * The raw hrefs of a page's links, by link key, and the document's base URL. Internal to the site
+ * crawl, which needs a link's own path to request it (a scrubbed page id is not one): keep it in
+ * memory and off every result. `linkFacts` classifies the same read, so the crawl follows exactly
+ * the target it records.
+ */
+export interface LinkHrefs {
+  base: string;
+  /** Each link's href, or null when it has none, keyed by link key, in document order. */
+  hrefs: Map<string, string | null>;
+}
+
+/** Reads the href of every link of the captured tree over CDP. See `LinkHrefs`: never put it in a result. */
+export async function readLinkHrefs(page: Page, tree: CapturedTree): Promise<LinkHrefs> {
+  const { snapshot } = tree;
+  const keys = snapshot.order.filter((key) => snapshot.nodes[key]!.role === "link");
+  if (keys.length === 0) return { base: page.url(), hrefs: new Map() };
+  const cdp = await cdpSession(page);
+  const base = await baseOf(cdp, tree, page);
+  const hrefs = await Promise.all(keys.map((key) => hrefOf(cdp, tree.backendIdForKey.get(key))));
+  return { base, hrefs: new Map(keys.map((key, index) => [key, hrefs[index]!])) };
+}
+
+/** The link facts of a tree, classified from its hrefs (`readLinkHrefs`) for a page of `origin`. */
+export function linkFacts(tree: CapturedTree, links: LinkHrefs, origin: string): LinkFact[] {
+  const { snapshot } = tree;
+  const regions = regionsOf(snapshot);
+  const positions = new Map<string, number>();
+  return [...links.hrefs].map(([key, href]) => {
+    const region = regions.get(key) ?? NO_REGION;
+    const position = positions.get(region) ?? 0;
+    positions.set(region, position + 1);
+    return {
+      key,
+      name: scrubText(normalizeLabel(snapshot.nodes[key]!.name, false)),
+      region,
+      position,
+      target: linkTarget(href, links.base, origin),
+    };
+  });
+}
+
 export interface ReadLinksOptions {
   /** The site's origin, or any URL of it (`https://site.test/` too). Defaults to the page's own origin. */
   origin?: string;
@@ -136,25 +183,7 @@ export interface ReadLinksOptions {
  * moves no focus and runs no page script.
  */
 export async function readLinks(page: Page, tree: CapturedTree, options: ReadLinksOptions = {}): Promise<LinkFact[]> {
-  const { snapshot } = tree;
-  const keys = snapshot.order.filter((key) => snapshot.nodes[key]!.role === "link");
-  if (keys.length === 0) return [];
-  const cdp = await cdpSession(page);
-  const origin = new URL(options.origin ?? page.url()).origin;
-  const base = await baseOf(cdp, tree, page);
-  const hrefs = await Promise.all(keys.map((key) => hrefOf(cdp, tree.backendIdForKey.get(key))));
-  const regions = regionsOf(snapshot);
-  const positions = new Map<string, number>();
-  return keys.map((key, index) => {
-    const region = regions.get(key) ?? NO_REGION;
-    const position = positions.get(region) ?? 0;
-    positions.set(region, position + 1);
-    return {
-      key,
-      name: scrubText(normalizeLabel(snapshot.nodes[key]!.name, false)),
-      region,
-      position,
-      target: linkTarget(hrefs[index]!, base, origin),
-    };
-  });
+  const links = await readLinkHrefs(page, tree);
+  if (links.hrefs.size === 0) return [];
+  return linkFacts(tree, links, new URL(options.origin ?? page.url()).origin);
 }
