@@ -1,4 +1,8 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { loadRules } from "@ally-ai/kb";
 import {
   validateCoverageEntry,
   validateFinding,
@@ -9,6 +13,8 @@ import {
   type Rule,
   type RuleLookup,
 } from "../src/index.ts";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 
 const errorRule: Rule = {
   id: "rule.forms.error-described-in-text",
@@ -161,6 +167,41 @@ describe("validateFinding", () => {
     expect(codes({ ...finding(), verdict: "pass" })).toEqual(["SCHEMA"]);
     expect(codes({ ...finding(), extra: true })).toEqual(["SCHEMA"]);
     expect(codes(finding({ observed: "  " }))).toEqual(["SCHEMA"]);
+  });
+
+  it("accepts the pages a finding folds, and refuses an empty list, a page twice or a page that isn't a path", () => {
+    const result = validateFinding(finding({ pages: ["/a", "/b"] }), rules);
+    expect(result).toMatchObject({ ok: true, value: { pages: ["/a", "/b"] } });
+    expect(codes(finding({ pages: [] }))).toEqual(["SCHEMA"]);
+    expect(codes(finding({ pages: ["/a", "/a"] }))).toEqual(["SCHEMA"]);
+    expect(codes(finding({ pages: ["a"] }))).toEqual(["SCHEMA"]);
+    expect(codes(finding({ pages: ["/a?x=1"] }))).toEqual(["SCHEMA"]);
+    expect(codes(finding({ pages: ["/a#top"] }))).toEqual(["SCHEMA"]);
+    const duplicate = validateFinding(finding({ pages: ["/a", "/b", "/a"] }), rules);
+    expect(duplicate.ok ? [] : duplicate.issues).toEqual([{ code: "SCHEMA", path: "pages.2", message: "lists /a twice" }]);
+  });
+
+  it("leaves a finding without pages exactly as it was", () => {
+    const input = finding();
+    const result = validateFinding(input, rules);
+    expect(result.ok && result.value).toStrictEqual(input);
+    expect(result.ok && Object.hasOwn(result.value, "pages")).toBe(false);
+  });
+
+  it("accepts every finding of the milestone 4 baseline unchanged", () => {
+    const loaded = loadRules(join(ROOT, "kb/rules"));
+    expect(loaded.issues).toEqual([]);
+    let count = 0;
+    for (const file of readdirSync(join(ROOT, "benchmarks/m4")).filter((name) => /^results-.*\.json$/.test(name))) {
+      const results = JSON.parse(readFileSync(join(ROOT, "benchmarks/m4", file), "utf8")) as { fixtures: { findings: unknown[] }[] };
+      for (const raw of results.fixtures.flatMap((fixture) => fixture.findings)) {
+        const result = validateFinding(raw, loaded.registry);
+        expect(result.ok ? [] : result.issues).toEqual([]);
+        expect(result.ok && result.value).toStrictEqual(raw);
+        count += 1;
+      }
+    }
+    expect(count).toBeGreaterThan(0);
   });
 
   it("never accepts a test failure as a finding", () => {
