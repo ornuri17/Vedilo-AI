@@ -31,7 +31,7 @@ describe("the audit result", () => {
     const result = buildResult({ ...call, coverage });
     const counts = { ...countStatuses(knowledge().criteria.statuses), "not tested in this run": 0 };
     expect(result.state).toBe("no_failures");
-    expect(result.ledger).toEqual({ criteriaVersion: knowledge().criteria.version, total: 55, counts });
+    expect(result.ledger).toEqual({ criteriaVersion: knowledge().criteria.version, total: 55, counts, testedIn: expect.any(Object) });
     expect(result.message).toBe(
       `No failures found. This is not a pass: 0 checks were inconclusive and 0 criteria were not tested; of the 55 criteria, ${counts.settled} are settled by Ally, ${counts["needs a person"]} need a person and ${counts["not built yet"]} are not built yet.`,
     );
@@ -53,10 +53,31 @@ describe("the audit result", () => {
     expect(result.ledger.total).toBe(55);
   });
 
+  it("gives each tested criterion its Tested in, as the report's ledger does, from the entry's state or the page's window", () => {
+    const desktop = { viewport: { width: 1280, height: 800 } };
+    const result = buildResult({
+      ...call,
+      environment: desktop,
+      coverage: [{ ...tested("1.3.1", "rule.forms.label-present"), state: "desktop-1280" }, { ...tested("4.1.2", "rule.controls.accessible-name"), state: "small-320" }, tested("4.1.2", "rule.controls.accessible-name")],
+      notTested: [{ ruleId: "rule.focus.order", ruleVersion: 1, criteria: ["2.4.3"], reason: "needs keyboard steps" }],
+    });
+    expect(result.ledger.testedIn).toEqual({
+      "1.3.1": { states: ["desktop-1280"], text: "tested on desktop only" },
+      "4.1.2": { states: ["small-320", "desktop-1280"], text: "tested in small-320 and desktop-1280" },
+    });
+    // A legacy entry without a state and no environment never reads desktop only.
+    expect(buildResult({ ...call, coverage: [tested("1.3.1", "rule.forms.label-present")] }).ledger.testedIn["1.3.1"]?.text).toBe("tested in a size not recorded");
+    // The counts and the message don't move because of the states.
+    const plain = buildResult({ ...call, coverage: [tested("1.3.1", "rule.forms.label-present"), tested("4.1.2", "rule.controls.accessible-name")], notTested: [{ ruleId: "rule.focus.order", ruleVersion: 1, criteria: ["2.4.3"], reason: "needs keyboard steps" }] });
+    expect(result.ledger.counts).toEqual(plain.ledger.counts);
+    expect(result.message).toBe(plain.message);
+    expect(result.state).toBe(plain.state);
+  });
+
   it("uses the statuses a caller passes", () => {
     const [first] = knowledge().criteria.statuses;
     const result = buildResult({ ...call, coverage: [], criteria: { version: 9, statuses: [{ ...first!, status: "not built yet" }] } });
-    expect(result.ledger).toEqual({ criteriaVersion: 9, total: 1, counts: { settled: 0, "flagged only": 0, "needs a person": 0, "not built yet": 1, "not tested in this run": 0 } });
+    expect(result.ledger).toEqual({ criteriaVersion: 9, total: 1, counts: { settled: 0, "flagged only": 0, "needs a person": 0, "not built yet": 1, "not tested in this run": 0 }, testedIn: {} });
     expect(result.message).toMatch(/; of the 1 criteria, 0 are settled by Ally, 0 need a person and 1 is not built yet\.$/);
   });
 });

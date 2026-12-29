@@ -190,6 +190,15 @@ ${table("Frames not judged", [unit, "Frame", "Why it wasn't judged"], rows)}
 </section>`;
 }
 
+/**
+ * Where a ledger row was tested, in words. A settled or flagged-only row was always tested, so one
+ * without the value comes from a report before decision 0055: "Not recorded", never "Not tested".
+ */
+function testedInCell(row: Ledger["rows"][number]): string {
+  if (row.testedIn) return sentenceCase(row.testedIn.text);
+  return row.status === "settled" || row.status === "flagged only" ? "Not recorded" : "Not tested";
+}
+
 /** Every criterion of the criteria list with its status in words, in a labelled region that scrolls on its own on a narrow screen. */
 function ledgerSection(ledger: Ledger): string {
   const rows = ledger.rows.map((row) => {
@@ -198,13 +207,13 @@ function ledgerSection(ledger: Ledger): string {
       ...(row.lookAt ? [`What to look at: ${esc(row.lookAt)}`] : []),
       ...(row.strongestVerdict === "suspected_failure" ? ["Strongest verdict: suspected"] : []),
     ].join("<br>");
-    return [esc(row.id), esc(row.title), esc(row.level), esc(sentenceCase(row.status)), reason];
+    return [esc(row.id), esc(row.title), esc(row.level), esc(sentenceCase(row.status)), esc(testedInCell(row)), reason];
   });
   const caption = `Every WCAG 2.2 level A and AA criterion (${ledger.total}) and its status in this run`;
   return `<section aria-labelledby="ledger"><h2 id="ledger">${esc(LEDGER_HEADING)}</h2>
 <p>${esc(ledgerSummary(ledger))}</p>
-<p class="note">Settled means a rule in Ally's knowledge base tests the criterion; it is never a pass. Ally reports only what it found in what it tested, and a person checks the rest. Criteria list version ${esc(ledger.criteriaVersion)}.</p>
-<div class="scroll" role="region" aria-label="${esc(LEDGER_HEADING)} table" tabindex="0">${table(caption, ["Criterion", "Name", "Level", "Status", "Reason"], rows, true, "ledger")}</div>
+<p class="note">Settled means a rule in Ally's knowledge base tests the criterion; it is never a pass. Ally reports only what it found in what it tested, and a person checks the rest. Tested in names the window sizes and states the run used; tested on desktop only means no small screen, zoom or text spacing was tried. Criteria list version ${esc(ledger.criteriaVersion)}.</p>
+<div class="scroll" role="region" aria-label="${esc(LEDGER_HEADING)} table" tabindex="0">${table(caption, ["Criterion", "Name", "Level", "Status", "Tested in", "Reason"], rows, true, "ledger")}</div>
 </section>`;
 }
 

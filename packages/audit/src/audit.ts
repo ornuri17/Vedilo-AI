@@ -194,7 +194,7 @@ async function judgeView(page: Page, session: AuditSession, flowId: string, prob
   const { observation } = observed;
   const stepId = observation.context.stepId;
   if (!hasContent(observation.browser.after)) {
-    return { result: buildResult({ runId, flowId, stepId, findings: [], coverage: [], notTested: noneTested(rules, "nothing to audit: the page had no content"), empty: true }), environment };
+    return { result: buildResult({ runId, flowId, stepId, findings: [], coverage: [], notTested: noneTested(rules, "nothing to audit: the page had no content"), empty: true, environment }), environment };
   }
   const pass = startPass(session, model);
   const { run, notTested } = selectChecks(rules, new Set<Need>(["view", ...needsOf(probes), ...pass.needs]));
@@ -211,5 +211,5 @@ async function judgeView(page: Page, session: AuditSession, flowId: string, prob
   );
   notTested.push(...unanswered);
   const { findings, coverage } = judgment;
-  return { result: buildResult({ runId, flowId, stepId, findings, coverage, notTested, ...(probed ? { probes: probed.report } : {}) }), environment };
+  return { result: buildResult({ runId, flowId, stepId, findings, coverage, notTested, environment, ...(probed ? { probes: probed.report } : {}) }), environment };
 }

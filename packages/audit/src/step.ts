@@ -128,5 +128,5 @@ export async function auditStep(page: Page, act: () => unknown, options: AuditSt
   const { judgment, notTested: unanswered } = pass.settle(judge({ runId, observations: [observation], checks, rules, severity, ...pass.input }), rules);
   const { findings, coverage, results } = judgment;
   notTested.push(...unanswered, ...unfollowedLinks(observation, checks, results, rules));
-  return session.record(buildResult({ ...call, findings, coverage, notTested }), environment);
+  return session.record(buildResult({ ...call, findings, coverage, notTested, environment }), environment);
 }

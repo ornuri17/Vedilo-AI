@@ -195,7 +195,7 @@ export function buildReport(run: RunInput, options: BuildOptions = {}): Report {
   const criteriaNotTested = PHASE1_CRITERIA.length - criteriaTested;
   const nothingRan = flows.length === 0 && failures.length === 0 && inconclusive.length === 0 && coverage.every((row) => row.ruleId === null);
 
-  const ledger = options.ledger ? buildLedger(options.ledger, run.fixtures.flatMap((fixture) => fixture.coverage)) : undefined;
+  const ledger = options.ledger ? buildLedger(options.ledger, run.fixtures.flatMap((fixture) => fixture.coverage), run.meta?.environment) : undefined;
   const state = nothingRan ? "no_results" : failures.length === 0 ? "no_failures" : "failures_found";
   const stateMessage =
     state === "no_results"
