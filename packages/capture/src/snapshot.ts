@@ -57,7 +57,8 @@ export interface CapturedTree {
 }
 
 const DROPPED_ROLES = new Set(["InlineTextBox"]);
-const INTERACTIVE_ROLES = new Set([
+/** Roles of controls: a node with one of them is interactive whatever its DOM says. */
+export const INTERACTIVE_ROLES: ReadonlySet<string> = new Set([
   "button", "link", "textbox", "searchbox", "checkbox", "radio", "combobox", "listbox", "option", "slider", "spinbutton",
   "switch", "tab", "menuitem", "menuitemcheckbox", "menuitemradio", "treeitem", "gridcell",
 ]);
