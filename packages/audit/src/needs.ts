@@ -16,7 +16,7 @@
  *   presses Escape on content that appears. No rule needs it until the 1.4.13 rule is in kb/rules.
  * - widgets: the opt-in widget probe, which Tabs through the page and presses navigation keys in tab
  *   lists, listboxes, comboboxes and menu buttons. No rule needs it until the widget rules are in
- *   kb/rules (decision 0054).
+ *   kb/rules (decision 0059).
  * - pointer: a real pointer click, which audit never performs.
  * - model: a model pass, which sends the page's text, scrubbed, to Claude: only with model: "claude-code".
  */

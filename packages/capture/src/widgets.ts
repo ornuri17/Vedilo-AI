@@ -1,4 +1,4 @@
-// The widget-keys probe (decision 0054): can a keyboard user reach the items of a tab list, a
+// The widget-keys probe (decision 0059): can a keyboard user reach the items of a tab list, a
 // listbox, a combobox's popup and a menu button's menu? It walks the page with Tab once, then
 // reaches each widget with Tab and presses only navigation keys in it: arrows, Home, End and
 // Escape, and on a combobox or menu button the key that opens its popup (Alt+ArrowDown or

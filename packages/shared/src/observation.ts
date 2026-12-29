@@ -258,7 +258,7 @@ export type ProbeResult =
       evidence: EvidenceRef[];
     }
   /**
-   * One widget the widget-keys probe tried (decision 0054): reached with Tab, then only navigation
+   * One widget the widget-keys probe tried (decision 0059): reached with Tab, then only navigation
    * keys pressed in it. `key` is the tab list, listbox, combobox or menu button, in the view.
    * - items: its tabs or options, or, for a combobox or menu button, the options or menu items of the
    *   popup its opener key showed (keys of the snapshot in `evidence`; empty when nothing opened);
@@ -286,7 +286,7 @@ export type ProbeResult =
     }
   /**
    * A dialog the dialog-focus probe opened by keyboard from `openerKey` (Enter), then closed with
-   * Escape (decision 0054). focusInside: focus was in the dialog once it opened. closedByEscape: it
+   * Escape (decision 0059). focusInside: focus was in the dialog once it opened. closedByEscape: it
    * was gone after Escape. focusReturned: focus was back on the opener then; null when it didn't close.
    * focusAfterOpen and focusAfterClose are keys of the snapshots in `evidence` (open, then closed).
    */

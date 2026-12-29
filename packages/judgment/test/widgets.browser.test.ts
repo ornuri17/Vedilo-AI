@@ -1,4 +1,4 @@
-// The widget checks (decision 0054) end to end: inline pages written from the conditions on card
+// The widget checks (decision 0059) end to end: inline pages written from the conditions on card
 // #92, driven through the real widget-keys and dialog-focus probes, with the observations going to
 // the checks. The rules aren't in kb/rules yet, so the rule objects are defined here.
 

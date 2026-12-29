@@ -1,4 +1,4 @@
-# 0054 — Widget probes and checks: tab lists, menu buttons, comboboxes, dialogs and ARIA tables
+# 0059 — Widget probes and checks: tab lists, menu buttons, comboboxes, dialogs and ARIA tables
 
 Date: 2026-12-29 · Status: Agent-decided (tech lead on #70, "Card 1"; engineer, issue #92, the choices marked as the engineer's). Feature H (#70), card 1. The rule files, the fixtures, the registration in `CHECKS`, the planner's flows and the `NEEDS` entries are card 6, which Or merges.
 

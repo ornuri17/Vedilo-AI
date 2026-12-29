@@ -1,4 +1,4 @@
-// Checks over the widget probes and ARIA tables (decision 0054): the widget-keys probe for 2.1.1 and
+// Checks over the widget probes and ARIA tables (decision 0059): the widget-keys probe for 2.1.1 and
 // 4.1.2, the dialog-focus probe for 2.4.3, and the view's tree for 1.3.1. They are exported as
 // WIDGET_CHECKS but are not in CHECKS: judge() throws for a check whose rule isn't loaded, and the
 // rule files land in their own card. A widget verdict is at most suspected: the probe presses the

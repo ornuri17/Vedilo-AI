@@ -1,4 +1,4 @@
-// The dialog-focus probe (decision 0054), for 2.4.3 Focus Order on dialogs. From the step's target
+// The dialog-focus probe (decision 0059), for 2.4.3 Focus Order on dialogs. From the step's target
 // (the opener) it opens a dialog by keyboard, the open step: Tab onto the opener, then Enter. Once
 // the page settles it records whether focus is inside the dialog. Then it presses Escape where
 // focus is, and once the page settles again records whether the dialog closed and whether focus is

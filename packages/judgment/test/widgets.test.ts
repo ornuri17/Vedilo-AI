@@ -1,4 +1,4 @@
-// The widget checks (decision 0054) on hand-built probe results and views. Their rules aren't in
+// The widget checks (decision 0059) on hand-built probe results and views. Their rules aren't in
 // kb/rules yet, so the tests define them here, and the checks are exported but kept out of CHECKS.
 
 import { describe, expect, it } from "vitest";
