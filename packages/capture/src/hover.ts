@@ -6,7 +6,9 @@
 // - dismissible: Escape, with the pointer and focus left in place, hides it.
 // Before any of them, the probe checks that the element showed the content, and not a timer: the
 // pointer goes to rest (or Tab moves focus on), the content must go and stay gone, and it must come
-// back when the pointer (or focus) returns. Content that doesn't come back is dropped. Content that
+// back when the pointer (or focus) returns. "Stay gone" is watched from inside the page as well as by
+// captures, so content that comes back by itself only briefly isn't missed between two captures (see
+// WATCH_FN). Content that comes back by itself, or not with the element, is dropped. Content that
 // stays once the pointer has left gets a result with `reproduced: false` and no condition tested.
 // Persistence is tested first: content that hides itself would otherwise read as not hoverable or
 // as dismissed. Afterwards the page is put back (pointer at rest, focus by Tab, scroll) and checked;
@@ -18,12 +20,13 @@
 import type { Page } from "playwright";
 import type { A11ySnapshot, Bounds, EvidenceRef, ProbeResult } from "@ally-ai/shared";
 import { callWithObjects, cdpSession, release, resolveNodes } from "./cdp.ts";
-import { diffSnapshots } from "./diff.ts";
+import { diffSnapshots, subtreeText } from "./diff.ts";
 import type { EvidenceStore } from "./evidence.ts";
 import { focusedBackendId, returnFocus } from "./focus.ts";
 import { nextStepId, stepObservation, type ObserveContext, type Observed } from "./observe.ts";
 import { fieldValueFacts, scrollTo } from "./probes.ts";
 import { captureTree, type CapturedTree } from "./snapshot.ts";
+import { evaluateIsolated } from "./states.ts";
 
 export type HoverContentProbe = Extract<ProbeResult, { kind: "hover-content" }>;
 
@@ -96,6 +99,71 @@ const REST_FN = `(() => {
   }
   return [1, 1];
 })()`;
+
+// Watches, from inside the page, whether any of `texts` comes back into the rendered text. A capture
+// takes tens to hundreds of milliseconds, so content that is back only briefly can fall between two
+// of them; a MutationObserver runs on the change itself, however slow captures are. It counts how
+// often each text appears in `document.body.innerText` (rendered text only: display:none and
+// visibility:hidden are left out) after every batch of changes, and every 50 ms for changes CSS makes
+// without one, and keeps the lowest count seen. A count above that lowest one means the text came
+// back. Counting, not "is it there", keeps the same words elsewhere on the page from looking like a
+// return. It runs in an isolated world, out of reach of the page's scripts, and changes nothing on
+// the page; it stops itself after `lifetimeMs` in case the probe never reads it.
+const WATCH_FN = (texts: string[], lifetimeMs: number) => `(() => {
+  const texts = ${JSON.stringify(texts)};
+  if (globalThis.__allyHoverWatch) globalThis.__allyHoverWatch.stop();
+  const occurrences = (body, text) => { let n = 0; for (let at = body.indexOf(text); at !== -1; at = body.indexOf(text, at + text.length)) n += 1; return n; };
+  const counts = () => {
+    const body = (document.body ? document.body.innerText : "").replace(/\\s+/g, " ").toLowerCase();
+    return texts.map((text) => occurrences(body, text));
+  };
+  const lowest = counts();
+  let returned = false;
+  const check = () => {
+    if (returned) return;
+    counts().forEach((count, index) => {
+      if (count > lowest[index]) returned = true;
+      else lowest[index] = count;
+    });
+    if (returned) stop();
+  };
+  const observer = new MutationObserver(check);
+  observer.observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
+  const ticker = setInterval(check, 50);
+  const expiry = setTimeout(() => stop(), ${lifetimeMs});
+  function stop() { observer.disconnect(); clearInterval(ticker); clearTimeout(expiry); }
+  globalThis.__allyHoverWatch = { stop, read() { check(); stop(); return returned; } };
+  return true;
+})()`;
+const READ_WATCH = `globalThis.__allyHoverWatch ? globalThis.__allyHoverWatch.read() : false`;
+const STOP_WATCH = `globalThis.__allyHoverWatch ? (globalThis.__allyHoverWatch.stop(), true) : false`;
+/** Texts shorter than this are too likely to turn up in unrelated changing text; sampling alone covers them. */
+const WATCH_MIN_TEXT = 4;
+
+/** The texts the watcher can follow for `content`: each root's read-out text, or its name. */
+function watchTexts(snapshot: A11ySnapshot, content: string[]): string[] {
+  const texts = content.map((key) => (subtreeText(snapshot, key) || (snapshot.nodes[key]?.name ?? "")).replace(/\s+/g, " ").trim().toLowerCase());
+  return [...new Set(texts.filter((text) => text.length >= WATCH_MIN_TEXT))];
+}
+
+/**
+ * Starts the watcher for `texts`. It never throws: a watcher that can't start, or can't be read,
+ * reads as "not seen back", and the probe's own captures decide alone, as they did before it.
+ */
+async function watchReturn(page: Page, texts: string[], lifetimeMs: number): Promise<{ returned(): Promise<boolean>; stop(): Promise<void> }> {
+  const none = { returned: async () => false, stop: async () => undefined };
+  if (texts.length === 0) return none;
+  try {
+    const cdp = await cdpSession(page);
+    if ((await evaluateIsolated(cdp, WATCH_FN(texts, lifetimeMs))) !== true) return none;
+    return {
+      returned: async () => (await evaluateIsolated(cdp, READ_WATCH).catch(() => false)) === true,
+      stop: async () => void (await evaluateIsolated(cdp, STOP_WATCH).catch(() => undefined)),
+    };
+  } catch {
+    return none;
+  }
+}
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const visible = (snapshot: A11ySnapshot, key: string) => {
@@ -250,18 +318,26 @@ export async function hoverProbe(page: Page, options: HoverOptions = {}): Promis
     return tree;
   };
   /**
-   * Once the pointer or focus has left the element: "stayed" when the content still shows after
-   * hideWaitMs, "returned" when it went and came back by itself within another hideWaitMs, and
+   * Takes the pointer or focus off the element (`leave`), then: "stayed" when the content still shows
+   * after hideWaitMs, "returned" when it went and came back by itself within another hideWaitMs, and
    * "gone" when it went and stayed gone. Only "gone" lets the probe test whether the element shows it.
+   * Content counts as back when a capture shows it or when the in-page watcher saw its text come
+   * back, which it starts before `leave` so that no return falls between the two.
    */
-  const withdrawn = async (content: string[]): Promise<"stayed" | "returned" | "gone"> => {
-    if (showing((await awaitGone(content)).snapshot, content)) return "stayed";
-    const started = Date.now();
-    while (Date.now() - started < hideWaitMs) {
-      await sleep(100);
-      if (showing((await captureTree(page)).snapshot, content)) return "returned";
+  const withdrawn = async (open: CapturedTree, content: string[], leave: () => Promise<void>): Promise<"stayed" | "returned" | "gone"> => {
+    const watch = await watchReturn(page, watchTexts(open.snapshot, content), 2 * hideWaitMs + 10_000);
+    try {
+      await leave();
+      if (showing((await awaitGone(content)).snapshot, content)) return "stayed";
+      const started = Date.now();
+      while (Date.now() - started < hideWaitMs) {
+        await sleep(100);
+        if (showing((await captureTree(page)).snapshot, content)) return "returned";
+      }
+      return (await watch.returned()) ? "returned" : "gone";
+    } finally {
+      await watch.stop();
     }
-    return "gone";
   };
   const record = async (key: string, via: HoverContentProbe["via"], open: CapturedTree, content: string[], reproduced: boolean) => {
     for (const root of content) opened.add(root);
@@ -307,8 +383,7 @@ export async function hoverProbe(page: Page, options: HoverOptions = {}): Promis
     // Did the hover show it? The pointer goes to rest, then back onto the element.
     let shown: CapturedTree | undefined;
     if (content.length > 0) {
-      await rest();
-      const away = await withdrawn(content);
+      const away = await withdrawn(open, content, rest);
       if (away === "stayed") await record(key, "pointer", open, content, false);
       if (away === "gone") {
         await page.mouse.move(...target);
@@ -369,8 +444,7 @@ export async function hoverProbe(page: Page, options: HoverOptions = {}): Promis
     previous = open;
     if (content.length === 0 || !baseline.snapshot.nodes[key]) continue;
     // Did focus show it? Tab moves focus on, then Shift+Tab brings it back.
-    await page.keyboard.press("Tab");
-    const away = await withdrawn(content);
+    const away = await withdrawn(open, content, () => page.keyboard.press("Tab"));
     await page.keyboard.press("Shift+Tab");
     await sleep(showWaitMs);
     const shown = await captureTree(page);
