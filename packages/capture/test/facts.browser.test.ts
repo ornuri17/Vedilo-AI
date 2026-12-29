@@ -59,6 +59,11 @@ describe("view-facts: title and language", () => {
     expect(await factsOf(`<!doctype html><html lang="fr-CA" xml:lang="fr-CA"><title>T</title>`)).toMatchObject({ lang: "fr-CA", xmlLang: "fr-CA" });
     expect(await factsOf(`<!doctype html><html><title>T</title>`)).toMatchObject({ lang: null, xmlLang: null });
     expect(await factsOf(`<!doctype html><html lang=""><title>T</title>`)).toMatchObject({ lang: "" });
+    // Page text like the title: scrubbed and cut to 80 characters.
+    const odd = await factsOf(`<!doctype html><html lang="sam@example.com ${"x".repeat(200)}" xml:lang="${"y".repeat(200)}"><title>T</title>`);
+    expect(odd.lang).not.toContain("sam@example.com");
+    expect(odd.lang!.length).toBeLessThanOrEqual(80);
+    expect(odd.xmlLang).toBe("y".repeat(80));
   });
 });
 
@@ -84,6 +89,10 @@ describe("view-facts: media", () => {
     expect(media).toMatchObject({ tag: "audio", autoplay: true, paused: false, muted: false, loop: false, controls: false, duration: 5, stream: false });
     expect(media!.later).toMatchObject({ paused: false, muted: false });
     expect(media!.later!.currentTime).toBeGreaterThan(media!.currentTime);
+    // The time played in total, from the ranges it played: it grows between the reads.
+    expect(media!.played).toBeGreaterThanOrEqual(0);
+    expect(media!.later!.played).toBeGreaterThan(media!.played);
+    expect(media!.later!.played).toBeLessThanOrEqual(media!.later!.currentTime + 0.1);
   });
 
   it("doesn't wait for muted or paused media, and records a blocked autoplay as paused at 0", async () => {

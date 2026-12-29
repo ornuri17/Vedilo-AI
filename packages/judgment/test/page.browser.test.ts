@@ -38,12 +38,17 @@ afterAll(async () => {
   await playing?.close();
 });
 
-async function factsOn(html: string, on = browser): Promise<Observation> {
+/**
+ * Reads the facts of `html`, with tone.wav a tone of `toneSeconds`. `readWhen` is a condition on the
+ * page's first media element to wait for before the read, so a read can come well after load.
+ */
+async function factsOn(html: string, on = browser, { toneSeconds = 6, readWhen }: { toneSeconds?: number; readWhen?: string } = {}): Promise<Observation> {
   const context = await on.newContext({ viewport: ENVIRONMENT.viewport });
   const page = await context.newPage();
   await page.route(`${ORIGIN}/**`, (route) =>
-    route.request().url().endsWith("/tone.wav") ? route.fulfill({ status: 200, contentType: "audio/wav", body: toneWav(6) }) : route.fulfill({ status: 200, contentType: "text/html", body: html }));
+    route.request().url().endsWith("/tone.wav") ? route.fulfill({ status: 200, contentType: "audio/wav", body: toneWav(toneSeconds) }) : route.fulfill({ status: 200, contentType: "text/html", body: html }));
   await page.goto(`${ORIGIN}/`);
+  if (readWhen) await page.waitForFunction(`(() => { const media = document.querySelector("audio, video"); return media !== null && (${readWhen}); })()`, undefined, { timeout: 20_000 });
   try {
     return (await observeViewFacts(page, contextFor("page"))).observation;
   } finally {
@@ -75,6 +80,24 @@ describe("1.4.2 on built pages", () => {
     expect(judged(audioControl, await factsOn(audio("autoplay"), playing))).toEqual(["confirmed_failure"]);
     expect(judged(audioControl, await factsOn(audio("autoplay loop controls"), playing))).toEqual(["pass"]);
     expect(judged(audioControl, await factsOn(audio("autoplay loop muted"), playing))).toEqual(["pass"]);
+  });
+
+  it("confirms autoplay that already played with sound for more than 3 s when it is read", { timeout: 60_000 }, async () => {
+    // A 5 s clip read at 2.5 s, which ends before the second read.
+    expect(judged(audioControl, await factsOn(audio("autoplay"), playing, { toneSeconds: 5, readWhen: "media.currentTime >= 2.5" }))).toEqual(["confirmed_failure"]);
+    // A 10 s clip read at 8 s.
+    expect(judged(audioControl, await factsOn(audio("autoplay"), playing, { toneSeconds: 10, readWhen: "media.currentTime >= 8" }))).toEqual(["confirmed_failure"]);
+    // A 4 s clip that has ended when it is read.
+    const ended = await factsOn(audio("autoplay"), playing, { toneSeconds: 4, readWhen: "media.ended" });
+    expect(ended.browser.facts?.page.media[0]).toMatchObject({ ended: true });
+    expect(ended.browser.facts?.page.media[0]?.later).toBeUndefined();
+    expect(judged(audioControl, ended)).toEqual(["confirmed_failure"]);
+    expect(judged(audioControl, await factsOn(audio("autoplay controls"), playing, { toneSeconds: 4, readWhen: "media.ended" }))).toEqual(["pass"]);
+  });
+
+  it("passes autoplay that stops with 3 s or less played, read while it plays or after it ended", { timeout: 30_000 }, async () => {
+    expect(judged(audioControl, await factsOn(audio("autoplay"), playing, { toneSeconds: 2, readWhen: "media.currentTime > 0" }))).toEqual(["pass"]);
+    expect(judged(audioControl, await factsOn(audio("autoplay"), playing, { toneSeconds: 1.5, readWhen: "media.ended" }))).toEqual(["pass"]);
   });
 
   it("is inconclusive, never a pass, when the browser blocks the autoplay", async () => {

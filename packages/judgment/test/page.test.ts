@@ -67,35 +67,61 @@ describe("rule.page.language (3.1.1)", () => {
 });
 
 describe("rule.media.audio-control (1.4.2)", () => {
+  const later = (over: Partial<NonNullable<MediaFacts["later"]>> = {}): NonNullable<MediaFacts["later"]> => ({ paused: false, muted: false, volume: 1, currentTime: 3.2, ended: false, played: 3.2, ...over });
   const media = (over: Partial<MediaFacts> = {}): MediaFacts => ({
     tag: "audio", autoplay: true, paused: false, muted: false, volume: 1, loop: false, duration: 10, stream: false, controls: false,
-    currentTime: 0.2, ended: false, readyState: 4, later: { paused: false, muted: false, volume: 1, currentTime: 3.2, ended: false }, ...over,
+    currentTime: 0.2, ended: false, readyState: 4, played: 0.2, later: later(), ...over,
   });
   const judged = (over: Partial<MediaFacts>, after?: A11ySnapshot) => verdicts(audioControl, observe({ media: [media(over)] }, after));
 
   it("confirms sound that lasts more than 3 s, or loops, with no control", () => {
     expect(judged({})).toEqual(["confirmed_failure"]);
-    expect(judged({ loop: true, duration: 2, later: { paused: true, muted: false, volume: 1, currentTime: 0, ended: false } })).toEqual(["confirmed_failure"]);
+    expect(judged({ loop: true, duration: 2, later: later({ paused: true, currentTime: 0, played: 2 }) })).toEqual(["confirmed_failure"]);
     expect(judged({ stream: true, duration: null })).toEqual(["confirmed_failure"]);
   });
 
-  it("passes the same sound with the browser's controls, and sound that stops within 3 s", () => {
+  it("counts the time played before the first read, not only the 3 s after it", () => {
+    // A 5 s clip read at 2.5 s that ends before the second read: 5 s of sound in all.
+    expect(judged({ duration: 5, currentTime: 2.45, played: 2.45, later: later({ paused: true, ended: true, currentTime: 5, played: 5 }) })).toEqual(["confirmed_failure"]);
+    // A 10 s clip read at 8 s, ending while it is read: the total alone is over 3 s.
+    expect(judged({ currentTime: 7.95, played: 7.95, later: later({ paused: true, ended: true, currentTime: 10, played: 10 }) })).toEqual(["confirmed_failure"]);
+    expect(judged({ currentTime: 7.95, played: 7.95, later: undefined })).toEqual(["confirmed_failure"]);
+    // Already ended when read: it played 10 s with sound and no control.
+    expect(judged({ paused: true, ended: true, currentTime: 10, played: 10, later: undefined })).toEqual(["confirmed_failure"]);
+    expect(judged({ paused: true, currentTime: 6, played: 6, later: undefined })).toEqual(["confirmed_failure"]);
+    expect(observed(audioControl, observe({ media: [media({ paused: true, ended: true, currentTime: 10, played: 10, later: undefined })] }))[0]).toMatch(/10\.0 s/);
+  });
+
+  it("counts what was played, not where the playhead is", () => {
+    // Started at 8 s (a seek or #t=8) and played 1.5 s to its end: a short sound.
+    expect(judged({ paused: true, ended: true, currentTime: 10, played: 1.5, later: undefined })).toEqual(["pass"]);
+  });
+
+  it("passes the same sound with the browser's controls, and sound that stops with 3 s or less played", () => {
     expect(judged({ controls: true })).toEqual(["pass"]);
-    expect(judged({ duration: 2, later: { paused: true, muted: false, volume: 1, currentTime: 2, ended: true } })).toEqual(["pass"]);
-    expect(judged({ later: { paused: false, muted: true, volume: 1, currentTime: 3.2, ended: false } })).toEqual(["pass"]);
+    expect(judged({ paused: true, ended: true, currentTime: 10, played: 10, later: undefined, controls: true })).toEqual(["pass"]);
+    expect(judged({ duration: 2, later: later({ paused: true, ended: true, currentTime: 2, played: 2 }) })).toEqual(["pass"]);
+    expect(judged({ paused: true, ended: true, currentTime: 2, played: 2, duration: 2, later: undefined })).toEqual(["pass"]);
+    expect(judged({ later: later({ muted: true, currentTime: 2.8, played: 2.8 }) })).toEqual(["pass"]);
   });
 
   it("passes muted autoplay, and judges nothing for media that doesn't play on its own", () => {
     expect(judged({ muted: true, later: undefined })).toEqual(["pass"]);
-    expect(judged({ volume: 0, paused: true, currentTime: 0, later: undefined })).toEqual(["pass"]);
-    expect(judged({ autoplay: false, paused: true, currentTime: 0, later: undefined })).toEqual([]);
+    expect(judged({ volume: 0, paused: true, currentTime: 0, played: 0, later: undefined })).toEqual(["pass"]);
+    expect(judged({ autoplay: false, paused: true, currentTime: 0, played: 0, later: undefined })).toEqual([]);
     expect(verdicts(audioControl, observe({ media: [] }))).toEqual([]);
   });
 
   it("is inconclusive, never a pass, when autoplay was blocked or hadn't loaded, or couldn't be read again", () => {
-    expect(judged({ paused: true, currentTime: 0, later: undefined })).toEqual(["inconclusive"]);
-    expect(judged({ paused: true, currentTime: 0, readyState: 1, later: undefined })).toEqual(["inconclusive"]);
+    expect(judged({ paused: true, currentTime: 0, played: 0, later: undefined })).toEqual(["inconclusive"]);
+    expect(judged({ paused: true, currentTime: 0, played: 0, readyState: 1, later: undefined })).toEqual(["inconclusive"]);
+    expect(judged({ paused: true, ended: true, currentTime: 10, played: 0, later: undefined })).toEqual(["inconclusive"]);
     expect(judged({ later: undefined })).toEqual(["inconclusive"]);
+  });
+
+  it("is inconclusive when the sound was muted between the reads with more than 3 s played, or its time stood still", () => {
+    expect(judged({ later: later({ muted: true }) })).toEqual(["inconclusive"]);
+    expect(judged({ later: later({ currentTime: 0.2, played: 0.2 }) })).toEqual(["inconclusive"]);
   });
 
   it("is inconclusive when the page has its own control that may pause the sound", () => {
@@ -155,7 +181,7 @@ describe("PAGE_CHECKS", () => {
   it("finds every defect on one page, each verdict one its check emits, with the observation's evidence", () => {
     // judge() can't make findings of them yet: 2.4.2, 3.1.1, 1.4.2 and 2.4.1 join scope.ts with their rules.
     const page = fakeSnapshot([{ key: "nav", role: "navigation", name: "" }, ...Array.from({ length: 6 }, (_, index) => ({ key: `l${index}`, role: "link", name: `Link ${index}`, parent: "nav", states: { focusable: true as const } })), { key: "c", role: "StaticText", name: "Hello" }]);
-    const media: MediaFacts = { tag: "audio", autoplay: true, paused: false, muted: false, volume: 1, loop: true, duration: 10, stream: false, controls: false, currentTime: 0.1, ended: false, readyState: 4, later: { paused: false, muted: false, volume: 1, currentTime: 3.1, ended: false } };
+    const media: MediaFacts = { tag: "audio", autoplay: true, paused: false, muted: false, volume: 1, loop: true, duration: 10, stream: false, controls: false, currentTime: 0.1, ended: false, readyState: 4, played: 0.1, later: { paused: false, muted: false, volume: 1, currentTime: 3.1, ended: false, played: 3.1 } };
     const observation = observe({ title: "", lang: "xx", media: [media] }, page);
     const results = PAGE_CHECKS.flatMap((check) => run(check, observation).map((entry) => ({ check, entry })));
     expect(results.map(({ entry }) => [entry.ruleId, entry.verdict])).toEqual([

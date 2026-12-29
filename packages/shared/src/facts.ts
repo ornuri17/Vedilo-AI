@@ -23,10 +23,15 @@ export interface MediaFacts {
   /** HTMLMediaElement.readyState: 0 (nothing) to 4 (enough data). */
   readyState: number;
   /**
+   * Seconds of its timeline it has played so far, summed from `played` (the ranges it actually
+   * played, so a seek or a `#t=` start isn't counted). A loop that went round counts its timeline once.
+   */
+  played: number;
+  /**
    * The same element 3 s later, read only when it was playing with sound at the first read. Whether
    * it kept playing (and with sound) for more than 3 s is read from it.
    */
-  later?: { paused: boolean; muted: boolean; volume: number; currentTime: number; ended: boolean };
+  later?: { paused: boolean; muted: boolean; volume: number; currentTime: number; ended: boolean; played: number };
 }
 
 /** A link whose href points into the same page (`#id`): a skip link candidate. */
@@ -46,9 +51,9 @@ export interface PageFacts {
   title: string;
   /** A <title> element exists in the document. */
   hasTitleElement: boolean;
-  /** The `lang` attribute on <html>, as written; null when absent. */
+  /** The `lang` attribute on <html>, scrubbed and cut to 80 characters; null when absent. */
   lang: string | null;
-  /** The `xml:lang` attribute on <html>; null when absent. */
+  /** The `xml:lang` attribute on <html>, scrubbed and cut to 80 characters; null when absent. */
   xmlLang: string | null;
   media: MediaFacts[];
   /** In-page links, in document order, at most 20. */

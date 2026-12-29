@@ -41,6 +41,7 @@ export async function readViewFacts(page: Page, { resampleMs = AUDIO_RESAMPLE_MS
           currentTime: el.currentTime,
           ended: el.ended,
           readyState: el.readyState,
+          played: Array.from({ length: el.played.length }, (_, range) => el.played.end(range) - el.played.start(range)).reduce((sum, seconds) => sum + seconds, 0),
         };
       });
       const links = Array.from(document.querySelectorAll("a[href]"));
@@ -80,7 +81,9 @@ export async function readViewFacts(page: Page, { resampleMs = AUDIO_RESAMPLE_MS
       const all = Array.from(document.querySelectorAll("audio, video")) as HTMLMediaElement[];
       return indexes.map((index) => {
         const el = all[index];
-        return el ? { paused: el.paused, muted: el.muted, volume: el.volume, currentTime: el.currentTime, ended: el.ended } : null;
+        if (!el) return null;
+        const played = Array.from({ length: el.played.length }, (_, range) => el.played.end(range) - el.played.start(range)).reduce((sum, seconds) => sum + seconds, 0);
+        return { paused: el.paused, muted: el.muted, volume: el.volume, currentTime: el.currentTime, ended: el.ended, played };
       });
     }, playing);
     playing.forEach((index, at) => {
@@ -92,8 +95,8 @@ export async function readViewFacts(page: Page, { resampleMs = AUDIO_RESAMPLE_MS
   const pageFacts: PageFacts = {
     title: scrubText(raw.title),
     hasTitleElement: raw.hasTitleElement,
-    lang: raw.lang,
-    xmlLang: raw.xmlLang,
+    lang: raw.lang === null ? null : scrubText(raw.lang.slice(0, MAX_TEXT)),
+    xmlLang: raw.xmlLang === null ? null : scrubText(raw.xmlLang.slice(0, MAX_TEXT)),
     media,
     skipLinks: raw.skipLinks.map((link) => ({ ...link, text: scrubText(link.text.slice(0, MAX_TEXT)), fragment: scrubText(link.fragment.slice(0, MAX_TEXT)) })),
     linkCount: raw.linkCount,

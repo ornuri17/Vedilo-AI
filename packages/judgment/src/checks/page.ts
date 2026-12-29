@@ -82,26 +82,55 @@ const CONTROL_ROLES = new Set(["button", "switch", "checkbox", "slider", "toggle
 const withSound = (state: { paused: boolean; ended: boolean; muted: boolean; volume: number }) => !state.paused && !state.ended && !state.muted && state.volume > 0;
 const ordinal = (n: number) => `${n}${n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th"}`;
 
-/** The verdict on one media element, or null when it doesn't play on its own (1.4.2 doesn't apply). */
-function audioVerdict(media: MediaFacts, ownControl: boolean): { verdict: CheckResult["verdict"]; observed: string } | null {
-  if (!withSound(media)) {
-    if (!media.paused && !media.ended) return { verdict: "pass", observed: "plays with its sound muted" };
-    if (!media.autoplay) return null;
-    if (media.muted || media.volume === 0) return { verdict: "pass", observed: "autoplays with its sound muted" };
-    // Autoplay that hasn't started: the browser's autoplay policy may have blocked it, or it is still loading.
-    if (media.currentTime === 0 && !media.ended) {
-      return { verdict: "inconclusive", observed: media.readyState < 3 ? "autoplays, but hadn't loaded enough to start when it was read" : "autoplays, but wasn't playing: the browser may have blocked its sound" };
-    }
-    return { verdict: "pass", observed: "autoplayed, and had stopped when it was read" };
-  }
-  const later = media.later;
-  if (!later) return { verdict: "inconclusive", observed: "was playing with sound, but couldn't be read again 3 s later" };
-  const lasted = withSound(later) && later.currentTime > media.currentTime;
-  if (!lasted && !media.loop) return { verdict: "pass", observed: "played with sound, and stopped within 3 s" };
-  const how = lasted ? "plays with sound for more than 3 s" : "plays with sound on a loop";
+/** 1.4.2 applies to sound that plays for more than this many seconds. */
+export const SOUND_LIMIT_S = 3;
+
+type AudioVerdict = { verdict: CheckResult["verdict"]; observed: string };
+
+/** Sound that lasted more than 3 s, or loops: met only by a control to pause, stop or turn it down. */
+function lastingVerdict(media: MediaFacts, ownControl: boolean, how: string): AudioVerdict {
   if (media.controls) return { verdict: "pass", observed: `${how}, with the browser's controls to pause it or turn it down` };
   if (ownControl) return { verdict: "inconclusive", observed: `${how} with no browser controls, but the page has a control whose name suggests it pauses or mutes sound` };
   return { verdict: "confirmed_failure", observed: `${how}, with no control to pause, stop or mute it` };
+}
+
+const seconds = (value: number) => `${value.toFixed(1)} s`;
+
+/**
+ * The verdict on one media element, or null when it doesn't play on its own (1.4.2 doesn't apply).
+ * How long the sound lasted is the time it played in total (`played`), not only the 3 s after the
+ * first read: a read comes at any time after load. A pass needs the element to have stopped or gone
+ * quiet with 3 s or less played in total. Time played after it was muted can't be told from time
+ * played with sound, so a sound muted between the reads passes only if the whole total is 3 s or less.
+ */
+function audioVerdict(media: MediaFacts, ownControl: boolean): AudioVerdict | null {
+  if (!withSound(media)) {
+    const played = media.played;
+    const total = seconds(played);
+    if (!media.paused && !media.ended) return { verdict: "pass", observed: "plays with its sound muted" };
+    if (!media.autoplay) return null;
+    if (media.muted || media.volume === 0) return { verdict: "pass", observed: "autoplays with its sound muted" };
+    // Autoplay that hasn't played: the browser's autoplay policy may have blocked it, or it is still loading.
+    if (played === 0) {
+      const why = media.readyState < 3 ? "hadn't loaded enough to start when it was read" : media.ended ? "had ended with no time played recorded, so how long its sound lasted is unknown" : "wasn't playing: the browser may have blocked its sound";
+      return { verdict: "inconclusive", observed: `autoplays, but ${why}` };
+    }
+    if (played > SOUND_LIMIT_S) return lastingVerdict(media, ownControl, `autoplayed with sound for ${total} before it stopped`);
+    return { verdict: "pass", observed: `autoplayed with sound for ${total} in all, and had stopped when it was read` };
+  }
+  if (media.played > SOUND_LIMIT_S) return lastingVerdict(media, ownControl, `plays with sound for more than 3 s (${seconds(media.played)} played when it was read)`);
+  const later = media.later;
+  if (!later) return { verdict: "inconclusive", observed: `was playing with sound (${seconds(media.played)} played), but couldn't be read again 3 s later` };
+  if (withSound(later) && later.currentTime > media.currentTime) return lastingVerdict(media, ownControl, "plays with sound for more than 3 s");
+  if (media.loop) return lastingVerdict(media, ownControl, "plays with sound on a loop");
+  if (withSound(later)) return { verdict: "inconclusive", observed: `was still playing with sound 3 s later, but its time hadn't moved on (${seconds(later.played)} played)` };
+  if (later.paused || later.ended) {
+    if (later.played > SOUND_LIMIT_S) return lastingVerdict(media, ownControl, `played with sound for ${seconds(later.played)} before it stopped`);
+    return { verdict: "pass", observed: `played with sound for ${seconds(later.played)} in all, then stopped` };
+  }
+  // Muted or turned down while still playing: the time with sound is somewhere between the two totals.
+  if (later.played <= SOUND_LIMIT_S) return { verdict: "pass", observed: `played for ${seconds(later.played)} in all, and was muted or turned down by then` };
+  return { verdict: "inconclusive", observed: `was muted or turned down after between ${seconds(media.played)} and ${seconds(later.played)} of play, so whether its sound lasted more than 3 s is unknown` };
 }
 
 /** rule.media.audio-control v1 (1.4.2): audio that plays on its own for more than 3 s can be paused, stopped or turned down. */
