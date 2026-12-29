@@ -247,7 +247,7 @@ describe("the criteria ledger", () => {
     expect(ledger.slice(ledger.indexOf("<tbody>"))).not.toMatch(/\bpass/i);
     expect(ledger.match(/\bpass/gi)).toEqual(["pass"]);
     expect(ledger).toContain("it is never a pass");
-    expect(ledger).toContain('<tr><th scope="row">1.3.1</th><td>Info and Relationships</td><td>A</td><td>Settled</td><td>Tested in a size not recorded</td><td>Nothing found in what was tested; a person checks the rest.</td></tr>');
+    expect(ledger).toContain('<tr><th scope="row">1.3.1</th><td>Info and Relationships</td><td>A</td><td>Settled</td><td>Tested in a window size not recorded</td><td>Nothing found in what was tested; a person checks the rest.</td></tr>');
     // A criterion with no rule, or that a person decides, never reads as settled.
     expect(ledger).toMatch(/<tr><th scope="row">1\.4\.3<\/th><td>Contrast \(Minimum\)<\/td><td>AA<\/td><td>Not built yet<\/td><td>Not tested<\/td><td>No rule tests this criterion yet; a person checks it\.<\/td><\/tr>/);
     expect(ledger).toMatch(/<tr><th scope="row">1\.2\.2<\/th><td>Captions \(Prerecorded\)<\/td><td>A<\/td><td>Needs a person<\/td><td>Not tested<\/td><td>[^<]+<br>What to look at: Each prerecorded video with sound/);
@@ -258,7 +258,7 @@ describe("the criteria ledger", () => {
     const dir = tempDir();
     writeResults(dir, [{ coverage: [coverage({ wcag: "1.3.2", ruleId: "rule.reading.meaningful-sequence" })] }]);
     const html = renderHtml(buildReport(readRun(join(dir, "results.json")), { ledger: repoLedger() }));
-    expect(html).toContain('<tr><th scope="row">1.3.2</th><td>Meaningful Sequence</td><td>A</td><td>Settled</td><td>Tested in a size not recorded</td><td>Nothing found in what was tested; a person checks the rest.<br>Strongest verdict: suspected</td></tr>');
+    expect(html).toContain('<tr><th scope="row">1.3.2</th><td>Meaningful Sequence</td><td>A</td><td>Settled</td><td>Tested in a window size not recorded</td><td>Nothing found in what was tested; a person checks the rest.<br>Strongest verdict: suspected</td></tr>');
   });
 
   it("leaves the section out of a report built without the list, and an old report file without a ledger still reads and renders", () => {

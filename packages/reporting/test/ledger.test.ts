@@ -182,8 +182,8 @@ describe("Tested in", () => {
     expect(testedIn([label()], { viewport: { width: 320, height: 568 }, state: RUN_STATES["small-320"] })).toEqual({ states: ["small-320"], text: "tested in small-320" });
     expect(testedIn([label(), label("small-320")], desktop)?.text).toBe("tested in desktop-1280 and small-320");
     // With no environment either, it says so and never claims desktop only.
-    expect(SIZE_NOT_RECORDED).toBe("a size not recorded");
-    expect(testedIn([label()])).toEqual({ states: [SIZE_NOT_RECORDED], text: "tested in a size not recorded" });
+    expect(SIZE_NOT_RECORDED).toBe("a window size not recorded");
+    expect(testedIn([label()])).toEqual({ states: [SIZE_NOT_RECORDED], text: "tested in a window size not recorded" });
   });
 
   it("counts a state the code doesn't name as desktop only when the run recorded it as a desktop size", () => {

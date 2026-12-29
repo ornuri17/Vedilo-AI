@@ -200,7 +200,7 @@ export type LedgerStatus = (typeof LEDGER_STATUSES)[number];
 
 const count = z.number().int().nonnegative();
 
-/** The run states a criterion was tested in (decision 0055). */
+/** The run states a criterion was tested in (decision 0057). */
 export const testedInSchema = z.strictObject({
   /** Each distinct state id, or window size when the run named no state, in the order the run used them. */
   states: z.array(text).min(1),
@@ -220,7 +220,7 @@ const ledgerRowSchema = z.strictObject({
   lookAt: text.optional(),
   /** Set on a settled criterion that its rules can at most find as suspected. */
   strongestVerdict: z.literal("suspected_failure").optional(),
-  /** Where the run tested the criterion. Absent on a criterion it didn't test, and in every report before decision 0055. */
+  /** Where the run tested the criterion. Absent on a criterion it didn't test, and in every report before decision 0057. */
   testedIn: testedInSchema.optional(),
 });
 export type LedgerRow = z.infer<typeof ledgerRowSchema>;

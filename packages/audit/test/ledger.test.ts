@@ -66,7 +66,7 @@ describe("the audit result", () => {
       "4.1.2": { states: ["small-320", "desktop-1280"], text: "tested in small-320 and desktop-1280" },
     });
     // A legacy entry without a state and no environment never reads desktop only.
-    expect(buildResult({ ...call, coverage: [tested("1.3.1", "rule.forms.label-present")] }).ledger.testedIn["1.3.1"]?.text).toBe("tested in a size not recorded");
+    expect(buildResult({ ...call, coverage: [tested("1.3.1", "rule.forms.label-present")] }).ledger.testedIn["1.3.1"]?.text).toBe("tested in a window size not recorded");
     // The counts and the message don't move because of the states.
     const plain = buildResult({ ...call, coverage: [tested("1.3.1", "rule.forms.label-present"), tested("4.1.2", "rule.controls.accessible-name")], notTested: [{ ruleId: "rule.focus.order", ruleVersion: 1, criteria: ["2.4.3"], reason: "needs keyboard steps" }] });
     expect(result.ledger.counts).toEqual(plain.ledger.counts);

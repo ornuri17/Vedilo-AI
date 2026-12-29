@@ -192,7 +192,7 @@ ${table("Frames not judged", [unit, "Frame", "Why it wasn't judged"], rows)}
 
 /**
  * Where a ledger row was tested, in words. A settled or flagged-only row was always tested, so one
- * without the value comes from a report before decision 0055: "Not recorded", never "Not tested".
+ * without the value comes from a report before decision 0057: "Not recorded", never "Not tested".
  */
 function testedInCell(row: Ledger["rows"][number]): string {
   if (row.testedIn) return sentenceCase(row.testedIn.text);

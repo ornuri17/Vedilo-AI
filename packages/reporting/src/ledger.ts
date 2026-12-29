@@ -2,7 +2,7 @@
 // run. Pure: it combines each criterion's static status (criterionStatuses in @ally-ai/kb) with the
 // run's coverage entries and adds no verdict of its own. No status reads as a pass: a clean
 // settled criterion says what was tested and that a person checks the rest. Decision 0041. Each
-// tested criterion also says which run states it was tested in (decision 0055).
+// tested criterion also says which run states it was tested in (decision 0057).
 
 import { DESKTOP_STATE_IDS, RUN_STATES, runState, type CoverageEntry, type CriterionStatusRow, type RunState } from "@ally-ai/shared";
 import { LEDGER_STATUSES, type Ledger, type LedgerCounts, type LedgerRow, type LedgerStatus, type TestedIn } from "./schema.ts";
@@ -28,7 +28,7 @@ export interface LedgerEnvironment {
 
 export const DESKTOP_ONLY = "tested on desktop only";
 /** The label of an entry with no state in a run whose environment wasn't recorded. */
-export const SIZE_NOT_RECORDED = "a size not recorded";
+export const SIZE_NOT_RECORDED = "a window size not recorded";
 /** A window at least as wide as desktop-1280, and not taller than wide, is a desktop size. */
 const DESKTOP_MIN_WIDTH = RUN_STATES["desktop-1280"].viewport.width;
 
@@ -52,7 +52,10 @@ function stateOf(entry: CoverageEntry, environment: LedgerEnvironment | undefine
   return { label: named ?? `${width} by ${height} pixels`, desktop: isDesktopWindow(environment.viewport) };
 }
 
-const list = (items: readonly string[]) => (items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
+/** "a", "a and b", "a, b and c". */
+export function listOf(items: readonly string[]): string {
+  return items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+}
 
 /**
  * The run states a criterion's tested entries were tested in, in the order the run first used them:
@@ -68,7 +71,7 @@ export function testedIn(entries: readonly CoverageEntry[], environment?: Ledger
   }
   if (labels.size === 0) return undefined;
   const states = [...labels.keys()];
-  return { states, text: [...labels.values()].every(Boolean) ? DESKTOP_ONLY : `tested in ${list(states)}` };
+  return { states, text: [...labels.values()].every(Boolean) ? DESKTOP_ONLY : `tested in ${listOf(states)}` };
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -121,7 +124,7 @@ export function countLedger(rows: readonly LedgerRow[]): LedgerCounts {
 /**
  * Every criterion of the list, in its order, with its status after a run with these coverage entries
  * and, on a tested one, where it was tested. `environment` stands in for the state of an entry that
- * has none; without it, such an entry reads "a size not recorded".
+ * has none; without it, such an entry reads "a window size not recorded".
  */
 export function buildLedger(input: LedgerInput, coverage: readonly CoverageEntry[], environment?: LedgerEnvironment): Ledger {
   const rows = input.statuses.map((entry) => rowFor(entry, coverage, environment));
