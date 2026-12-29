@@ -28,6 +28,16 @@ const toggling = (style: string, a: string, b: string, periodMs: number) =>
 
 const FULL = "position:fixed;inset:0";
 
+/** Dense 16px/20px body text moving up at 120 px a second, as an auto-scrolling page does. */
+const SCROLLING_TEXT = `<style>body{margin:0;overflow:hidden;font:16px/20px sans-serif}
+  #text{padding:8px;animation:up 20s linear infinite}@keyframes up{to{transform:translateY(-2400px)}}</style>
+  <div id="text">${Array.from({ length: 160 }, (_, line) => `<div>Line ${line}: the quick brown fox jumps over the lazy dog, and the five boxing wizards jump quickly past it all.</div>`).join("")}</div>`;
+
+/** A 240 px band of black and white stripes, 24 px each, sliding sideways at 240 px a second: 5 a second past each part. */
+const SCROLLING_STRIPES = `<style>body{margin:0}#band{position:fixed;left:0;right:0;top:200px;height:240px;
+  background:repeating-linear-gradient(90deg,#000 0 24px,#fff 24px 48px);animation:slide 1s linear infinite}
+  @keyframes slide{to{background-position:240px 0}}</style><div id="band"></div>`;
+
 async function recorded(body: string, options: Parameters<typeof recordFlashes>[1] = {}) {
   const { page, close } = await openHtml(browser, body);
   try {
@@ -55,6 +65,9 @@ describe("recordFlashes", () => {
     expect(probe.general.worstPerSecond).toBeGreaterThanOrEqual(4);
     expect(probe.general.worstPerSecond).toBeLessThanOrEqual(5);
     expect(probe.general.area).toBe(1);
+    // The whole view goes black and white at once: it flashes together.
+    expect(probe.general.together.perSecond).toBeGreaterThanOrEqual(4);
+    expect(probe.general.together.area).toBe(1);
     expect(probe.general.peakAtMs).toBeGreaterThanOrEqual(0);
     expect(probe.red.worstPerSecond).toBe(0);
   });
@@ -74,6 +87,26 @@ describe("recordFlashes", () => {
     expect(probe.general.worstPerSecond).toBeGreaterThanOrEqual(5);
     expect(probe.general.area).toBeGreaterThan(0.1);
     expect(probe.general.area).toBeLessThan(0.25);
+    expect(probe.general.together.area).toBeLessThan(0.25);
+  });
+
+  it("doesn't count auto-scrolling text as flashing together, though each part of it rises and falls", async () => {
+    const probe = await recorded(SCROLLING_TEXT, { maxMs: 3000 });
+    expect(probe.stopped).toBe("limit");
+    // Lines of text moving through each part of the view: counted per part over most of the field.
+    expect(probe.general.worstPerSecond).toBeGreaterThan(3);
+    expect(probe.general.area).toBeGreaterThan(0.25);
+    // The view's brightness hardly moves, so nothing flashes together: not a breach.
+    expect(probe.general.together.area).toBeLessThanOrEqual(0.25);
+    expect(probe.red.together.area).toBe(0);
+  });
+
+  it("doesn't count a band of stripes sliding sideways as flashing together", async () => {
+    const probe = await recorded(SCROLLING_STRIPES, { maxMs: 3000 });
+    expect(probe.stopped).toBe("limit");
+    expect(probe.general.worstPerSecond).toBeGreaterThan(3);
+    expect(probe.general.area).toBeGreaterThan(0.25);
+    expect(probe.general.together.area).toBeLessThanOrEqual(0.25);
   });
 
   it("counts a saturated red against a grey of the same luminance as red flashes only", async () => {
@@ -81,6 +114,7 @@ describe("recordFlashes", () => {
     const probe = await recorded(toggling(FULL, "#7f7f7f", "#f00", 125), { maxMs: 2500 });
     expect(probe.red.worstPerSecond).toBeGreaterThanOrEqual(3);
     expect(probe.red.worstPerSecond).toBeLessThanOrEqual(4);
+    expect(probe.red.together.area).toBe(1);
     expect(probe.general.worstPerSecond).toBe(0);
   });
 });
@@ -108,7 +142,7 @@ describe("what the probe keeps", () => {
     expect(probe.evidence).toEqual([]);
     expect(inner.items.size).toBe(0);
     const strings = JSON.stringify(probe).match(/"[^"]*"/g)!.map((text) => text.slice(1, -1));
-    expect(new Set(strings)).toEqual(new Set(["kind", "flashes", "windowMs", "frames", "stopped", "limit", "viewport", "width", "height", "general", "red", "worstPerSecond", "area", "peakAtMs", "evidence"]));
+    expect(new Set(strings)).toEqual(new Set(["kind", "flashes", "windowMs", "frames", "stopped", "limit", "viewport", "width", "height", "general", "red", "worstPerSecond", "area", "together", "perSecond", "peakAtMs", "evidence"]));
   });
 
   it("runs nothing in the page under test", async () => {

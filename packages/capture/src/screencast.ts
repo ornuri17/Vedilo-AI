@@ -113,6 +113,7 @@ function summary(count: FlashCount): FlashSummary {
   return {
     worstPerSecond: count.worstPerSecond,
     area: Math.round(count.area * 1e4) / 1e4,
+    together: { perSecond: count.together.perSecond, area: Math.round(count.together.area * 1e4) / 1e4 },
     ...(count.peakAt !== null ? { peakAtMs: Math.round(count.peakAt * 1000) } : {}),
   };
 }
@@ -178,15 +179,16 @@ export async function recordFlashes(page: Page, options: FlashRecordOptions = {}
     const measure = grid && sorted.length > 0 ? measureFlashes(grid, sorted) : undefined;
     const evidence: EvidenceRef[] = [];
     if (store && measure) {
-      // The peak of the kind that covered more, else the one with more flashes: both of its states.
-      const peak = [measure.general, measure.red].sort((a, b) => b.area - a.area || b.worstPerSecond - a.worstPerSecond)[0]!;
+      // The peak of the kind that covered more flashing together, else more apart, else the one with
+      // more flashes: both of its states.
+      const peak = [measure.general, measure.red].sort((a, b) => b.together.area - a.together.area || b.area - a.area || b.worstPerSecond - a.worstPerSecond)[0]!;
       const prefix = options.prefix ? `${options.prefix}-` : "";
       for (const [side, index] of peak.peakFrames.entries()) {
         const picture = pictures[order[index]!];
         if (picture) evidence.push(await store.put("screenshot", `${prefix}flash-peak-${side + 1}.png`, Buffer.from(picture, "base64")));
       }
     }
-    const none: FlashSummary = { worstPerSecond: 0, area: 0 };
+    const none: FlashSummary = { worstPerSecond: 0, area: 0, together: { perSecond: 0, area: 0 } };
     return {
       kind: "flashes",
       windowMs,

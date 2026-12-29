@@ -11,6 +11,10 @@
 //   chromaticity diagram (WCAG 2.2's note, from ISO 9241-391).
 // - Area: the flashes that happen in one same second, as a share of a 341 by 256 CSS px field (the
 //   10 degree visual field of WCAG's note, at 1024 by 768).
+// - Together: the cells that flash in one second flash as one area only when the mean of the cells
+//   that changed, weighted by area, flashes too, as IRIS counts, and only as far as their changes
+//   add up. Moving content makes each cell rise and fall out of step with the next: that counts per
+//   cell, but not together.
 
 /** The 10 degree visual field, in CSS px. */
 export const FLASH_FIELD = { width: 341, height: 256 } as const;
@@ -65,7 +69,15 @@ export interface FlashCount {
   worstPerSecond: number;
   /** The largest share (0 to 1) of any field that cells with more than three flashes in one same second covered. */
   area: number;
-  /** Where the second that gave `area` (or, with no area, `worstPerSecond`) starts, in seconds from the first frame. Null with no flash. */
+  /**
+   * The largest share like `area` where those cells also flashed together: in that field placement
+   * the mean of the cells that changed (weighted by area) had more than three flashes in the same
+   * second, `perSecond` of them, and the share is scaled by how much of the cells' change added up
+   * (see togetherFrom). Both are 0 when no field over a quarter did. Moving content makes each cell
+   * rise and fall out of step with the next, so it can give `area` without this.
+   */
+  together: { perSecond: number; area: number };
+  /** Where the second that gave `together.area` (else `area`, else `worstPerSecond`) starts, in seconds from the first frame. Null with no flash. */
   peakAt: number | null;
   /** The indexes of the two frames either side of the first change of that second's flashes, for a picture of both states. */
   peakFrames: number[];
@@ -117,7 +129,7 @@ interface Transition {
  * A change runs from one extreme to the next (a zigzag with a 0.1 step), so a ramp across many
  * frames counts once, and wobbles under 0.1 don't split it.
  */
-function generalTransitions(luminance: number[], times: number[]): Transition[] {
+function generalTransitions(luminance: ArrayLike<number>, times: number[]): Transition[] {
   const out: Transition[] = [];
   const n = luminance.length;
   if (n < 2) return out;
@@ -188,8 +200,8 @@ function redTransitions(rgb: [number, number, number][], times: number[]): Trans
   return out;
 }
 
-/** The most flashes in [start, start + 1 s): opposing transitions paired in order, each pair wholly inside. */
-function flashesFrom(transitions: Transition[], start: number): { count: number; first?: Transition } {
+/** The most flashes in [start, start + 1 s): opposing transitions paired in order, each pair wholly inside. `paired` holds both transitions of each. */
+function flashesFrom(transitions: Transition[], start: number): { count: number; first?: Transition; paired: Transition[] } {
   // The first transition that starts in the window, by bisection: transitions are in time order.
   let [index, high] = [0, transitions.length];
   while (index < high) {
@@ -197,50 +209,278 @@ function flashesFrom(transitions: Transition[], start: number): { count: number;
     if (transitions[middle]!.start < start - EPSILON) index = middle + 1;
     else high = middle;
   }
-  let count = 0;
-  let first: Transition | undefined;
+  const paired: Transition[] = [];
   for (; index + 1 < transitions.length; ) {
     const a = transitions[index]!;
     const b = transitions[index + 1]!;
     if (b.end - start >= 1 - EPSILON) break;
     if (a.up !== b.up) {
-      count += 1;
-      first ??= a;
+      paired.push(a, b);
       index += 2;
     } else {
       index += 1;
     }
   }
-  return { count, first };
+  return { count: paired.length / 2, first: paired[0], paired };
 }
 
-/** The largest weighted share of any field covered by the marked cells. */
-function largestFieldShare(grid: FlashGrid, marked: Uint8Array, cellAreas: Float64Array): number {
+/** A summed-area table over the grid: entry (row, column) sums the cells above and left of it. */
+function summedArea(grid: FlashGrid, value: (cell: number) => number, sums: Float64Array = new Float64Array((grid.columns + 1) * (grid.rows + 1))): Float64Array {
   const { columns, rows } = grid;
-  // A summed-area table of the marked cells' areas.
-  const sums = new Float64Array((columns + 1) * (rows + 1));
   for (let row = 0; row < rows; row += 1) {
     for (let column = 0; column < columns; column += 1) {
-      const cell = row * columns + column;
-      sums[(row + 1) * (columns + 1) + column + 1] = (marked[cell] ? cellAreas[cell]! : 0) + sums[row * (columns + 1) + column + 1]! + sums[(row + 1) * (columns + 1) + column]! - sums[row * (columns + 1) + column]!;
+      sums[(row + 1) * (columns + 1) + column + 1] = value(row * columns + column) + sums[row * (columns + 1) + column + 1]! + sums[(row + 1) * (columns + 1) + column]! - sums[row * (columns + 1) + column]!;
     }
   }
-  const fieldColumns = Math.min(columns, Math.round(FLASH_FIELD.width / grid.cellWidth));
-  const fieldRows = Math.min(rows, Math.round(FLASH_FIELD.height / grid.cellHeight));
-  const fieldArea = FLASH_FIELD.width * FLASH_FIELD.height;
-  let best = 0;
-  for (let row = 0; row + fieldRows <= rows; row += 1) {
-    for (let column = 0; column + fieldColumns <= columns; column += 1) {
-      const at = (r: number, c: number) => sums[r * (columns + 1) + c]!;
-      const covered = at(row + fieldRows, column + fieldColumns) - at(row, column + fieldColumns) - at(row + fieldRows, column) + at(row, column);
-      best = Math.max(best, covered / fieldArea);
-    }
-  }
-  return Math.min(1, best);
+  return sums;
 }
 
-function countKind(grid: FlashGrid, frames: FlashFrame[], transitionsByCell: Transition[][]): FlashCount {
+/**
+ * Where a field is placed on the grid, in steps of one cell, as the indexes of its four corners in
+ * a summed-area table of the grid.
+ */
+interface Placement {
+  topLeft: number;
+  topRight: number;
+  bottomLeft: number;
+  bottomRight: number;
+}
+
+/** What a summed-area table (at `offset` in `sums`) holds over one field placement. */
+function overField(sums: Float64Array, placement: Placement, offset = 0): number {
+  return sums[offset + placement.bottomRight]! - sums[offset + placement.topRight]! - sums[offset + placement.bottomLeft]! + sums[offset + placement.topLeft]!;
+}
+
+/** Every field placement on the view, in steps of one cell. */
+function fieldPlacements(grid: FlashGrid): Placement[] {
+  // A field's size in cells, at most the grid's.
+  const fieldColumns = Math.min(grid.columns, Math.round(FLASH_FIELD.width / grid.cellWidth));
+  const fieldRows = Math.min(grid.rows, Math.round(FLASH_FIELD.height / grid.cellHeight));
+  const width = grid.columns + 1;
+  const out: Placement[] = [];
+  for (let row = 0; row + fieldRows <= grid.rows; row += 1) {
+    for (let column = 0; column + fieldColumns <= grid.columns; column += 1) {
+      const [top, bottom] = [row * width, (row + fieldRows) * width];
+      out.push({ topLeft: top + column, topRight: top + column + fieldColumns, bottomLeft: bottom + column, bottomRight: bottom + column + fieldColumns });
+    }
+  }
+  return out;
+}
+
+/** The share (0 to 1) of the field the marked cells cover, per placement. */
+function fieldShares(placements: Placement[], markedArea: Float64Array): Float64Array {
+  const fieldArea = FLASH_FIELD.width * FLASH_FIELD.height;
+  return Float64Array.from(placements, (placement) => Math.min(1, overField(markedArea, placement) / fieldArea));
+}
+
+/**
+ * One kind of flash: what it follows in each cell, `channels` numbers per cell and frame (relative
+ * luminance for general flashes, linear R, G and B for red ones), and how it finds the transitions
+ * of a series of those.
+ */
+interface FlashKind {
+  channels: number;
+  signal: Float64Array[];
+  /** The transitions of a series, `channels` numbers per frame. */
+  transitions(series: Float64Array, times: number[]): Transition[];
+}
+
+/** The first index whose time is at least `time`, by bisection over times in order. */
+function firstAtOrAfter(times: number[], time: number): number {
+  let [low, high] = [0, times.length];
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (times[middle]! < time - EPSILON) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+
+/**
+ * Whether the marked cells flash together in [start, start + 1 s), in each field placement they
+ * cover more than a quarter of. The mean of the cells that changed in that second (weighted by
+ * area: mean luminance for general flashes, mean colour for red ones) is counted as one cell's
+ * would be, which is how IRIS counts, on the pixels that changed. A flash moves the mean by the
+ * cells' own step. Motion (scrolling text, a pan, a marquee) moves each cell out of step with its
+ * neighbours, so the mean hardly moves. Every cell that changed is in the mean, not only the marked
+ * ones: the cells whose flashes happen to fit one second are the ones nearly in step, and their mean
+ * alone would flash.
+ *
+ * The mean can still flash when a small area flashes among a large one that moves, so the area is
+ * scaled by how much of the cells' change adds up: for each change of the mean that is counted, its
+ * size against the cells' own changes over the same frames, |Σ w·Δ| / Σ w·|Δ|. That is 1 when every
+ * cell changes the same way, and about the flashing part's share of the changed area otherwise.
+ * The changed cells' share times the least of these over the second's changes, and at most the
+ * marked cells' share, is the area that flashed together. Gives the placement with the largest such
+ * area, the mean's count there, and its first transition in the recording's frame indexes.
+ */
+/**
+ * Summed-area tables over the cells that changed: their area, each frame's signal per channel, and
+ * the size of their own change between two frames, all weighted by area. Windows that follow each
+ * other share most of their frames and, mostly, the cells that changed, so the tables are kept
+ * while those cells stay the same, and a frame's are let go once the windows have passed it.
+ */
+interface ChangedTables {
+  /** Uses these cells from now on; tables of other cells are let go. */
+  use(changed: Uint8Array): void;
+  /** Lets go of the tables of the frames before this one. */
+  forget(before: number): void;
+  area(): Float64Array;
+  /** True when a changed cell is a saturated red in one of the frames from `from` to before `to`. */
+  anyRed(from: number, to: number): boolean;
+  /** Frame `index`'s tables, one per channel, `channels * size` long. */
+  frame(index: number): Float64Array;
+  /** |Δ| between frames `a` and `b` (Euclidean over the channels), per cell. */
+  ownChange(a: number, b: number): Float64Array;
+}
+
+function changedTables(grid: FlashGrid, kind: FlashKind, cellAreas: Float64Array): ChangedTables {
+  const { channels } = kind;
+  const size = (grid.columns + 1) * (grid.rows + 1);
+  const frameCount = kind.signal.length;
+  let changed: Uint8Array = new Uint8Array(0);
+  let area: Float64Array = new Float64Array(size);
+  const frames = new Map<number, Float64Array>();
+  const own = new Map<number, Float64Array>();
+  return {
+    use(next) {
+      let same = next.length === changed.length;
+      for (let cell = 0; same && cell < next.length; cell += 1) same = next[cell] === changed[cell];
+      if (same) return;
+      changed = next;
+      frames.clear();
+      own.clear();
+      area = summedArea(grid, (cell) => (changed[cell] ? cellAreas[cell]! : 0));
+    },
+    forget(before) {
+      for (const index of frames.keys()) if (index < before) frames.delete(index);
+      for (const key of own.keys()) if (Math.floor(key / frameCount) < before) own.delete(key);
+    },
+    area: () => area,
+    anyRed(from, to) {
+      for (let index = from; index < to; index += 1) {
+        const signal = kind.signal[index]!;
+        for (let cell = 0; cell < changed.length; cell += 1) if (changed[cell] && isSaturatedRed(signal[cell * 3]!, signal[cell * 3 + 1]!, signal[cell * 3 + 2]!)) return true;
+      }
+      return false;
+    },
+    frame(index) {
+      let tables = frames.get(index);
+      if (!tables) {
+        tables = new Float64Array(channels * size);
+        const signal = kind.signal[index]!;
+        for (let channel = 0; channel < channels; channel += 1) {
+          summedArea(grid, (cell) => (changed[cell] ? cellAreas[cell]! * signal[cell * channels + channel]! : 0), tables.subarray(channel * size, (channel + 1) * size));
+        }
+        frames.set(index, tables);
+      }
+      return tables;
+    },
+    ownChange(a, b) {
+      const key = a * frameCount + b;
+      let table = own.get(key);
+      if (!table) {
+        const [one, two] = [kind.signal[a]!, kind.signal[b]!];
+        table = summedArea(grid, (cell) => {
+          if (!changed[cell]) return 0;
+          let squared = 0;
+          for (let channel = 0; channel < channels; channel += 1) squared += (two[cell * channels + channel]! - one[cell * channels + channel]!) ** 2;
+          return cellAreas[cell]! * Math.sqrt(squared);
+        });
+        own.set(key, table);
+      }
+      return table;
+    },
+  };
+}
+
+/** True when a series of a kind's mean (`channels` numbers per frame) can hold a transition at all: it spans 0.1 (general), or one of its states is a saturated red. */
+function canFlash(series: Float64Array, channels: number): boolean {
+  if (channels === 3) {
+    for (let index = 0; index < series.length; index += 3) if (isSaturatedRed(series[index]!, series[index + 1]!, series[index + 2]!)) return true;
+    return false;
+  }
+  let [low, high] = [Infinity, -Infinity];
+  for (const value of series) {
+    if (value < low) low = value;
+    if (value > high) high = value;
+  }
+  return high - low >= GENERAL_FLASH_CHANGE - EPSILON;
+}
+
+/**
+ * Whether the marked cells flash together in [start, start + 1 s), in each field placement they
+ * cover more than a quarter of. The mean of the cells that changed in that second (weighted by
+ * area: mean luminance for general flashes, mean colour for red ones) is counted as one cell's
+ * would be, which is how IRIS counts, on the pixels that changed. A flash moves the mean by the
+ * cells' own step. Motion (scrolling text, a pan, a marquee) moves each cell out of step with its
+ * neighbours, so the mean hardly moves. Every cell that changed is in the mean, not only the marked
+ * ones: the cells whose flashes happen to fit one second are the ones nearly in step, and their mean
+ * alone would flash.
+ *
+ * The mean can still flash when a small area flashes among a large one that moves, so the area is
+ * scaled by how much of the cells' change adds up: for each change of the mean that is counted, its
+ * size against the cells' own changes over the same frames, |Σ w·Δ| / Σ w·|Δ|. That is 1 when every
+ * cell changes the same way, and about the flashing part's share of the changed area otherwise.
+ * The changed cells' share times the least of these over the second's changes, and at most the
+ * marked cells' share, is the area that flashed together. Gives the placement with the largest such
+ * area, the mean's count there, and its first transition in the recording's frame indexes.
+ */
+function togetherFrom(kind: FlashKind, times: number[], tables: ChangedTables, placements: Placement[], shares: Float64Array, start: number): { count: number; share: number; first?: Transition } {
+  // The frames a transition starting in the window can use: from the one before it to its end.
+  const from = Math.max(0, firstAtOrAfter(times, start) - 1);
+  const windowTimes = times.slice(from, firstAtOrAfter(times, start + 1));
+  tables.forget(from);
+  const { channels } = kind;
+  const size = tables.area().length;
+  // A mean is a saturated red only where one of its cells is (R/(R+G+B) of a sum is at most the
+  // largest of its parts'), so a window with no changed red cell has no red flash together.
+  if (channels === 3 && !tables.anyRed(from, from + windowTimes.length)) return { count: 0, share: 0 };
+  const frameTables = windowTimes.map((_, frame) => tables.frame(from + frame));
+  const fieldArea = FLASH_FIELD.width * FLASH_FIELD.height;
+  // A placement's mean, `channels` numbers per frame, filled anew for each placement.
+  const series = new Float64Array(frameTables.length * channels);
+  let best: { count: number; share: number; first?: Transition } = { count: 0, share: 0 };
+  for (let index = 0; index < placements.length; index += 1) {
+    const placement = placements[index]!;
+    const share = shares[index]!;
+    if (share <= MAX_FLASH_AREA || share <= best.share) continue;
+    const area = overField(tables.area(), placement);
+    if (area <= 0) continue;
+    for (let frame = 0; frame < frameTables.length; frame += 1) {
+      const table = frameTables[frame]!;
+      for (let channel = 0; channel < channels; channel += 1) series[frame * channels + channel] = overField(table, placement, channel * size) / area;
+    }
+    if (!canFlash(series, channels)) continue;
+    const flashes = flashesFrom(kind.transitions(series, windowTimes), start);
+    if (flashes.count <= MAX_FLASHES_PER_SECOND || !flashes.first) continue;
+    let coherence = 1;
+    for (const { from: a, to: b } of flashes.paired) {
+      const own = overField(tables.ownChange(from + a, from + b), placement);
+      const sum = area * Math.hypot(...Array.from({ length: channels }, (_, channel) => series[b * channels + channel]! - series[a * channels + channel]!));
+      coherence = Math.min(coherence, own > 0 ? sum / own : 0);
+    }
+    const together = Math.min(share, (area / fieldArea) * coherence);
+    if (together > best.share) best = { count: flashes.count, share: together, first: { ...flashes.first, from: flashes.first.from + from, to: flashes.first.to + from } };
+  }
+  return best;
+}
+
+/** True when one of a cell's transitions (in time order) overlaps [start, start + 1 s). */
+function changesIn(transitions: Transition[], start: number): boolean {
+  // The first transition that ends at the window's start or later, by bisection: ends are in order.
+  let [low, high] = [0, transitions.length];
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (transitions[middle]!.end < start - EPSILON) low = middle + 1;
+    else high = middle;
+  }
+  return low < transitions.length && transitions[low]!.start < start + 1 - EPSILON;
+}
+
+function countKind(grid: FlashGrid, frames: FlashFrame[], kind: FlashKind, transitionsByCell: Transition[][]): FlashCount {
   const t0 = frames[0]?.time ?? 0;
+  const times = frames.map((frame) => frame.time);
   const cellCount = grid.columns * grid.rows;
   const cellAreas = new Float64Array(cellCount);
   for (let cell = 0; cell < cellCount; cell += 1) {
@@ -252,10 +492,15 @@ function countKind(grid: FlashGrid, frames: FlashFrame[], transitionsByCell: Tra
   // window changes only where a transition starts, so those are the windows to try.
   const active = transitionsByCell.map((transitions, cell) => ({ cell, transitions })).filter(({ transitions }) => transitions.length >= 2);
   const starts = [...new Set(active.flatMap(({ transitions }) => transitions.map((transition) => transition.start)))].sort((a, b) => a - b);
+  type Peak = { start: number; first: Transition };
   let worst = 0;
-  let worstAt: { start: number; first: Transition } | undefined;
+  let worstAt: Peak | undefined;
   let area = 0;
-  let areaAt: { start: number; first: Transition } | undefined;
+  let areaAt: Peak | undefined;
+  const together = { perSecond: 0, area: 0 };
+  let togetherAt: Peak | undefined;
+  const tables = changedTables(grid, kind, cellAreas);
+  const placements = fieldPlacements(grid);
   for (const start of starts) {
     // The cells with more than three flashes in this second.
     const marked = new Uint8Array(cellCount);
@@ -267,13 +512,22 @@ function countKind(grid: FlashGrid, frames: FlashFrame[], transitionsByCell: Tra
       if (flashes.count > MAX_FLASHES_PER_SECOND) [marked[cell], over] = [1, true];
     }
     if (bestHere.count > worst && bestHere.first) [worst, worstAt] = [bestHere.count, { start, first: bestHere.first }];
-    if (over) {
-      const share = largestFieldShare(grid, marked, cellAreas);
-      if (share > area && bestHere.first) [area, areaAt] = [share, { start, first: bestHere.first }];
-    }
+    if (!over) continue;
+    const markedArea = summedArea(grid, (cell) => (marked[cell] ? cellAreas[cell]! : 0));
+    const shares = fieldShares(placements, markedArea);
+    const share = shares.reduce((most, value) => Math.max(most, value), 0);
+    if (share > area && bestHere.first) [area, areaAt] = [share, { start, first: bestHere.first }];
+    // Only a second whose cells cover more of a field than any together so far can give more.
+    if (share <= Math.max(MAX_FLASH_AREA, together.area)) continue;
+    // The cells that changed in this second: a transition of theirs overlaps it.
+    const changed = new Uint8Array(cellCount);
+    for (let cell = 0; cell < cellCount; cell += 1) if (changesIn(transitionsByCell[cell]!, start)) changed[cell] = 1;
+    tables.use(changed);
+    const here = togetherFrom(kind, times, tables, placements, shares, start);
+    if (here.share > together.area && here.first) [together.perSecond, together.area, togetherAt] = [here.count, here.share, { start, first: here.first }];
   }
-  const peak = areaAt ?? worstAt;
-  return { worstPerSecond: worst, area, peakAt: peak ? peak.start - t0 : null, peakFrames: peak ? [peak.first.from, peak.first.to] : [] };
+  const peak = togetherAt ?? areaAt ?? worstAt;
+  return { worstPerSecond: worst, area, together, peakAt: peak ? peak.start - t0 : null, peakFrames: peak ? [peak.first.from, peak.first.to] : [] };
 }
 
 /** Counts the general and red flashes of a recording, frames in time order. */
@@ -281,19 +535,22 @@ export function measureFlashes(grid: FlashGrid, frames: FlashFrame[]): FlashMeas
   const cellCount = grid.columns * grid.rows;
   for (const frame of frames) if (frame.cells.length !== cellCount * 3) throw new Error(`a frame has ${frame.cells.length / 3} cells, the grid ${cellCount}`);
   const times = frames.map((frame) => frame.time);
-  const general: Transition[][] = [];
-  const red: Transition[][] = [];
+  const luminance = frames.map((frame) => Float64Array.from({ length: cellCount }, (_, cell) => relativeLuminance(frame.cells[cell * 3]!, frame.cells[cell * 3 + 1]!, frame.cells[cell * 3 + 2]!)));
+  const general: FlashKind = { channels: 1, signal: luminance, transitions: generalTransitions };
+  const red: FlashKind = { channels: 3, signal: frames.map((frame) => Float64Array.from(frame.cells)), transitions: (series, at) => redTransitions(Array.from({ length: series.length / 3 }, (_, frame) => [series[frame * 3]!, series[frame * 3 + 1]!, series[frame * 3 + 2]!]), at) };
+  const generalByCell: Transition[][] = [];
+  const redByCell: Transition[][] = [];
   for (let cell = 0; cell < cellCount; cell += 1) {
     // A cell that never changes has no transition.
     const still = frames.every((frame) => [0, 1, 2].every((channel) => Math.abs(frame.cells[cell * 3 + channel]! - frames[0]!.cells[cell * 3 + channel]!) < 1e-6));
     if (still) {
-      general.push([]);
-      red.push([]);
+      generalByCell.push([]);
+      redByCell.push([]);
       continue;
     }
     const rgb = frames.map((frame) => [frame.cells[cell * 3]!, frame.cells[cell * 3 + 1]!, frame.cells[cell * 3 + 2]!] as [number, number, number]);
-    general.push(generalTransitions(rgb.map(([r, g, b]) => relativeLuminance(r, g, b)), times));
-    red.push(redTransitions(rgb, times));
+    generalByCell.push(generalTransitions(luminance.map((values) => values[cell]!), times));
+    redByCell.push(redTransitions(rgb, times));
   }
-  return { general: countKind(grid, frames, general), red: countKind(grid, frames, red) };
+  return { general: countKind(grid, frames, general, generalByCell), red: countKind(grid, frames, red, redByCell) };
 }

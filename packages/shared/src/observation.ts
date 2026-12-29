@@ -329,7 +329,15 @@ export interface FlashSummary {
   worstPerSecond: number;
   /** The largest share (0 to 1) of any 341 by 256 CSS px field that parts with more than three flashes in one same second covered. */
   area: number;
-  /** Where the second that gave `area` (or, with no area, `worstPerSecond`) starts, in ms from the first frame. Absent when nothing flashed. */
+  /**
+   * The largest share like `area` where those parts also flashed together: the mean brightness (or
+   * colour, for red) of the parts that changed had more than three flashes in that second,
+   * `perSecond` of them, scaled by how much of their change added up. Moving
+   * content (scrolling text, a pan) makes each part change out of step with the next, which gives
+   * `area` but not this. Both are 0 when no field over a quarter flashed together.
+   */
+  together: { perSecond: number; area: number };
+  /** Where the second that gave `together.area` (else `area`, else `worstPerSecond`) starts, in ms from the first frame. Absent when nothing flashed. */
   peakAtMs?: number;
 }
 

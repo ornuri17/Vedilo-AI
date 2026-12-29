@@ -40,6 +40,28 @@ function frames(grid: FlashGrid, seconds: number, at: (time: number) => Rgb, bas
   return out;
 }
 
+/** Frames at 60 a second for `seconds`, each cell the colour `at(time, column, row)`. */
+function framesBy(grid: FlashGrid, seconds: number, at: (time: number, column: number, row: number) => Rgb): FlashFrame[] {
+  const out: FlashFrame[] = [];
+  for (let index = 0; index <= seconds * 60; index += 1) {
+    const cells: number[] = [];
+    for (let row = 0; row < grid.rows; row += 1) for (let column = 0; column < grid.columns; column += 1) cells.push(...at(index / 60, column, row));
+    out.push({ time: index / 60, cells });
+  }
+  return out;
+}
+
+/**
+ * Black and white bands, `period` px from one white band to the next, moving up `speed` px a
+ * second: a cell 16 px high is as bright as the share of it that is white. Rows of cells see the
+ * bands out of step with each other, as they see scrolling lines of text.
+ */
+const scrolling = (period: number, speed: number, light: Rgb = grey(1), dark: Rgb = grey(0)) => (time: number, _column: number, row: number): Rgb => {
+  let white = 0;
+  for (let y = 0; y < 16; y += 0.25) if ((((row * 16 + y + speed * time) % period) + period) % period < period / 2) white += 0.25 / 16;
+  return [0, 1, 2].map((channel) => white * light[channel]! + (1 - white) * dark[channel]!) as Rgb;
+};
+
 /** Switches between a and b `perSecond` times a second (two switches make one flash), starting on a. */
 const switching = (a: Rgb, b: Rgb, flashesPerSecond: number) => (time: number) => (Math.floor(time * flashesPerSecond * 2) % 2 === 0 ? a : b);
 
@@ -168,9 +190,13 @@ describe("area", () => {
     expect(over.worstPerSecond).toBe(5);
     expect(over.area).toBeCloseTo(65 / 256, 6);
     expect(over.area).toBeGreaterThan(0.25);
+    // Every cell changes the same way at once: all of it flashes together.
+    expect(over.together.perSecond).toBe(5);
+    expect(over.together.area).toBeCloseTo(65 / 256, 6);
     const quarter = measureFlashes(FIELD, frames(FIELD, 2, flash, grey(0), flashing(64))).general;
     expect(quarter.area).toBeCloseTo(0.25, 6);
     expect(quarter.area).toBeLessThanOrEqual(0.25);
+    expect(quarter.together).toEqual({ perSecond: 0, area: 0 });
   });
 
   it("measures the field anywhere on the view, as its best placement", () => {
@@ -208,6 +234,56 @@ describe("area", () => {
   });
 });
 
+describe("flashing together, not motion", () => {
+  // 40 px bands at 200 px a second: each cell goes from black to white and back 5 times a second.
+  const bands = scrolling(40, 200);
+
+  it("counts scrolling bands per cell over the whole field, but not as flashing together", () => {
+    const measure = measureFlashes(FIELD, framesBy(FIELD, 2, bands)).general;
+    expect(measure.worstPerSecond).toBeGreaterThanOrEqual(4);
+    expect(measure.area).toBeGreaterThan(0.9);
+    // The rows are out of step, so the field's mean brightness stays within 0.07 of a half.
+    expect(measure.together).toEqual({ perSecond: 0, area: 0 });
+  });
+
+  it("doesn't count bands that swap black and white in place as flashing together: the mean stays put", () => {
+    // Half the cells go dark as the other half go light, so the field's brightness hardly moves. The
+    // count per cell still breaches, which the check says needs a person, never a pass.
+    const swapping = (time: number, column: number, row: number) => bands(0, column, Math.floor(time * 10) % 2 === 0 ? row : row + 1.25);
+    const measure = measureFlashes(FIELD, framesBy(FIELD, 2, swapping)).general;
+    expect(measure.worstPerSecond).toBe(5);
+    expect(measure.area).toBeGreaterThan(0.25);
+    expect(measure.together).toEqual({ perSecond: 0, area: 0 });
+  });
+
+  it("doesn't take a small flash among scrolling bands as the whole area flashing together", () => {
+    // 26 cells (10% of the field) flash black and white at 5 a second; the rest scroll.
+    const small = (time: number, column: number, row: number) => (row * 16 + column < 26 ? switching(grey(0), grey(1), 5)(time) : bands(time, column, row));
+    const measure = measureFlashes(FIELD, framesBy(FIELD, 2, small)).general;
+    expect(measure.area).toBeGreaterThan(0.9);
+    expect(measure.together.area).toBeLessThanOrEqual(0.25);
+  });
+
+  it("finds half a field flashing together beside bands scrolling in the other half", () => {
+    const half = (time: number, column: number, row: number) => (row < 8 ? switching(grey(0), grey(1), 5)(time) : bands(time, column, row));
+    const measure = measureFlashes(FIELD, framesBy(FIELD, 2, half)).general;
+    expect(measure.together.perSecond).toBeGreaterThanOrEqual(4);
+    expect(measure.together.area).toBeGreaterThan(0.4);
+    expect(measure.together.area).toBeLessThanOrEqual(measure.area);
+  });
+
+  it("tells red that flashes together from red bands that scroll", () => {
+    const red: Rgb = [0.6, 0, 0];
+    const flash = measureFlashes(FIELD, framesBy(FIELD, 2, (time) => switching(grey(0.1278), red, 5)(time))).red;
+    expect(flash.together.perSecond).toBe(5);
+    expect(flash.together.area).toBeCloseTo(1, 9);
+    const moving = measureFlashes(FIELD, framesBy(FIELD, 2, scrolling(40, 200, red, grey(0.1278)))).red;
+    expect(moving.worstPerSecond).toBeGreaterThanOrEqual(4);
+    expect(moving.area).toBeGreaterThan(0.25);
+    expect(moving.together.area).toBeLessThanOrEqual(0.25);
+  });
+});
+
 describe("the peak", () => {
   it("says where the worst second starts and the frames either side of its first change", () => {
     // Still for 1.5 s, then flashing.
@@ -223,8 +299,8 @@ describe("the peak", () => {
   });
 
   it("has no peak with no flash, one frame, or none", () => {
-    expect(measureFlashes(FIELD, frames(FIELD, 1, () => grey(0.4))).general).toEqual({ worstPerSecond: 0, area: 0, peakAt: null, peakFrames: [] });
-    expect(measureFlashes(FIELD, []).red).toEqual({ worstPerSecond: 0, area: 0, peakAt: null, peakFrames: [] });
+    expect(measureFlashes(FIELD, frames(FIELD, 1, () => grey(0.4))).general).toEqual({ worstPerSecond: 0, area: 0, together: { perSecond: 0, area: 0 }, peakAt: null, peakFrames: [] });
+    expect(measureFlashes(FIELD, []).red).toEqual({ worstPerSecond: 0, area: 0, together: { perSecond: 0, area: 0 }, peakAt: null, peakFrames: [] });
   });
 
   it("refuses a frame that doesn't fit the grid", () => {
