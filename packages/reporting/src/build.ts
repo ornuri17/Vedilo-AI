@@ -166,6 +166,22 @@ export function buildReport(run: RunInput, options: BuildOptions = {}): Report {
       rows.set(`${phase1.id}\u0000`, { criterion: criterion(phase1.id), ruleId: null, outcomes: { pass: 0, confirmed_failure: 0, suspected_failure: 0, inconclusive: 0, not_tested: 0 }, notTested: true, findingIds: [] });
     }
   }
+  // Frames (decision 0051): listed when any snapshot of the run listed one, so a frame that wasn't
+  // read is never left out, and a run on pages without frames gives the same bytes as before.
+  let frames: Report["frames"];
+  if (run.fixtures.some((fixture) => fixture.frames.length > 0)) {
+    const read = new Set<string>();
+    const notJudged = new Map<string, NonNullable<Report["frames"]>["notJudged"][number]>();
+    for (const fixture of run.fixtures) {
+      for (const frame of fixture.frames) {
+        if (frame.read) read.add(`${fixture.fixture}\u0000${frame.url}`);
+        else notJudged.set(`${fixture.fixture}\u0000${frame.url}\u0000${frame.reason}`, { fixture: fixture.fixture, url: frame.url, reason: frame.reason ?? "read-failed" });
+      }
+    }
+    const sorted = [...notJudged.values()].sort((a, b) => a.fixture.localeCompare(b.fixture) || a.url.localeCompare(b.url) || a.reason.localeCompare(b.reason));
+    frames = { read: read.size, notJudged: sorted };
+  }
+
   const coverage = [...rows.values()].sort((a, b) => compareCriterion(a.criterion.id, b.criterion.id) || (a.ruleId ?? "").localeCompare(b.ruleId ?? ""));
 
   failures.sort(compareFindings);
@@ -187,6 +203,8 @@ export function buildReport(run: RunInput, options: BuildOptions = {}): Report {
       : state === "no_failures"
         ? `No failures found. This is not a pass: ${inconclusive.length} checks were inconclusive and ${criteriaNotTested} criteria were not tested${ledger ? `; ${ledgerClause(ledger)}` : ""}.`
         : `${failures.length} failures found: ${confirmed} confirmed and ${suspected} suspected.`;
+  const unjudged = frames?.notJudged.length ?? 0;
+  const framesClause = unjudged === 0 ? "" : ` ${unjudged === 1 ? "1 frame was" : `${unjudged} frames were`} not judged.`;
 
   const duration = durationOf(run);
   const report: Report = {
@@ -194,7 +212,7 @@ export function buildReport(run: RunInput, options: BuildOptions = {}): Report {
     runId: run.runId,
     standingLine: STANDING_LINE,
     state,
-    stateMessage,
+    stateMessage: `${stateMessage}${framesClause}`,
     summary: {
       confirmed,
       suspected,
@@ -221,6 +239,7 @@ export function buildReport(run: RunInput, options: BuildOptions = {}): Report {
       environment: run.meta?.environment ? { status: "recorded", value: run.meta.environment } : { status: "not_recorded" },
     },
     warnings,
+    ...(frames ? { frames } : {}),
     ...(ledger ? { ledger } : {}),
   };
 

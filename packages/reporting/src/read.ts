@@ -1,11 +1,12 @@
 // Reads a run directory: results.json and, beside it, plans/<fixture>.json, evidence/<fixture>/
-// and run-meta.json. Only the results file is required. Nothing here imports the benchmark
+// (step traces, and the frames each stored snapshot lists) and run-meta.json. Only the results file is required. Nothing here imports the benchmark
 // package: the results file is a plain contract, read with its own schema.
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { z } from "zod";
 import {
+  FRAME_NOT_READ_REASONS,
   coverageEntrySchema,
   findingSchema,
   planApprovalSchema,
@@ -14,6 +15,7 @@ import {
   testFailureSchema,
   type CoverageEntry,
   type Finding,
+  type FrameNotReadReason,
   type Plan,
   type PlanApproval,
   type TestFailure,
@@ -44,8 +46,17 @@ export interface FixtureInput {
   coverage: CoverageEntry[];
   plan?: { plan: Plan; approval: PlanApproval | null; planHash: string };
   deviations: { flowId: string; stepId: string; tier: number; reason: string }[];
+  /** The frames the fixture's stored snapshots list, each distinct one once (decision 0051). Empty when none lists a frame. */
+  frames: FrameSeen[];
   /** True when the ref names a scrubbed file that exists under this fixture's evidence folder. */
   evidenceExists(ref: string): boolean;
+}
+
+/** A frame as a stored snapshot lists it: its cut and scrubbed URL, and whether it was read. */
+export interface FrameSeen {
+  url: string;
+  read: boolean;
+  reason?: FrameNotReadReason;
 }
 
 export interface RunInput {
@@ -76,14 +87,53 @@ function parseItems<T>(schema: z.ZodType<T>, items: unknown[], label: string, wa
   return out;
 }
 
-function collectTraceFiles(dir: string, out: string[] = []): string[] {
+/** The JSON files under `dir` stored as evidence of `kind` (in a folder named for it) whose names end with `suffix`. */
+function collectEvidenceFiles(dir: string, kind: string, suffix: string, out: string[] = []): string[] {
   if (!existsSync(dir)) return out;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) collectTraceFiles(path, out);
-    else if (entry.isFile() && entry.name.endsWith("-trace.json") && dirname(path).endsWith(`${sep}trace_step`)) out.push(path);
+    if (entry.isDirectory()) collectEvidenceFiles(path, kind, suffix, out);
+    else if (entry.isFile() && entry.name.endsWith(suffix) && dirname(path).endsWith(`${sep}${kind}`)) out.push(path);
   }
   return out.sort();
+}
+
+const snapshotFramesShape = z.object({
+  frames: z
+    .array(z.object({ url: z.string(), read: z.boolean(), reason: z.enum(FRAME_NOT_READ_REASONS).optional() }))
+    .optional(),
+});
+
+/**
+ * The distinct frames the snapshots under `evidenceRoot` list. A snapshot that doesn't mention
+ * frames is skipped unparsed, so a run from before frames reads exactly as it did.
+ */
+function framesSeen(evidenceRoot: string, label: string, warnings: string[]): FrameSeen[] {
+  const seen = new Map<string, FrameSeen>();
+  for (const file of collectEvidenceFiles(evidenceRoot, "tree_diff", ".json")) {
+    let text: string;
+    try {
+      text = readFileSync(file, "utf8");
+    } catch {
+      continue;
+    }
+    if (!text.includes('"frames"')) continue;
+    let parsed: ReturnType<typeof snapshotFramesShape.safeParse> | undefined;
+    try {
+      parsed = snapshotFramesShape.safeParse(JSON.parse(text));
+    } catch {
+      parsed = undefined;
+    }
+    if (!parsed?.success) {
+      warnings.push(`${label}: snapshot ${relative(evidenceRoot, file)} couldn't be read, so the frames it lists (if any) aren't in the report`);
+      continue;
+    }
+    for (const frame of parsed.data.frames ?? []) {
+      const entry: FrameSeen = { url: frame.url, read: frame.read, ...(frame.read || frame.reason === undefined ? {} : { reason: frame.reason }) };
+      seen.set(`${entry.read}\u0000${entry.url}\u0000${entry.reason ?? ""}`, entry);
+    }
+  }
+  return [...seen.values()];
 }
 
 const deviationShape = z.object({
@@ -136,7 +186,7 @@ export function readRun(resultsFile: string): RunInput {
     }
 
     const deviations: FixtureInput["deviations"] = [];
-    for (const file of collectTraceFiles(evidenceRoot)) {
+    for (const file of collectEvidenceFiles(evidenceRoot, "trace_step", "-trace.json")) {
       const trace = readJson(file);
       const traceParsed = trace.ok ? deviationShape.safeParse(trace.value) : undefined;
       if (!traceParsed?.success) {
@@ -155,6 +205,7 @@ export function readRun(resultsFile: string): RunInput {
       coverage: parseItems(coverageEntrySchema, entry.coverage, `${label} coverage`, warnings),
       plan,
       deviations,
+      frames: framesSeen(evidenceRoot, label, warnings),
       evidenceExists: (ref) => {
         const file = resolve(evidenceRoot, ref);
         if (file !== evidenceRoot && !file.startsWith(evidenceRoot + sep)) return false; // a ref can't point outside the folder
