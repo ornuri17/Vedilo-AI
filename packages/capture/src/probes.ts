@@ -10,6 +10,7 @@ import { diffSnapshots, hasStateChange } from "./diff.ts";
 import type { EvidenceStore } from "./evidence.ts";
 import { focusByKeyboard, focusedBackendId } from "./focus.ts";
 import { armSettle, waitForSettle } from "./settle.ts";
+import { screenshot } from "./states.ts";
 import { captureTree, type CapturedTree } from "./snapshot.ts";
 
 type TabSequence = Extract<ProbeResult, { kind: "tab-sequence" }>;
@@ -120,7 +121,7 @@ async function clipShot(page: Page, sample: StyleSample): Promise<Shot | null> {
   const bottom = Math.min(viewportHeight, Math.ceil(top + height + OUTLINE_MARGIN));
   if (right <= x || bottom <= y) return null;
   const clip = { x, y, width: right - x, height: bottom - y };
-  const png = await page.screenshot({ clip, caret: "hide", animations: "disabled" });
+  const png = await screenshot(page, { clip, caret: "hide", animations: "disabled" });
   return { png, clip, scroll: sample.scroll };
 }
 

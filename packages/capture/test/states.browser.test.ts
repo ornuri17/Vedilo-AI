@@ -1,11 +1,12 @@
 // Run states on pages built in the test: each named state is reached (measured, not assumed) and
-// undone, a page that keeps its own spacing with !important reads "not reached", and applying a
-// state adds nothing to the page's DOM.
+// undone, a page that keeps its own spacing with !important reads "not reached", applying a state
+// adds nothing to the page DOM, and a screenshot in a zoomed state is taken in the zoom and keeps it.
 
 import type { Browser, Page } from "playwright";
+import { PNG } from "pngjs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RUN_STATE_IDS, RUN_STATES, type RunState } from "@ally-ai/shared";
-import { applyState, captureEnvironment, contextOptionsFor, stateOf, stateReached } from "../src/index.ts";
+import { applyState, captureEnvironment, contextOptionsFor, screenshot, stateOf, stateReached } from "../src/index.ts";
 import { ORIGIN, launch, openHtml } from "./helpers.ts";
 
 let browser: Browser;
@@ -105,6 +106,91 @@ describe("each named state", () => {
       await small.undo();
       expect(stateOf(page)).toBeUndefined();
       expect(await facts(page)).toEqual(before);
+    }));
+});
+
+describe("screenshots in a state", () => {
+  const ZOOM = RUN_STATES["zoom-200"];
+  // Left half red and right half blue of whatever width the page lays out at: at 200% the blue starts at CSS x 320, at 100% at 640.
+  const HALVES = `<div style="position: fixed; inset: 0; background: linear-gradient(to right, rgb(255, 0, 0) 50%, rgb(0, 0, 255) 50%)"></div><p>Text</p>`;
+  const CLIP = { x: 0, y: 0, width: 640, height: 10 };
+  /** The red and blue of the shot's pixel at CSS x, on its second row. */
+  const colourAt = (png: Buffer, cssX: number, scale: number) => {
+    const image = PNG.sync.read(png);
+    const index = (image.width * 2 + cssX * scale) * 4;
+    return [image.data[index], image.data[index + 2]];
+  };
+  const stillZoomed = async (page: Page) => {
+    expect(await stateReached(page, ZOOM)).toMatchObject({ reached: true, measured: { innerWidth: 640, innerHeight: 400, devicePixelRatio: 2 } });
+    expect((await captureEnvironment(page)).state).toEqual(ZOOM);
+  };
+
+  it("Playwright's own screenshot drops the zoom, which is why capture has its own", () =>
+    withPage(HALVES, async (page) => {
+      await applyState(page, ZOOM);
+      const png = await page.screenshot({ clip: CLIP });
+      expect(colourAt(png, 500, 1)).toEqual([255, 0]); // laid out at 100%: still red at x 500
+      expect(await stateReached(page, ZOOM)).toMatchObject({ reached: false, measured: { innerWidth: 1280, devicePixelRatio: 1 } });
+    }));
+
+  it("in zoom-200 the shot is taken in the zoom, and the page stays in it", () =>
+    withPage(HALVES, async (page) => {
+      await applyState(page, ZOOM);
+      for (let shot = 0; shot < 3; shot++) {
+        const png = await screenshot(page, { clip: CLIP, caret: "hide", animations: "disabled" });
+        expect(PNG.sync.read(png)).toMatchObject({ width: 1280, height: 20 }); // the clip at a device pixel ratio of 2
+        expect(colourAt(png, 500, 2)).toEqual([0, 255]); // laid out at 200%: blue from x 320
+        expect(colourAt(png, 300, 2)).toEqual([255, 0]);
+        await stillZoomed(page);
+        await page.keyboard.press("Tab");
+        await page.waitForTimeout(300);
+        await stillZoomed(page);
+      }
+    }));
+
+  it("in zoom-200 after a navigation, a shot still keeps the zoom", () =>
+    withPage(HALVES, async (page) => {
+      await applyState(page, ZOOM);
+      await stillZoomed(page);
+      await page.goto(`${ORIGIN}/`);
+      await screenshot(page, { clip: CLIP });
+      await stillZoomed(page);
+    }));
+
+  it("undo after a shot in zoom-200 puts the page back exactly", () =>
+    withPage(TEXT, async (page) => {
+      const before = await facts(page);
+      const applied = await applyState(page, ZOOM);
+      await screenshot(page, { clip: CLIP, caret: "hide", animations: "disabled" });
+      await applied.undo();
+      expect(await facts(page)).toEqual(before);
+      expect(stateOf(page)).toBeUndefined();
+    }));
+
+  it("in zoom-200 animations are stopped for the shot and run again after it", () =>
+    withPage(
+      `<style>@keyframes pulse { from { background: rgb(255, 0, 0); } to { background: rgb(0, 0, 255); } } #box { width: 200px; height: 50px; animation: pulse 400ms infinite alternate; }</style><div id="box"></div><p>Text</p>`,
+      async (page) => {
+        await applyState(page, ZOOM);
+        const clip = { x: 0, y: 0, width: 200, height: 20 };
+        const first = await screenshot(page, { clip, animations: "disabled" });
+        await page.waitForTimeout(150);
+        const second = await screenshot(page, { clip, animations: "disabled" });
+        expect(second.equals(first)).toBe(true);
+        expect(await page.evaluate(() => getComputedStyle(document.getElementById("box")!).animationDuration)).toBe("0.4s");
+      },
+    ));
+
+  it("with no zoom in effect it is Playwright's screenshot", () =>
+    withPage(HALVES, async (page) => {
+      await applyState(page, RUN_STATES["text-spacing"]);
+      const options = { clip: CLIP, caret: "hide", animations: "disabled" } as const;
+      expect((await screenshot(page, options)).equals(await page.screenshot(options))).toBe(true);
+      // A state without zoom on top of zoom-200 sets its own viewport, so the zoom below isn't in effect either.
+      await applyState(page, ZOOM);
+      await applyState(page, RUN_STATES["small-320"]);
+      const small = { clip: { x: 0, y: 0, width: 320, height: 10 } };
+      expect((await screenshot(page, small)).equals(await page.screenshot(small))).toBe(true);
     }));
 });
 

@@ -1,7 +1,8 @@
 // Run states in capture (decision 0042): put a page in a screen size, browser zoom and user text
 // spacing, measure that it got there, and put it back. Nothing here runs a page script or adds a DOM
 // node: zoom is a device metrics override and spacing an inspector stylesheet, both over CDP, and
-// the measurement reads from an isolated world the page's own scripts can't reach.
+// the measurement reads from an isolated world the page's own scripts can't reach. A screenshot in
+// a zoomed state goes through `screenshot` here, because Playwright's own drops the zoom.
 
 import type { BrowserContextOptions, CDPSession, Page } from "playwright";
 import type { RunState, TextSpacing } from "@ally-ai/shared";
@@ -9,7 +10,9 @@ import type { RunState, TextSpacing } from "@ally-ai/shared";
 /**
  * The viewport and scale a new context needs to open in `state`: the window size divided by the
  * zoom, at a device scale factor of the zoom, as Chromium lays out a zoomed page. Text spacing
- * can't be set before a page exists, so a page opened with these still needs `applyState`.
+ * can't be set before a page exists, so a page opened with these still needs `applyState`. Such a
+ * page is in the state's size and zoom, but `stateOf` doesn't know it: its environment records no
+ * state until `applyState` is called on it.
  */
 export function contextOptionsFor(state: RunState): Pick<BrowserContextOptions, "viewport" | "deviceScaleFactor"> {
   const zoom = state.zoom ?? 1;
@@ -42,6 +45,8 @@ export interface AppliedState {
 interface Entry extends AppliedState {
   /** Sends this state's zoom again, after a state above it put the viewport back. */
   rezoom(): Promise<void>;
+  /** Takes a screenshot through this state's own session, so the shot is taken in the zoom this session sent, and the zoom stays after it. */
+  capture(options: ScreenshotOptions): Promise<Buffer>;
 }
 
 const applied = new WeakMap<Page, Entry[]>();
@@ -53,7 +58,8 @@ export function stateOf(page: Page): RunState | undefined {
 
 /**
  * Switches a live page into `state`, on top of any state already applied. The zoom lasts until
- * `undo`; the spacing lasts for the current document only, so after a navigation `stateReached`
+ * `undo`, as long as every screenshot is taken with this module's `screenshot`: Playwright's
+ * `page.screenshot` takes the shot at 100% and leaves the page there. The spacing lasts for the current document only, so after a navigation `stateReached`
  * reads "not reached" until it is applied again. Check `stateReached` before trusting anything
  * captured in the state.
  */
@@ -91,7 +97,27 @@ export async function applyState(page: Page, state: RunState): Promise<AppliedSt
     await waitForLayout(cdp, (layout) => sameLayout(layout, before));
     await cdp.detach().catch(() => undefined);
   };
-  const entry: Entry = { state, undo, rezoom };
+  const capture = async (options: ScreenshotOptions) => {
+    const css = screenshotCss(options);
+    let shotSheetId: string | undefined;
+    try {
+      if (css) {
+        await cdp.send("DOM.enable");
+        await cdp.send("CSS.enable");
+        const frameId = (await cdp.send("Page.getFrameTree")).frameTree.frame.id;
+        shotSheetId = (await cdp.send("CSS.createStyleSheet", { frameId })).styleSheetId;
+        await cdp.send("CSS.setStyleSheetText", { styleSheetId: shotSheetId, text: css });
+        await nextFrames(cdp);
+      }
+      // Asked for from this session, a clipped shot is laid out with this session's metrics: the zoom.
+      const { data } = await cdp.send("Page.captureScreenshot", { format: "png", clip: { ...options.clip, scale: 1 } });
+      return Buffer.from(data, "base64");
+    } finally {
+      if (shotSheetId) await cdp.send("CSS.setStyleSheetText", { styleSheetId: shotSheetId, text: "" }).catch(() => undefined);
+      await waitForLayout(cdp, (layout) => layoutProblems(layout, state).length === 0);
+    }
+  };
+  const entry: Entry = { state, undo, rezoom, capture };
   stack.push(entry);
   try {
     await page.setViewportSize(state.viewport);
@@ -109,6 +135,50 @@ export async function applyState(page: Page, state: RunState): Promise<AppliedSt
     throw error;
   }
   return { state, undo };
+}
+
+export interface ScreenshotOptions {
+  /** The part of the viewport to take, in CSS pixels. */
+  clip: { x: number; y: number; width: number; height: number };
+  /** "hide" makes the text caret transparent for the shot, as Playwright's option does. */
+  caret?: "hide" | "initial";
+  /**
+   * "disabled" runs CSS animations and transitions to their end for the shot, as Playwright's option
+   * does. In a zoomed state an inspector stylesheet does it, which reaches CSS animations and
+   * transitions but not ones a script starts with the Web Animations API.
+   */
+  animations?: "disabled" | "allow";
+}
+
+/**
+ * Takes a screenshot of part of the viewport in the state the page is in. Every screenshot capture
+ * takes goes through here. With no zoomed state it is Playwright's `page.screenshot`. In a zoomed
+ * state that one would be taken at 100%: Chromium lays a clipped shot out with the metrics of the
+ * session that asks for it (Playwright's, at a scale of 1) and leaves them in place afterwards, which
+ * drops the zoom. So the shot is taken through the state's own session instead.
+ */
+export async function screenshot(page: Page, options: ScreenshotOptions): Promise<Buffer> {
+  // Applying a state sets the viewport, which replaces the zoom of any state below it: only the top one's zoom is in effect.
+  const top = applied.get(page)?.at(-1);
+  if (top?.state.zoom === undefined) return page.screenshot(options);
+  return top.capture(options);
+}
+
+/** The inspector stylesheet that gives a zoomed shot Playwright's `caret` and `animations` options; empty when neither is asked for. */
+function screenshotCss(options: ScreenshotOptions): string {
+  const rules: string[] = [];
+  if (options.caret === "hide") rules.push("*, *::before, *::after { caret-color: transparent !important; }");
+  if (options.animations === "disabled") {
+    rules.push(
+      "*, *::before, *::after { animation-duration: 0s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; transition-delay: 0s !important; }",
+    );
+  }
+  return rules.join("\n");
+}
+
+/** Waits two frames, so a stylesheet just set is painted before a shot. */
+async function nextFrames(cdp: CDPSession): Promise<void> {
+  await evaluateIsolated(cdp, "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))", true);
 }
 
 export interface StateCheck {
@@ -203,12 +273,35 @@ function layoutProblems(layout: Layout, state: RunState): string[] {
   return problems;
 }
 
-async function pageFacts(cdp: CDPSession, samples = TEXT_SAMPLES): Promise<PageFacts> {
+/** Each session's isolated world, made once, and again only after a navigation took it away. */
+const worlds = new WeakMap<CDPSession, number>();
+
+async function isolatedWorld(cdp: CDPSession): Promise<number> {
+  const known = worlds.get(cdp);
+  if (known !== undefined) return known;
   const frameId = (await cdp.send("Page.getFrameTree")).frameTree.frame.id;
   const { executionContextId } = await cdp.send("Page.createIsolatedWorld", { frameId, worldName: "ally-ai-state" });
-  const { result, exceptionDetails } = await cdp.send("Runtime.evaluate", { expression: readFacts(samples), contextId: executionContextId, returnByValue: true });
-  if (exceptionDetails) throw new Error(`reading the state failed: ${exceptionDetails.text}`);
-  return result.value as PageFacts;
+  worlds.set(cdp, executionContextId);
+  return executionContextId;
+}
+
+/** Evaluates `expression` in the session's isolated world, where the page's scripts can't reach. */
+async function evaluateIsolated(cdp: CDPSession, expression: string, awaitPromise = false): Promise<unknown> {
+  const evaluate = async () => cdp.send("Runtime.evaluate", { expression, contextId: await isolatedWorld(cdp), returnByValue: true, awaitPromise });
+  let response;
+  try {
+    response = await evaluate();
+  } catch {
+    // The world went with the document it was made in: make one in the new document and try once more.
+    worlds.delete(cdp);
+    response = await evaluate();
+  }
+  if (response.exceptionDetails) throw new Error(`reading the state failed: ${response.exceptionDetails.text}`);
+  return response.result.value;
+}
+
+async function pageFacts(cdp: CDPSession, samples = TEXT_SAMPLES): Promise<PageFacts> {
+  return (await evaluateIsolated(cdp, readFacts(samples))) as PageFacts;
 }
 
 /**
