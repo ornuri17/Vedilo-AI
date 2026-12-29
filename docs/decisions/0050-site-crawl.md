@@ -1,4 +1,4 @@
-# 0045 — The site crawl: page list, robots.txt and sitemaps
+# 0050 — The site crawl: page list, robots.txt and sitemaps
 
 Date: 2026-12-29 · Status: Agent-decided (engineer, issue #117, PR for #117). Feature K (#75), card K2. Builds on decision 0043 (points 2 and 3, and "An id with a scrub marker is ambiguous"). Nothing protected changes: no fixture, rule, spec or benchmark file, and no new dependency (`packages/site` is an internal workspace package).
 
