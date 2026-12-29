@@ -258,11 +258,27 @@ function controlsInPage(options: { controls: InPageControl[]; maxText: number },
     return false;
   };
 
-  /** Whether an inline-level box is as high as the line-height of the block it sits in (within half a pixel). */
-  const fillsLine = (element: Element, box: Box) => {
-    const block = blockOf(element);
-    const lineHeight = block ? parseFloat(styleOf(block).lineHeight) : NaN;
-    return Number.isFinite(lineHeight) && Math.abs(box.bottom - box.top - lineHeight) <= 0.5;
+  /** Text of `block`'s own lines, outside `element` and any other control, with a letter or digit, that is laid out. */
+  const sentenceTexts = (element: Element, block: Element): Text[] =>
+    textNodesOf(block, 500).filter((node) => {
+      const parent = flatParent(node);
+      if (!parent || element.contains(node) || inControl(node, block) || blockOf(node) !== block) return false;
+      return /[\p{L}\p{N}]/u.test(node.textContent ?? "") && textBoxes(node).length > 0;
+    });
+
+  /**
+   * Whether an inline-level box is as high as a line of the sentence it sits in (within half a pixel).
+   * A set line-height is read from the block. `normal` has no number, so the line is measured: a
+   * text box of the sentence, and one of the control's own text, must both be its height. A box
+   * with no text of its own (an icon button) is then never sized by the line.
+   */
+  const fillsLine = (element: Element, box: Box, block: Element) => {
+    const height = box.bottom - box.top;
+    const matches = (nodes: Text[]) => nodes.some((node) => textBoxes(node).some((text) => Math.abs(text.bottom - text.top - height) <= 0.5));
+    const set = styleOf(block).lineHeight;
+    if (set === "normal") return matches(textNodesOf(element, 50)) && matches(sentenceTexts(element, block));
+    const lineHeight = parseFloat(set);
+    return Number.isFinite(lineHeight) && Math.abs(height - lineHeight) <= 0.5;
   };
 
   return options.controls.map((entry) => {
@@ -277,15 +293,11 @@ function controlsInPage(options: { controls: InPageControl[]; maxText: number },
 
     // In a sentence: laid out inline in a block whose own lines (not a block inside it) hold text with a
     // letter or digit outside any control. An inline-level box (inline-block, inline-flex) counts only
-    // when its height is the line-height of that block: its size is set by the sentence's lines.
+    // when its height is a line of that block: its size is set by the sentence's lines.
     let inline = false;
-    const block = style.display === "inline" || (style.display.startsWith("inline-") && fillsLine(element, box)) ? blockOf(element) : null;
+    const block = style.display === "inline" || style.display.startsWith("inline-") ? blockOf(element) : null;
     if (block) {
-      inline = textNodesOf(block, 500).some((node) => {
-        const parent = flatParent(node);
-        if (!parent || element.contains(node) || inControl(node, block) || blockOf(node) !== block) return false;
-        return /[\p{L}\p{N}]/u.test(node.textContent ?? "") && textBoxes(node).length > 0;
-      });
+      inline = (style.display === "inline" || fillsLine(element, box, block)) && sentenceTexts(element, block).length > 0;
     }
 
     const native =

@@ -151,13 +151,18 @@ describe("view-facts controls: inline, size and reach", () => {
       <p style="font:14px/1.5 sans-serif">You agree to the <button style="padding:0;border:0;font:inherit;background:none">Terms of Service</button>.</p>
       <p style="font:14px/1.5 sans-serif">Format it <button aria-label="Bold" style="width:16px;height:16px;padding:0;border:0"></button> here.</p>
       <p style="font:14px/1.5 sans-serif"><button style="padding:0;border:0;font:inherit">Alone</button></p>
+      <p style="font:14px/normal sans-serif">You accept the <button style="padding:0;border:0;font:inherit;background:none">Conditions</button>.</p>
+      <p style="font:14px/normal sans-serif">Tilt it <button aria-label="Italic" style="width:16px;height:16px;padding:0;border:0"></button> here.</p>
+      <p style="font:14px/normal sans-serif">Pick a <button style="font:inherit">Padded</button> here.</p>
       <div>Intro text<div><a href="/nested">Nested</a></div></div>
     </main>`);
     expect(of("link", "Terms").inline).toBe(true);
     for (const name of ["Home", "Learn more", "Privacy", "Help", "Nested"]) expect(of("link", name).inline, name).toBe(false);
     // A button is inline-block: in a sentence only when its height is the sentence's line-height.
     expect(of("button", "Terms of Service").inline).toBe(true);
-    for (const name of ["Inline block", "Bold", "Alone"]) expect(of("button", name).inline, name).toBe(false);
+    // Under line-height: normal the line is measured: a text line of the sentence and of the button.
+    expect(of("button", "Conditions").inline).toBe(true);
+    for (const name of ["Inline block", "Bold", "Alone", "Italic", "Padded"]) expect(of("button", name).inline, name).toBe(false);
   });
 
   it("tells a size the browser sets from one an author rule sets", async () => {

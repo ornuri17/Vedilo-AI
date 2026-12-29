@@ -67,9 +67,12 @@ describe("2.5.8 on built pages", () => {
 
   it("passes a link-styled button in a sentence that wraps onto the line next to a target as exempt, and reports an icon button there", async () => {
     // fx-13's terms button: with a wider font it starts its own line, right above a cookie banner's button.
-    const near = (control: string) => `<main style="font:14px/1.5 sans-serif"><p style="margin:0">You agree to the ${control} first.</p><button style="width:120px;height:40px">Next</button></main>`;
-    expect(judged(targetSize, await factsOn(near(`<button style="padding:0;border:0;font:inherit;background:none">Terms</button>`)))).toEqual(["pass"]);
-    expect(judged(targetSize, await factsOn(near(`<button aria-label="Terms" style="${ICON};vertical-align:bottom"></button>`)))).toEqual(["suspected_failure", "pass"]);
+    // The same in the browser's default line-height, `normal`, which has no number to compare with.
+    for (const lineHeight of ["1.5", "normal"]) {
+      const near = (control: string) => `<main style="font:14px/${lineHeight} sans-serif"><p style="margin:0">You agree to the ${control} first.</p><button style="width:120px;height:40px">Next</button></main>`;
+      expect(judged(targetSize, await factsOn(near(`<button style="padding:0;border:0;font:inherit;background:none">Terms</button>`))), lineHeight).toEqual(["pass"]);
+      expect(judged(targetSize, await factsOn(near(`<button aria-label="Terms" style="${ICON};vertical-align:bottom"></button>`))), lineHeight).toEqual(["suspected_failure", "pass"]);
+    }
   });
 
   it("passes native checkboxes the browser sizes as exempt, and reports the same ones an author sized", async () => {
