@@ -54,14 +54,24 @@ export interface PlannedIntent {
 }
 
 /**
- * An intent left out of the plan: the view lacks facts it requires, or (for next-step, which runs
- * as the valid submit's next view) no valid-submit flow is planned to carry it.
+ * An intent left out of the plan, and why: the view lacks facts it requires (`missing`); for
+ * next-step, which runs as the valid submit's next view, no valid-submit flow is planned to carry
+ * it (`needsScenario`); or its requires hold but the view has nothing it can act on (`noTargets`),
+ * such as dialog openers that don't resolve to one element, no pointer candidates, no fields to
+ * fill, or neither fields nor a submit control to submit. Every intent of the entries used is in
+ * either `intents` or `skipped`, so nothing is left out in silence.
  */
 export interface SkippedIntent {
   pattern: string;
   scenario: Scenario;
   missing: ViewFact[];
   needsScenario?: Scenario;
+  noTargets?: true;
+}
+
+function describeSkip(skip: SkippedIntent): string {
+  const why = skip.missing.length > 0 ? `missing ${skip.missing.join(", ")}` : skip.needsScenario ? `needs ${skip.needsScenario}` : "no targets on the view";
+  return `${skip.pattern}: ${skip.scenario}: ${why}`;
 }
 
 export type DiscoveryReasonCode = "unknown-rule" | "no-flows" | "invalid-plan";
@@ -111,13 +121,16 @@ export function discoverPlan(snapshot: A11ySnapshot, options: DiscoverOptions): 
   }
 
   const built = buildFlows(snapshot, facts, held, options);
+  const intents: PlannedIntent[] = [];
   for (const { pattern, intent } of held) {
-    if (intent.scenario === "next-step" && !built.flows.some((flow) => flow.scenario === "valid-submit")) {
-      skipped.push({ pattern, scenario: "next-step", missing: [], needsScenario: "valid-submit" });
-    }
+    const flows = built.flowsBy.get(`${pattern}\n${intent.scenario}`) ?? [];
+    if (flows.length > 0) intents.push({ pattern, scenario: intent.scenario, flows });
+    // next-step gives no flow only when no valid submit is planned to carry it.
+    else if (intent.scenario === "next-step") skipped.push({ pattern, scenario: "next-step", missing: [], needsScenario: "valid-submit" });
+    else skipped.push({ pattern, scenario: intent.scenario, missing: [], noTargets: true });
   }
   if (built.flows.length === 0) {
-    return { kind: "reason", code: "no-flows", reason: "No intent of the matched pattern can be planned on this view.", issues: skipped.map((skip) => `${skip.pattern}: ${skip.scenario}: missing ${skip.missing.join(", ") || skip.needsScenario}`) };
+    return { kind: "reason", code: "no-flows", reason: "No intent of the matched pattern can be planned on this view.", issues: skipped.map(describeSkip) };
   }
 
   const plan: Plan = {
@@ -128,13 +141,23 @@ export function discoverPlan(snapshot: A11ySnapshot, options: DiscoverOptions): 
     createdAt: options.createdAt ?? snapshot.takenAt,
     flows: built.flows,
   };
-  const checked = checkDiscoveredPlan(plan, snapshot, { facts, rules: options.rules, requires: built.requires, limits: options.limits });
+  const checked = checkDiscoveredPlan(plan, snapshot, { facts, rules: options.rules, requires: built.requires, sources: expectationSources(held), limits: options.limits });
   if (!checked.ok) return { kind: "reason", code: "invalid-plan", reason: "The plan built for this view did not pass validation, so none is proposed.", issues: checked.issues };
 
-  const intents: PlannedIntent[] = held
-    .map(({ pattern, intent }) => ({ pattern, scenario: intent.scenario, flows: built.flowsBy.get(`${pattern}\n${intent.scenario}`) ?? [] }))
-    .filter((planned) => planned.flows.length > 0);
   return { kind: "plan", plan: checked.value, pattern: classification.pattern, confidence: classification.confidence, intents, skipped };
+}
+
+/**
+ * The expectation sources the given intents allow: `<entry id>.<scenario>` to the rule ids that
+ * intent names. An entry with two intents for one scenario allows the rules of both.
+ */
+export function expectationSources(intents: readonly { pattern: string; intent: PatternIntent }[]): Map<string, Set<string>> {
+  const sources = new Map<string, Set<string>>();
+  for (const { pattern, intent } of intents) {
+    const source = `${pattern}.${intent.scenario}`;
+    sources.set(source, new Set([...(sources.get(source) ?? []), ...intent.rules]));
+  }
+  return sources;
 }
 
 interface BuiltFlows {
@@ -281,6 +304,8 @@ export interface DiscoveredPlanContext {
   rules: RuleRegistry;
   /** Each flow's requires; a flow that isn't listed fails the preconditions check. */
   requires: ReadonlyMap<string, readonly ViewFact[]>;
+  /** The sources an expectation may name, each with the rule ids its intent names (`expectationSources`). */
+  sources: ReadonlyMap<string, ReadonlySet<string>>;
   limits?: PlanLimits | undefined;
 }
 
@@ -290,7 +315,8 @@ export type DiscoveredPlanCheck = { ok: true; value: ValidPlan } | { ok: false; 
  * The checks a discovered plan passes before anyone sees it (brief, discovery step 5): the plan
  * schema, rules, risk policy and every flow's stop condition (`validatePlan`), then, on the view it
  * was built from, that every target resolves to exactly one element, every flow's preconditions
- * hold and it needs no cleanup, and every expectation comes from a pattern entry. "Cleanup set"
+ * hold and it needs no cleanup, and every expectation comes from an intent of the entries used and
+ * names a rule that intent names. "Cleanup set"
  * holds when no flow allows a sensitive action: each flow runs in a fresh browser context, so a
  * flow that could leave state behind (an account change) would need a cleanup path the customer
  * agreed to, and v1 has none.
@@ -324,7 +350,9 @@ export function checkDiscoveredPlan(plan: Plan, snapshot: A11ySnapshot, context:
         if (!resolution.ok) issues.push(`TARGET_NOT_UNIQUE at ${targetPath}: a ${target.role} target ${resolution.reason === "ambiguous_target" ? `matches ${resolution.matches.length} elements` : `is ${resolution.reason}`}`);
       }
       step.expect.forEach((expectation, e) => {
-        if (!expectation.source.startsWith("pattern.")) issues.push(`EXPECTATION_SOURCE at ${path}.expect.${e}.source: ${expectation.source} is not a pattern entry`);
+        const allowed = context.sources.get(expectation.source);
+        if (!allowed) issues.push(`EXPECTATION_SOURCE at ${path}.expect.${e}.source: ${expectation.source} is not an intent of the entries used`);
+        else if (!allowed.has(expectation.rule.id)) issues.push(`EXPECTATION_SOURCE at ${path}.expect.${e}.rule: ${expectation.source} names no ${expectation.rule.id}`);
       });
     }
   });

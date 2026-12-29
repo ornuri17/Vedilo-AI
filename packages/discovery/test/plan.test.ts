@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { loadRules, type PatternEntry, type PatternIntent, type RuleRegistry, type ViewFact } from "@ally-ai/kb";
 import type { A11yNode, A11ySnapshot, Plan, PlanFlow, Scenario } from "@ally-ai/shared";
 import { planFor } from "../../../fixtures/harness/src/planner.ts";
-import { checkDiscoveredPlan, discoverPlan, universalPatterns, viewFacts, type Discovery } from "../src/index.ts";
+import { checkDiscoveredPlan, discoverPlan, expectationSources, universalPatterns, viewFacts, type Discovery } from "../src/index.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const RULES = loadRules(join(ROOT, "kb", "rules")).registry;
@@ -87,6 +87,8 @@ const SIGNUP = entry(
   ],
 );
 const PATTERNS = [SIGNUP, ANY_VIEW];
+/** The expectation sources PATTERNS allow, for checkDiscoveredPlan called by hand. */
+const SOURCES = expectationSources(PATTERNS.flatMap((entry) => entry.intents.map((intent) => ({ pattern: entry.id, intent }))));
 
 function planOf(discovery: Discovery): Extract<Discovery, { kind: "plan" }> {
   if (discovery.kind !== "plan") throw new Error(`expected a plan, got ${JSON.stringify(discovery)}`);
@@ -133,7 +135,7 @@ describe("discoverPlan on a sign-up-like view", () => {
   it("passes validatePlan and the discovery checks again, and every expectation resolves in the registry", () => {
     const facts = viewFacts(SIGN_UP_VIEW);
     const requires = new Map(discovery.plan.flows.map((flow) => [flow.id, [] as ViewFact[]]));
-    expect(checkDiscoveredPlan(discovery.plan, SIGN_UP_VIEW, { facts, rules: RULES, requires }).ok).toBe(true);
+    expect(checkDiscoveredPlan(discovery.plan, SIGN_UP_VIEW, { facts, rules: RULES, requires, sources: SOURCES }).ok).toBe(true);
     const expectations = allSteps(discovery.plan).flatMap((step) => step.expect);
     expect(expectations.length).toBeGreaterThan(0);
     for (const expectation of expectations) {
@@ -166,6 +168,7 @@ describe("discoverPlan on a sign-up-like view", () => {
   it("caps pointer and dialog flows like the reference planner", () => {
     const capped = planOf(discoverPlan(SIGN_UP_VIEW, { patterns: PATTERNS, rules: RULES, maxPointerCandidates: 0, maxDialogOpeners: 0 }));
     expect(capped.plan.flows.some((flow) => flow.scenario === "open-dialog" || flow.id.startsWith("initial-state-pointer"))).toBe(false);
+    expect(capped.skipped).toEqual([{ pattern: "pattern.views.any-view", scenario: "open-dialog", missing: [], noTargets: true }]);
   });
 });
 
@@ -190,6 +193,33 @@ describe("intents whose requires don't hold", () => {
     const discovery = planOf(discoverPlan(SIGN_UP_VIEW, { patterns: [noValid], rules: RULES }));
     expect(discovery.plan.flows.map((flow) => flow.id)).toEqual(["fill-form"]);
     expect(discovery.skipped).toEqual([{ pattern: "pattern.forms.signup", scenario: "next-step", missing: [], needsScenario: "valid-submit" }]);
+  });
+
+  it("list an intent whose requires hold but whose dialog openers don't resolve to one element", () => {
+    const helpTwice = snapshot([
+      ...Object.values(SIGN_UP_VIEW.nodes).filter((node) => node.key !== "root" && node.key !== "terms"),
+      { key: "help-1", role: "button", name: "Help", tag: "button" },
+      { key: "help-2", role: "button", name: "Help", tag: "button" },
+    ]);
+    expect(viewFacts(helpTwice).dialogOpeners.length).toBeGreaterThan(0);
+    const discovery = planOf(discoverPlan(helpTwice, { patterns: PATTERNS, rules: RULES }));
+    expect(discovery.plan.flows.some((flow) => flow.scenario === "open-dialog")).toBe(false);
+    expect(discovery.skipped).toEqual([{ pattern: "pattern.views.any-view", scenario: "open-dialog", missing: [], noTargets: true }]);
+    expect(discovery.intents.some((planned) => planned.scenario === "open-dialog")).toBe(false);
+  });
+
+  it("list an intent with no requires that finds nothing to act on", () => {
+    const anyView = entry("pattern.views.any-view", [], [intent("keyboard-traversal", ["rule.keyboard.operable"]), intent("open-dialog", ["rule.keyboard.no-trap"])]);
+    const signup = entry("pattern.forms.signup", FORM_ONLY, [intent("fill-form", ["rule.keyboard.operable"]), intent("invalid-submit", ERROR_RULES)]);
+    const view = snapshot([
+      { key: "form", role: "form", tag: "form" },
+      { key: "email", role: "textbox", name: "Email", tag: "input", attributes: { type: "email", autocomplete: "email" }, parent: "form" },
+      { key: "submit", role: "button", name: "Join", tag: "button", parent: "form" },
+    ]);
+    expect(viewFacts(view).dialogOpeners).toEqual([]);
+    const discovery = planOf(discoverPlan(view, { patterns: [signup, anyView], rules: RULES }));
+    expect(discovery.plan.flows.map((flow) => flow.id)).toEqual(["keyboard-traversal", "fill-form", "invalid-submit"]);
+    expect(discovery.skipped).toEqual([{ pattern: "pattern.views.any-view", scenario: "open-dialog", missing: [], noTargets: true }]);
   });
 
   it("give a reason, not an empty plan, when none holds", () => {
@@ -245,7 +275,7 @@ describe("checkDiscoveredPlan", () => {
   const discovery = planOf(discoverPlan(SIGN_UP_VIEW, { patterns: PATTERNS, rules: RULES }));
   const facts = viewFacts(SIGN_UP_VIEW);
   const requires = new Map(discovery.plan.flows.map((flow) => [flow.id, [] as ViewFact[]]));
-  const check = (plan: Plan, context: Partial<Parameters<typeof checkDiscoveredPlan>[2]> = {}) => checkDiscoveredPlan(plan, SIGN_UP_VIEW, { facts, rules: RULES, requires, ...context });
+  const check = (plan: Plan, context: Partial<Parameters<typeof checkDiscoveredPlan>[2]> = {}) => checkDiscoveredPlan(plan, SIGN_UP_VIEW, { facts, rules: RULES, requires, sources: SOURCES, ...context });
   const edit = (change: (plan: Plan) => void): Plan => {
     const copy = structuredClone(discovery.plan) as Plan;
     change(copy);
@@ -260,7 +290,7 @@ describe("checkDiscoveredPlan", () => {
     });
     expect(issuesOf(check(missing))).toEqual([expect.stringMatching(/^TARGET_NOT_UNIQUE at flows\.7\.steps\.0\.target: a button target is target_not_found$/)]);
     const twice = snapshot([...Object.values(SIGN_UP_VIEW.nodes).filter((node) => node.key !== "root"), { ...SIGN_UP_VIEW.nodes.terms!, key: "terms-2", children: [] }]);
-    const result = checkDiscoveredPlan(discovery.plan, twice, { facts, rules: RULES, requires });
+    const result = checkDiscoveredPlan(discovery.plan, twice, { facts, rules: RULES, requires, sources: SOURCES });
     expect(issuesOf(result)).toContainEqual(expect.stringMatching(/^TARGET_NOT_UNIQUE at flows\.7\.steps\.0\.target: a button target matches 2 elements$/));
   });
 
@@ -289,7 +319,20 @@ describe("checkDiscoveredPlan", () => {
       plan.flows[0]!.steps[0]!.expect[0]!.source = "model.guess";
       plan.source = "reference-planner";
     });
-    expect(issuesOf(check(invented))).toEqual(["source: is reference-planner, not discovery", "EXPECTATION_SOURCE at flows.0.steps.0.expect.0.source: model.guess is not a pattern entry"]);
+    expect(issuesOf(check(invented))).toEqual(["source: is reference-planner, not discovery", "EXPECTATION_SOURCE at flows.0.steps.0.expect.0.source: model.guess is not an intent of the entries used"]);
+  });
+
+  it("refuses a pattern-like source no entry used, and a rule its intent doesn't name", () => {
+    const madeUp = edit((plan) => {
+      plan.flows[0]!.steps[0]!.expect[0]!.source = "pattern.made-up.x";
+    });
+    expect(issuesOf(check(madeUp))).toEqual(["EXPECTATION_SOURCE at flows.0.steps.0.expect.0.source: pattern.made-up.x is not an intent of the entries used"]);
+    const otherRule = edit((plan) => {
+      const expectation = plan.flows.find((flow) => flow.id === "keyboard-traversal")!.steps[0]!.expect[0]!;
+      expectation.rule = { id: "rule.forms.error-associated", version: RULES.latest("rule.forms.error-associated")!.version };
+      expectation.wcag = RULES.latest("rule.forms.error-associated")!.wcag[0]!;
+    });
+    expect(issuesOf(check(otherRule))).toEqual(["EXPECTATION_SOURCE at flows.2.steps.0.expect.0.rule: pattern.views.any-view.keyboard-traversal names no rule.forms.error-associated"]);
   });
 
   it("puts no page text in an issue", () => {
