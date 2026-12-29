@@ -8,7 +8,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { countStatuses, createRegistry, criterionStatuses, loadCriteria, loadRules } from "@ally-ai/kb";
 import type { CoverageEntry, CriteriaList, Phase1Criterion, Rule } from "@ally-ai/shared";
-import { CLEAN_RESULT, LEDGER_STATUSES, NOT_BUILT, NO_COVERAGE, buildLedger, ledgerClause, ledgerInputFrom, ledgerSchema, ledgerSummary, type LedgerInput } from "../src/index.ts";
+import { RUN_STATES } from "@ally-ai/shared";
+import { CLEAN_RESULT, DESKTOP_ONLY, LEDGER_STATUSES, NOT_BUILT, NO_COVERAGE, SIZE_NOT_RECORDED, buildLedger, ledgerClause, ledgerInputFrom, ledgerSchema, ledgerSummary, testedIn, type LedgerInput } from "../src/index.ts";
 import { coverage } from "./helpers.ts";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
@@ -151,6 +152,67 @@ describe("buildLedger", () => {
     expect(statusOf(failed, "1.3.1")).toMatchObject({ status: "settled", reason: "1 check found a failure in this run; see the findings. A person checks the rest." });
     const unsure = buildLedger(input(), [coverage({ wcag: "1.3.1", ruleId: "rule.forms.label-exposed", outcome: "inconclusive" }), ...CLEAN.slice(1)]);
     expect(statusOf(unsure, "1.3.1").reason).toBe("Nothing found in what was tested, but 1 check was inconclusive; a person checks the rest.");
+  });
+});
+
+describe("Tested in", () => {
+  const label = (state?: string, outcome: CoverageEntry["outcome"] = "pass") => coverage({ wcag: "1.3.1", ruleId: "rule.forms.label-exposed", outcome, ...(state ? { state } : {}) });
+  const desktop = { viewport: { width: 1280, height: 800 } };
+
+  it("reads 'tested on desktop only' when every tested entry was a desktop size", () => {
+    expect(DESKTOP_ONLY).toBe("tested on desktop only");
+    expect(testedIn([label("desktop-1280"), label("desktop-1440"), label("desktop-1280")])).toEqual({ states: ["desktop-1280", "desktop-1440"], text: "tested on desktop only" });
+    const ledger = buildLedger(input(), [label("desktop-1280"), ...CLEAN.slice(1).map((entry) => ({ ...entry, state: "desktop-1440" }))]);
+    expect(ledgerSchema.safeParse(ledger).success).toBe(true);
+    for (const id of ["1.3.1", "1.3.2", "2.3.1"]) expect(statusOf(ledger, id).testedIn?.text).toBe(DESKTOP_ONLY);
+  });
+
+  it("names small-320, and lists every state of a mixed criterion in the order the run used them", () => {
+    expect(testedIn([label("small-320")])).toEqual({ states: ["small-320"], text: "tested in small-320" });
+    expect(testedIn([label("desktop-1280"), label("small-320")])).toEqual({ states: ["desktop-1280", "small-320"], text: "tested in desktop-1280 and small-320" });
+    expect(testedIn([label("small-320"), label("desktop-1280"), label("zoom-200")])?.text).toBe("tested in small-320, desktop-1280 and zoom-200");
+    // zoom-200 and text-spacing keep the desktop window but aren't desktop sizes as a person uses them.
+    for (const state of ["zoom-200", "text-spacing", "portrait"]) expect(testedIn([label(state)])?.text).toBe(`tested in ${state}`);
+  });
+
+  it("falls back to the environment for a legacy entry without a state", () => {
+    expect(testedIn([label()], desktop)).toEqual({ states: ["desktop-1280"], text: DESKTOP_ONLY });
+    expect(testedIn([label()], { viewport: { width: 1280, height: 720 } })).toEqual({ states: ["1280 by 720 pixels"], text: DESKTOP_ONLY });
+    expect(testedIn([label()], { viewport: { width: 390, height: 844 } })).toEqual({ states: ["390 by 844 pixels"], text: "tested in 390 by 844 pixels" });
+    expect(testedIn([label()], { viewport: { width: 320, height: 568 }, state: RUN_STATES["small-320"] })).toEqual({ states: ["small-320"], text: "tested in small-320" });
+    expect(testedIn([label(), label("small-320")], desktop)?.text).toBe("tested in desktop-1280 and small-320");
+    // With no environment either, it says so and never claims desktop only.
+    expect(SIZE_NOT_RECORDED).toBe("a window size not recorded");
+    expect(testedIn([label()])).toEqual({ states: [SIZE_NOT_RECORDED], text: "tested in a window size not recorded" });
+  });
+
+  it("counts a state the code doesn't name as desktop only when the run recorded it as a desktop size", () => {
+    const wide = { id: "team-wide", viewport: { width: 1600, height: 900 } };
+    expect(testedIn([label("team-wide")], { viewport: wide.viewport, state: wide })?.text).toBe(DESKTOP_ONLY);
+    expect(testedIn([label("team-wide")], { viewport: wide.viewport, state: { ...wide, zoom: 2 } })?.text).toBe("tested in team-wide");
+    expect(testedIn([label("team-wide")], desktop)?.text).toBe("tested in team-wide");
+  });
+
+  it("leaves out not_tested entries, and a criterion not tested has no value and reads as before", () => {
+    expect(testedIn([label("small-320", "not_tested"), label("desktop-1280")])?.text).toBe(DESKTOP_ONLY);
+    expect(testedIn([label("small-320", "not_tested")])).toBeUndefined();
+    const ledger = buildLedger(input(), [label("small-320", "not_tested")], desktop);
+    expect(statusOf(ledger, "1.3.1")).toEqual({ id: "1.3.1", title: "Info and Relationships", level: "A", status: "not tested in this run", reason: "Not tested in this run; the run gave no reason." });
+    for (const id of ["1.2.1", "1.4.3"]) expect(statusOf(ledger, id).testedIn).toBeUndefined();
+  });
+
+  it("changes no status, reason or count: the rows are the same without their Tested in", () => {
+    const strip = (ledger: ReturnType<typeof buildLedger>) => ({ ...ledger, rows: ledger.rows.map(({ testedIn: _, ...row }) => row) });
+    const entries = [label("small-320"), coverage({ wcag: "1.3.2", ruleId: "rule.reading.order-matches", outcome: "suspected_failure", state: "desktop-1280" }), CLEAN[2]!];
+    expect(strip(buildLedger(input(), entries, desktop))).toEqual(strip(buildLedger(input(), entries.map(({ state: _, ...entry }) => entry))));
+  });
+
+  it("still validates an old ledger whose rows have no Tested in, and refuses an empty one", () => {
+    const ledger = buildLedger(input(), CLEAN, desktop);
+    const old = { ...ledger, rows: ledger.rows.map(({ testedIn: _, ...row }) => row) };
+    expect(ledgerSchema.safeParse(old).success).toBe(true);
+    const empty = { ...ledger, rows: ledger.rows.map((row) => (row.testedIn ? { ...row, testedIn: { states: [], text: "tested in" } } : row)) };
+    expect(ledgerSchema.safeParse(empty).success).toBe(false);
   });
 });
 

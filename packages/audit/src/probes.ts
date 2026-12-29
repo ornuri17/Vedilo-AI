@@ -39,6 +39,7 @@ import {
 } from "@ally-ai/capture";
 import { pasteApplies, type Check } from "@ally-ai/judgment";
 import type { RuleRegistry } from "@ally-ai/kb";
+import { listOf } from "@ally-ai/reporting";
 import type { Observation, Scenario } from "@ally-ai/shared";
 import type { Need } from "./needs.ts";
 import type { NotTested } from "./result.ts";
@@ -177,11 +178,6 @@ export function probeNotTested(rules: RuleRegistry, ran: readonly Check[], untes
     const rule = rules.get(check.ruleId, check.ruleVersion)!;
     return [{ ruleId, ruleVersion: rule.version, criteria: [...rule.wcag], reason }];
   });
-}
-
-/** "a", "a and b", "a, b and c". */
-function listOf(items: string[]): string {
-  return items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 }
 
 /** The sentence a result's message gets when a probe couldn't put the page back. Empty when it could. */

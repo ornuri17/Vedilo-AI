@@ -1,13 +1,16 @@
 // The generic harness on inline pages: submit discovery and its fallbacks, and, through the
 // reference planner and the executor, test failures for a submit control that doesn't resolve,
-// parking for a disabled one, dialog discovery and next-step detection. The pages are written from
-// the harness's own rules, not copied from fixtures.
+// parking for a disabled one, dialog discovery and next-step detection; then the planner choice:
+// discovery by default, which plans the same flows on a sign-up form and asks rather than guesses
+// on a view no pattern entry matches. The runPage cases pin the reference planner, since several
+// of their pages are views the seed entries don't cover (#141). The pages are written from the
+// harness's own rules, not copied from fixtures.
 
 import { chromium, type Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { captureTree, MemoryEvidenceStore } from "@ally-ai/capture";
 import { primaryContainer, submitControl } from "@ally-ai/discovery";
-import { runPage, type PageRun } from "../src/run.ts";
+import { DEFAULT_PLANNER, runPage, type PageRun, type Planner } from "../src/run.ts";
 
 const ORIGIN = "https://harness.test";
 const VIEWPORT = { width: 1000, height: 700 };
@@ -28,8 +31,8 @@ async function openPage(body: string) {
   return { page, close: () => context.close() };
 }
 
-function run(body: string): Promise<PageRun> {
-  return runPage({ runId: "run_harness_test", open: () => openPage(body), evidence: new MemoryEvidenceStore("run_harness_test"), environment: ENVIRONMENT, allowFixtureApprovals: true });
+function run(body: string, planner?: Planner): Promise<PageRun> {
+  return runPage({ runId: "run_harness_test", open: () => openPage(body), evidence: new MemoryEvidenceStore("run_harness_test"), environment: ENVIRONMENT, planner: planner ?? "reference", allowFixtureApprovals: true });
 }
 
 async function discoveredSubmit(body: string): Promise<string | undefined> {
@@ -170,5 +173,40 @@ describe("runPage", () => {
     const pageRun = await run(`<main><h1>Welcome</h1><p>Nothing to fill in.</p></main>`);
     expect(pageRun.flows.map((flow) => flow.scenario)).toEqual(["initial-state", "keyboard-traversal"]);
     expect(pageRun.testFailures).toEqual([]);
+  });
+});
+
+describe("the planner", () => {
+  const SIGN_UP = `
+    <main>
+      <form id="f" novalidate aria-label="Create your account">
+        <label for="n">Full name</label><input id="n" autocomplete="name" required>
+        <label for="e">Work email</label><input id="e" type="email" autocomplete="email" required>
+        <label for="p">Password</label><input id="p" type="password" autocomplete="new-password" required>
+        <button>Create account</button>
+      </form>
+    </main>
+    <div id="msg" role="status"></div>
+    <script>document.getElementById("f").addEventListener("submit", (e) => { e.preventDefault(); document.getElementById("msg").textContent = "Submitted."; });</script>`;
+  const defaultRun = (body: string) => runPage({ runId: "run_harness_test", open: () => openPage(body), evidence: new MemoryEvidenceStore("run_harness_test"), environment: ENVIRONMENT, allowFixtureApprovals: true });
+
+  it("is discovery by default, and on a sign-up form runs the flows the reference planner runs", async () => {
+    expect(DEFAULT_PLANNER).toBe("discovery");
+    const discovered = await defaultRun(SIGN_UP);
+    const reference = await run(SIGN_UP, "reference");
+    expect(discovered.plan).toMatchObject({ source: "discovery", target: { classification: "pattern.forms.signup" } });
+    expect(reference.plan.source).toBe("reference-planner");
+    expect(discovered.approval.planHash).not.toBe(reference.approval.planHash);
+    expect(discovered.flows.map(({ flowId, scenario, status: flowStatus }) => ({ flowId, scenario, flowStatus }))).toEqual(
+      reference.flows.map(({ flowId, scenario, status: flowStatus }) => ({ flowId, scenario, flowStatus })),
+    );
+    expect(discovered.testFailures).toEqual([]);
+    expect(discovered.observations.map((observation) => observation.context.scenario)).toEqual(reference.observations.map((observation) => observation.context.scenario));
+  });
+
+  it("stops with discovery's question on a view no pattern entry matches, where the reference planner plans", async () => {
+    const page = `<main><h1>Welcome</h1><p>Nothing to fill in.</p></main>`;
+    await expect(run(page, "discovery")).rejects.toThrow(/^discovery asks a question instead of planning https:\/\/harness\.test\/: .*"reason":"not-a-form"/);
+    expect((await run(page, "reference")).plan.source).toBe("reference-planner");
   });
 });

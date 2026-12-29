@@ -140,3 +140,36 @@ The same workflow is in `docs/examples/ally-pr.yml`. Copy it to `.github/workflo
 - **Twice the test time.** The base runs in a git worktree outside your checkout, in the same job, so the comparison is against the exact base commit.
 
 **v1 works only in this repository.** Your tests import `@ally-ai/audit`, which resolves only inside this workspace until the package is built and published to npm, which no card covers yet. The action is also not reachable from other repositories, so `uses: ./` names it from the checkout.
+
+## Nightly watch
+
+```sh
+npm run ally-ai -- watch <runs-folder> [--last <n>]
+```
+
+`watch` reads a folder of runs, where each folder in it is a copy of one run's whole `ally-ai-report/`. It reads the last `n` runs by name (7 by default) and prints Markdown: what is **new**, **fixed**, **not checked** and **flaky** since the last run, how many are still open, and a table of confirmed findings per criterion and run. A criterion a run didn't test shows as `–`, never `0`. A night with nothing new or fixed since an earlier run prints one line. Findings match as they do in `compare`. It writes nothing and sends nothing anywhere.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | No new confirmed finding, or no baseline. A flaky finding never sets the exit code. |
+| 1 | At least one new confirmed finding. |
+| 2 | The runs folder is missing or holds no run, or the latest run can't be read or holds no report. An older run that can't be read is not counted, and the output names it. |
+
+### Set it up
+
+`docs/examples/ally-watch.yml` is a sample scheduled workflow. Copy it to `.github/workflows/ally-watch.yml` in your repository and change the test command to the one that runs your tests that call `audit()`. Each night, and whenever you start it by hand, it:
+
+1. restores the history (`ally-ai-runs/`) from the Actions cache;
+2. runs your tests. Their exit code doesn't decide the job, since `assertNoConfirmed()` also fails on findings that were already there;
+3. copies tonight's `ally-ai-report/` into `ally-ai-runs/` as one run, named for the UTC time, so runs sort in time order;
+4. keeps only the last `LAST` runs (7, the same number `watch` reads) and saves the cache;
+5. runs `ally-ai watch` and writes its output to the log, to `ally-ai-watch.md` and to the job summary. Its exit code decides the job: it fails on a new confirmed finding;
+6. uploads tonight's run and `ally-ai-watch.md` as an artifact.
+
+It reads contents only and gets no other permission. Like the action, it works only where `@ally-ai/audit` resolves, so in this workspace or a clone of it for now. It is a sample: this repository doesn't run it.
+
+### What to know
+
+- **A cache eviction restarts the history.** GitHub evicts a cache that isn't used for a week, or when a repository's caches outgrow their limit. The next night then has no earlier run, prints "No baseline yet; all findings are shown as new" and passes. That is the safe direction: no finding ever reads as fixed by mistake.
+- **Flaky is measured over the window.** A finding that changes between found and not found two or more times in the last `LAST` runs is flaky. It is listed apart and never fails the job, so a noisy page doesn't fail every other night. The trade-off: a defect that appears one night and is fixed the next also reads as flaky, not "new, then fixed", until it has left the window. A bigger `LAST` catches more flicker, and keeps a finding flaky longer.
+- **For a longer history, keep the runs yourself.** The cache holds days, not months. To keep more, copy each run to your own storage, and point `<runs-folder>` at a folder that holds the runs you want to read, with `--last` set to match.

@@ -146,6 +146,16 @@ describe("test failures and inconclusive results", () => {
     expect(html).toContain("<dt>Why it is inconclusive</dt><dd>the name comes from aria-label; visible text not checked</dd>");
   });
 
+  it("gives the reason of a not_tested entry that a clean check on a no-pass criterion left to a person (decision 0054)", () => {
+    const dir = tempDir();
+    const reason = "played 10.0 s; at most 2 flashes in any second";
+    writeResults(dir, [{ coverage: [coverage({ wcag: "2.3.1", ruleId: "rule.motion.flash-count", outcome: "not_tested", reason, reasonCode: "needs_person" })] }]);
+    const html = htmlFor(dir);
+    const section = html.slice(html.indexOf('id="coverage"'), html.indexOf("</section>", html.indexOf('id="coverage"')));
+    expect(section).toContain(`Not tested<br>Why not tested: ${reason}`);
+    expect(section).not.toContain("Pass");
+  });
+
   it("says a cassette miss is inconclusive for want of a recorded answer", () => {
     const dir = tempDir();
     writeResults(dir, [{ findings: [finding({ verdict: "inconclusive", observed: "No recorded model answer for rule.x v1 (key abc). Record it with ALLY_JUDGMENT_MODEL=record" })] }]);
@@ -223,7 +233,7 @@ describe("the criteria ledger", () => {
     const ledger = section(html);
     expect(ledger).toMatch(/^<section aria-labelledby="ledger"><h2 id="ledger">Criteria ledger<\/h2>\n<p>2 of 55 settled by Ally, 0 flagged only, 8 need a person, 31 not built yet, 14 not tested in this run\.<\/p>/);
     expect(ledger).toContain('<div class="scroll" role="region" aria-label="Criteria ledger table" tabindex="0"><table class="ledger"><caption>Every WCAG 2.2 level A and AA criterion (55) and its status in this run</caption>');
-    expect(ledger).toContain('<thead><tr><th scope="col">Criterion</th><th scope="col">Name</th><th scope="col">Level</th><th scope="col">Status</th><th scope="col">Reason</th></tr></thead>');
+    expect(ledger).toContain('<thead><tr><th scope="col">Criterion</th><th scope="col">Name</th><th scope="col">Level</th><th scope="col">Status</th><th scope="col">Tested in</th><th scope="col">Reason</th></tr></thead>');
     expect(ledger.match(/<tr><th scope="row">/g)).toHaveLength(55);
     expectStructure(html);
   });
@@ -237,18 +247,18 @@ describe("the criteria ledger", () => {
     expect(ledger.slice(ledger.indexOf("<tbody>"))).not.toMatch(/\bpass/i);
     expect(ledger.match(/\bpass/gi)).toEqual(["pass"]);
     expect(ledger).toContain("it is never a pass");
-    expect(ledger).toContain('<tr><th scope="row">1.3.1</th><td>Info and Relationships</td><td>A</td><td>Settled</td><td>Nothing found in what was tested; a person checks the rest.</td></tr>');
+    expect(ledger).toContain('<tr><th scope="row">1.3.1</th><td>Info and Relationships</td><td>A</td><td>Settled</td><td>Tested in a window size not recorded</td><td>Nothing found in what was tested; a person checks the rest.</td></tr>');
     // A criterion with no rule, or that a person decides, never reads as settled.
-    expect(ledger).toMatch(/<tr><th scope="row">1\.4\.3<\/th><td>Contrast \(Minimum\)<\/td><td>AA<\/td><td>Not built yet<\/td><td>No rule tests this criterion yet; a person checks it\.<\/td><\/tr>/);
-    expect(ledger).toMatch(/<tr><th scope="row">1\.2\.2<\/th><td>Captions \(Prerecorded\)<\/td><td>A<\/td><td>Needs a person<\/td><td>[^<]+<br>What to look at: Each prerecorded video with sound/);
-    expect(ledger).toMatch(/<tr><th scope="row">2\.4\.3<\/th><td>Focus Order<\/td><td>A<\/td><td>Not tested in this run<\/td><td>Not tested in this run: no rule for it ran\.<\/td><\/tr>/);
+    expect(ledger).toMatch(/<tr><th scope="row">1\.4\.3<\/th><td>Contrast \(Minimum\)<\/td><td>AA<\/td><td>Not built yet<\/td><td>Not tested<\/td><td>No rule tests this criterion yet; a person checks it\.<\/td><\/tr>/);
+    expect(ledger).toMatch(/<tr><th scope="row">1\.2\.2<\/th><td>Captions \(Prerecorded\)<\/td><td>A<\/td><td>Needs a person<\/td><td>Not tested<\/td><td>[^<]+<br>What to look at: Each prerecorded video with sound/);
+    expect(ledger).toMatch(/<tr><th scope="row">2\.4\.3<\/th><td>Focus Order<\/td><td>A<\/td><td>Not tested in this run<\/td><td>Not tested<\/td><td>Not tested in this run: no rule for it ran\.<\/td><\/tr>/);
   });
 
   it("says a capped criterion's strongest verdict is suspected", () => {
     const dir = tempDir();
     writeResults(dir, [{ coverage: [coverage({ wcag: "1.3.2", ruleId: "rule.reading.meaningful-sequence" })] }]);
     const html = renderHtml(buildReport(readRun(join(dir, "results.json")), { ledger: repoLedger() }));
-    expect(html).toContain('<tr><th scope="row">1.3.2</th><td>Meaningful Sequence</td><td>A</td><td>Settled</td><td>Nothing found in what was tested; a person checks the rest.<br>Strongest verdict: suspected</td></tr>');
+    expect(html).toContain('<tr><th scope="row">1.3.2</th><td>Meaningful Sequence</td><td>A</td><td>Settled</td><td>Tested in a window size not recorded</td><td>Nothing found in what was tested; a person checks the rest.<br>Strongest verdict: suspected</td></tr>');
   });
 
   it("leaves the section out of a report built without the list, and an old report file without a ledger still reads and renders", () => {
@@ -267,6 +277,41 @@ describe("the criteria ledger", () => {
     const report = cleanReport();
     const broken = { ...report, ledger: { ...report.ledger!, counts: { ...report.ledger!.counts, settled: 55 } } };
     expect(reportSchema.safeParse(broken).success).toBe(false);
+  });
+
+  it("shows where each tested criterion was tested: desktop only, small-320, mixed, and a legacy entry by the run's window", () => {
+    const dir = tempDir();
+    writeResults(dir, [
+      {
+        coverage: [
+          coverage({ state: "desktop-1280" }),
+          coverage({ state: "desktop-1440" }),
+          coverage({ wcag: "4.1.2", ruleId: "rule.controls.accessible-name", state: "desktop-1280" }),
+          coverage({ wcag: "4.1.2", ruleId: "rule.controls.accessible-name", state: "small-320" }),
+          coverage({ wcag: "1.3.2", ruleId: "rule.reading.meaningful-sequence" }),
+        ],
+      },
+    ]);
+    writeFile(dir, "run-meta.json", { format: "ally-ai.run-meta/v1", environment: { browser: "chromium 1", userAgent: "ua", viewport: { width: 1280, height: 800 }, locale: "en-US", timezone: "UTC", featureFlags: [] } });
+    const report = buildReport(readRun(join(dir, "results.json")), { ledger: repoLedger() });
+    const rowOf = (id: string) => report.ledger!.rows.find((row) => row.id === id)!;
+    expect(rowOf("1.3.1").testedIn).toEqual({ states: ["desktop-1280", "desktop-1440"], text: "tested on desktop only" });
+    expect(rowOf("4.1.2").testedIn).toEqual({ states: ["desktop-1280", "small-320"], text: "tested in desktop-1280 and small-320" });
+    expect(rowOf("1.3.2").testedIn).toEqual({ states: ["desktop-1280"], text: "tested on desktop only" });
+    expect(rowOf("2.4.3").testedIn).toBeUndefined();
+    const ledger = section(renderHtml(reportSchema.parse(JSON.parse(JSON.stringify(report)))));
+    expect(ledger).toContain('<td>Settled</td><td>Tested on desktop only</td><td>Nothing found in what was tested; a person checks the rest.</td>');
+    expect(ledger).toMatch(/<tr><th scope="row">4\.1\.2<\/th><td>Name, Role, Value<\/td><td>A<\/td><td>Settled<\/td><td>Tested in desktop-1280 and small-320<\/td>/);
+    expect(ledger).toMatch(/<tr><th scope="row">2\.4\.3<\/th><td>Focus Order<\/td><td>A<\/td><td>Not tested in this run<\/td><td>Not tested<\/td>/);
+    expect(ledger).toContain("tested on desktop only means no small screen, zoom or text spacing was tried");
+  });
+
+  it("still reads and renders an old report whose ledger rows have no Tested in: a tested criterion reads Not recorded, never Not tested", () => {
+    const report = cleanReport();
+    const old = { ...report, ledger: { ...report.ledger!, rows: report.ledger!.rows.map(({ testedIn: _, ...row }) => row) } };
+    const ledger = section(renderHtml(reportSchema.parse(JSON.parse(JSON.stringify(old)))));
+    expect(ledger).toContain('<tr><th scope="row">1.3.1</th><td>Info and Relationships</td><td>A</td><td>Settled</td><td>Not recorded</td>');
+    expect(ledger).toMatch(/<tr><th scope="row">1\.4\.3<\/th><td>Contrast \(Minimum\)<\/td><td>AA<\/td><td>Not built yet<\/td><td>Not tested<\/td>/);
   });
 
   it("escapes a reason the run supplied", () => {
