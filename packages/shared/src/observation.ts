@@ -302,7 +302,36 @@ export type ProbeResult =
       focusAfterClose: string;
       focusReturned: boolean | null;
       evidence: EvidenceRef[];
+    }
+  /**
+   * The flash-record probe (decision #102, 2.3.1): the view recorded with Chromium's screencast,
+   * each frame measured cell by cell, and the flashes counted per second against WCAG's general and
+   * red flash definitions. Only numbers are kept. `evidence` holds the two frames either side of the
+   * peak's first change, and only when the evidence store keeps screenshots; otherwise it is empty.
+   * - windowMs: how long it recorded; frames: the frames the screencast sent, one per change on screen;
+   * - stopped: `static` when nothing changed on screen in the first second, `limit` at the 10 s cap;
+   * - viewport: the recorded view, in CSS px (only the view is recorded, not what is scrolled away).
+   */
+  | {
+      kind: "flashes";
+      windowMs: number;
+      frames: number;
+      stopped: "static" | "limit";
+      viewport: { width: number; height: number };
+      general: FlashSummary;
+      red: FlashSummary;
+      evidence: EvidenceRef[];
     };
+
+/** The flashes of one kind (general or red) the flash-record probe counted. */
+export interface FlashSummary {
+  /** The most flashes any one part of the view had in any one second. */
+  worstPerSecond: number;
+  /** The largest share (0 to 1) of any 341 by 256 CSS px field that parts with more than three flashes in one same second covered. */
+  area: number;
+  /** Where the second that gave `area` (or, with no area, `worstPerSecond`) starts, in ms from the first frame. Absent when nothing flashed. */
+  peakAtMs?: number;
+}
 
 export type WidgetKind = "tablist" | "listbox" | "combobox" | "menu-button";
 

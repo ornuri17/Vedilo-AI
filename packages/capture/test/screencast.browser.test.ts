@@ -1,0 +1,187 @@
+// The flash-record probe (decision #102) on pages built in the test: a still view stops after a
+// second, a flashing one is counted, a small or red flash is told apart, only numbers are kept
+// (peak frames only when screenshots are on), and the 29 fixture pages record without a failure.
+
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { Browser, Page } from "playwright";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Environment, EvidenceRef } from "@ally-ai/shared";
+import { FLASH_RECORD_MAX_MS, MemoryEvidenceStore, observeFlashes, recordFlashes, type EvidenceStore, type ObserveContext } from "../src/index.ts";
+import { launch, openHtml } from "./helpers.ts";
+
+const ENVIRONMENT: Environment = { browser: "chromium", userAgent: "flash-test", viewport: { width: 1000, height: 700 }, locale: "en-US", timezone: "UTC", featureFlags: [] };
+
+let browser: Browser;
+beforeAll(async () => {
+  browser = await launch();
+});
+afterAll(async () => {
+  await browser?.close();
+});
+
+/** A box that switches between two colours every `periodMs`, from a timer in the page itself. */
+const toggling = (style: string, a: string, b: string, periodMs: number) =>
+  `<p>Words that stay</p><div id="box" style="${style};background:${a}"></div>
+   <script>let on = false; setInterval(() => { on = !on; box.style.background = on ? "${b}" : "${a}"; }, ${periodMs});</script>`;
+
+const FULL = "position:fixed;inset:0";
+
+async function recorded(body: string, options: Parameters<typeof recordFlashes>[1] = {}) {
+  const { page, close } = await openHtml(browser, body);
+  try {
+    return await recordFlashes(page, options);
+  } finally {
+    await close();
+  }
+}
+
+describe("recordFlashes", () => {
+  it("stops after a second on a still view, and counts nothing", async () => {
+    const probe = await recorded("<p>Nothing moves here</p>");
+    expect(probe).toMatchObject({ kind: "flashes", stopped: "static", viewport: { width: 1000, height: 700 }, general: { worstPerSecond: 0, area: 0 }, red: { worstPerSecond: 0, area: 0 }, evidence: [] });
+    expect(probe.frames).toBeLessThanOrEqual(1);
+    expect(probe.windowMs).toBeGreaterThanOrEqual(1000);
+    expect(probe.windowMs).toBeLessThan(1500);
+  });
+
+  it("counts a full-view black and white flash at 5 per second over the whole field", async () => {
+    const probe = await recorded(toggling(FULL, "#000", "#fff", 100), { maxMs: 2500 });
+    expect(probe.stopped).toBe("limit");
+    expect(probe.windowMs).toBeLessThan(3000);
+    expect(probe.frames).toBeGreaterThan(15);
+    // 5 a second; a frame the screencast drops can only take one away.
+    expect(probe.general.worstPerSecond).toBeGreaterThanOrEqual(4);
+    expect(probe.general.worstPerSecond).toBeLessThanOrEqual(5);
+    expect(probe.general.area).toBe(1);
+    expect(probe.general.peakAtMs).toBeGreaterThanOrEqual(0);
+    expect(probe.red.worstPerSecond).toBe(0);
+  });
+
+  it("records a moving view for 10 s at most", { timeout: 30_000 }, async () => {
+    const probe = await recorded(toggling("width:200px;height:200px", "#000", "#fff", 400));
+    expect(probe.stopped).toBe("limit");
+    expect(probe.windowMs).toBeGreaterThanOrEqual(FLASH_RECORD_MAX_MS);
+    expect(probe.windowMs).toBeLessThan(FLASH_RECORD_MAX_MS + 1000);
+    // 1.25 flashes a second: under the count.
+    expect(probe.general.worstPerSecond).toBeGreaterThanOrEqual(1);
+    expect(probe.general.worstPerSecond).toBeLessThanOrEqual(2);
+  });
+
+  it("counts a small box flashing at 6 per second, on less than a quarter of the field", async () => {
+    const probe = await recorded(toggling("width:120px;height:120px", "#000", "#fff", 1000 / 12), { maxMs: 2500 });
+    expect(probe.general.worstPerSecond).toBeGreaterThanOrEqual(5);
+    expect(probe.general.area).toBeGreaterThan(0.1);
+    expect(probe.general.area).toBeLessThan(0.25);
+  });
+
+  it("counts a saturated red against a grey of the same luminance as red flashes only", async () => {
+    // Linear sRGB 0.2126 is #7f7f7f's luminance within 0.003, so no general flash.
+    const probe = await recorded(toggling(FULL, "#7f7f7f", "#f00", 125), { maxMs: 2500 });
+    expect(probe.red.worstPerSecond).toBeGreaterThanOrEqual(3);
+    expect(probe.red.worstPerSecond).toBeLessThanOrEqual(4);
+    expect(probe.general.worstPerSecond).toBe(0);
+  });
+});
+
+describe("what the probe keeps", () => {
+  const FLASH = toggling(FULL, "#000", "#fff", 100);
+
+  it("keeps the two peak frames as screenshots when the store keeps screenshots", async () => {
+    const store = new MemoryEvidenceStore("run_flash");
+    const probe = await recorded(FLASH, { maxMs: 1500, evidence: store, prefix: "f-s1" });
+    expect(probe.evidence).toEqual([
+      { kind: "screenshot", ref: "run_flash/screenshot/f-s1-flash-peak-1.png" },
+      { kind: "screenshot", ref: "run_flash/screenshot/f-s1-flash-peak-2.png" },
+    ]);
+    const [one, two] = probe.evidence.map((ref) => store.items.get(ref.ref) as Uint8Array);
+    // PNG signature, and the two sides differ (black and white).
+    expect(Buffer.from(one!).subarray(1, 4).toString()).toBe("PNG");
+    expect(Buffer.compare(Buffer.from(one!), Buffer.from(two!))).not.toBe(0);
+  });
+
+  it("keeps no frame when the store refuses screenshots, and only numbers in the result", async () => {
+    const inner = new MemoryEvidenceStore("run_flash");
+    const store: EvidenceStore = { ...bind(inner), accepts: (kind: EvidenceRef["kind"]) => kind !== "screenshot" };
+    const probe = await recorded(FLASH, { maxMs: 1500, evidence: store });
+    expect(probe.evidence).toEqual([]);
+    expect(inner.items.size).toBe(0);
+    const strings = JSON.stringify(probe).match(/"[^"]*"/g)!.map((text) => text.slice(1, -1));
+    expect(new Set(strings)).toEqual(new Set(["kind", "flashes", "windowMs", "frames", "stopped", "limit", "viewport", "width", "height", "general", "red", "worstPerSecond", "area", "peakAtMs", "evidence"]));
+  });
+
+  it("runs nothing in the page under test", async () => {
+    const { page, close } = await openHtml(browser, FLASH);
+    const scripts = await countScripts(page);
+    await recordFlashes(page, { maxMs: 1500 });
+    expect(await countScripts(page)).toBe(scripts);
+    await close();
+  });
+
+  it("records as an observation step with the view's snapshot", async () => {
+    const { page, close } = await openHtml(browser, `<button>Go</button>${FLASH}`);
+    const context: ObserveContext = { runId: "run_flash", flowId: "f", scenario: "initial-state", evidence: new MemoryEvidenceStore("run_flash"), environment: ENVIRONMENT, steps: 0 };
+    const { observation } = await observeFlashes(page, context, { maxMs: 1500 });
+    expect(observation.context.stepId).toBe("s1");
+    expect(observation.browser.probes.map((probe) => probe.kind)).toEqual(["flashes"]);
+    expect(observation.browser.evidence.map((ref) => ref.ref)).toEqual(["run_flash/tree_diff/f-s1-after.json", "run_flash/screenshot/f-s1-flash-peak-1.png", "run_flash/screenshot/f-s1-flash-peak-2.png"]);
+    expect(Object.values(observation.browser.after.nodes).some((node) => node.role === "button" && node.name === "Go")).toBe(true);
+    await close();
+  });
+});
+
+function bind(store: MemoryEvidenceStore): EvidenceStore {
+  return { put: store.put.bind(store), putJson: store.putJson.bind(store), putSnapshot: store.putSnapshot.bind(store) };
+}
+
+/** Scripts the page has run, as CDP counts them: a probe that evaluated in the page would add one. */
+async function countScripts(page: Page): Promise<number> {
+  const cdp = await page.context().newCDPSession(page);
+  let count = 0;
+  cdp.on("Debugger.scriptParsed", () => (count += 1));
+  await cdp.send("Debugger.enable");
+  await cdp.send("Debugger.disable");
+  await cdp.detach();
+  return count;
+}
+
+const FIXTURES = fileURLToPath(new URL("../../../fixtures/", import.meta.url));
+const FIXTURE_IDS = readdirSync(FIXTURES).filter((name) => /^fx-\d{2}$/.test(name)).sort();
+const FIXTURE_ORIGIN = "http://fixtures.test";
+
+async function openFixture(id: string): Promise<{ page: Page; close(): Promise<void> }> {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "en-US", timezoneId: "UTC" });
+  const tab = await context.newPage();
+  const html = readFileSync(join(FIXTURES, id, "index.html"));
+  await tab.route(`${FIXTURE_ORIGIN}/**`, (route) => route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html }));
+  await tab.goto(`${FIXTURE_ORIGIN}/${id}/index.html`);
+  return { page: tab, close: () => context.close() };
+}
+
+describe("flash-record over the 29 fixture pages", () => {
+  it("finds all 29", () => expect(FIXTURE_IDS).toHaveLength(29));
+
+  it("records every page without a failure, and none flashes", { timeout: 600_000 }, async () => {
+    const outcomes: { id: string; error?: string; stopped?: string; general?: number; red?: number }[] = [];
+    const queue = [...FIXTURE_IDS];
+    // Four pages at a time, each in its own context.
+    await Promise.all(Array.from({ length: 4 }, async () => {
+      for (let id = queue.shift(); id; id = queue.shift()) {
+        const { page: tab, close } = await openFixture(id);
+        try {
+          const probe = await recordFlashes(tab);
+          outcomes.push({ id, stopped: probe.stopped, general: probe.general.worstPerSecond, red: probe.red.worstPerSecond });
+        } catch (error) {
+          outcomes.push({ id, error: (error as Error).message });
+        } finally {
+          await close();
+        }
+      }
+    }));
+    outcomes.sort((a, b) => a.id.localeCompare(b.id));
+    expect(outcomes.filter((outcome) => outcome.error)).toEqual([]);
+    // None of the 29 flashes today; a flash here needs a look before the 2.3.1 rule lands.
+    expect(outcomes.filter((outcome) => (outcome.general ?? 0) > 0 || (outcome.red ?? 0) > 0)).toEqual([]);
+  });
+});
