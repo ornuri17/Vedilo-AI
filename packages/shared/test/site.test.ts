@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linkFactSchema, validateSiteResults, type Finding, type Rule, type RuleLookup, type SiteIssueCode, type SiteResults } from "../src/index.ts";
+import { linkFactSchema, validateSiteResults, type Finding, type PageTest, type Rule, type RuleLookup, type SiteIssueCode, type SiteResults } from "../src/index.ts";
 
 const rule: Rule = {
   id: "rule.site.example",
@@ -125,6 +125,59 @@ describe("validateSiteResults", () => {
     expect(codes({ ...site(), origin: "https://site.test" })).toEqual(["SCHEMA"]);
     const { coverage: _coverage, ...withoutCoverage } = site();
     expect(codes(withoutCoverage)).toEqual(["SCHEMA"]);
+  });
+});
+
+describe("validateSiteResults on a site run (decision 0059)", () => {
+  const test = (plan: PageTest["plan"], extra: Partial<PageTest> = {}): PageTest => ({ plan, flows: [], rules: [], testFailures: [], ...extra });
+  const run = (overrides: Partial<SiteResults> = {}, tests: Record<string, PageTest> = {}): SiteResults => {
+    const base = site(overrides);
+    const plans: Record<string, PageTest> = { "/": test("any-view"), "/about": test("initial-state"), "/help": test("discovery"), ...tests };
+    return { ...base, pages: base.pages.map((page) => (page.fetched ? { ...page, test: plans[page.id]! } : page)) };
+  };
+  const siteFinding = (overrides: Partial<Finding> = {}) => finding({ id: "s1", rule: { id: "rule.site.consistent-help", version: 1 }, wcag: ["3.2.6"], ...overrides });
+
+  it("accepts the tests, the skipped pages, the ambiguous ids and the site findings of a run", () => {
+    const failure = { runId: "site_1", flowId: "open-dialog-1", stepId: "s1", reason: "site_changed" as const, detail: "the approval is void", evidence: [] };
+    const input = run({ siteFindings: [siteFinding()], skipped: [{ page: "/old", reason: "redirect", to: { kind: "external" } }], ambiguous: ["/blog/[token]"] }, {
+      "/": test("any-view", {
+        pattern: "pattern.views.any-view",
+        noDiscoveryPlan: { kind: "question", code: "not-a-form", text: "What kind of view is it?" },
+        flows: [{ id: "open-dialog-1", scenario: "open-dialog", status: "test_failure" }],
+        rules: [{ id: "rule.keyboard.no-trap", version: 1 }],
+        testFailures: [failure],
+      }),
+    });
+    expect(codes(input)).toEqual([]);
+  });
+
+  it("gives a template's representative a full plan and every other page the initial state only", () => {
+    expect(codes(run({}, { "/": test("initial-state") }))).toEqual(["PAGE_PLAN"]);
+    expect(codes(run({}, { "/about": test("discovery") }))).toEqual(["PAGE_PLAN"]);
+    expect(codes(run({}, { "/about": test("any-view") }))).toEqual(["PAGE_PLAN"]);
+    // A page that didn't open again has no plan, wherever it is.
+    expect(codes(run({ coverage: { pagesFound: 5, pagesTested: 1, templates: 2 } }, { "/": test("none"), "/about": test("none") }))).toEqual([]);
+  });
+
+  it("doesn't count a page with no plan as tested, and gives a page not fetched no test", () => {
+    expect(codes(run({}, { "/about": test("none") }))).toEqual(["COVERAGE_COUNT_MISMATCH"]);
+    const input = run();
+    input.pages[3] = { ...input.pages[3]!, test: test("initial-state") };
+    expect(codes(input)).toEqual(["NOT_FETCHED_TEST"]);
+  });
+
+  it("caps a site finding at suspected, and checks its pages, evidence and id", () => {
+    expect(codes(run({ siteFindings: [siteFinding({ verdict: "confirmed_failure" })] }))).toEqual(["SITE_FINDING"]);
+    expect(codes(run({ siteFindings: [siteFinding({ evidence: [] })] }))).toEqual(["SITE_FINDING"]);
+    const { pages: _pages, ...noPages } = siteFinding();
+    expect(codes(run({ siteFindings: [noPages] }))).toEqual(["SITE_FINDING"]);
+    expect(codes(run({ siteFindings: [siteFinding({ pages: ["/private"] })] }))).toEqual(["FINDING_UNKNOWN_PAGE"]);
+    expect(codes(run({ siteFindings: [siteFinding({ id: "f1" })] }))).toEqual(["DUPLICATE_FINDING_ID"]);
+  });
+
+  it("refuses a skipped page with an unknown reason or an address", () => {
+    expect(codes(run({ skipped: [{ page: "/x", reason: "gone" as never }] }))).toEqual(["SCHEMA"]);
+    expect(codes(run({ skipped: [{ page: "/x", reason: "redirect", to: { kind: "external", url: "https://other.test/" } as never }] }))).toEqual(["SCHEMA"]);
   });
 });
 

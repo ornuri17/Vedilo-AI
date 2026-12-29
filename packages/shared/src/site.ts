@@ -7,8 +7,9 @@
 import { z } from "zod";
 import { nonEmptyString, type Equals } from "./schema-helpers.ts";
 import type { RuleLookup } from "./rule.ts";
-import type { Finding } from "./types.ts";
-import { pageIdSchema, validateFinding, type IssueCode, type ValidationIssue, type ValidFinding } from "./validate.ts";
+import { SCENARIOS } from "./scenarios.ts";
+import type { Finding, TestFailure } from "./types.ts";
+import { findingSchema, pageIdSchema, testFailureSchema, validateFinding, type IssueCode, type ValidationIssue, type ValidFinding } from "./validate.ts";
 
 /** Why a page that was found was not fetched: the page cap was reached, or robots.txt disallows it. */
 export const NOT_FETCHED_REASONS = ["cap", "robots"] as const;
@@ -22,7 +23,40 @@ export interface SitePage {
   fetched: boolean;
   /** Only on a page not fetched, and required there. */
   notFetchedReason?: NotFetchedReason;
+  /** What a site run tested the page with (decision 0059). Only on a fetched page; absent before a run. */
+  test?: PageTest;
 }
+
+/**
+ * The plan a fetched page got in a site run (decision 0043, point 5). `discovery`: its template's
+ * representative, planned by discovery. `any-view`: a representative discovery gave a question or a
+ * reason for, so it got the flows of the entries every view gets. `initial-state`: every other page of
+ * a template, the view as loaded only. `none`: no plan could be made, since the page didn't open
+ * again; its test failures say why, and it doesn't count as tested.
+ */
+export const PAGE_PLANS = ["discovery", "any-view", "initial-state", "none"] as const;
+export type PagePlan = (typeof PAGE_PLANS)[number];
+
+export interface PageTest {
+  plan: PagePlan;
+  /** The pattern entry the plan's target names; absent for `none`. */
+  pattern?: string;
+  /** On an `any-view` page: discovery's question or reason, scrubbed, so no page is planned less in silence. */
+  noDiscoveryPlan?: { kind: "question" | "reason"; code: string; text: string };
+  /** Each flow of the plan and how it ended. */
+  flows: { id: string; scenario: (typeof SCENARIOS)[number]; status: "completed" | "test_failure" | "parked" }[];
+  /** The rules the plan's expectations name, each once, in plan order: the rules that ran on the page. */
+  rules: { id: string; version: number }[];
+  /** Flows that couldn't complete. A test failure is never a finding. */
+  testFailures: TestFailure[];
+}
+
+/**
+ * Why a page the crawl found is neither fetched nor not fetched (those reasons are only cap and
+ * robots): it redirected, it isn't an HTML document, or it didn't load.
+ */
+export const SKIP_REASONS = ["redirect", "not-html", "load-failed"] as const;
+export type SkipReason = (typeof SKIP_REASONS)[number];
 
 /** Where a link goes: a page of the site, or only the kind of target, with no URL or address. */
 export const LINK_TARGET_KINDS = ["page", "external", "mailto", "tel", "other"] as const;
@@ -59,7 +93,7 @@ export interface SiteTemplate {
 export interface SiteCoverage {
   /** Every page found, fetched or not. */
   pagesFound: number;
-  /** The pages fetched and tested. */
+  /** The pages fetched and tested: a page whose plan is `none` was fetched but not tested. */
   pagesTested: number;
   templates: number;
 }
@@ -71,15 +105,36 @@ export interface SiteResults {
   templates: SiteTemplate[];
   findings: Finding[];
   coverage: SiteCoverage;
+  /**
+   * The findings of the site checks (judgeSite), which already name their pages. Their rules are
+   * placeholders until K8 writes them into kb/rules, and their criteria aren't phase 1 criteria yet,
+   * so validateFinding can't check them: they are kept apart from `findings` and checked for shape,
+   * evidence, confidence and the suspected cap only (decision 0059).
+   */
+  siteFindings?: Finding[];
+  /** Pages the crawl found that are neither fetched nor not fetched, with the reason (decision 0050). */
+  skipped?: { page: string; reason: SkipReason; to?: LinkTarget }[];
+  /** Page ids with a scrub marker that stood for more than one path; only the first was fetched. */
+  ambiguous?: string[];
 }
 
 const count = z.number().int().nonnegative();
+
+export const pageTestSchema = z.strictObject({
+  plan: z.enum(PAGE_PLANS),
+  pattern: nonEmptyString.optional(),
+  noDiscoveryPlan: z.strictObject({ kind: z.enum(["question", "reason"]), code: nonEmptyString, text: nonEmptyString }).optional(),
+  flows: z.array(z.strictObject({ id: nonEmptyString, scenario: z.enum(SCENARIOS), status: z.enum(["completed", "test_failure", "parked"]) })),
+  rules: z.array(z.strictObject({ id: nonEmptyString, version: z.number().int().positive() })),
+  testFailures: z.array(testFailureSchema),
+});
 
 export const sitePageSchema = z.strictObject({
   id: pageIdSchema,
   template: nonEmptyString.optional(),
   fetched: z.boolean(),
   notFetchedReason: z.enum(NOT_FETCHED_REASONS).optional(),
+  test: pageTestSchema.optional(),
 });
 
 export const linkTargetSchema = z.discriminatedUnion("kind", [
@@ -97,12 +152,17 @@ export const linkFactSchema = z.strictObject({
 
 export const siteTemplateSchema = z.strictObject({ id: nonEmptyString, representative: pageIdSchema });
 
+export const skippedPageSchema = z.strictObject({ page: pageIdSchema, reason: z.enum(SKIP_REASONS), to: linkTargetSchema.optional() });
+
 export const siteResultsSchema = z.strictObject({
   pages: z.array(sitePageSchema),
   templates: z.array(siteTemplateSchema),
   // Each finding is checked against its rule by validateFinding, so here only its presence.
   findings: z.array(z.unknown()),
   coverage: z.strictObject({ pagesFound: count, pagesTested: count, templates: count }),
+  siteFindings: z.array(findingSchema).optional(),
+  skipped: z.array(skippedPageSchema).optional(),
+  ambiguous: z.array(pageIdSchema).optional(),
 });
 
 // The schemas must describe exactly the contract types; this fails to compile if they drift apart.
@@ -111,7 +171,9 @@ const schemasMatchTypes: [
   Equals<z.infer<typeof linkFactSchema>, LinkFact>,
   Equals<z.infer<typeof siteTemplateSchema>, SiteTemplate>,
   Equals<z.infer<typeof siteResultsSchema>["coverage"], SiteCoverage>,
-] = [true, true, true, true];
+  Equals<z.infer<typeof pageTestSchema>, PageTest>,
+  Equals<z.infer<typeof skippedPageSchema>, NonNullable<SiteResults["skipped"]>[number]>,
+] = [true, true, true, true, true, true];
 void schemasMatchTypes;
 
 /** Site-level codes, plus the codes validateFinding gives for a finding of the site. */
@@ -124,7 +186,10 @@ export type SiteIssueCode =
   | "TEMPLATE_REPRESENTATIVE"
   | "DUPLICATE_TEMPLATE"
   | "FINDING_UNKNOWN_PAGE"
-  | "COVERAGE_COUNT_MISMATCH";
+  | "COVERAGE_COUNT_MISMATCH"
+  | "NOT_FETCHED_TEST"
+  | "PAGE_PLAN"
+  | "SITE_FINDING";
 
 export interface SiteIssue extends Omit<ValidationIssue, "code"> {
   code: SiteIssueCode;
@@ -138,6 +203,10 @@ export type SiteValidation = { ok: true; value: ValidSiteResults } | { ok: false
  * them. Page ids are unique; a page not fetched says why and has no template, a fetched one gives no
  * reason; every template named exists and its representative is a fetched page of it; a finding's
  * pages are fetched pages of the list; and the coverage counts agree with the page and template lists.
+ * A site run's additions (decision 0059): only a fetched page has a test; a template's representative
+ * has a full plan (discovery or any-view) and every other page the initial state, or none when the
+ * page didn't open; a page with plan none isn't counted as tested; a site finding names fetched pages,
+ * is never above suspected_failure and has an id no other finding has.
  */
 export function validateSiteResults(input: unknown, rules: RuleLookup): SiteValidation {
   const parsed = siteResultsSchema.safeParse(input);
@@ -164,6 +233,9 @@ export function validateSiteResults(input: unknown, rules: RuleLookup): SiteVali
     if (!page.fetched && page.template !== undefined) {
       add("NOT_FETCHED_TEMPLATE", `pages.${index}.template`, `page ${page.id} was not fetched, so it has no template`);
     }
+    if (!page.fetched && page.test !== undefined) {
+      add("NOT_FETCHED_TEST", `pages.${index}.test`, `page ${page.id} was not fetched, so it wasn't tested`);
+    }
   });
 
   const templates = new Set<string>();
@@ -175,9 +247,19 @@ export function validateSiteResults(input: unknown, rules: RuleLookup): SiteVali
       add("TEMPLATE_REPRESENTATIVE", `templates.${index}.representative`, `${template.representative} is not a fetched page of template ${template.id}`);
     }
   });
+  const representatives = new Set(site.templates.map((template) => template.representative));
   site.pages.forEach((page, index) => {
     if (page.template !== undefined && !templates.has(page.template)) {
       add("UNKNOWN_TEMPLATE", `pages.${index}.template`, `page ${page.id} names template ${page.template}, which is not in the list`);
+    }
+    const plan = page.test?.plan;
+    if (plan === undefined || plan === "none") return;
+    const representative = representatives.has(page.id);
+    if (representative && plan === "initial-state") {
+      add("PAGE_PLAN", `pages.${index}.test.plan`, `page ${page.id} represents its template, so it gets a full plan, not the initial state only`);
+    }
+    if (!representative && plan !== "initial-state") {
+      add("PAGE_PLAN", `pages.${index}.test.plan`, `page ${page.id} doesn't represent a template, so it gets the initial state only, not ${plan}`);
     }
   });
 
@@ -197,11 +279,24 @@ export function validateSiteResults(input: unknown, rules: RuleLookup): SiteVali
     });
     findings.push(finding);
   });
+  site.siteFindings?.forEach((finding, index) => {
+    const at = `siteFindings.${index}`;
+    if (findingIds.has(finding.id)) add("DUPLICATE_FINDING_ID", `${at}.id`, `finding id ${finding.id} is used twice`);
+    findingIds.add(finding.id);
+    if (finding.evidence.length === 0) add("SITE_FINDING", `${at}.evidence`, "a finding must reference at least one EvidenceRef");
+    if (!(finding.ruleApplicationConfidence >= 0 && finding.ruleApplicationConfidence <= 1)) add("SITE_FINDING", `${at}.ruleApplicationConfidence`, "must be between 0 and 1");
+    if (finding.verdict === "confirmed_failure") add("SITE_FINDING", `${at}.verdict`, "site findings are capped at suspected_failure");
+    if (finding.pages === undefined) add("SITE_FINDING", `${at}.pages`, "a site finding names the pages it is about");
+    finding.pages?.forEach((id, pageIndex) => {
+      if (!pages.get(id)?.fetched) add("FINDING_UNKNOWN_PAGE", `${at}.pages.${pageIndex}`, `${id} is not a fetched page of this site`);
+    });
+  });
 
-  const fetched = site.pages.filter((page) => page.fetched).length;
+  // A fetched page a run couldn't open again (plan none) was not tested.
+  const fetched = site.pages.filter((page) => page.fetched && page.test?.plan !== "none").length;
   const counts: [keyof SiteCoverage, number, string][] = [
     ["pagesFound", site.pages.length, "pages in the list"],
-    ["pagesTested", fetched, "fetched pages"],
+    ["pagesTested", fetched, "fetched pages tested"],
     ["templates", site.templates.length, "templates"],
   ];
   for (const [field, actual, what] of counts) {

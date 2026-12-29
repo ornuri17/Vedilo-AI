@@ -24,7 +24,7 @@
 
 import { chromium, type Browser, type BrowserContext, type Page, type Route } from "playwright";
 import { captureTree, linkFacts, linkTarget, linkUrl, pageIdFor, readLinkHrefs, type LinkHrefs } from "@ally-ai/capture";
-import type { LinkFact, LinkTarget, SitePage } from "@ally-ai/shared";
+import type { LinkFact, LinkTarget, SitePage, SkipReason } from "@ally-ai/shared";
 import { fetchRobots, type Robots, type RobotsSource } from "./robots.ts";
 import { readSitemaps, type SitemapSummary } from "./sitemap.ts";
 import { pageStructure, type PageStructure } from "./templates.ts";
@@ -42,11 +42,8 @@ export interface CrawlOptions {
   navigationTimeoutMs?: number;
 }
 
-/**
- * Why a page that was found is in neither the fetched nor the not-fetched pages (those reasons are only
- * cap and robots, decision 0043): it redirected, it isn't an HTML document, or it didn't load.
- */
-export type SkipReason = "redirect" | "not-html" | "load-failed";
+/** Why a found page is in neither the fetched nor the not-fetched pages; the reasons are in shared's site.ts. */
+export type { SkipReason };
 
 export interface SkippedPage {
   page: string;
@@ -75,6 +72,13 @@ export interface CrawlResult {
   skipped: SkippedPage[];
   robots: RobotsSource;
   sitemap: SitemapSummary;
+  /**
+   * The path a fetched page was requested by, for a run that opens the page again (run.ts). For a
+   * scrubbed id it is the raw path, so it stays in memory: a function, which JSON leaves out.
+   */
+  requestPath(page: string): string | undefined;
+  /** robots.txt's answer for a path and query: the answer the crawl obeyed. */
+  allows(pathAndQuery: string): boolean;
 }
 
 /** True for an http(s) URL on a loopback host: localhost, 127.x.x.x or [::1]. */
@@ -221,7 +225,19 @@ async function crawlPages(setup: CrawlSetup): Promise<CrawlResult> {
     if (entry.status === "fetched") pages.push({ id: entry.id, fetched: true });
     else if (entry.status === "cap" || entry.status === "robots") pages.push({ id: entry.id, fetched: false, notFetchedReason: entry.status });
   }
-  return { start: pageIdFor(setup.start), pages, links, structures, capped, ambiguous: [...ambiguous], skipped, robots: robots.source, sitemap: setup.sitemap };
+  return {
+    start: pageIdFor(setup.start),
+    pages,
+    links,
+    structures,
+    capped,
+    ambiguous: [...ambiguous],
+    skipped,
+    robots: robots.source,
+    sitemap: setup.sitemap,
+    requestPath: (page) => (entries.get(page)?.status === "fetched" ? entries.get(page)!.path : undefined),
+    allows: (pathAndQuery) => robots.allows(pathAndQuery),
+  };
 }
 
 interface GuardSetup {
