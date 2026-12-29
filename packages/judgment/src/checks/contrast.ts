@@ -31,6 +31,8 @@ const REASON_TEXT: Record<BackgroundUnknownReason, string> = {
   "blend-mode": "a blend mode",
   "text-shadow": "a text shadow or stroke",
   overlap: "another element painting there",
+  shadow: "an inset box shadow over the background",
+  scaled: "a transform or zoom that changes the text's size",
   svg: "SVG text, whose colour is its fill",
   color: "a colour that couldn't be read",
   canvas: "a dark colour scheme with no opaque background",

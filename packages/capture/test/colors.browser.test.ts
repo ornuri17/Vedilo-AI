@@ -5,7 +5,7 @@
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ColorFacts, TextColorFacts } from "@ally-ai/shared";
-import { captureTree, readColors, readViewFacts } from "../src/index.ts";
+import { captureTree, MAX_COLOR_TEXTS, readColors, readViewFacts } from "../src/index.ts";
 import { keyOf, launch, openHtml } from "./helpers.ts";
 
 let browser: Browser;
@@ -107,6 +107,14 @@ describe("view-facts colours: unknown backgrounds", () => {
     ["an overlay over it", `<p>Words</p><div style="position:absolute;top:0;left:0;width:400px;height:100px;background:rgba(0,0,0,0.4)"></div>`, ["overlap"]],
     ["text outside its coloured box", `<div style="position:relative;height:20px;background:#000"><p style="position:absolute;top:40px;margin:0;color:#fff">Words</p></div>`, ["overlap"]],
     ["SVG text", `<svg width="200" height="40"><text x="0" y="20">Words</text></svg>`, ["svg"]],
+    // Read as 1:1 (a false failure): the shadow paints black under the white text.
+    ["an inset box shadow", `<div style="box-shadow:inset 0 0 0 9999px #000"><p style="color:#fff">Words</p></div>`, ["shadow"]],
+    // A striped table row as Bootstrap 5.3 paints it: really 4.20:1, read as 4.69:1 (a false pass) without the shadow.
+    ["a row tint drawn as an inset shadow over an opaque cell", `<table><tr><td style="background:#fff;box-shadow:inset 0 0 0 9999px rgba(0,0,0,0.05);color:#6c757d">Words</td></tr></table>`, ["shadow"]],
+    // 12 px text shown at 36 px is large text, though its computed size is 12 px.
+    ["a scaling transform", `<p style="transform:scale(3);transform-origin:0 0;font-size:12px">Words</p>`, ["scaled"]],
+    ["the scale property", `<p style="scale:2;transform-origin:0 0;font-size:12px">Words</p>`, ["scaled"]],
+    ["zoom on an ancestor", `<div style="zoom:2"><p style="font-size:12px">Words</p></div>`, ["scaled"]],
   ];
   for (const [name, body, reasons] of cases) {
     it(`is unknown under ${name}`, async () => {
@@ -125,6 +133,14 @@ describe("view-facts colours: unknown backgrounds", () => {
     expect(textOf(colors, "Covered")).toMatchObject({ backgroundKnown: true, background: rgb(255, 255, 255) });
     expect(textOf(colors, "Search")).toMatchObject({ backgroundKnown: true });
   });
+
+  it("ignores a transparent inset shadow, one an opaque layer hides, and a transform that only moves or turns", async () => {
+    const colors = await colorsOf(`
+      <table><tr><td style="background:#fff;box-shadow:inset 0 0 0 9999px rgba(0,0,0,0)">Resting row</td></tr></table>
+      <div style="box-shadow:inset 0 0 0 9999px #000"><div style="background:#fff"><p>Hidden shadow</p></div></div>
+      <p style="width:120px;margin:40px;transform:translateX(10px) rotate(5deg)">Moved</p>`);
+    for (const text of ["Resting row", "Hidden shadow", "Moved"]) expect(textOf(colors, text)).toMatchObject({ backgroundKnown: true, background: rgb(255, 255, 255) });
+  });
 });
 
 describe("view-facts colours: what isn't read", () => {
@@ -139,6 +155,13 @@ describe("view-facts colours: what isn't read", () => {
       <p hidden>Hidden</p>`);
     expect(colors.texts.map((entry) => entry.text)).toEqual(["Shown"]);
     expect(colors.hiddenTexts).toBe(6);
+  });
+
+  it("only counts the visible texts past the cap, fields included", async () => {
+    const colors = await colorsOf(`${"<p>Row</p>".repeat(MAX_COLOR_TEXTS + 3)}<p style="opacity:0">Faded</p><input placeholder="Email">`);
+    expect(colors.texts).toHaveLength(MAX_COLOR_TEXTS);
+    expect(colors.textsNotRead).toBe(4);
+    expect(colors.hiddenTexts).toBe(1);
   });
 
   it("marks text in or part of a disabled control", async () => {
@@ -185,6 +208,11 @@ describe("view-facts colours: boundaries", () => {
   it("is unknown for a field over a gradient", async () => {
     const colors = await colorsOf(`<div style="background:linear-gradient(#fff,#000);padding:20px"><input aria-label="Email"></div>`);
     expect(colors.boundaries).toMatchObject([{ backgroundKnown: false, unknown: ["gradient"], edges: [] }]);
+  });
+
+  it("is unknown for a field whose fill an inset shadow paints over", async () => {
+    const colors = await colorsOf(`<input aria-label="Email" style="border:1px solid #fff;background:#fff;box-shadow:inset 0 0 0 9999px #000">`);
+    expect(colors.boundaries).toMatchObject([{ backgroundKnown: false, unknown: ["shadow"], edges: [] }]);
   });
 });
 

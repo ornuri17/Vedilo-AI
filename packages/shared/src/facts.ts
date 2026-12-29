@@ -78,11 +78,13 @@ export interface Rgba {
  * - text-shadow: a text shadow or text stroke, which can raise or lower the contrast;
  * - overlap: an element that isn't its ancestor (or an ancestor's ::before or ::after) paints where it is,
  *   or it sits outside the box of an ancestor whose background is counted;
+ * - shadow: an inset box shadow that isn't transparent, on it or an ancestor, paints over that element's background;
+ * - scaled: a transform or zoom on it or an ancestor scales it, so its computed font size isn't the size it is shown at;
  * - svg: text in an SVG, whose colour is its fill;
  * - color: a colour the probe couldn't read;
  * - canvas: nothing paints an opaque background and the page's colour scheme is dark, so the canvas colour is unknown.
  */
-export const BACKGROUND_UNKNOWN_REASONS = ["image", "gradient", "filter", "blend-mode", "text-shadow", "overlap", "svg", "color", "canvas"] as const;
+export const BACKGROUND_UNKNOWN_REASONS = ["image", "gradient", "filter", "blend-mode", "text-shadow", "overlap", "shadow", "scaled", "svg", "color", "canvas"] as const;
 export type BackgroundUnknownReason = (typeof BACKGROUND_UNKNOWN_REASONS)[number];
 
 /** One piece of visible text and the colours it is painted in (1.4.3). */

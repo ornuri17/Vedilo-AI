@@ -4,7 +4,8 @@
 // the DOM (text the accessibility tree leaves out, such as a checkbox's label, is still text on the
 // screen), reads computed styles and composites each background over its ancestors with their alpha
 // and opacity. Where computed styles can't show what is painted (an image, a gradient, a filter, a
-// blend mode, a text shadow, another element in the way) the background is unknown, never guessed.
+// blend mode, a text shadow, an inset box shadow, another element in the way) or the text is shown at
+// another size than its computed one (a transform or zoom), the background is unknown, never guessed.
 // It sends no input and changes nothing on the page. Field values are never read into the facts.
 
 import type { Page } from "playwright";
@@ -108,11 +109,40 @@ function colorsInPage(options: InPageOptions, ...nodes: (Node | null)[]): InPage
   const contains = (outer: Box, inner: Box) => inner.left >= outer.left - 1 && inner.top >= outer.top - 1 && inner.right <= outer.right + 1 && inner.bottom <= outer.bottom + 1;
   const overlaps = (one: Box, two: Box) => Math.min(one.right, two.right) - Math.max(one.left, two.left) > 2 && Math.min(one.bottom, two.bottom) - Math.max(one.top, two.top) > 2;
   const PSEUDOS = ["::before", "::after"];
-  const paintsPseudo = (element: Element) =>
-    PSEUDOS.some((pseudo) => {
-      const style = getComputedStyle(element, pseudo);
-      if (style.content === "none" || style.content === "normal") return false;
-      return style.backgroundImage !== "none" || (parseColor(style.backgroundColor)?.a ?? 1) > 0;
+  const pseudoPaints = new Map<Element, boolean>();
+  const paintsPseudo = (element: Element) => {
+    let paints = pseudoPaints.get(element);
+    if (paints === undefined) {
+      paints = PSEUDOS.some((pseudo) => {
+        const style = getComputedStyle(element, pseudo);
+        if (style.content === "none" || style.content === "normal") return false;
+        return style.backgroundImage !== "none" || (parseColor(style.backgroundColor)?.a ?? 1) > 0;
+      });
+      pseudoPaints.set(element, paints);
+    }
+    return paints;
+  };
+  /**
+   * An inset box shadow is drawn over the element's own background, under its content, so the colour
+   * there isn't the background's. A transparent one (a framework's resting state) paints nothing.
+   */
+  const insetShadow = (style: CSSStyleDeclaration) =>
+    style.boxShadow !== "none" &&
+    style.boxShadow.split(/,(?![^(]*\))/).some((shadow) => {
+      if (!/\binset\b/.test(shadow)) return false;
+      const color = /[a-z-]+\([^)]*\)|#[0-9a-f]{3,8}\b|\b(?!inset\b)[a-z]+\b/i.exec(shadow)?.[0];
+      return !color || (parseColor(color)?.a ?? 1) > 0;
+    });
+  /** Whether a transform, `scale` or `zoom` on any element of `chain` shows it at another size than its computed one. */
+  const scaledChain = (chain: Element[]) =>
+    chain.some((element) => {
+      const style = styleOf(element);
+      const zoom = Number.parseFloat(style.zoom);
+      if (Number.isFinite(zoom) && zoom !== 1) return true;
+      if (style.scale && style.scale !== "none" && style.scale.split(/\s+/).some((value) => Number.parseFloat(value) / (value.endsWith("%") ? 100 : 1) !== 1)) return true;
+      if (style.transform === "none" || !style.transform) return false;
+      const matrix = new DOMMatrixReadOnly(style.transform);
+      return Math.abs(Math.hypot(matrix.a, matrix.b) - 1) > 0.01 || Math.abs(Math.hypot(matrix.c, matrix.d) - 1) > 0.01;
     });
   const canvasColor = (): Color | null => {
     const scheme = styleOf(document.documentElement).colorScheme;
@@ -141,6 +171,7 @@ function colorsInPage(options: InPageOptions, ...nodes: (Node | null)[]): InPage
       if (showsThrough && ownBox) {
         if (style.backgroundImage !== "none") unknown.add(style.backgroundImage.includes("gradient(") ? "gradient" : "image");
         if (paintsPseudo(element)) unknown.add("overlap");
+        if (insetShadow(style)) unknown.add("shadow");
         const color = parseColor(style.backgroundColor);
         if (!color) unknown.add("color");
         else if (color.a > 0) {
@@ -229,9 +260,11 @@ function colorsInPage(options: InPageOptions, ...nodes: (Node | null)[]): InPage
   let hiddenTexts = 0;
   let textsNotRead = 0;
   const visibleTexts: Text[] = [];
-  const pushText = (entry: InPageText) => {
-    if (texts.length < options.maxTexts) texts.push(entry);
-    else textsNotRead++;
+  /** Past the cap a visible text is only counted: it isn't painted, so a long page costs no more than the cap. */
+  const full = () => {
+    if (texts.length < options.maxTexts) return false;
+    textsNotRead++;
+    return true;
   };
   const scroll = { x: window.scrollX, y: window.scrollY };
 
@@ -243,6 +276,7 @@ function colorsInPage(options: InPageOptions, ...nodes: (Node | null)[]): InPage
     const unknown = result.unknown;
     if (textEffects(chain)) unknown.add("text-shadow");
     if (overlapped(boxes, chain, own)) unknown.add("overlap");
+    if (scaledChain(chain)) unknown.add("scaled");
     return { result, unknown, opacity: result.opacity * extraOpacity };
   };
 
@@ -271,14 +305,15 @@ function colorsInPage(options: InPageOptions, ...nodes: (Node | null)[]): InPage
       continue;
     }
     visibleTexts.push(node);
+    if (full()) continue;
     const base = { kind: "text" as const, text: (node.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 200), fontSizePx: Number.parseFloat(style.fontSize), fontWeight: weightOf(style), disabled: disabledAt(parent), owner: ownerOf(node) };
     if (!fill || parent instanceof SVGElement) {
-      pushText({ ...base, color: { r: 0, g: 0, b: 0, a: 0 }, opacity: 1, backgroundKnown: false, unknown: [parent instanceof SVGElement ? "svg" : "color"] as BackgroundUnknownReason[] });
+      texts.push({ ...base, color: { r: 0, g: 0, b: 0, a: 0 }, opacity: 1, backgroundKnown: false, unknown: [parent instanceof SVGElement ? "svg" : "color"] as BackgroundUnknownReason[] });
       continue;
     }
     const { result, unknown, opacity } = describeText(chain, boxes, fill, null);
     if (gradientFill) unknown.add(styleOf(gradientFill).backgroundImage.includes("gradient(") ? "gradient" : "image");
-    pushText({ ...base, color: round(fill), opacity, ...known(result, unknown) });
+    texts.push({ ...base, color: round(fill), opacity, ...known(result, unknown) });
   }
 
   function known(result: { background: Color; painted: Color | null }, unknown: Set<string>) {
@@ -322,19 +357,19 @@ function colorsInPage(options: InPageOptions, ...nodes: (Node | null)[]): InPage
     }
     if (!kind) continue;
     const fill = parseColor(shown.webkitTextFillColor || shown.color);
+    if (fill?.a === 0 || full()) continue;
     const base = { kind, text: text.replace(/\s+/g, " ").trim().slice(0, 200), fontSizePx: Number.parseFloat(shown.fontSize), fontWeight: weightOf(shown), disabled, owner };
     if (!fill) {
-      pushText({ ...base, color: { r: 0, g: 0, b: 0, a: 0 }, opacity: 1, backgroundKnown: false, unknown: ["color"] });
+      texts.push({ ...base, color: { r: 0, g: 0, b: 0, a: 0 }, opacity: 1, backgroundKnown: false, unknown: ["color"] });
       continue;
     }
-    if (fill.a === 0) continue;
     const { result, unknown, opacity } = describeText(chain, [box], fill, field, extraOpacity);
     // A select's arrow or a field's icon is often a background image that doesn't repeat; it isn't behind the text.
     if (style.backgroundImage !== "none" && /^no-repeat(, no-repeat)*$/.test(style.backgroundRepeat) && (parseColor(style.backgroundColor)?.a ?? 0) >= 0.999) {
       unknown.delete("image");
       unknown.delete("gradient");
     }
-    pushText({ ...base, color: round(fill), opacity, ...known(result, unknown) });
+    texts.push({ ...base, color: round(fill), opacity, ...known(result, unknown) });
   }
 
   // Boundaries (1.4.11): each field and button's border sides and outline, its fill and the background around it.
