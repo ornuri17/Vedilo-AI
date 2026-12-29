@@ -9,14 +9,21 @@
 // `approve` reads the folder's proposal and the person's answers. It exits 0 when it wrote
 // approved-plan.json and approval.json, 1 when the answer to the match question was "no" (no
 // approval is written), and 2 when it refused the answers or the folder. It writes nothing to kb/.
+//
+// `run` runs the folder's approved plan, judges it and writes report.json and report.html with the
+// criteria ledger. It exits 0 when the plan ran and the report is written, 1 when the view had no
+// plan (the report then says every criterion went untested and why), and 2 when it refused: an
+// approved-plan.json that doesn't match approval.json's hash, no approval, a folder already run.
 
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { loadGuards, loadPatterns, loadRules, type PatternEntry, type RuleRegistry } from "@ally-ai/kb";
+import { loadGuards, loadPatterns, loadRules, loadSeverity, type PatternEntry, type RuleRegistry } from "@ally-ai/kb";
+import { ledgerInputFrom } from "@ally-ai/reporting";
 import type { PlanLimits } from "@ally-ai/shared";
 import { approve, APPROVAL_FILE, APPROVED_PLAN_FILE, EXAMPLES_FILE } from "./approve.ts";
 import { planView, PROPOSAL_FILE } from "./plan.ts";
+import { HTML_FILE, REPORT_FILE, runApproved, type RunKnowledge } from "./run.ts";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -26,6 +33,7 @@ export type ExitCode = (typeof EXIT)[keyof typeof EXIT];
 export const USAGE = [
   "usage: npm run discover -- plan --url <loopback url> --out <new folder>",
   "       npm run discover -- approve --dir <run folder> --answers <answers.json> [--by <name>]",
+  "       npm run discover -- run --dir <run folder>",
 ].join("\n");
 
 export interface Output {
@@ -51,7 +59,23 @@ export function loadKnowledge(kbDir = join(ROOT, "kb")): Knowledge {
   return { rules: rules.registry, patterns: patterns.patterns, limits: guards.guards.budgets.plan };
 }
 
-export async function main(argv: string[], output: Output = consoleOutput, knowledge: () => Knowledge = loadKnowledge): Promise<ExitCode> {
+/** The rules, guards, severity map and criteria list in kb/ that `run` judges and reports with; throws when any doesn't load. */
+export function loadRunKnowledge(kbDir = join(ROOT, "kb")): RunKnowledge {
+  const rules = loadRules(join(kbDir, "rules"));
+  if (rules.issues.length > 0) throw new Error(`the rules don't load: ${rules.issues.map((issue) => `${issue.file}: ${issue.message}`).join("; ")}`);
+  const guards = loadGuards(join(kbDir, "guards"));
+  if (!guards.ok) throw new Error(`the guards don't load: ${guards.issues.join("; ")}`);
+  const severity = loadSeverity(join(kbDir, "severity"), rules.registry);
+  if (!severity.ok) throw new Error(`the severity map doesn't load: ${severity.issues.join("; ")}`);
+  return { rules: rules.registry, guards: guards.guards, severity: severity.map, ledger: ledgerInputFrom(join(kbDir, "criteria"), rules.registry) };
+}
+
+export async function main(
+  argv: string[],
+  output: Output = consoleOutput,
+  knowledge: () => Knowledge = loadKnowledge,
+  runKnowledge: () => RunKnowledge = loadRunKnowledge,
+): Promise<ExitCode> {
   const [command, ...rest] = argv;
   let values: Record<string, string | undefined>;
   try {
@@ -91,6 +115,21 @@ export async function main(argv: string[], output: Output = consoleOutput, knowl
       return EXIT.declined;
     }
     output.out(`Wrote ${APPROVED_PLAN_FILE} (${result.plan.flows.length} flows) and ${APPROVAL_FILE} (plan hash ${result.approval.planHash.slice(0, 12)}…).${saved}`);
+    return EXIT.done;
+  }
+
+  if (command === "run" && values.dir && !values.url && !values.out && !values.answers && !values.by) {
+    const result = await runApproved({ dir: values.dir, ...runKnowledge() });
+    if (result.kind === "refused") {
+      output.err(result.reason);
+      return EXIT.refused;
+    }
+    const wrote = `Wrote ${join(result.dir, REPORT_FILE)} and ${HTML_FILE}`;
+    if (result.kind === "not-tested") {
+      output.out(`${wrote}: nothing was tested, since ${result.reason}.`);
+      return EXIT.declined;
+    }
+    output.out(`${wrote}: ${result.report.stateMessage}`);
     return EXIT.done;
   }
 
