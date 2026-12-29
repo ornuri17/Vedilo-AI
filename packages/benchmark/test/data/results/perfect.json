@@ -2726,6 +2726,198 @@
           "findingIds": []
         }
       ]
+    },
+    {
+      "fixture": "fx-30",
+      "flows": [
+        {
+          "flowId": "fx-30-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-30-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-30-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-30-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-30-f1",
+          "runId": "run_perfect",
+          "flowId": "fx-30-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.hover.content-on-hover",
+            "version": 1
+          },
+          "wcag": [
+            "1.4.13"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "link",
+            "name": "Privacy",
+            "semanticKey": "fx-30:link:Privacy",
+            "treePath": "main/link"
+          },
+          "expected": "content the element shows stayed with the pointer or focus left in place, stayed while the pointer moved onto it (when shown by the pointer), and Escape hid it with the pointer and focus left in place",
+          "observed": "The Privacy link's tooltip shows on hover and on focus, by CSS alone, and covers the Help and Contact links beside it. Nothing listens for Escape, so it can't be dismissed without moving the pointer or focus.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-30/fx-30-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "tooltips the browser draws from a title attribute never enter the page's tree, so they are not tested",
+            "content that is in the tree while invisible (opacity 0 or clipped) and only becomes visible is not seen",
+            "content that takes more than 400 ms to appear, or that hides itself only after more than 2 s, is missed",
+            "at most 20 elements are hovered and 20 Tab stops are focused in a view",
+            "whether the content reports an input error, or its information stopped being valid when it went, is not known, so phase 1 caps it at suspected"
+          ],
+          "severity": "moderate"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "1.4.13",
+          "ruleId": "rule.hover.content-on-hover",
+          "scenario": "initial-state",
+          "outcome": "suspected_failure",
+          "findingIds": [
+            "fx-30-f1"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-31",
+      "flows": [
+        {
+          "flowId": "fx-31-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-31-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-31-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-31-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-31-f1",
+          "runId": "run_perfect",
+          "flowId": "fx-31-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.hover.content-on-hover",
+            "version": 1
+          },
+          "wcag": [
+            "1.4.13"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "link",
+            "name": "Privacy",
+            "semanticKey": "fx-31:link:Privacy",
+            "treePath": "main/link"
+          },
+          "expected": "content the element shows stayed with the pointer or focus left in place, stayed while the pointer moved onto it (when shown by the pointer), and Escape hid it with the pointer and focus left in place",
+          "observed": "The Privacy link's tooltip shows only while the pointer is on the link itself (or the link has focus) and sits 12 px to its right, so moving the pointer onto it hides it. Escape dismisses it, and it stays until the pointer or focus leaves.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-31/fx-31-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "tooltips the browser draws from a title attribute never enter the page's tree, so they are not tested",
+            "content that is in the tree while invisible (opacity 0 or clipped) and only becomes visible is not seen",
+            "content that takes more than 400 ms to appear, or that hides itself only after more than 2 s, is missed",
+            "at most 20 elements are hovered and 20 Tab stops are focused in a view",
+            "whether the content reports an input error, or its information stopped being valid when it went, is not known, so phase 1 caps it at suspected"
+          ],
+          "severity": "moderate"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "1.4.13",
+          "ruleId": "rule.hover.content-on-hover",
+          "scenario": "initial-state",
+          "outcome": "suspected_failure",
+          "findingIds": [
+            "fx-31-f1"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-32",
+      "flows": [
+        {
+          "flowId": "fx-32-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-32-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-32-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-32-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "1.4.13",
+          "ruleId": "rule.hover.content-on-hover",
+          "scenario": "initial-state",
+          "outcome": "pass",
+          "findingIds": []
+        }
+      ]
     }
   ]
 }

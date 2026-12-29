@@ -24,7 +24,7 @@ Every field is required. The loader rejects any key that isn't listed here.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `id` | `rule.<area>.<name>` | Stable identifier. Areas in use: `forms`, `controls`, `keyboard`, `focus`, `reading`, `auth`, `status`, `labels`. |
+| `id` | `rule.<area>.<name>` | Stable identifier. Areas in use: `forms`, `controls`, `keyboard`, `focus`, `reading`, `auth`, `status`, `labels`, `hover`. |
 | `version` | positive integer | Matches the file name. |
 | `wcag` | list of criteria | Phase 1 criteria the rule judges (`packages/shared/src/scope.ts`). A finding may cite only these. |
 | `appliesWhen` | non-empty list | Situations that make the rule relevant. Discovery binds rules to steps only when these hold. |
@@ -99,3 +99,4 @@ The fixtures that exercise each rule are in `coverage.json`.
 | `rule.auth.paste-allowed` | 3.3.8 |
 | `rule.status.message-announced` | 4.1.3 |
 | `rule.labels.descriptive` | 2.4.6 |
+| `rule.hover.content-on-hover` | 1.4.13 |

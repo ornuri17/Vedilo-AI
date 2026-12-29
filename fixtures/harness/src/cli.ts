@@ -1,5 +1,5 @@
 // npm run fixtures:run -- [--viewport 1280x800] [--out runs/<id>/results.json] [--only id,id]
-//                         [--planner discovery|reference]
+//                         [--planner discovery|reference] [--jobs 4]
 //
 // Runs the generic harness on every page in the fixture suite, judges the observations with the
 // checks (the model pass replays its cassettes by default) and writes a milestone 1 results file.
@@ -8,7 +8,8 @@
 // Fixture directories are enumerated and served page-only; the harness never reads what any page
 // is expected to contain. Evidence goes next to the results file, under evidence/<page>/ (runs/ is
 // never committed), and so does run-meta.json: the run's times, model cost and environment
-// (run-meta.ts).
+// (run-meta.ts). --jobs pages run at once (pool.ts), each in its own browser context; the results
+// file lists them in fixture order whatever order they finish in.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -20,6 +21,7 @@ import { LocalEvidenceStore } from "@ally-ai/capture";
 import { CHECKS, defaultModelPort, judge, NOT_TESTED, type LedgerSnapshot } from "@ally-ai/judgment";
 import { loadRules, loadSeverity } from "@ally-ai/kb";
 import type { Environment } from "@ally-ai/shared";
+import { DEFAULT_JOBS, mapPool } from "./pool.ts";
 import { writeRunMeta } from "./run-meta.ts";
 import { DEFAULT_PLANNER, PLANNERS, runPage, type Planner } from "./run.ts";
 
@@ -33,6 +35,7 @@ const { values } = parseArgs({
     out: { type: "string" },
     only: { type: "string" },
     planner: { type: "string", default: DEFAULT_PLANNER },
+    jobs: { type: "string", default: String(DEFAULT_JOBS) },
   },
 });
 
@@ -41,6 +44,8 @@ if (!match) throw new Error(`--viewport must look like 1280x800, not ${values.vi
 const viewport = { width: Number(match[1]), height: Number(match[2]) };
 if (!(PLANNERS as readonly string[]).includes(values.planner ?? "")) throw new Error(`--planner must be ${PLANNERS.join(" or ")}, not ${values.planner}`);
 const planner = values.planner as Planner;
+if (!/^[1-9]\d*$/.test(values.jobs ?? "")) throw new Error(`--jobs must be a whole number of at least 1, not ${values.jobs}`);
+const jobs = Number(values.jobs);
 const outFile = resolve(values.out ?? join(ROOT, "runs", `run-${values.viewport}`, "results.json"));
 const runId = basename(dirname(outFile)).replace(/[^A-Za-z0-9._-]/g, "-");
 
@@ -56,10 +61,9 @@ const pages = fixtureIds(FIXTURES_DIR).filter((id) => !only || only.has(id));
 const server = await startFixtureServer(FIXTURES_DIR);
 const browser = await chromium.launch();
 const environment: Environment = { browser: `chromium ${browser.version()}`, userAgent: "", viewport, locale: "en-US", timezone: "UTC", featureFlags: [] };
-const entries = [];
-const ledgers: LedgerSnapshot[] = [];
+let runs: { entry: unknown; ledger: LedgerSnapshot }[];
 try {
-  for (const id of pages) {
+  runs = await mapPool(pages, jobs, async (id) => {
     const started = Date.now();
     const open = async () => {
       const context = await browser.newContext({ viewport, locale: "en-US", timezoneId: "UTC" });
@@ -77,16 +81,17 @@ try {
     // The port judge would make for itself, one per page so the call cap stays per page; made here to read its ledger.
     const model = defaultModelPort();
     const { findings, coverage } = judge({ runId, observations: pageRun.observations, checks: CHECKS, rules, severity: severityLoad.map, model, notTested: NOT_TESTED });
-    ledgers.push(model.ledger());
-    entries.push({ fixture: id, flows: pageRun.flows, findings, testFailures: pageRun.testFailures, coverage });
     const failures = findings.filter((finding) => finding.verdict === "confirmed_failure" || finding.verdict === "suspected_failure").length;
     console.log(`${id}: ${pageRun.observations.length} observations, ${failures} failure findings, ${pageRun.testFailures.length} test failures (${((Date.now() - started) / 1000).toFixed(1)} s)`);
-  }
+    return { entry: { fixture: id, flows: pageRun.flows, findings, testFailures: pageRun.testFailures, coverage }, ledger: model.ledger() };
+  });
 } finally {
   await browser.close();
   await server.close();
 }
 const finishedAt = new Date();
+const entries = runs.map((run) => run.entry);
+const ledgers = runs.map((run) => run.ledger);
 
 mkdirSync(dirname(outFile), { recursive: true });
 writeFileSync(outFile, `${JSON.stringify({ format: RESULTS_FORMAT, runId, fixtures: entries }, null, 2)}\n`);

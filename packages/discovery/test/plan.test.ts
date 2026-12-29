@@ -65,7 +65,7 @@ function entry(id: string, signals: PatternEntry["signals"], intents: PatternInt
 
 /** The reference planner's scenario-to-rule map, written as entries: the flows every view gets, and sign-up's. */
 const ANY_VIEW = entry("pattern.views.any-view", [], [
-  intent("initial-state", ["rule.forms.label-present", "rule.controls.accessible-name", "rule.controls.role-exposed", "rule.reading.meaningful-sequence", "rule.forms.instructions-reachable", "rule.forms.input-purpose", "rule.labels.descriptive"]),
+  intent("initial-state", ["rule.forms.label-present", "rule.controls.accessible-name", "rule.controls.role-exposed", "rule.reading.meaningful-sequence", "rule.forms.instructions-reachable", "rule.forms.input-purpose", "rule.labels.descriptive", "rule.hover.content-on-hover"]),
   intent("keyboard-traversal", ["rule.keyboard.operable", "rule.focus.order", "rule.focus.visible", "rule.focus.not-obscured"]),
   intent("open-dialog", ["rule.keyboard.no-trap", "rule.focus.order"], ["has-dialog-opener"]),
 ]);

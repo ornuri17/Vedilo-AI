@@ -1,6 +1,6 @@
 // Frames in capture (decision 0051): same-origin, sandboxed, cross-origin and out-of-process frames
 // are read into the snapshot under their element; a frame that can't be read is listed with a
-// reason. Pages are built here, never copied from fixtures. The last test holds the 29 fixtures,
+// reason. Pages are built here, never copied from fixtures. The last test holds the fixtures,
 // which have no frame, to byte-identical snapshots against a frozen copy of capture before frames.
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -276,13 +276,13 @@ describe("frames in the snapshot", () => {
   });
 });
 
-describe("the 29 fixtures, which have no frame", () => {
+describe("the fixtures, none of which has a frame", () => {
   const fixturesDir = fileURLToPath(new URL("../../../fixtures/", import.meta.url));
   const ids = readdirSync(fixturesDir).filter((name) => /^fx-\d+$/.test(name)).sort();
   const withoutTime = (snapshot: A11ySnapshot) => JSON.stringify({ ...snapshot, takenAt: "" });
 
   it("give snapshots byte-identical to capture before frames, at both benchmark sizes", async () => {
-    expect(ids).toHaveLength(29);
+    expect(ids).toHaveLength(32);
     for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900 }]) {
       const context = await browser.newContext({ viewport });
       try {
