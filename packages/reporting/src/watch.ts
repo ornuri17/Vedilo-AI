@@ -71,7 +71,8 @@ export interface WatchResult {
 
 const RANK: Record<ReportVerdict, number> = { confirmed_failure: 2, suspected_failure: 1, inconclusive: 0 };
 const NO_REPORT = "the run holds no report";
-const collate = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
+/** The order of run names and criterion ids: numeric collation, so `9` comes before `10` and `2.4.3` before `2.4.11`. */
+export const compareNames = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
 
 /** A run with its reports by folder, or the reason it is a gap. */
 type ReadRun = { name: string; folders: Map<string, Report> } | { name: string; gap: string };
@@ -107,7 +108,7 @@ export function watchRuns(runs: readonly WatchRun[], options: WatchOptions): Wat
     names.add(name);
   }
 
-  const window = [...runs].sort((a, b) => collate(a.name, b.name)).slice(-options.last).map(readRun);
+  const window = [...runs].sort((a, b) => compareNames(a.name, b.name)).slice(-options.last).map(readRun);
   const latestIndex = window.length - 1;
 
   // Each key's strongest finding per run, and the folder it belongs to.
@@ -206,7 +207,7 @@ function trend(window: readonly ReadRun[]): TrendRow[] {
     }
     return { counts, tested };
   });
-  return [...criteria].sort(collate).map((criterion) => ({
+  return [...criteria].sort(compareNames).map((criterion) => ({
     criterion,
     counts: cells.map(({ counts, tested }) => (tested.has(criterion) ? (counts.get(criterion) ?? 0) : null)),
   }));

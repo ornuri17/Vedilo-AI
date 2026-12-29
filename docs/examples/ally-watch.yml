@@ -1,0 +1,89 @@
+# A sample, not a workflow of this repository: copy it to .github/workflows/ally-watch.yml in yours.
+# See packages/audit/README.md, "Nightly watch". Like the action, it needs `@ally-ai/audit` and the
+# `ally-ai` script to resolve, so for now it works in this workspace or a clone of it.
+# Each night it runs your tests that call audit(), keeps tonight's ally-ai-report as one run in
+# ally-ai-runs/ (history kept in the Actions cache), and prints what is new, fixed, still open, flaky
+# and not checked since the last run with `ally-ai watch`, to the log, a file and the job summary.
+# If the cache is evicted, history starts over with "No baseline yet": nothing reads as fixed by mistake.
+name: Ally AI nightly watch
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+# One night at a time, so two runs never save the history over each other.
+concurrency:
+  group: ally-ai-watch
+  cancel-in-progress: false
+env:
+  REPORT_FOLDER: ally-ai-report
+  RUNS_FOLDER: ally-ai-runs
+  LAST: 7 # how many runs the history keeps, and the window watch reads
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Restore the history
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.RUNS_FOLDER }}
+          key: ally-ai-runs-${{ github.run_id }}
+          restore-keys: ally-ai-runs-
+      - name: Install
+        run: npm ci && npx playwright install --with-deps --only-shell chromium
+      # The tests' own exit code doesn't decide the job: assertNoConfirmed() also fails on findings
+      # already known. `ally-ai watch` below decides it.
+      - name: Run the tests that call audit()
+        continue-on-error: true
+        run: npx playwright test
+      - name: Add tonight's run
+        id: tonight
+        shell: bash
+        run: |
+          if [ ! -d "$REPORT_FOLDER" ]; then
+            echo "::error::The tests wrote no $REPORT_FOLDER folder, so there is no run to add tonight."
+            exit 1
+          fi
+          # Runs are read in name order, so the name is the UTC time (one night at a time, so it is unique).
+          # Dashes keep each number short and the name short, so the scrubber never masks it in the text
+          # as a one-time code or a token.
+          name="$(date -u +%Y-%m-%dT%H-%M-%SZ)"
+          mkdir -p "$RUNS_FOLDER"
+          cp -R "$REPORT_FOLDER" "$RUNS_FOLDER/$name"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+      - name: Keep only the last runs
+        shell: bash
+        run: |
+          mapfile -t runs < <(find "$RUNS_FOLDER" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | LC_ALL=C sort)
+          excess=$(( ${#runs[@]} - LAST ))
+          for (( i = 0; i < excess; i++ )); do
+            rm -rf -- "${RUNS_FOLDER:?}/${runs[$i]:?}"
+          done
+      - name: Save the history
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.RUNS_FOLDER }}
+          key: ally-ai-runs-${{ github.run_id }}
+      # --silent keeps npm's own header out of the Markdown. With `shell: bash`, the pipe keeps watch's
+      # exit code: 1 for a new confirmed finding, 2 when tonight's run can't be read.
+      - name: Ally AI watch
+        shell: bash
+        run: npm run --silent ally-ai -- watch "$RUNS_FOLDER" --last "$LAST" | tee -a "$GITHUB_STEP_SUMMARY" ally-ai-watch.md
+      - name: Upload tonight's run
+        if: always() && steps.tonight.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ally-ai-run-${{ steps.tonight.outputs.name }}
+          path: |
+            ${{ env.RUNS_FOLDER }}/${{ steps.tonight.outputs.name }}
+            ally-ai-watch.md
+          if-no-files-found: error
