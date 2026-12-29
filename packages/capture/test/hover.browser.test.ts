@@ -51,12 +51,17 @@ const NOT_HOVERABLE = page(
    document.addEventListener("keydown", (event) => { if (event.key === "Escape") wrap.classList.add("dismissed"); });
    wrap.addEventListener("mouseleave", () => wrap.classList.remove("dismissed"));`,
 );
-// Not persistent: shows on hover and hides itself after 300 ms.
+// Not persistent: shows on hover and hides itself after HIDE_AFTER_MS. The probe reads the open
+// tooltip FAST.showWaitMs (250 ms) after the pointer arrives, plus the capture's own time, and checks
+// it again FAST.persistMs (700 ms) after that. 600 ms is showWaitMs + 350 and persistMs - 100: a
+// capture up to 350 ms slow still finds it open (one measured 53 ms at most, but CI runs 4 browser
+// workers), and it is gone well before the persistence check, which comes at 950 ms or later.
+const HIDE_AFTER_MS = 600;
 const NOT_PERSISTENT = page(
   `.wrap.open .tip { display: block; }`,
   `const wrap = document.querySelector(".wrap");
    let timer;
-   wrap.addEventListener("mouseenter", () => { wrap.classList.add("open"); clearTimeout(timer); timer = setTimeout(() => wrap.classList.remove("open"), 300); });
+   wrap.addEventListener("mouseenter", () => { wrap.classList.add("open"); clearTimeout(timer); timer = setTimeout(() => wrap.classList.remove("open"), ${HIDE_AFTER_MS}); });
    wrap.addEventListener("mouseleave", () => wrap.classList.remove("open"));
    document.addEventListener("keydown", (event) => { if (event.key === "Escape") wrap.classList.remove("open"); });`,
 );
@@ -94,6 +99,25 @@ describe("hover probe, one condition per page", () => {
     expect(pointer).toMatchObject({ reproduced: true, persistent: false, hoverable: null, dismissible: null });
   });
 
+  it("measures content whose root is a text node: hover rewrites the text of a status the page already had", async () => {
+    const body = `<main><button id="help">Help</button><p role="status" id="note" style="margin-top: 40px">Ready</p></main>
+      <script>
+        const help = document.querySelector("#help"), note = document.querySelector("#note");
+        help.addEventListener("mouseenter", () => (note.textContent = "Your name as it appears on your card"));
+        help.addEventListener("mouseleave", () => (note.textContent = "Ready"));
+      </script>`;
+    const { page: tab, close } = await openHtml(browser, body);
+    const evidence = new MemoryEvidenceStore("run_hover");
+    const run = await hoverProbe(tab, { ...FAST, evidence });
+    await close();
+    const pointer = run.results.find((result) => result.via === "pointer" && result.key === keyOf(run.baseline.snapshot, "button", "Help"));
+    const open = JSON.parse(String([...evidence.items.values()][0])) as typeof run.baseline.snapshot;
+    expect(pointer!.content.map((key) => open.nodes[key]!.role)).toEqual(["StaticText"]);
+    // It got to the hoverable check, which measures the text node: moving onto the text leaves the
+    // button, so the text goes. Nothing listens for Escape.
+    expect(pointer).toMatchObject({ reproduced: true, persistent: true, hoverable: false, dismissible: false });
+  });
+
   it("keeps a tooltip that stays once the pointer leaves, unreproduced and with no condition tested", async () => {
     const sticky = page(`.wrap.open .tip { display: block; }`, `document.querySelector(".wrap").addEventListener("mouseenter", (event) => event.currentTarget.classList.add("open"));`);
     const { pointer } = await pointerResult(sticky);
@@ -106,6 +130,55 @@ describe("hover probe, one condition per page", () => {
     expect(run.pointerTried).toBe(2);
     expect(run.results).toEqual([]);
     await close();
+  });
+
+  it("reports a correct tooltip that fades out", async () => {
+    const fading = page(
+      `.tip { display: block; opacity: 0; visibility: hidden; transition: opacity 150ms, visibility 0s 150ms; }
+       .wrap:hover .tip, .wrap:focus-within .tip { opacity: 1; visibility: visible; transition: opacity 150ms; }
+       .wrap.dismissed .tip { display: none; }`,
+      `const wrap = document.querySelector(".wrap");
+       document.addEventListener("keydown", (event) => { if (event.key === "Escape") wrap.classList.add("dismissed"); });
+       wrap.addEventListener("mouseleave", () => wrap.classList.remove("dismissed"));
+       wrap.addEventListener("focusout", () => wrap.classList.remove("dismissed"));`,
+    );
+    const { run, help, pointer } = await pointerResult(fading);
+    expect(pointer).toMatchObject({ reproduced: true, persistent: true, hoverable: true, dismissible: true });
+    expect(run.results.find((result) => result.via === "focus" && result.key === help)).toMatchObject({ persistent: true, dismissible: true });
+  });
+
+  it("reports a correct tooltip the page builds again on every hover and focus", async () => {
+    const rebuilt = page(
+      `.tip { display: block; }`,
+      `const wrap = document.querySelector(".wrap");
+       wrap.querySelector(".tip").remove();
+       const open = () => {
+         if (wrap.querySelector(".tip")) return;
+         const tip = document.createElement("span");
+         tip.className = "tip"; tip.id = "tip"; tip.setAttribute("role", "tooltip");
+         tip.textContent = "Your name as it appears on your card";
+         wrap.append(tip);
+       };
+       const close = () => wrap.querySelector(".tip")?.remove();
+       wrap.addEventListener("mouseenter", open);
+       wrap.addEventListener("focusin", open);
+       wrap.addEventListener("mouseleave", () => { if (!wrap.contains(document.activeElement)) close(); });
+       wrap.addEventListener("focusout", () => { if (!wrap.matches(":hover")) close(); });
+       document.addEventListener("keydown", (event) => { if (event.key === "Escape") close(); });`,
+    );
+    const { run, help, pointer } = await pointerResult(rebuilt);
+    expect(pointer).toMatchObject({ reproduced: true, persistent: true, hoverable: true, dismissible: true });
+    expect(run.results.find((result) => result.via === "focus" && result.key === help)).toMatchObject({ persistent: true, dismissible: true });
+  });
+
+  it("reports a correct tooltip clean while other text on the page, holding the same words, keeps changing", async () => {
+    const busy = CORRECT
+      .replace("</main>", `<p id="counter">Your name as it appears on your card, checked 0 times</p></main>`)
+      .replace("</script>", `let checks = 0;
+        setInterval(() => { document.querySelector("#counter").textContent = "Your name as it appears on your card, checked " + (checks += 1) + " times"; }, 40);</script>`);
+    const { run, help, pointer } = await pointerResult(busy);
+    expect(pointer).toMatchObject({ reproduced: true, persistent: true, hoverable: true, dismissible: true });
+    expect(run.results.find((result) => result.via === "focus" && result.key === help)).toMatchObject({ persistent: true, dismissible: true });
   });
 
   it("stores the open content's snapshot as evidence, scrubbed", async () => {
@@ -143,6 +216,25 @@ const CYCLING = timerPage(`
   const messages = ["Free delivery this week", "New: gift cards", "Sale ends Sunday"];
   const status = document.querySelector("#status");
   setInterval(() => { status.textContent = messages[window.shown % 3]; window.shown += 1; }, 120);`, '<p role="status" id="status">Welcome</p>');
+// An offer that shows on the first link's hover and, once the pointer leaves, flashes back by itself
+// for 3 ms, far shorter than any gap between two captures. On the next hover it shows again, long
+// enough for the probe to see it, and goes 300 ms later. Only the flash tells it isn't the link's.
+const FLASHING = timerPage(`
+  const offer = '<p role="status">Limited offer ends today</p>';
+  let enters = 0, leaves = 0;
+  const one = document.querySelector('a[href="#one"]');
+  one.addEventListener("mouseenter", () => {
+    enters += 1;
+    if (enters > 2) return;
+    setTimeout(() => { toast.innerHTML = offer; window.shown += 1; }, 30);
+    if (enters === 2) setTimeout(() => { toast.innerHTML = ""; }, 330);
+  });
+  one.addEventListener("mouseleave", () => {
+    leaves += 1;
+    if (leaves !== 1) return;
+    setTimeout(() => { toast.innerHTML = ""; }, 30);
+    setTimeout(() => { toast.innerHTML = offer; window.shown += 1; setTimeout(() => { toast.innerHTML = ""; }, 3); }, 300);
+  });`);
 
 describe("hover probe, content a timer shows", () => {
   const run = async (body: string) => {
@@ -174,6 +266,13 @@ describe("hover probe, content a timer shows", () => {
     expect(result.pointerTried).toBe(3);
     expect(result.tabTried).toBe(3);
     expect(result.results).toEqual([]);
+    expect(result.restore.content).toBe(true);
+  });
+
+  it("drops content that came back by itself only for a moment, shorter than a capture takes", async () => {
+    const result = await run(FLASHING);
+    expect(result.results).toEqual([]);
+    expect(result.shown).toBe(2); // the first hover and the flash: seen back, the probe doesn't hover again
     expect(result.restore.content).toBe(true);
   });
 });
