@@ -78,6 +78,24 @@ describe("perceive: what is visible but missing from the tree", () => {
     await close();
   });
 
+  it("does not list a label's text when the label wraps a real checkbox or radio, whose name it is", async () => {
+    const { page, close } = await openHtml(
+      browser,
+      `<label><input type="checkbox"> I agree to the terms</label>
+       <fieldset><legend>Plan</legend>
+         <label><input type="radio" name="plan"> Free</label>
+         <label><input type="radio" name="plan"> <span>Pro</span></label>
+       </fieldset>
+       <label aria-hidden="true"><input type="checkbox" style="display:none"> Hidden control</label>`,
+    );
+    const candidates = await listCandidates(page);
+    // The last label's control isn't in the tree, so its text really is missing from it.
+    expect(candidates.map(({ tag, text, cues }) => ({ tag, text, cues }))).toEqual([
+      { tag: "label", text: "Hidden control", cues: ["text-not-in-tree"] },
+    ]);
+    await close();
+  });
+
   it("carries no verdict, finding or rule, only facts", async () => {
     const { page, close } = await openHtml(browser, PAGE);
     const candidates = await listCandidates(page);
@@ -102,6 +120,24 @@ describe("perceive: what is visible but missing from the tree", () => {
     expect(all).not.toContain("482913");
     expect(all).not.toContain("example.com");
     expect(all).not.toContain("someone.else");
+    await close();
+  });
+
+  it("drops the word the page-side read cuts into, so no part of an email or code gets past the scrubber", async () => {
+    // Two 240-character tokens scrub down to "[token]", so what sits at character 500 lands inside the excerpt.
+    const token = (letter: string) => `eyJ${letter.repeat(116)}.${letter.repeat(118)}.c`;
+    const head = `${token("a")} ${token("b")} xxx `;
+    expect(head.length).toBe(486);
+    const { page, close } = await openHtml(
+      browser,
+      `<div style="${BUTTON_LOOK}">${head}jane.doe@example.com</div>
+       <div style="${BUTTON_LOOK}">${head}the code: 48291375 sent</div>`,
+    );
+    const candidates = await listCandidates(page);
+    expect(candidates.map((candidate) => candidate.text)).toEqual(["[token] [token] xxx", "[token] [token] xxx the code:"]);
+    const all = JSON.stringify(candidates);
+    expect(all).not.toContain("jane");
+    expect(all).not.toContain("4829");
     await close();
   });
 

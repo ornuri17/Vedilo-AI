@@ -56,9 +56,16 @@ interface RawCandidate {
 }
 
 export const EXCERPT_LIMIT = 80;
+// How much text the page call reads per element. The cut drops the word it lands in, so no email or
+// code reaches the scrubber cut in half.
+const TEXT_READ_LIMIT = 500;
+const TAG = /^[a-z][a-z0-9-]*$/;
+const CUES = new Set<string>(["text-not-in-tree", "pointer-cursor", "focusable", "styled-box"]);
 // Roles that tell a screen reader nothing when the node has no name.
 const EMPTY_ROLES = new Set(["generic", "none", "presentation", "StaticText", "InlineTextBox"]);
-// An exposed control owns everything inside it.
+// An exposed control owns everything inside it. Not snapshot.ts's INTERACTIVE_ROLES: that list says
+// which nodes a keyboard user can act on, this one which nodes own what is drawn inside them, so it
+// adds PopUpButton (Chromium's role for a <select>, whose options are drawn inside it).
 const CONTROL_ROLES = [
   "button", "link", "textbox", "searchbox", "checkbox", "radio", "combobox", "listbox", "option", "slider", "spinbutton",
   "switch", "tab", "menuitem", "menuitemcheckbox", "menuitemradio", "treeitem", "gridcell", "PopUpButton",
@@ -124,13 +131,17 @@ const WALK = (roles: string[]) => `function () {
       const left = r.left + scrollX, top = r.top + scrollY;
       if (r.width >= 4 && r.height >= 4 && left + r.width > 0 && top + r.height > 0) {
         const style = getComputedStyle(element);
-        const text = (element.innerText || "").slice(0, 500);
-        const hasText = text.trim() !== "";
+        const fullText = element.innerText || "";
+        const text = fullText.length > ${TEXT_READ_LIMIT} ? fullText.slice(0, ${TEXT_READ_LIMIT + 1}).replace(/\\S*$/, "") : fullText;
+        const hasText = fullText.trim() !== "";
         const hasContent = hasText || (r.width >= 16 && r.height >= 16);
         const ownText = Array.from(element.childNodes).filter((child) => child.nodeType === Node.TEXT_NODE && visibleText(child));
         const parent = parentOf(element);
         const cues = [];
-        if (ownText.length > 0 && !ownText.some((child) => exposedText.has(child))) cues.push("text-not-in-tree");
+        // A label's text names its control, so Chromium ignores a label that wraps one, and its text with it.
+        const label = element.closest("label");
+        const namesControl = label !== null && label.control != null && controls.has(exposed.get(label.control));
+        if (ownText.length > 0 && !namesControl && !ownText.some((child) => exposedText.has(child))) cues.push("text-not-in-tree");
         if (!holdsControl.has(element) && hasContent) {
           if (style.cursor === "pointer" && (!parent || getComputedStyle(parent).cursor !== "pointer")) cues.push("pointer-cursor");
           const tabindex = element.getAttribute("tabindex");
@@ -182,15 +193,19 @@ export async function listCandidates(page: Page): Promise<Candidate[]> {
       WALK(elements.map((entry) => entry.role)),
       [result.objectId, ...objectIds.map((id) => id ?? result.objectId!)],
     );
-    return raw.map((entry) => {
-      const [x, y, width, height] = entry.rect;
-      return {
+    // The walk runs in the page's world, where a script can change what it returns: keep only the shapes it can give.
+    return raw.flatMap((entry) => {
+      const cues = Array.isArray(entry.cues) ? entry.cues.filter((cue) => CUES.has(cue)) : [];
+      const rect = Array.isArray(entry.rect) ? entry.rect.map(Number) : [];
+      if (cues.length === 0 || typeof entry.path !== "string" || rect.length !== 4 || !rect.every(Number.isFinite)) return [];
+      const [x, y, width, height] = rect as [number, number, number, number];
+      return [{
         id: `candidate-${createHash("sha256").update(entry.path).digest("hex").slice(0, 12)}`,
-        tag: entry.tag,
-        text: excerpt(entry.text),
+        tag: typeof entry.tag === "string" && TAG.test(entry.tag) ? entry.tag : "element",
+        text: excerpt(typeof entry.text === "string" ? entry.text : ""),
         bounds: { x, y, width, height },
-        cues: entry.cues,
-      };
+        cues,
+      }];
     });
   } finally {
     await release(cdp, group);
