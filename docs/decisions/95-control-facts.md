@@ -43,7 +43,7 @@ Date: 2026-12-29 · Status: Agent-decided (tech lead on #70, "Card 4"; engineer,
 - **Text that is shown.** The label's text is read from the DOM's text nodes, open shadow roots too, not from Chromium's string:
   - Text that `aria-hidden` takes out of the name is still on the screen, so it is part of the label. A button named "Go" that shows an `aria-hidden` "Submit order" fails.
   - Text no one can see is left out and sets `hidden`. It uses the tests of decision #94: no box, a 1 px clipping ancestor, not visible, an opacity of 0, a transparent colour, or above or left of the page.
-  - Blocks, separate label elements and a rendered `<br>` between two texts are joined with a space, as in Chromium's name: `<button>Save<br>draft</button>` reads "Save draft". A line that wraps adds none, since Chromium adds none.
+  - Blocks, separate label elements and a rendered `<br>` (one with a box: not hidden itself or by an ancestor) between two texts are joined with a space, as in Chromium's name: `<button>Save<br>draft</button>` reads "Save draft". A line that wraps adds none, since Chromium adds none.
   - The text is scrubbed and cut to 200 characters (`cut`).
 - **Cut off, images and generated text.**
   - `clipped` is set by an ellipsis that shows, or by an ancestor that clips its overflow and doesn't hold all of a text's boxes.

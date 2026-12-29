@@ -161,7 +161,8 @@ function controlsInPage(options: { controls: InPageControl[]; maxText: number },
             broken = false;
           }
         } else if ((node as Element).tagName === "BR") {
-          if (styleOf(node as Element).display !== "none") broken = true;
+          // A <br> the page lays out has a box; one hidden, itself or by an ancestor, has none.
+          if ((node as Element).getClientRects().length > 0) broken = true;
         } else if ((node as Element).shadowRoot) visit((node as Element).shadowRoot!);
       }
     };

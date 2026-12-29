@@ -68,6 +68,7 @@ describe("view-facts controls: the visible label", () => {
       <button>Save<br>draft</button>
       <label for="note">Your<br><b>note</b></label><input id="note">
       <button aria-label="Kept"><b>Bold</b><br style="display:none">face</button>
+      <button aria-label="Hidden break">Sub<span style="display:none"><br></span>mit</button>
       <button aria-label="Search" style="${ICON}"><svg aria-hidden="true" width="16" height="16"></svg></button>
       <input type="checkbox" aria-label="Alone">
       <input aria-label="Bare">
@@ -76,6 +77,7 @@ describe("view-facts controls: the visible label", () => {
     expect(of("button", "Save draft").label?.text).toBe("Save draft");
     expect(of("textbox", "Your note").label?.text).toBe("Your note");
     expect(of("button", "Kept").label?.text).toBe("Boldface");
+    expect(of("button", "Hidden break").label?.text).toBe("Submit");
     expect(of("button", "Search").label).toBeUndefined();
     expect(of("checkbox", "Alone").label).toBeUndefined();
     expect(of("textbox", "Bare").label).toBeUndefined();

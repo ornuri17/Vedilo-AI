@@ -100,6 +100,8 @@ describe("2.5.3 on built pages", () => {
     expect(judged(labelInName, await factsOn(`<main><a href="/next" aria-label="next page">Next&hellip;</a></main>`))).toEqual(["pass"]);
     // A line break is a space in both the label and Chromium's name.
     expect(judged(labelInName, await factsOn(`<main><button>Save<br>draft</button></main>`))).toEqual(["pass"]);
+    // A <br> under a hidden wrapper is no break: Chromium names this "Submit".
+    expect(judged(labelInName, await factsOn(`<main><button>Sub<span style="display:none"><br></span>mit</button></main>`))).toEqual(["pass"]);
   });
 
   it("is inconclusive for hidden or clipped label text, or an image of text", async () => {
