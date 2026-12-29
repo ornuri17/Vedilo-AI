@@ -1,0 +1,28 @@
+{
+  "fixture": "fx-30",
+  "title": "A tooltip on the footer's Privacy link that Escape can't dismiss",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-30.d1",
+      "wcag": "1.4.13",
+      "verdict": "suspected_failure",
+      "rule": "rule.hover.content-on-hover",
+      "severity": "moderate",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "link",
+          "name": "Privacy"
+        }
+      ],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The Privacy link's tooltip shows on hover and on focus, by CSS alone, and covers the Help and Contact links beside it. Nothing listens for Escape, so it can't be dismissed without moving the pointer or focus."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

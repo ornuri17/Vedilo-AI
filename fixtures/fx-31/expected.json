@@ -1,0 +1,28 @@
+{
+  "fixture": "fx-31",
+  "title": "A tooltip on the footer's Privacy link that disappears when the pointer moves onto it",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-31.d1",
+      "wcag": "1.4.13",
+      "verdict": "suspected_failure",
+      "rule": "rule.hover.content-on-hover",
+      "severity": "moderate",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "link",
+          "name": "Privacy"
+        }
+      ],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The Privacy link's tooltip shows only while the pointer is on the link itself (or the link has focus) and sits 12 px to its right, so moving the pointer onto it hides it. Escape dismisses it, and it stays until the pointer or focus leaves."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

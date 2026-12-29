@@ -83,6 +83,12 @@ The per-criterion inconclusive rates are in `benchmarks/m2/README.md`. v2's cita
 | --- | --- | --- |
 | `labels.descriptive` (2.4.6), model | Every named control and heading, in the first view the run sees it visible in, grouped by name: one item per name, with every element that has it (role, tag, type, name source, form, link target, nearest heading). A link target other than a fragment is "not recorded" (capture drops it). Options and unnamed controls are left out, and so is anything in a CAPTCHA's challenge (`guard.auth-walls`). | One call per view with new names asks whether each name describes its topic or purpose, with elements that share it doing the same thing. No list of vague names in code. One result per name, so one finding per shared-name group. **Pass** for `meets`, **suspected** for `does_not_meet`, **inconclusive** for `cannot_tell`, a `meets` for a shared name where one element is a link whose target is not recorded, a replay miss, an invalid answer, or a view above the guard's questions or bytes per call. Decision 0013. |
 
+### hover
+
+| Rule (v1 unless noted) | Applies to | Verdicts |
+| --- | --- | --- |
+| `hover.content-on-hover` (1.4.13) | Each `hover-content` probe result: content that appeared when the pointer moved onto an element or Tab focused it (capture's `hover.ts`, decision 0041). | **Suspected** when the content went by itself with the pointer or focus left in place, went when the pointer moved onto it, or wasn't hidden by Escape while it covers other content. **Inconclusive** when it stayed once the pointer left (nothing ties it to the element), when Escape didn't hide content that covers nothing, or when a condition couldn't be tested. **Pass** when it stayed, stayed with the pointer on it (pointer only) and Escape hid it. Never confirmed: the cap is suspected. Decision 0058. |
+
 ## Tests
 
 - `test/*.browser.test.ts`: every check on small inline pages written from its rule, never from fixtures, driven through the real capture probes and observation builders. Every verdict a check can emit is covered, and every page's observations are also judged with all the checks, so `validateFinding` runs on every finding.

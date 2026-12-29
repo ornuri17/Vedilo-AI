@@ -1,13 +1,12 @@
 // The check for rule.hover.content-on-hover v1 (1.4.13 Content on Hover or Focus), over the
-// hover-content probe. It is exported but not in CHECKS: judge() throws for a check whose rule isn't
-// loaded, and the rule file lands in its own card. The verdicts follow the rule's proposed cap,
-// suspected: the probe can't know every exception (an input error, information no longer valid).
+// hover-content probe (kb/rules/hover/content-on-hover/v1.yaml). The verdicts follow the rule's
+// cap, suspected: the probe can't know every exception (an input error, information no longer valid).
 
 import { probesOf } from "../judge.ts";
 import type { Check, CheckResult } from "../types.ts";
 import { describe, result } from "./util.ts";
 
-const HOW = { pointer: "the pointer moved onto it", focus: "Tab focused it" } as const;
+const HOW = { pointer: "the pointer moved onto", focus: "Tab focused" } as const;
 
 /** rule.hover.content-on-hover v1 (1.4.13). */
 export const contentOnHover: Check = {
@@ -23,7 +22,7 @@ export const contentOnHover: Check = {
         if (!node) continue;
         const element = { key: node.key, snapshot };
         const evidence = probe.evidence;
-        const shown = `content appeared when ${HOW[probe.via]} on ${describe(node)}`;
+        const shown = `content appeared when ${HOW[probe.via]} ${describe(node)}`;
         const base = { observation, element, evidence, strength: "browser_interaction" as const };
 
         // Content that stayed once the pointer left may be the page's own (a timer, a toast), so

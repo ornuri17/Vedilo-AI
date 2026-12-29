@@ -30,8 +30,8 @@ const results = (name: string) => join(RESULTS_DIR, name);
 describe("npm run bench", () => {
   it("validate succeeds on the repository's rules and fixtures", () => {
     expect(main(["validate"])).toBe(0);
-    expect(output).toContain("Valid: 19 rules, 29 fixtures (7 correct), 24 seeded defects");
-    expect(output).toContain("Criteria list: 55 criteria, 16 settled, 0 flagged only, 8 need a person, 31 not built yet.");
+    expect(output).toContain("Valid: 20 rules, 32 fixtures (8 correct), 26 seeded defects");
+    expect(output).toContain("Criteria list: 55 criteria, 17 settled, 0 flagged only, 8 need a person, 30 not built yet.");
   });
 
   it("validate fails when a rule the criteria list names is removed", () => {
@@ -72,16 +72,16 @@ describe("npm run bench", () => {
 
   it("score prints the ledger, and says so when the baseline has none (benchmarks/m4)", () => {
     expect(main(["score", results("perfect.json"), "--baseline", join(ROOT, "benchmarks/m4/scorecard.json")])).toBe(0);
-    expect(output).toContain("Criteria ledger (kb/criteria, WCAG 2.2 A and AA)\n  16 settled, 0 flagged only, 8 need a person, 31 not built yet (55 criteria)\n  baseline has no ledger\n");
+    expect(output).toContain("Criteria ledger (kb/criteria, WCAG 2.2 A and AA)\n  17 settled, 0 flagged only, 8 need a person, 30 not built yet (55 criteria)\n  baseline has no ledger\n");
   });
 
   it("score compares the settled count with a baseline that recorded a ledger", () => {
     const baseline = join(scratch, "baseline.json");
     expect(main(["score", results("perfect.json"), "--out", baseline])).toBe(0);
-    expect(JSON.parse(readFileSync(baseline, "utf8")).ledger).toEqual({ settled: 16, "flagged only": 0, "needs a person": 8, "not built yet": 31 });
+    expect(JSON.parse(readFileSync(baseline, "utf8")).ledger).toEqual({ settled: 17, "flagged only": 0, "needs a person": 8, "not built yet": 30 });
     output = "";
     expect(main(["score", results("perfect.json"), "--baseline", baseline])).toBe(0);
-    expect(output).toContain("  settled criteria: 16 to 16\n");
+    expect(output).toContain("  settled criteria: 17 to 17\n");
     expect(output).not.toContain("baseline has no ledger");
   });
 
@@ -89,7 +89,7 @@ describe("npm run bench", () => {
     const out = join(scratch, "scorecard.json");
     expect(main(["score", results("perfect.json"), "--out", out])).toBe(0);
     expect(output).toContain("Per criterion");
-    expect(output).toMatch(/Recall of seeded defects +24\/24 100\.0% +≥ 90\.0% +PASS/);
+    expect(output).toMatch(/Recall of seeded defects +26\/26 100\.0% +≥ 90\.0% +PASS/);
     expect(JSON.parse(readFileSync(out, "utf8")).format).toBe("ally-ai.benchmark-scorecard/v1");
   });
 

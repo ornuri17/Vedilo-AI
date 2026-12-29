@@ -1,0 +1,37 @@
+id: rule.hover.content-on-hover
+version: 1
+wcag: ["1.4.13"]
+appliesWhen:
+  - content appears when the pointer moves onto an element or keyboard focus reaches it
+preconditions:
+  - the hover-content probe ran on the view and put the page back
+  - the content went when the pointer or focus left the element, stayed gone, and came back when the pointer or focus returned, so the element is what shows it
+requiredEvidence:
+  suspected_failure:
+    - content the element shows went away by itself while the pointer or focus stayed on the element
+    - or the content went away when the pointer moved from the element onto the content
+    - or Escape, pressed with the pointer and focus left in place, didn't hide the content, and the content's box overlaps text or a control outside it
+  pass:
+    - content the element shows stayed with the pointer or focus left in place, stayed while the pointer moved onto it (when shown by the pointer), and Escape hid it with the pointer and focus left in place
+acceptedImplementations:
+  - one hover area for the element and its content, so the content stays while the pointer is on either
+  - content that stays until the pointer or focus leaves, or until Escape is pressed
+  - Escape on the document that hides the content, alongside a close button or another key
+  - content that Escape doesn't hide but that covers no other text or control, which the criterion allows
+notThisRule:
+  - a dialog, menu or popup opened by a click, Enter or Space, which the user opens on purpose (rule.keyboard.no-trap, 2.1.2)
+  - a message that appears after an action without a status role or live region (rule.status.message-announced, 4.1.3)
+  - content that hides the element that has keyboard focus (rule.focus.not-obscured, 2.4.11)
+  - focus that moves, or a context that changes, when an element receives focus (3.2.1, outside phase 1)
+  - the content's contrast or text size (1.4.3 and 1.4.4, outside phase 1)
+inconclusiveWhen:
+  - the content stayed once the pointer or focus left, so nothing shows that the element showed it
+  - Escape didn't hide the content, but its box overlaps no other text or control
+  - a condition couldn't be tested and none failed, such as a content box the pointer couldn't reach, or focus that moved when Escape was pressed
+limitations:
+  - tooltips the browser draws from a title attribute never enter the page's tree, so they are not tested
+  - content that is in the tree while invisible (opacity 0 or clipped) and only becomes visible is not seen
+  - content that takes more than 400 ms to appear, or that hides itself only after more than 2 s, is missed
+  - at most 20 elements are hovered and 20 Tab stops are focused in a view
+  - whether the content reports an input error, or its information stopped being valid when it went, is not known, so phase 1 caps it at suspected
+minEvidenceStrength: browser_interaction

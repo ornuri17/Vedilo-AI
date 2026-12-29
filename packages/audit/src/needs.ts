@@ -13,7 +13,7 @@
  *   and auditStep doesn't know how the team's test focused the element it acted on.
  * - paste: the opt-in paste probe, which pastes into empty fields and overwrites the clipboard.
  * - hover: the opt-in hover probe, which moves the pointer onto elements, Tabs through the page and
- *   presses Escape on content that appears. No rule needs it until the 1.4.13 rule is in kb/rules.
+ *   presses Escape on content that appears.
  * - pointer: a real pointer click, which audit never performs.
  * - model: a model pass, which sends the page's text, scrubbed, to Claude: only with model: "claude-code".
  */
@@ -41,6 +41,7 @@ export const NEEDS: Record<string, readonly Need[]> = {
   // Operable needs a target reached with Tab and activated, which neither audit nor auditStep does.
   "rule.keyboard.operable": ["tab-reach"],
   "rule.auth.paste-allowed": ["paste"],
+  "rule.hover.content-on-hover": ["hover"],
 };
 
 /** Why a rule wasn't run, by its first unmet need. Plain words, for a CI log. */
