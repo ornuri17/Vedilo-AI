@@ -44,8 +44,11 @@ export function actionRiskFloor(action: PlanAction): RiskClass {
   }
 }
 
-/** The milestone 2 probes, run as plan steps. */
-export const PROBES = ["tab-sequence", "trap", "paste", "pointer-activation", "browse-walk"] as const;
+/**
+ * The probes a plan step can run: the milestone 2 ones, and hover-content, which moves the pointer
+ * onto candidates and Tabs through the page to test content that appears on hover or focus (1.4.13).
+ */
+export const PROBES = ["tab-sequence", "trap", "paste", "pointer-activation", "browse-walk", "hover-content"] as const;
 export type ProbeName = (typeof PROBES)[number];
 
 export type ValueSource =

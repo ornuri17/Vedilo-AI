@@ -7,6 +7,10 @@
 // - paste: on each empty password or one-time-code field, Ctrl+A and Backspace, then a paste of
 //   known text, then Ctrl+A and Backspace again. It overwrites the clipboard. A field with a value is
 //   never probed, because the probe would delete the value.
+// - hover: the pointer moves onto up to 20 elements and Tab walks up to 20 stops; on content that
+//   appears, Escape is pressed and the pointer moves onto the content (capture's hover.ts). Escape
+//   may close something else that listens for it. The probe puts the pointer at rest, focus back by
+//   Tab and the scroll position back itself, and fails the audit when it can't.
 // After each probe, focus is put back with Tab only (never by script) and the scroll position is
 // restored. Whether that worked is reported, never assumed.
 
@@ -16,6 +20,7 @@ import {
   fieldKeys,
   fieldValueFacts,
   focusedBackendId,
+  observeHover,
   observeOpenDialog,
   observePaste,
   observeTraversal,
@@ -32,9 +37,9 @@ import type { Need } from "./needs.ts";
 import type { NotTested } from "./result.ts";
 
 /** Probes audit may run on the team's page. Each sends input; none runs unless named. */
-export type ViewProbe = "keyboard" | "paste";
+export type ViewProbe = "keyboard" | "paste" | "hover";
 
-export const VIEW_PROBES: readonly ViewProbe[] = ["keyboard", "paste"];
+export const VIEW_PROBES: readonly ViewProbe[] = ["keyboard", "paste", "hover"];
 
 /** What the probes did to the page, and whether it was put back. */
 export interface ProbeReport {
@@ -52,21 +57,25 @@ export const PROBE_REASONS = {
   dialogClosed: "a modal dialog that was open when audit was called closed during an earlier probe, before its trap probe could run",
   noPasteField: "no empty password or one-time-code field in the view to paste into",
   fieldHasValue: "a password or one-time-code field has a value, and the paste probe runs only on empty fields because it would delete the value",
+  noHoverContent: "no content appeared when the hover probe moved the pointer onto up to 20 elements and Tabbed through up to 20 stops",
 };
 
 const NO_TRAP = "rule.keyboard.no-trap";
 const PASTE_ALLOWED = "rule.auth.paste-allowed";
+const CONTENT_ON_HOVER = "rule.hover.content-on-hover";
 
 /** Throws for a probe name audit doesn't know, so a typo never silently runs nothing. */
 export function checkProbes(probes: readonly string[]): ViewProbe[] {
   const unknown = probes.filter((probe) => !VIEW_PROBES.includes(probe as ViewProbe));
-  if (unknown.length > 0) throw new Error(`unknown probe ${unknown.map((probe) => `"${probe}"`).join(", ")}: audit's probes are ${VIEW_PROBES.map((probe) => `"${probe}"`).join(" and ")}`);
+  if (unknown.length > 0) throw new Error(`unknown probe ${unknown.map((probe) => `"${probe}"`).join(", ")}: audit's probes are ${listOf(VIEW_PROBES.map((probe) => `"${probe}"`))}`);
   return [...new Set(probes as ViewProbe[])];
 }
 
+const NEEDS_OF: Record<ViewProbe, Need[]> = { keyboard: ["keyboard", "keyboard-focus"], paste: ["paste"], hover: ["hover"] };
+
 /** What each probe offers the checks. */
 export function needsOf(probes: readonly ViewProbe[]): Need[] {
-  return probes.flatMap((probe): Need[] => (probe === "keyboard" ? ["keyboard", "keyboard-focus"] : ["paste"]));
+  return probes.flatMap((probe) => NEEDS_OF[probe]);
 }
 
 export interface Probed {
@@ -133,6 +142,10 @@ export async function runProbes(page: Page, context: ObserveContext, view: Captu
       if (empty.length < candidates.length) untested.set(PASTE_ALLOWED, PROBE_REASONS.fieldHasValue);
       else if (candidates.length === 0) untested.set(PASTE_ALLOWED, PROBE_REASONS.noPasteField);
     }
+    if (probes.includes("hover")) {
+      await step("initial-state", () => observeHover(page, context));
+      if (observations.at(-1)!.browser.probes.length === 0) untested.set(CONTENT_ON_HOVER, PROBE_REASONS.noHoverContent);
+    }
   } finally {
     context.scenario = initialScenario;
   }
@@ -153,11 +166,15 @@ export function probeNotTested(rules: RuleRegistry, ran: readonly Check[], untes
   });
 }
 
+/** "a", "a and b", "a, b and c". */
+function listOf(items: string[]): string {
+  return items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+}
+
 /** The sentence a result's message gets when a probe couldn't put the page back. Empty when it could. */
 export function restoreNote(report: ProbeReport | undefined): string {
   if (!report) return "";
   const left = [!report.focusRestored && "focus", !report.scrollRestored && "the scroll position", !report.fieldsRestored && "the fields' values"].filter(Boolean) as string[];
   if (left.length === 0) return "";
-  const list = left.length === 1 ? left[0] : `${left.slice(0, -1).join(", ")} and ${left.at(-1)}`;
-  return ` The probes couldn't put back ${list}.`;
+  return ` The probes couldn't put back ${listOf(left)}.`;
 }

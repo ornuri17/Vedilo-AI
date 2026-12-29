@@ -28,3 +28,5 @@ export { inferPurpose, declaredPurpose, autocompleteToken, PURPOSE_TOKENS } from
 export { erroredFields, errorTextFor } from "./util.ts";
 export { ERROR_SUGGESTION_PROMPT_VERSION } from "./error-suggestion.ts";
 export { DESCRIPTIVE_PROMPT_VERSION } from "./descriptive.ts";
+// Exported but not in CHECKS until its rule is in kb/rules: judge() throws for a check with no rule.
+export { contentOnHover } from "./hover.ts";

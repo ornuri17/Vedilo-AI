@@ -11,4 +11,5 @@ export * from "./scrub.ts";
 export * from "./evidence.ts";
 export * from "./observe.ts";
 export * from "./resources.ts";
+export * from "./hover.ts";
 export * from "./candidates.ts";
