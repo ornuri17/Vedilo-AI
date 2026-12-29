@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { loadRules, type PatternEntry, type PatternIntent, type RuleRegistry, type ViewFact } from "@ally-ai/kb";
 import type { A11yNode, A11ySnapshot, Plan, PlanFlow, Scenario } from "@ally-ai/shared";
 import { planFor } from "../../../fixtures/harness/src/planner.ts";
-import { checkDiscoveredPlan, discoverPlan, expectationSources, universalPatterns, viewFacts, type Discovery } from "../src/index.ts";
+import { checkDiscoveredPlan, discoverPlan, expectationSources, planFromEntries, universalPatterns, viewFacts, type Discovery } from "../src/index.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const RULES = loadRules(join(ROOT, "kb", "rules")).registry;
@@ -358,6 +358,25 @@ describe("a view discovery can't plan for", () => {
   it("never plans from an entry every view gets alone", () => {
     expect(universalPatterns(PATTERNS).map((pattern) => pattern.id)).toEqual(["pattern.views.any-view"]);
     expect(discoverPlan(SIGN_UP_VIEW, { patterns: [ANY_VIEW], rules: RULES })).toMatchObject({ kind: "question", reason: "no-match" });
+  });
+});
+
+describe("planFromEntries", () => {
+  it("plans the given entries with no classification, as discoverPlan does once it has matched one", () => {
+    const discovered = discoverPlan(SIGN_UP_VIEW, { patterns: PATTERNS, rules: RULES });
+    if (discovered.kind !== "plan") throw new Error(`expected a plan, got ${discovered.kind}`);
+    const matched = PATTERNS.find((pattern) => pattern.id === discovered.pattern)!;
+    const entries = [matched, ...universalPatterns(PATTERNS).filter((pattern) => pattern.id !== matched.id)];
+    expect(planFromEntries(SIGN_UP_VIEW, entries, { rules: RULES, classification: { pattern: discovered.pattern, confidence: discovered.confidence } })).toEqual(discovered);
+  });
+
+  it("gives a view discovery asks about the flows of the entries every view gets", () => {
+    expect(discoverPlan(NOT_A_FORM_VIEW, { patterns: PATTERNS, rules: RULES })).toMatchObject({ kind: "question", reason: "not-a-form" });
+    const planned = planFromEntries(NOT_A_FORM_VIEW, universalPatterns(PATTERNS), { rules: RULES, classification: { pattern: "pattern.views.any-view", confidence: 0 } });
+    if (planned.kind !== "plan") throw new Error(`expected a plan, got ${planned.kind}`);
+    expect(planned.plan.target).toMatchObject({ classification: "pattern.views.any-view", confidence: 0 });
+    // Its one button is taken for the submit control, so no dialog opener.
+    expect(planned.plan.flows.map((flow) => flow.id)).toEqual(["initial-state", "keyboard-traversal"]);
   });
 });
 
