@@ -1,0 +1,16 @@
+{
+  "name": "@ally-ai/site",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@ally-ai/capture": "*",
+    "@ally-ai/shared": "*"
+  },
+  "peerDependencies": {
+    "playwright": "1.63.0"
+  }
+}
