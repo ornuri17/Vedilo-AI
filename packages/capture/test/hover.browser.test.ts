@@ -99,12 +99,12 @@ describe("hover probe, one condition per page", () => {
     expect(pointer).toMatchObject({ reproduced: true, persistent: false, hoverable: null, dismissible: null });
   });
 
-  it("measures content whose root is a text node: the hover text is a text node in a status the page already had", async () => {
-    const body = `<main><button id="help">Help</button><p role="status" id="note" style="margin-top: 40px"></p></main>
+  it("measures content whose root is a text node: hover rewrites the text of a status the page already had", async () => {
+    const body = `<main><button id="help">Help</button><p role="status" id="note" style="margin-top: 40px">Ready</p></main>
       <script>
         const help = document.querySelector("#help"), note = document.querySelector("#note");
-        help.addEventListener("mouseenter", () => (note.textContent = "Opens the help page in a new tab"));
-        help.addEventListener("mouseleave", () => (note.textContent = ""));
+        help.addEventListener("mouseenter", () => (note.textContent = "Your name as it appears on your card"));
+        help.addEventListener("mouseleave", () => (note.textContent = "Ready"));
       </script>`;
     const { page: tab, close } = await openHtml(browser, body);
     const evidence = new MemoryEvidenceStore("run_hover");
