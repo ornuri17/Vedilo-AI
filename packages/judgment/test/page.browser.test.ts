@@ -1,0 +1,147 @@
+// The page checks (decision 0060) end to end: pages built in the test from card #93's conditions,
+// read by the real view-facts probe, each defect next to its correct version. Then the 29 benchmark
+// fixture pages, read only (nothing in fixtures/ is edited): none of the four checks fires, and two
+// runs give byte-identical results. The rules aren't in kb/rules yet, so they are defined here.
+
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { Browser, Page } from "playwright";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { MemoryEvidenceStore, observeViewFacts, type ObserveContext } from "@ally-ai/capture";
+import type { Environment, Observation, Rule } from "@ally-ai/shared";
+import { toneWav } from "../../capture/test/helpers.ts";
+import { audioControl, bypassBlocks, PAGE_CHECKS, pageLanguage, pageTitle } from "../src/checks/page.ts";
+import type { Check } from "../src/types.ts";
+import { launch } from "./pages.ts";
+
+const ORIGIN = "https://page-checks.test";
+const ENVIRONMENT: Environment = { browser: "chromium", userAgent: "page-checks-test", viewport: { width: 1280, height: 800 }, locale: "en-US", timezone: "UTC", featureFlags: [] };
+const contextFor = (id: string): ObserveContext => ({ runId: `run_${id}`, flowId: "f", scenario: "initial-state", evidence: new MemoryEvidenceStore(`run_${id}`), environment: ENVIRONMENT, steps: 0 });
+
+const ruleFor = (check: Check, wcag: string): Rule => ({
+  id: check.ruleId, version: 1, wcag: [wcag], appliesWhen: ["test rule"], preconditions: [],
+  requiredEvidence: { [check.emits.includes("confirmed_failure") ? "confirmed_failure" : "suspected_failure"]: ["the facts show the defect"], pass: ["it is met"] },
+  acceptedImplementations: [], notThisRule: [], inconclusiveWhen: ["untested"], limitations: ["test rule"], minEvidenceStrength: "dom",
+});
+const WCAG: Record<string, string> = { "rule.page.title": "2.4.2", "rule.page.language": "3.1.1", "rule.media.audio-control": "1.4.2", "rule.page.bypass-blocks": "2.4.1" };
+const judged = (check: Check, observation: Observation) => check.run([observation], ruleFor(check, WCAG[check.ruleId]!)).map((entry) => entry.verdict);
+
+let browser: Browser;
+let playing: Browser;
+beforeAll(async () => {
+  browser = await launch();
+  playing = await launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
+});
+afterAll(async () => {
+  await browser?.close();
+  await playing?.close();
+});
+
+async function factsOn(html: string, on = browser): Promise<Observation> {
+  const context = await on.newContext({ viewport: ENVIRONMENT.viewport });
+  const page = await context.newPage();
+  await page.route(`${ORIGIN}/**`, (route) =>
+    route.request().url().endsWith("/tone.wav") ? route.fulfill({ status: 200, contentType: "audio/wav", body: toneWav(6) }) : route.fulfill({ status: 200, contentType: "text/html", body: html }));
+  await page.goto(`${ORIGIN}/`);
+  try {
+    return (await observeViewFacts(page, contextFor("page"))).observation;
+  } finally {
+    await context.close();
+  }
+}
+
+const doc = ({ head = `<html lang="en"><title>Sign up</title>`, body = "<main><p>Create your account</p></main>" } = {}) => `<!doctype html>${head}<body>${body}</body></html>`;
+
+describe("2.4.2 and 3.1.1 on built pages", () => {
+  it("confirms a missing or empty title, and passes a title", async () => {
+    expect(judged(pageTitle, await factsOn(doc({ head: `<html lang="en">` })))).toEqual(["confirmed_failure"]);
+    expect(judged(pageTitle, await factsOn(doc({ head: `<html lang="en"><title></title>` })))).toEqual(["confirmed_failure"]);
+    expect(judged(pageTitle, await factsOn(doc()))).toEqual(["pass"]);
+  });
+
+  it("confirms a missing or invalid lang, and passes a valid one", async () => {
+    expect(judged(pageLanguage, await factsOn(doc({ head: `<html><title>Sign up</title>` })))).toEqual(["confirmed_failure"]);
+    expect(judged(pageLanguage, await factsOn(doc({ head: `<html lang="english"><title>Sign up</title>` })))).toEqual(["confirmed_failure"]);
+    expect(judged(pageLanguage, await factsOn(doc({ head: `<html lang="en-GB"><title>Sign up</title>` })))).toEqual(["pass"]);
+  });
+});
+
+describe("1.4.2 on built pages", () => {
+  const audio = (attributes: string) => doc({ body: `<main><audio ${attributes} src="/tone.wav"></audio><p>Welcome</p></main>` });
+
+  it("confirms looping or long autoplay audio with no control, and passes it with controls", { timeout: 30_000 }, async () => {
+    expect(judged(audioControl, await factsOn(audio("autoplay loop"), playing))).toEqual(["confirmed_failure"]);
+    expect(judged(audioControl, await factsOn(audio("autoplay"), playing))).toEqual(["confirmed_failure"]);
+    expect(judged(audioControl, await factsOn(audio("autoplay loop controls"), playing))).toEqual(["pass"]);
+    expect(judged(audioControl, await factsOn(audio("autoplay loop muted"), playing))).toEqual(["pass"]);
+  });
+
+  it("is inconclusive, never a pass, when the browser blocks the autoplay", async () => {
+    expect(judged(audioControl, await factsOn(audio("autoplay loop")))).toEqual(["inconclusive"]);
+  });
+
+  it("judges nothing for audio that waits for the user to press play", async () => {
+    expect(judged(audioControl, await factsOn(audio("controls loop"), playing))).toEqual([]);
+  });
+});
+
+describe("2.4.1 on built pages", () => {
+  const nav = `<div class="top">${Array.from({ length: 8 }, (_, index) => `<a href="/section-${index + 1}">Section ${index + 1}</a>`).join(" | ")}</div>`;
+  const content = `<div id="content"><p>Create your account to get started.</p><button>Continue</button></div>`;
+
+  it("suspects a long run of links before the content with no bypass", async () => {
+    expect(judged(bypassBlocks, await factsOn(doc({ body: nav + content })))).toEqual(["suspected_failure"]);
+  });
+
+  it("passes it with a skip link alone, with a main landmark, or with a heading", async () => {
+    expect(judged(bypassBlocks, await factsOn(doc({ body: `<a href="#content">Skip to content</a>${nav}${content}` })))).toEqual(["pass"]);
+    expect(judged(bypassBlocks, await factsOn(doc({ body: `${nav}<main>${content}</main>` })))).toEqual(["pass"]);
+    expect(judged(bypassBlocks, await factsOn(doc({ body: `${nav}<h1>Sign up</h1>${content}` })))).toEqual(["pass"]);
+  });
+
+  it("doesn't take a skip link whose target doesn't exist", async () => {
+    expect(judged(bypassBlocks, await factsOn(doc({ body: `<a href="#missing">Skip to content</a>${nav}${content}` })))).toEqual(["suspected_failure"]);
+  });
+});
+
+const FIXTURES = fileURLToPath(new URL("../../../fixtures/", import.meta.url));
+const FIXTURE_IDS = readdirSync(FIXTURES).filter((name) => /^fx-\d{2}$/.test(name)).sort();
+const FIXTURE_ORIGIN = "http://fixtures.test";
+
+async function openFixture(id: string): Promise<{ page: Page; close(): Promise<void> }> {
+  const context = await browser.newContext({ viewport: ENVIRONMENT.viewport, locale: "en-US", timezoneId: "UTC" });
+  const tab = await context.newPage();
+  const html = readFileSync(join(FIXTURES, id, "index.html"));
+  await tab.route(`${FIXTURE_ORIGIN}/**`, (route) => route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html }));
+  await tab.goto(`${FIXTURE_ORIGIN}/${id}/index.html`);
+  return { page: tab, close: () => context.close() };
+}
+
+/** Every page check's verdicts and observed text on one fixture, as JSON. */
+async function pageResults(id: string): Promise<string> {
+  const { page, close } = await openFixture(id);
+  try {
+    const { observation } = await observeViewFacts(page, contextFor(id));
+    const results = PAGE_CHECKS.flatMap((check) => check.run([observation], ruleFor(check, WCAG[check.ruleId]!)).map((entry) => ({ rule: entry.ruleId, verdict: entry.verdict, observed: entry.observed })));
+    return JSON.stringify(results);
+  } finally {
+    await close();
+  }
+}
+
+describe("the page checks over the 29 fixture pages", () => {
+  it("finds all 29", () => expect(FIXTURE_IDS).toHaveLength(29));
+
+  it("fires on none of them, and gives byte-identical results on a second run", { timeout: 120_000 }, async () => {
+    const first = new Map<string, string>();
+    for (const id of FIXTURE_IDS) first.set(id, await pageResults(id));
+    const failures = [...first].flatMap(([id, json]) => (JSON.parse(json) as { rule: string; verdict: string }[]).filter((entry) => entry.verdict !== "pass").map((entry) => `${id} ${entry.rule} ${entry.verdict}`));
+    // A failure or an inconclusive here needs a look before the rules land (decision 0007 if a frozen fixture fails one).
+    expect(failures).toEqual([]);
+    for (const [id, json] of first) {
+      expect(json).toMatch(/rule\.page\.title/);
+      expect(await pageResults(id), id).toBe(json);
+    }
+  });
+});
