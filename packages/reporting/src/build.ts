@@ -9,10 +9,10 @@ import { scrubReport } from "./scrub.ts";
 
 type ReportEvidence = ReportFinding["evidence"][number];
 
-const SEVERITY_RANK = { critical: 0, serious: 1, moderate: 2, minor: 3 } as const;
+export const SEVERITY_RANK = { critical: 0, serious: 1, moderate: 2, minor: 3 } as const;
 
 /** Compares criterion ids such as "2.4.11" and "2.4.3" part by part, as numbers. */
-function compareCriterion(a: string, b: string): number {
+export function compareCriterion(a: string, b: string): number {
   const left = a.split(".").map(Number);
   const right = b.split(".").map(Number);
   for (let i = 0; i < Math.max(left.length, right.length); i++) {
@@ -22,14 +22,16 @@ function compareCriterion(a: string, b: string): number {
   return 0;
 }
 
-function criterion(id: string) {
+/** A criterion id with its phase 1 title and level, or nulls when it isn't a phase 1 criterion. */
+export function reportCriterion(id: string) {
   const known = getPhase1Criterion(id);
   return { id, title: known?.title ?? null, level: known?.level ?? null };
 }
 
-function resolveEvidence(fixture: FixtureInput, refs: EvidenceRef[]): ReportEvidence[] {
+/** Each evidence reference, marked found or not by `exists`. */
+export function resolveEvidence(exists: (ref: string) => boolean, refs: EvidenceRef[]): ReportEvidence[] {
   return refs.map((ref) =>
-    fixture.evidenceExists(ref.ref)
+    exists(ref.ref)
       ? { found: true as const, kind: ref.kind, ref: ref.ref }
       : { found: false as const, kind: ref.kind, ref: ref.ref, note: `Evidence file not found: ${ref.ref}` },
   );
@@ -43,13 +45,18 @@ function titleOf(finding: Finding): string {
 }
 
 function toReportFinding(fixture: FixtureInput, finding: Finding): ReportFinding {
+  const { id, ...fields } = reportFindingFields(finding, resolveEvidence(fixture.evidenceExists, finding.evidence));
+  return { id, fixture: fixture.fixture, ...fields };
+}
+
+/** A finding's report fields, all but where it was found, with its evidence as the caller resolved it. */
+export function reportFindingFields(finding: Finding, evidence: ReportEvidence[]): Omit<ReportFinding, "fixture"> {
   return {
     id: finding.id,
-    fixture: fixture.fixture,
     title: titleOf(finding),
     verdict: finding.verdict,
     evidenceStrength: finding.evidenceStrength,
-    criteria: finding.wcag.map(criterion),
+    criteria: finding.wcag.map(reportCriterion),
     rule: finding.rule,
     severity: finding.severity,
     confidence: finding.ruleApplicationConfidence,
@@ -58,7 +65,7 @@ function toReportFinding(fixture: FixtureInput, finding: Finding): ReportFinding
     ...(finding.element ? { element: { role: finding.element.role, name: finding.element.name, treePath: finding.element.treePath, ...(finding.element.text !== undefined ? { text: finding.element.text } : {}) } } : {}),
     expected: finding.expected,
     observed: finding.observed,
-    evidence: resolveEvidence(fixture, finding.evidence),
+    evidence,
     assumptions: finding.assumptions,
     limitations: finding.limitations,
     // Copied only when the finding has one. Deterministic checks don't write fixes, and neither do we.
@@ -116,7 +123,7 @@ export function buildReport(run: RunInput, options: BuildOptions = {}): Report {
       (finding.verdict === "inconclusive" ? inconclusive : failures).push(toReportFinding(fixture, finding));
     }
     for (const failure of fixture.testFailures) {
-      testFailures.push({ fixture: fixture.fixture, flowId: failure.flowId, stepId: failure.stepId, reason: failure.reason, detail: failure.detail, evidence: resolveEvidence(fixture, failure.evidence) });
+      testFailures.push({ fixture: fixture.fixture, flowId: failure.flowId, stepId: failure.stepId, reason: failure.reason, detail: failure.detail, evidence: resolveEvidence(fixture.evidenceExists, failure.evidence) });
     }
     for (const flow of fixture.flows) flows.push({ fixture: fixture.fixture, ...flow });
     for (const deviation of fixture.deviations) deviations.push({ fixture: fixture.fixture, ...deviation });
@@ -146,7 +153,7 @@ export function buildReport(run: RunInput, options: BuildOptions = {}): Report {
       const key = `${entry.wcag}\u0000${entry.ruleId}`;
       let row = rows.get(key);
       if (!row) {
-        row = { criterion: criterion(entry.wcag), ruleId: entry.ruleId, outcomes: { pass: 0, confirmed_failure: 0, suspected_failure: 0, inconclusive: 0, not_tested: 0 }, notTested: true, findingIds: [] };
+        row = { criterion: reportCriterion(entry.wcag), ruleId: entry.ruleId, outcomes: { pass: 0, confirmed_failure: 0, suspected_failure: 0, inconclusive: 0, not_tested: 0 }, notTested: true, findingIds: [] };
         rows.set(key, row);
       }
       row.outcomes[entry.outcome] += 1;
@@ -163,7 +170,7 @@ export function buildReport(run: RunInput, options: BuildOptions = {}): Report {
   const touched = new Set([...rows.values()].map((row) => row.criterion.id));
   for (const phase1 of PHASE1_CRITERIA) {
     if (!touched.has(phase1.id)) {
-      rows.set(`${phase1.id}\u0000`, { criterion: criterion(phase1.id), ruleId: null, outcomes: { pass: 0, confirmed_failure: 0, suspected_failure: 0, inconclusive: 0, not_tested: 0 }, notTested: true, findingIds: [] });
+      rows.set(`${phase1.id}\u0000`, { criterion: reportCriterion(phase1.id), ruleId: null, outcomes: { pass: 0, confirmed_failure: 0, suspected_failure: 0, inconclusive: 0, not_tested: 0 }, notTested: true, findingIds: [] });
     }
   }
   // Frames (decision 0051): listed when any snapshot of the run listed one, so a frame that wasn't

@@ -87,7 +87,7 @@ The per-criterion inconclusive rates are in `benchmarks/m2/README.md`. v2's cita
 
 | Rule (v1 unless noted) | Applies to | Verdicts |
 | --- | --- | --- |
-| `hover.content-on-hover` (1.4.13) | Each `hover-content` probe result: content that appeared when the pointer moved onto an element or Tab focused it (capture's `hover.ts`, decision 0041). | **Suspected** when the content went by itself with the pointer or focus left in place, went when the pointer moved onto it, or wasn't hidden by Escape while it covers other content. **Inconclusive** when it stayed once the pointer left (nothing ties it to the element), when Escape didn't hide content that covers nothing, or when a condition couldn't be tested. **Pass** when it stayed, stayed with the pointer on it (pointer only) and Escape hid it. Never confirmed: the cap is suspected. Decision 0058. |
+| `hover.content-on-hover` (1.4.13) | Each `hover-content` probe result: content that appeared when the pointer moved onto an element or Tab focused it (capture's `hover.ts`, decision 0041). | **Suspected** when the content went by itself with the pointer or focus left in place, went when the pointer moved onto it, or wasn't hidden by Escape while it covers other content. **Inconclusive** when it stayed once the pointer left (nothing ties it to the element), when Escape didn't hide content that covers nothing, or when a condition couldn't be tested. **Pass** when it stayed, stayed with the pointer on it (pointer only) and Escape hid it. Never confirmed: the cap is suspected. Decision #145. |
 
 ## Tests
 

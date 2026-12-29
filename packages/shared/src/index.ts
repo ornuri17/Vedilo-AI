@@ -4,6 +4,7 @@ export * from "./criteria.ts";
 export * from "./rule.ts";
 export * from "./validate.ts";
 export * from "./observation.ts";
+export * from "./facts.ts";
 export * from "./states.ts";
 export * from "./scenarios.ts";
 export * from "./plan.ts";

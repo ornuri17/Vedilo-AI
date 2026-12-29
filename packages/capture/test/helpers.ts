@@ -6,8 +6,8 @@ import type { A11yNode, A11ySnapshot } from "@ally-ai/shared";
 
 export const ORIGIN = "https://capture.test";
 
-export function launch(): Promise<Browser> {
-  return chromium.launch();
+export function launch(options: Parameters<typeof chromium.launch>[0] = {}): Promise<Browser> {
+  return chromium.launch(options);
 }
 
 export async function openHtml(browser: Browser, body: string, viewport = { width: 1000, height: 700 }): Promise<{ page: Page; close(): Promise<void> }> {
@@ -29,4 +29,25 @@ export function node(snapshot: A11ySnapshot, role: string, name: string): A11yNo
 
 export function keyOf(snapshot: A11ySnapshot, role: string, name: string): string {
   return node(snapshot, role, name).key;
+}
+
+/** A WAV file of a 440 Hz tone, built here: no clip is copied from anywhere. */
+export function toneWav(seconds: number): Buffer {
+  const rate = 8000;
+  const samples = rate * seconds;
+  const wav = Buffer.alloc(44 + samples);
+  wav.write("RIFF", 0);
+  wav.writeUInt32LE(36 + samples, 4);
+  wav.write("WAVEfmt ", 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20); // PCM
+  wav.writeUInt16LE(1, 22); // mono
+  wav.writeUInt32LE(rate, 24);
+  wav.writeUInt32LE(rate, 28); // bytes per second at 8 bits
+  wav.writeUInt16LE(1, 32);
+  wav.writeUInt16LE(8, 34);
+  wav.write("data", 36);
+  wav.writeUInt32LE(samples, 40);
+  for (let index = 0; index < samples; index += 1) wav[44 + index] = 128 + Math.round(60 * Math.sin((2 * Math.PI * 440 * index) / rate));
+  return wav;
 }

@@ -10,8 +10,8 @@ import { rules, severity } from "./fakes.ts";
 
 export const ORIGIN = "https://judgment.test";
 
-export function launch(): Promise<Browser> {
-  return chromium.launch();
+export function launch(options: Parameters<typeof chromium.launch>[0] = {}): Promise<Browser> {
+  return chromium.launch(options);
 }
 
 export interface TestPage {

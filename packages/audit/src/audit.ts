@@ -13,7 +13,7 @@ import type { A11ySnapshot, Environment, ObservedScenario, TestFailure } from "@
 import { knowledge } from "./knowledge.ts";
 import { checkModel, startPass, type AuditModel } from "./model.ts";
 import { NEED_REASONS, NEEDS, unmetNeed, type Need } from "./needs.ts";
-import { checkProbes, needsOf, probeNotTested, runProbes, type Probed, type ViewProbe } from "./probes.ts";
+import { addViewFacts, checkProbes, needsOf, probeNotTested, runProbes, type Probed, type ViewProbe } from "./probes.ts";
 import { buildResult, type AuditResult, type NotTested } from "./result.ts";
 import { sessionForFolder, type AuditSession } from "./session.ts";
 import { reportFolder, type FolderOptions } from "./write.ts";
@@ -32,6 +32,10 @@ export interface AuditOptions extends FolderOptions {
    * - "hover": move the pointer onto up to 20 elements and Tab through up to 20 stops (1.4.13), and
    *   on content that appears press Escape and move the pointer onto it. A page it can't put back
    *   fails the audit.
+   * - "widgets": Tab through the page, then press arrows, Home, End and Escape in each tab list,
+   *   listbox, ARIA combobox and menu button, and Alt+ArrowDown, ArrowDown or Enter on an opener
+   *   (2.1.1, 4.1.2). It never chooses an option or menu item. No rule is judged from it until the
+   *   widget rules are in kb/rules. A page it can't put back fails the audit.
    * Focus is put back by keyboard and the scroll position restored; `result.probes` says whether it worked.
    */
   probes?: readonly ViewProbe[];
@@ -176,6 +180,7 @@ async function judgeView(page: Page, session: AuditSession, flowId: string, prob
     environment = await environmentOf(page);
     const context: ObserveContext = { runId, flowId, scenario: "initial-state", evidence: session.evidenceFor(flowId, { screenshots }), environment, steps: 0 };
     observed = await observeView(page, context, "audit the view as it is");
+    await addViewFacts(page, observed.observation);
     // The probes start only from a view recorded whole, with something on it to probe.
     if (probes.length > 0 && !navigated && hasContent(observed.tree.snapshot)) {
       probing = true;

@@ -26,6 +26,7 @@ import { focusedBackendId, returnFocus } from "./focus.ts";
 import { nextStepId, stepObservation, type ObserveContext, type Observed } from "./observe.ts";
 import { fieldValueFacts, scrollTo } from "./probes.ts";
 import { captureTree, type CapturedTree } from "./snapshot.ts";
+import { isWithin, visible } from "./tree.ts";
 import { evaluateIsolated } from "./states.ts";
 
 export type HoverContentProbe = Extract<ProbeResult, { kind: "hover-content" }>;
@@ -178,16 +179,6 @@ async function watchReturn(page: Page, texts: string[], lifetimeMs: number): Pro
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const visible = (snapshot: A11ySnapshot, key: string) => {
-  const bounds = snapshot.nodes[key]?.bounds;
-  return bounds !== undefined && bounds.width > 0 && bounds.height > 0;
-};
-
-function isWithin(snapshot: A11ySnapshot, key: string, container: string): boolean {
-  for (let current: string | undefined = key; current; current = snapshot.nodes[current]?.parent) if (current === container) return true;
-  return false;
-}
-
 /** The outermost visible nodes in `after` that `before` didn't have, outside `trigger`. */
 export function newContent(before: A11ySnapshot, after: A11ySnapshot, trigger: string): string[] {
   const added = new Set(diffSnapshots(before, after).added.filter((key) => visible(after, key) && !isWithin(after, key, trigger)));

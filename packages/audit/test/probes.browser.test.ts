@@ -355,6 +355,22 @@ describe("the hover probe", () => {
   });
 });
 
+describe("the widgets probe", () => {
+  it("runs, puts the page back and judges nothing until the widget rules are in kb/rules", async () => {
+    const page = await openPage(FORM.replace("<h1>", `<div role="tablist" aria-label="Plans"><button role="tab" aria-selected="true">Monthly</button><button role="tab" aria-selected="false">Yearly</button></div><h1>`));
+    const before = await prepareForm(page);
+    const plain = await audit(page, at("widgets-plain"));
+    const result = await audit(page, { ...at("widgets-form"), probes: ["widgets"] });
+    const after = await pageState(page);
+    await page.context().close();
+
+    expect(after).toEqual(before);
+    expect(result.flow.status).toBe("completed");
+    expect(result.probes).toEqual({ ran: ["widgets"], focusRestored: true, scrollRestored: true, fieldsRestored: true });
+    expect(result.findings.map((finding) => finding.rule.id).sort()).toEqual(plain.findings.map((finding) => finding.rule.id).sort());
+  });
+});
+
 describe("probes option", () => {
   it("refuses a probe it doesn't know before touching the page", async () => {
     const page = await openPage(FORM);

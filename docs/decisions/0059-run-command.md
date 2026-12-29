@@ -1,0 +1,28 @@
+# 0059 — The run command: only the approved plan runs, and a view with no plan still gets a ledger
+
+Date: 2026-12-29 · Status: Agent-decided (engineer, issue #124). Feature F (#68), Card 7. Builds on decision 0057 (plan and approve commands), 0041 (the criteria ledger) and 0057 (ledger states). Nothing protected changes: no rule, fixture, spec, benchmark, criteria file or harness file, and nothing in `packages/reporting/`.
+
+**Decision.** `npm run discover -- run --dir <run folder>` (`runApproved` in `packages/approval/src/run.ts`) runs the folder's approved plan with `runPlan`, judges the observations with `judge` and the checks, and writes `results.json`, `run-meta.json`, `report.json` and `report.html` into the run folder. The report is built by reporting's own `buildReport`, `readRun` and `renderHtml`, with the criteria list's statuses, so it carries the ledger. This is the same path `npm run report` and the audit's writer use.
+
+## Choices
+
+1. **The hash is checked before any browser exists.** `approvalMatches` compares `planHash(approved-plan.json)` with `approval.json`'s `planHash`. If they differ, `run` refuses and says the plan was changed after approval, and the folder is left as it was. `planHash` hashes canonical JSON, so a change to any value is refused. A whitespace or key-order edit is the same plan and runs. The plan is then validated with the plan budget from `kb/guards` and hashed again, so a plan that reads differently once validated is refused too. The test edits one byte of a flow's goal (`G` to `g`) and checks that `launch` is never called.
+2. **Only a person's approval runs.** `approval.kind` must be `customer`, the kind `approve` writes. A `fixture` approval is the harness's automatic one and is refused here.
+3. **What has no plan gets a report, not silence.** A proposal that holds a question (a view that couldn't be classified) gets a report with no findings and no flows. For every criterion whose static status is `settled` or `flagged only`, the report adds one `not_tested` coverage entry per rule (scenario `no-flow-ran`) with the reason "the view could not be classified". The ledger then reads "not tested in this run" for each of them, with "Not tested in this run: the view could not be classified." as the reason. The per-rule coverage table says the same. A criterion with no rule keeps the list's status (`not built yet` or `needs a person`). Decision 0041 says no run changes those, and both already say nobody tested the criterion, so none reads as a pass. The report's state is `no_results`, and its message says nothing was tested and why. This follows the audit writer, which overrides the state the same way for an empty page. A proposal holding a reason (no plan could be built) is handled the same way, with "discovery proposed no plan (…)" as the reason. `reporting` is not edited: `run` only builds coverage entries and calls it.
+4. **Refusals.** `run` refuses without writing anything when:
+   - the folder has no `proposal.json`;
+   - the folder already holds any of `run`'s outputs (`results.json`, `run-meta.json`, `report.json`, `report.html`, `plans/`, `evidence/`), since a run is never overwritten;
+   - a plan proposal has no `approved-plan.json` or no `approval.json`;
+   - a question proposal sits beside approval files, since the folder contradicts itself;
+   - the plan's target URL isn't loopback.
+   A browser that can't launch, or a run that throws, is refused with its first line.
+5. **The browser context is plan's.** Every context the executor opens gets `guardLoopback` (now exported from `plan.ts`), blocks service workers and refuses downloads. Each one opens the plan's target URL, which must still be on loopback after it loads. The viewport is the proposal's, so the executor's target-fingerprint check sees the view the person approved. Clipboard permission is granted for the target's origin only, as the harness does for the fixture server.
+6. **The folder's layout is a results file with one unit, `view`.** That means `results.json` with one entry, `plans/view.json` (the approved plan and its approval, so the report lists the plan with its hash), `evidence/view/` and `run-meta.json` (times, environment, model cost). The HTML labels the unit "View". `results.json` and `run-meta.json` are scrubbed with reporting's `scrubReport` before they are written. The run id is `run-<folder name>`.
+7. **Exit codes, like `approve`:** 0 when the plan ran and the report is written, 1 when the view had no plan (the "not tested" report is written), and 2 when `run` refused.
+8. **Judgment's model port** is the default one (replay unless `ALLY_JUDGMENT_MODEL` says otherwise), as the harness uses. Tests pass an `off` port, so they call no model and need no recorded answers.
+9. **Dependencies.** `@ally-ai/approval` now depends on `@ally-ai/executor`, `@ally-ai/judgment` and `@ally-ai/reporting`. All three are internal workspace packages, and the lockfile changes only in that entry. No outside dependency is added.
+10. **Tests.** `test/run.test.ts` needs no browser. It covers the one-byte edit (refused, no launch, folder unchanged), an unedited plan that gets as far as the launch, a missing approval and a fixture approval, a folder with no proposal or that was already run, and the unclassified view's report and ledger, and `main`'s exit 1. The end-to-end run on the loopback fixture page `fx-01` (plan, approve every flow, run) is in `test/run.browser.test.ts`, because CI runs browser tests only under the `*.browser.test.ts` name.
+
+## Not in this card
+
+The approval page (Card 8). Classifying the view again with the person's answer, so a question can become a plan, is a later card.

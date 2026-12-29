@@ -368,7 +368,7 @@ describe("hover probe over the fixture pages", () => {
     }));
     outcomes.sort((a, b) => a.id.localeCompare(b.id));
     expect(outcomes.filter((outcome) => outcome.error)).toEqual([]);
-    // Only the 1.4.13 fixtures (fx-30 to fx-32, decision 0058) show content on hover or focus: the
+    // Only the 1.4.13 fixtures (fx-30 to fx-32, decision #145) show content on hover or focus: the
     // Privacy link's tooltip, by pointer and by focus. A new result on another page needs a look
     // (decision 0007 if a frozen fixture turns out to fail the rule).
     const tooltip = (hoverable: boolean, dismissible: boolean) => [

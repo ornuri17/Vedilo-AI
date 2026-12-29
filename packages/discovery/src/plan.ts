@@ -104,7 +104,26 @@ export function discoverPlan(snapshot: A11ySnapshot, options: DiscoverOptions): 
   // The matched entry first, so its goal names a scenario two entries share; then the universal
   // entries in id order.
   const entries = [matched, ...universalPatterns(options.patterns).filter((entry) => entry.id !== matched.id).sort((a, b) => a.id.localeCompare(b.id))];
+  return planFromEntries(snapshot, entries, { ...options, classification: { pattern: classification.pattern, confidence: classification.confidence } }, facts);
+}
 
+export interface EntryPlanOptions extends Omit<DiscoverOptions, "patterns" | keyof ClassifyOptions> {
+  /** What the plan's target names: the matched entry and its confidence, or an entry the caller chose and 0. */
+  classification: { pattern: string; confidence: number };
+}
+
+/**
+ * The plan of the given entries' intents for the view: discoverPlan's build once it has matched an
+ * entry, with no classification of its own. A caller that plans without a match (a site run's
+ * any-view flows, decision 0060) names the entries and what the plan's target says it is. A valid
+ * plan or a reason, never a question.
+ */
+export function planFromEntries(
+  snapshot: A11ySnapshot,
+  entries: readonly PatternEntry[],
+  options: EntryPlanOptions,
+  facts: ViewFacts = viewFacts(snapshot),
+): Exclude<Discovery, { kind: "question" }> {
   const unknown = entries.flatMap((entry) => entry.intents.flatMap((intent) => intent.rules.filter((id) => !options.rules.latest(id)).map((id) => `${entry.id}: ${intent.scenario}: ${id}`)));
   if (unknown.length > 0) {
     return { kind: "reason", code: "unknown-rule", reason: "A pattern entry names a rule the registry doesn't have, so its expectations can't be bound.", issues: unknown };
@@ -133,6 +152,7 @@ export function discoverPlan(snapshot: A11ySnapshot, options: DiscoverOptions): 
     return { kind: "reason", code: "no-flows", reason: "No intent of the matched pattern can be planned on this view.", issues: skipped.map(describeSkip) };
   }
 
+  const classification = options.classification;
   const plan: Plan = {
     format: "ally-ai.plan/v1",
     planId: options.planId ?? `discovery:${snapshot.takenAt}`,
@@ -173,7 +193,7 @@ interface BuiltFlows {
  * scenario is planned once, with the expectations of every held intent that names it (deduplicated
  * by rule and criterion, the first intent winning), and only when at least one does.
  */
-function buildFlows(snapshot: A11ySnapshot, facts: ViewFacts, held: readonly SourcedIntent[], options: DiscoverOptions): BuiltFlows {
+function buildFlows(snapshot: A11ySnapshot, facts: ViewFacts, held: readonly SourcedIntent[], options: Pick<DiscoverOptions, "rules" | "maxPointerCandidates" | "maxDialogOpeners">): BuiltFlows {
   const { rules, maxPointerCandidates = MAX_POINTER_CANDIDATES, maxDialogOpeners = MAX_DIALOG_OPENERS } = options;
   const byScenario = (scenario: Scenario) => held.filter(({ intent }) => intent.scenario === scenario);
   const requires = new Map<string, ViewFact[]>();

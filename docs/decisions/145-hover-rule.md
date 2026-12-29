@@ -1,4 +1,4 @@
-# 0058 — The 1.4.13 rule, its fixtures and the hover step in every plan
+# The 1.4.13 rule, its fixtures and the hover step in every plan
 
 Date: 2026-12-29 · Status: Agent-decided (engineer, issue #145, feature J #74 card H). Builds on decisions 0041, 0046 and 0047 (the hover probe and its check). Protected: it adds a rule, a spec row and fixtures, so Or merges it.
 

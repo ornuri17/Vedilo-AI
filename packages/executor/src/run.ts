@@ -13,11 +13,14 @@ import {
   captureStep,
   observeActivation,
   observeDialog,
+  observeDialogFocus,
   observeFill,
   observeHover,
   observePointer,
   observeTraversal,
   observeView,
+  observeViewFacts,
+  observeWidgetKeys,
   pageResources,
   resolveTarget,
   targetRefFor,
@@ -29,6 +32,7 @@ import {
 import { fieldsIn, generatedValue, implicitSubmitField, isAuthField, primaryContainer, replacedFields, submitControl, valueFor } from "@ally-ai/discovery";
 import type { Guards } from "@ally-ai/kb";
 import {
+  activatesTarget,
   approvalMatches,
   type A11ySnapshot,
   type Environment,
@@ -77,7 +81,7 @@ export interface PlanRun {
 /** Steps that send an activation to the page, after which the view's state is fingerprinted. */
 const ACTIVATES = (step: PlanStep) =>
   step.action.type === "submit-view" || step.action.type === "keyboard" || step.action.type === "pointer" ||
-  (step.action.type === "probe" && (step.action.probe === "pointer-activation" || step.action.probe === "trap"));
+  (step.action.type === "probe" && activatesTarget(step.action.probe));
 
 /** Runs every flow of an approved plan. Refuses a plan whose approval doesn't bind to it. */
 export async function runPlan(plan: ValidPlan, approval: PlanApproval, deps: ExecutorDeps): Promise<PlanRun> {
@@ -410,6 +414,15 @@ async function act(page: Page, context: ObserveContext, flow: PlanFlow, step: Pl
         case "hover-content":
           // Throws when the page isn't put back afterwards: the flow then ends in environment_error.
           return observeHover(page, context);
+        case "widget-keys":
+          // Throws when the page isn't put back afterwards, like hover-content.
+          return observeWidgetKeys(page, context);
+        case "dialog-focus":
+          // Null when no dialog opened: the step is then skipped, as for the trap probe.
+          return observeDialogFocus(page, context, resolved.key!, tree, settle);
+        case "view-facts":
+          // Reads only: no input is sent.
+          return observeViewFacts(page, context);
       }
       break;
     case "fill-view": {
