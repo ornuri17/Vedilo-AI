@@ -325,8 +325,8 @@ export const PAGES_COVERED_HEADING = "Pages found and not tested";
 /** What a fetched page's plan was, in words (decision 0060). */
 export const SITE_PLAN_WORDS: Record<SiteReport["pages"][number]["plan"], string> = {
   discovery: "Full plan, from discovery",
-  "any-view": "Full plan: the flows every view gets, as discovery gave no plan",
-  "initial-state": "View-only rules: the page as loaded, with no keyboard or pointer flows",
+  "any-view": "Full plan: the flows every view gets",
+  "initial-state": "View-only rules: the page as loaded",
   none: "No plan: the page didn't open again",
 };
 
@@ -344,6 +344,14 @@ const SKIPPED_WORDS = { redirect: "It redirects to another address.", "not-html"
 function siteEvidencePath(base: string, ref: string): string {
   return [...(base ? base.split("/") : []), "evidence", ...ref.split("/")].map((part) => (part === ".." ? part : encodeURIComponent(part))).join("/");
 }
+
+/** The site report's headings go one level deeper (template, criteria, finding); added after CSS so the single-run report keeps its bytes. */
+const SITE_CSS = `
+h3 { font-size: 1.25rem; margin: 1.5rem 0 0.5rem; }
+h4 { font-size: 1.1rem; margin: 1rem 0 0.5rem; }
+h5 { font-size: 1rem; margin: 0 0 0.5rem; }
+.block > h4 { font-size: 1rem; margin-top: 0; }
+`;
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -389,7 +397,7 @@ function pagesSection(report: SiteReport): string {
     const plan = [esc(SITE_PLAN_WORDS[row.plan]), ...(row.noDiscoveryPlan ? [esc(`Discovery's ${row.noDiscoveryPlan.kind}: ${row.noDiscoveryPlan.text}`)] : [])].join("<br>");
     const f = row.flows;
     const flows = esc(`${f.completed} completed, ${f.parked} parked, ${f.testFailure} ended in a test failure${row.tested ? "" : `. Not tested: ${PAGE_NOT_TESTED_WORDS[row.notTestedReason!]}`}`);
-    const rules = row.rules.length === 0 ? "None" : row.rules.map((rule) => `<code>${esc(rule.id)}</code> v${esc(rule.version)}`).join("<br>");
+    const rules = row.rules.length === 0 ? "None" : row.rules.map((rule) => `<code>${esc(rule.id)}</code> v${esc(rule.version)}`).join(", ");
     const template = row.template === null ? "None" : `${esc(row.template)}${row.representative ? " (its first page)" : ""}`;
     return [`<code>${esc(row.page)}</code>`, template, plan, flows, rules];
   });
@@ -455,7 +463,7 @@ export function renderSiteHtml(report: SiteReport, evidenceBase = ""): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
-<style>${CSS}</style>
+<style>${CSS}${SITE_CSS}</style>
 </head>
 <body>
 <header>
