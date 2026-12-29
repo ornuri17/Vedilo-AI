@@ -175,6 +175,34 @@ describe("checkCriteria", () => {
     expect(missing).toContain("2.1.1: in PHASE1_CRITERIA but not in the list");
     expect(missing).toHaveLength(PHASE1_CRITERIA.length - PHASE1.length);
   });
+
+  describe("noPass (decision 0054)", () => {
+    /** A phase 1 entry, made in the test, for the synthetic list's flag criterion 2.3.1. */
+    const flash = { id: "2.3.1", title: "Three Flashes or Below Threshold", level: "A", method: "Flashes counted per second", cap: "suspected_failure" } as const;
+
+    it("finds no problem when noPass is on exactly the flag rows", () => {
+      expect(checkCriteria(syntheticList(), registry(), [...PHASE1, { ...flash, noPass: true }])).toEqual([]);
+    });
+
+    it("reports a flag row without noPass, and noPass on a settle row", () => {
+      expect(checkCriteria(syntheticList(), registry(), [...PHASE1, flash])).toEqual([
+        "2.3.1: allyCan is flag in the list, but PHASE1_CRITERIA doesn't set noPass",
+      ]);
+      const extra = PHASE1.map((entry) => (entry.id === "1.3.1" ? { ...entry, noPass: true as const } : entry));
+      expect(checkCriteria(syntheticList(), registry(), [...extra, { ...flash, noPass: true }])).toEqual([
+        "1.3.1: PHASE1_CRITERIA sets noPass, but allyCan is settle in the list",
+      ]);
+    });
+
+    it("reports a rule that names a no-pass criterion with one that can pass", () => {
+      const list = syntheticList();
+      list.criteria[1]!.rules.push("rule.motion.flash-count");
+      const mixed = [...RULES.filter((entry) => entry.id !== "rule.motion.flash-count"), rule("rule.motion.flash-count", ["2.3.1", "1.3.1"])];
+      expect(checkCriteria(list, registry(mixed), [...PHASE1, { ...flash, noPass: true }])).toEqual([
+        "rule.motion.flash-count: names no-pass 2.3.1 with 1.3.1, so a clean check would read pass on 2.3.1",
+      ]);
+    });
+  });
 });
 
 describe("criterionStatuses", () => {
