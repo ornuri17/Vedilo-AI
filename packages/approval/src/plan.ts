@@ -1,17 +1,18 @@
-// The `plan` command (decision 0051; #68, Card 6). It opens one loopback URL, perceives the view
+// The `plan` command (decision 0053; #68, Card 6). It opens one loopback URL, perceives the view
 // (the accessibility tree, a screenshot and the candidates of #106), runs discovery (discoverPlan,
 // #108) and writes a proposal into a new run folder: a validated plan with its target fingerprint,
 // the question discovery asks, or the reason it proposes nothing. It never overwrites: a folder
 // that exists is refused before the page is opened. v1 opens loopback pages only (decision 0040,
-// 6), and every request the page makes to another host is aborted.
+// 6), and the page can't reach another host: see guardLoopback.
 
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { chromium, type Browser } from "playwright";
+import { chromium, type Browser, type BrowserContext, type Route } from "playwright";
 import { captureTree, listCandidates, screenshot, scrubSnapshot, type Candidate } from "@ally-ai/capture";
 import { discoverPlan, viewFacts, type Discovery } from "@ally-ai/discovery";
 import type { InputPurpose, PatternEntry, RuleRegistry, ViewFact } from "@ally-ai/kb";
 import type { A11ySnapshot, FingerprintEntry, PlanLimits } from "@ally-ai/shared";
+import { isLoopbackUrl } from "@ally-ai/site";
 import { targetFingerprint } from "./fingerprint.ts";
 
 export const PROPOSAL_FORMAT = "ally-ai.proposal/v1";
@@ -53,23 +54,50 @@ export function checkLoopbackUrl(text: string): { ok: true; url: URL } | { ok: f
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") return { ok: false, reason: `only http and https URLs are opened, not ${url.protocol}` };
   if (url.username || url.password) return { ok: false, reason: "the URL holds a user name or password; use a test account instead" };
-  if (!isLoopbackHost(url.hostname)) return { ok: false, reason: `${url.hostname} isn't a loopback host: v1 opens only localhost, 127.0.0.0/8 and [::1]` };
+  if (!isLoopbackUrl(url)) return { ok: false, reason: `${url.hostname} isn't a loopback host: v1 opens only localhost, 127.0.0.0/8 and [::1]` };
   return { ok: true, url };
 }
 
-function isLoopbackHost(host: string): boolean {
-  return host === "localhost" || host === "[::1]" || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host);
+function parse(text: string, base?: URL): URL | undefined {
+  try {
+    return new URL(text, base);
+  } catch {
+    return undefined;
+  }
 }
 
-/** A request the page may make: to a loopback host, or one that doesn't leave the browser. */
-function allowedRequest(text: string): boolean {
-  try {
-    const url = new URL(text);
-    if (url.protocol === "data:" || url.protocol === "blob:" || url.protocol === "about:") return true;
-    return (url.protocol === "http:" || url.protocol === "https:" || url.protocol === "ws:" || url.protocol === "wss:") && isLoopbackHost(url.hostname);
-  } catch {
-    return false;
-  }
+/**
+ * Keeps every request of the context on loopback, as packages/site's crawl does (#120). The route
+ * aborts a request to another host. A browser follows a redirect without asking the route again, so
+ * the route fetches each request itself with no redirects and checks a redirect's Location before
+ * handing the redirect to the page; a redirect to loopback then comes back through the route. The
+ * route never sees a WebSocket, so routeWebSocket closes every one: a capture of one view needs no
+ * live socket, and once the route fulfills the document Playwright's connectToServer doesn't reach
+ * even a loopback server. Service workers are blocked when the context is made, since their
+ * requests skip the route.
+ */
+async function guardLoopback(context: BrowserContext): Promise<void> {
+  await context.routeWebSocket(/.*/, (socket) => void socket.close().catch(() => undefined));
+  await context.route("**/*", async (route: Route) => {
+    const url = parse(route.request().url());
+    if (!url || !isLoopbackUrl(url)) return abort(route);
+    let response;
+    try {
+      response = await route.fetch({ maxRedirects: 0 });
+    } catch {
+      return abort(route);
+    }
+    const location = response.headers()["location"];
+    if (response.status() >= 300 && response.status() < 400 && location !== undefined) {
+      const to = parse(location, url);
+      if (!to || !isLoopbackUrl(to)) return abort(route);
+    }
+    return route.fulfill({ response }).catch(() => undefined);
+  });
+}
+
+function abort(route: Route): Promise<void> {
+  return route.abort("blockedbyclient").catch(() => undefined);
 }
 
 export interface PlanOptions {
@@ -112,9 +140,9 @@ export async function planView(options: PlanOptions): Promise<PlanResult> {
   const viewport = options.viewport ?? DEFAULT_VIEWPORT;
   let captured: { snapshot: A11ySnapshot; candidates: Candidate[]; screenshot: Buffer };
   try {
-    const context = await browser.newContext({ viewport, locale: "en-US", timezoneId: "UTC" });
+    const context = await browser.newContext({ viewport, locale: "en-US", timezoneId: "UTC", serviceWorkers: "block", acceptDownloads: false });
     try {
-      await context.route("**/*", (route) => (allowedRequest(route.request().url()) ? route.fallback() : route.abort("blockedbyclient")));
+      await guardLoopback(context);
       const page = await context.newPage();
       await page.goto(checked.url.href);
       const landed = checkLoopbackUrl(page.url());

@@ -87,6 +87,77 @@ describe("plan and approve on a loopback fixture page", () => {
   });
 });
 
+// The page must not reach another host at all, not only end on loopback. Chromium resolves
+// elsewhere.test to this test's server, so the server sees each request that left loopback (by its
+// Host header) and each socket, which the after-load check alone can't catch.
+describe("plan keeps every request on loopback", () => {
+  const ELSEWHERE = "elsewhere.test";
+  let guarded: Browser;
+  let server: Server;
+  let port: number;
+  const hosts: string[] = [];
+  const sockets: string[] = [];
+  // The socket page's load waits for /held.svg, which comes once the socket has closed (its script
+  // asks for /closed.svg then) or after 3 seconds, so the socket is tried before plan closes the page.
+  let socketClosed = () => {};
+  const held = Promise.race([new Promise<void>((resolve) => (socketClosed = resolve)), new Promise<void>((resolve) => setTimeout(resolve, 3000))]);
+  beforeAll(async () => {
+    // A proxy that answers nothing, which the test's hosts bypass: the name reaches the server even
+    // where the environment sets a proxy of its own, and every other host fails.
+    guarded = await chromium.launch({
+      args: [`--host-resolver-rules=MAP ${ELSEWHERE} 127.0.0.1`],
+      proxy: { server: "http://127.0.0.1:9", bypass: `${ELSEWHERE},127.0.0.1` },
+    });
+    server = createServer((request, response) => {
+      hosts.push(`${request.headers.host ?? ""}${request.url ?? ""}`);
+      const path = new URL(request.url ?? "/", "http://pages").pathname;
+      const send = (body: string) => response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(body);
+      if (path === "/hop") return void response.writeHead(302, { location: `http://${ELSEWHERE}:${port}/landing` }).end();
+      if (path === "/hop-home") return void response.writeHead(302, { location: "/about" }).end();
+      if (path === "/about" || path === "/landing") return send(PAGES["/about"]!.body!);
+      if (path === "/socket") return send(`<!doctype html><html lang="en"><head><title>Live</title></head><body><main><h1>Live</h1><script>new WebSocket("ws://${ELSEWHERE}:${port}/sock").onclose = () => fetch("/closed.svg");</script><img src="/held.svg" alt=""></main></body></html>`);
+      if (path === "/closed.svg") socketClosed();
+      if (path === "/held.svg" || path === "/closed.svg") return void held.then(() => response.writeHead(200, { "content-type": "image/svg+xml" }).end(`<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>`));
+      response.writeHead(404).end();
+    });
+    server.on("upgrade", (request, socket) => {
+      sockets.push(request.headers.host ?? "");
+      socket.destroy();
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    port = (server.address() as AddressInfo).port;
+  });
+  afterAll(async () => {
+    await guarded?.close();
+    await new Promise<void>((resolve) => (server ? server.close(() => resolve()) : resolve()));
+  });
+
+  const guardedOptions = (path: string, out: string) => ({ url: `http://127.0.0.1:${port}${path}`, out, patterns: PATTERNS, rules: RULES, browser: guarded });
+
+  it("never fetches a redirect's target on another host", async () => {
+    const out = join(tempDir(), "run");
+    const result = await planView(guardedOptions("/hop", out));
+    expect(result.ok).toBe(false);
+    expect(existsSync(out)).toBe(false);
+    console.log("HOSTS", hosts, "SOCKETS", sockets);
+    expect(hosts).toContain(`127.0.0.1:${port}/hop`);
+    expect(hosts.filter((host) => host.startsWith(ELSEWHERE))).toEqual([]);
+  });
+
+  it("follows a redirect that stays on loopback", async () => {
+    const result = await planView(guardedOptions("/hop-home", join(tempDir(), "run")));
+    expect(result.ok && result.proposal.url).toBe(`http://127.0.0.1:${port}/about`);
+  });
+
+  it("closes a page script's socket", async () => {
+    const result = await planView(guardedOptions("/socket", join(tempDir(), "run")));
+    expect(result.ok).toBe(true);
+    expect(hosts).toContain(`127.0.0.1:${port}/closed.svg`);
+    console.log("HOSTS", hosts, "SOCKETS", sockets);
+    expect(sockets).toEqual([]);
+  });
+});
+
 describe("npm run discover", () => {
   const lines: string[] = [];
   const output = { out: (line: string) => lines.push(line), err: (line: string) => lines.push(line) };

@@ -10,7 +10,8 @@
     "@ally-ai/capture": "*",
     "@ally-ai/discovery": "*",
     "@ally-ai/kb": "*",
-    "@ally-ai/shared": "*"
+    "@ally-ai/shared": "*",
+    "@ally-ai/site": "*"
   },
   "peerDependencies": {
     "playwright": "1.63.0"

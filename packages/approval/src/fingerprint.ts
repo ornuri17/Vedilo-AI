@@ -1,4 +1,4 @@
-// What an approval binds to (decision 0051). The plan's hash (planHash in packages/shared, canonical
+// What an approval binds to (decision 0053). The plan's hash (planHash in packages/shared, canonical
 // JSON and SHA-256) binds the approval to one exact plan file, so an edited plan is refused by the
 // executor. The target fingerprint binds it to the view: every step target with the semantic key it
 // resolved to on the captured view, so the executor voids the approval when the live view changed.
