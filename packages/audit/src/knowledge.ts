@@ -2,8 +2,8 @@
 // (the repo's own knowledge base; audit is used from this repo in v1). Loaded once per process.
 
 import { fileURLToPath } from "node:url";
-import { criterionStatuses, loadCriteria, loadRules, loadSeverity, type RuleRegistry, type SeverityMap } from "@ally-ai/kb";
-import type { LedgerInput } from "@ally-ai/reporting";
+import { loadRules, loadSeverity, type RuleRegistry, type SeverityMap } from "@ally-ai/kb";
+import { ledgerInputFrom, type LedgerInput } from "@ally-ai/reporting";
 
 const KB_DIR = fileURLToPath(new URL("../../../kb/", import.meta.url));
 
@@ -23,8 +23,6 @@ export function knowledge(): Knowledge {
   if (rules.issues.length > 0) throw new Error(`the rules in ${KB_DIR}rules don't load: ${rules.issues.map((issue) => `${issue.file}: ${issue.message}`).join("; ")}`);
   const severity = loadSeverity(`${KB_DIR}severity`, rules.registry);
   if (!severity.ok) throw new Error(`the severity map in ${KB_DIR}severity doesn't load: ${severity.issues.join("; ")}`);
-  const criteria = loadCriteria(`${KB_DIR}criteria`);
-  if (!criteria.ok) throw new Error(`the criteria list in ${KB_DIR}criteria doesn't load: ${criteria.issues.map((issue) => `${issue.file}: ${issue.message}`).join("; ")}`);
-  loaded = { rules: rules.registry, severity: severity.map, criteria: { version: criteria.list.version, statuses: criterionStatuses(criteria.list, rules.registry) } };
+  loaded = { rules: rules.registry, severity: severity.map, criteria: ledgerInputFrom(`${KB_DIR}criteria`, rules.registry) };
   return loaded;
 }

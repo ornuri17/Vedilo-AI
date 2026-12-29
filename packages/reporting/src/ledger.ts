@@ -1,7 +1,7 @@
 // The criteria ledger: every criterion of the criteria list (kb/criteria) with its status after a
 // run. Pure: it combines each criterion's static status (criterionStatuses in @ally-ai/kb) with the
 // run's coverage entries and adds no verdict of its own. No status reads as a pass: a clean
-// settled criterion says what was tested and that a person checks the rest. Decision 0040.
+// settled criterion says what was tested and that a person checks the rest. Decision 0041.
 
 import type { CoverageEntry, CriterionStatusRow } from "@ally-ai/shared";
 import { LEDGER_STATUSES, type Ledger, type LedgerCounts, type LedgerRow, type LedgerStatus } from "./schema.ts";

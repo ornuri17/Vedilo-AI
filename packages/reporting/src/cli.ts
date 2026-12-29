@@ -1,16 +1,17 @@
 // npm run report -- <results.json> [--out <file>]
 // Writes report.json and report.html next to the results file (or next to --out). Exit 0 on success, 1 on bad input.
 // The HTML links evidence by relative path, so open it with the evidence folder beside it.
-// The criteria ledger comes from the repo's own kb/criteria and kb/rules (decision 0040).
+// The criteria ledger comes from the repo's own kb/criteria and kb/rules (decision 0041).
 
 import { writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { criterionStatuses, loadCriteria, loadRules } from "@ally-ai/kb";
+import { loadRules } from "@ally-ai/kb";
 import { buildReport } from "./build.ts";
 import { HTML_FILE, renderHtml } from "./html.ts";
 import { ledgerSummary, type LedgerInput } from "./ledger.ts";
+import { ledgerInputFrom } from "./ledger-input.ts";
 import { InputError, readRun } from "./read.ts";
 
 const KB_DIR = fileURLToPath(new URL("../../../kb/", import.meta.url));
@@ -19,9 +20,7 @@ const KB_DIR = fileURLToPath(new URL("../../../kb/", import.meta.url));
 function ledgerInput(): LedgerInput {
   const rules = loadRules(join(KB_DIR, "rules"));
   if (rules.issues.length > 0) throw new InputError(`the rules in ${join(KB_DIR, "rules")} don't load: ${rules.issues.map((issue) => `${issue.file}: ${issue.message}`).join("; ")}`);
-  const criteria = loadCriteria(join(KB_DIR, "criteria"));
-  if (!criteria.ok) throw new InputError(`the criteria list in ${join(KB_DIR, "criteria")} doesn't load: ${criteria.issues.map((issue) => `${issue.file}: ${issue.message}`).join("; ")}`);
-  return { version: criteria.list.version, statuses: criterionStatuses(criteria.list, rules.registry) };
+  return ledgerInputFrom(join(KB_DIR, "criteria"), rules.registry, InputError);
 }
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: "string" } } });

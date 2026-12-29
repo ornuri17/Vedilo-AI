@@ -154,7 +154,7 @@ const deviationSchema = z.strictObject({
   reason: text,
 });
 
-// ----- the criteria ledger (decision 0040) ------------------------------------------------
+// ----- the criteria ledger (decision 0041) ------------------------------------------------
 
 /**
  * A criterion's status in the ledger: the four static statuses of the criteria list, and "not tested

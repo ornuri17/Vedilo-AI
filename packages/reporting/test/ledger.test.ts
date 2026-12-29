@@ -1,12 +1,14 @@
 // The criteria ledger: how the static statuses and a run's coverage combine, on a small synthetic
 // list and registry, and on the repo's own kb/criteria and kb/rules.
 
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { countStatuses, createRegistry, criterionStatuses, loadCriteria, loadRules } from "@ally-ai/kb";
 import type { CoverageEntry, CriteriaList, Phase1Criterion, Rule } from "@ally-ai/shared";
-import { CLEAN_RESULT, LEDGER_STATUSES, NOT_BUILT, NO_COVERAGE, buildLedger, ledgerClause, ledgerSchema, ledgerSummary, type LedgerInput } from "../src/index.ts";
+import { CLEAN_RESULT, LEDGER_STATUSES, NOT_BUILT, NO_COVERAGE, buildLedger, ledgerClause, ledgerInputFrom, ledgerSchema, ledgerSummary, type LedgerInput } from "../src/index.ts";
 import { coverage } from "./helpers.ts";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
@@ -177,5 +179,26 @@ describe("the repo's own list", () => {
     expect(ledger.total).toBe(55);
     expect(ledger.counts).toEqual({ ...countStatuses(statuses), "not tested in this run": 0 });
     expect(ledger.counts["needs a person"]).toBe(list.list.criteria.filter((criterion) => criterion.allyCan === "flag" && criterion.rules.length === 0).length);
+  });
+});
+
+describe("ledgerInputFrom", () => {
+  const rules = () => loadRules(join(ROOT, "kb", "rules")).registry;
+
+  it("loads the repo's list with the statuses criterionStatuses gives", () => {
+    const list = loadCriteria(join(ROOT, "kb", "criteria"));
+    if (!list.ok) throw new Error(JSON.stringify(list.issues));
+    const registry = rules();
+    const input = ledgerInputFrom(join(ROOT, "kb", "criteria"), registry);
+    expect(input.version).toBe(list.list.version);
+    expect(input.statuses).toEqual(criterionStatuses(list.list, registry));
+  });
+
+  it("throws the caller's error type, naming the folder, when the list doesn't load", () => {
+    class NamedError extends Error {}
+    const dir = mkdtempSync(join(tmpdir(), "ally-criteria-"));
+    writeFileSync(join(dir, "list.yaml"), "format: wrong\n");
+    expect(() => ledgerInputFrom(dir, rules(), NamedError)).toThrow(NamedError);
+    expect(() => ledgerInputFrom(dir, rules(), NamedError)).toThrow(`the criteria list in ${dir} doesn't load: `);
   });
 });
