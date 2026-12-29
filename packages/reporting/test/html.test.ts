@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { RUN_STATES } from "@ally-ai/shared";
 import { LEDGER_HEADING, NO_MODEL_ANSWER, TEST_FAILURES_HEADING, buildReport, readRun, renderHtml, reportSchema, type Report } from "../src/index.ts";
-import { coverage, finding, plan, approval, repoLedger, tempDir, testFailure, writeFile, writeResults } from "./helpers.ts";
+import { coverage, expectStructure, finding, plan, approval, repoLedger, tempDir, testFailure, writeFile, writeResults } from "./helpers.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
@@ -37,29 +37,6 @@ function richRun() {
     environment: { browser: "chromium 1", userAgent: "ua", viewport: { width: 1280, height: 800 }, locale: "en-US", timezone: "UTC", featureFlags: [] },
   });
   return dir;
-}
-
-const headingLevels = (html: string) => [...html.matchAll(/<h([1-6])[\s>]/g)].map((m) => Number(m[1]));
-const tables = (html: string) => [...html.matchAll(/<table[\s>][\s\S]*?<\/table>/g)].map((m) => m[0]);
-
-function expectStructure(html: string) {
-  expect(html).toMatch(/^<!doctype html>\n<html lang="en">/);
-  expect(html).toMatch(/<title>[^<]{10,}<\/title>/);
-  expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
-  const levels = headingLevels(html);
-  expect(levels[0]).toBe(1);
-  levels.forEach((level, index) => index > 0 && expect(level - levels[index - 1]!).toBeLessThanOrEqual(1));
-  expect(html).toMatch(/<header>[\s\S]*<\/header>\s*<main>[\s\S]*<\/main>/);
-  for (const table of tables(html)) {
-    expect(table).toMatch(/<caption>[^<]+<\/caption>/);
-    expect(table.match(/<th(?![a-z]| scope="(col|row)">)/g)).toBeNull(); // every th names its scope
-    expect(table.match(/<th scope="(col|row)">/g)?.length).toBeGreaterThan(0);
-  }
-  for (const img of html.match(/<img\b[^>]*>/g) ?? []) expect(img).toMatch(/alt="[^"]{10,}"/);
-  // self-contained: no script, no external request, no link or import
-  expect(html).not.toMatch(/<script|<link|<iframe|<object|<embed|@import|javascript:|<[^>]*\son[a-z]+=/i);
-  expect(html).not.toMatch(/(?:src|href|action|poster)="(?:[a-z][a-z0-9+.-]*:|\/\/)/i);
-  expect(html).not.toMatch(/url\(/i);
 }
 
 describe("structure", () => {

@@ -315,3 +315,110 @@ export const reportSchema = z
   });
 
 export type Report = z.infer<typeof reportSchema>;
+
+// ----- the site report (decision 0061) ----------------------------------------------------
+
+export const SITE_REPORT_FORMAT = "ally-ai.site-report/v1";
+
+/** What a fetched page got (decision 0060): a full plan, the view as loaded only, or no plan. */
+export const SITE_PAGE_PLANS = ["discovery", "any-view", "initial-state", "none"] as const;
+
+/** One finding of the site, with the pages it appears on, each once. `template` is null for a site-level finding. */
+export const siteReportFindingSchema = reportFindingSchema.omit({ fixture: true }).extend({
+  template: text.nullable(),
+  pages: z.array(text),
+});
+export type SiteReportFinding = z.infer<typeof siteReportFindingSchema>;
+
+/** The findings of one set of criteria, failures first, then inconclusive results. */
+const criterionGroupSchema = z.strictObject({
+  criteria: z.array(criterionSchema).min(1),
+  findings: z.array(siteReportFindingSchema).min(1),
+});
+
+const siteTestFailureSchema = testFailureSchema.omit({ fixture: true }).extend({ page: text });
+
+/** Why a fetched page counts as not tested: no flow completed (decision 0060). */
+export const PAGE_NOT_TESTED_REASONS = ["no-plan", "test-failure", "parked", "test-failure-and-parked"] as const;
+
+const sitePageRowSchema = z.strictObject({
+  page: text,
+  template: text.nullable(),
+  /** The template's first page in crawl order, which gets the full plan. */
+  representative: z.boolean(),
+  plan: z.enum(SITE_PAGE_PLANS),
+  /** On an any-view page: why discovery gave no plan, as the run recorded it. */
+  noDiscoveryPlan: z.strictObject({ kind: z.enum(["question", "reason"]), code: text, text }).optional(),
+  flows: z.strictObject({ completed: count, parked: count, testFailure: count }),
+  rules: z.array(z.strictObject({ id: text, version: z.number().int().positive() })),
+  tested: z.boolean(),
+  notTestedReason: z.enum(PAGE_NOT_TESTED_REASONS).optional(),
+});
+
+export const siteReportSchema = z
+  .strictObject({
+    format: z.literal(SITE_REPORT_FORMAT),
+    standingLine: z.literal(STANDING_LINE),
+    /** no_results: no page was tested. no_failures: pages were tested, nothing found (not a pass). failures_found: at least one. */
+    state: z.enum(REPORT_STATES),
+    stateMessage: text,
+    coverage: z.strictObject({
+      pagesFound: count,
+      pagesTested: count,
+      templates: count,
+      /** "N of M pages tested, K templates", never "the site". */
+      line: text,
+      /** True when the page cap stopped the crawl before every page found was fetched. */
+      capped: z.boolean(),
+      notFetched: z.array(z.strictObject({ page: text, reason: z.enum(["cap", "robots"]) })),
+      skipped: z.array(z.strictObject({ page: text, reason: z.enum(["redirect", "not-html", "load-failed"]) })),
+      /** Page ids with a scrub marker that stood for more than one path; only the first was fetched. */
+      ambiguous: z.array(text),
+    }),
+    summary: z.strictObject({
+      confirmed: count,
+      suspected: count,
+      inconclusive: count,
+      /** Site-level findings: suspected only, a person decides. Not in `confirmed` or `suspected`. */
+      siteSuspected: count,
+      testFailures: count,
+      pagesFullPlan: count,
+      pagesViewOnly: count,
+      pagesNotTested: count,
+    }),
+    /** In the order of the site's templates; a template with no findings has none here. */
+    templates: z.array(
+      z.strictObject({
+        id: text,
+        representative: text,
+        pages: count,
+        byCriterion: z.array(criterionGroupSchema),
+      }),
+    ),
+    /** Findings that name no page, so no template: kept, never dropped. */
+    unplaced: z.array(siteReportFindingSchema),
+    /** The site checks' findings (2.4.5, 3.2.3, 3.2.4, 3.2.6): suspected, a person decides. */
+    siteFindings: z.array(criterionGroupSchema),
+    /** Every fetched page, in crawl order, with what it got. */
+    pages: z.array(sitePageRowSchema),
+    /** The test was blocked. Never counted as a product finding. */
+    testFailures: z.array(siteTestFailureSchema),
+    warnings: z.array(z.string()),
+    /** The criteria ledger over every page's rules. Absent when the report was built without the criteria list. */
+    ledger: ledgerSchema.optional(),
+  })
+  .superRefine((report, ctx) => {
+    const findings = [...report.templates.flatMap((t) => t.byCriterion.flatMap((g) => g.findings)), ...report.unplaced];
+    const failures = findings.filter((finding) => finding.verdict !== "inconclusive");
+    if (report.summary.confirmed + report.summary.suspected !== failures.length) {
+      ctx.addIssue({ code: "custom", message: "summary counts must match the findings", path: ["summary"] });
+    }
+    const site = report.siteFindings.flatMap((group) => group.findings);
+    if (site.some((finding) => finding.verdict === "confirmed_failure" || finding.template !== null)) {
+      ctx.addIssue({ code: "custom", message: "site-level findings are suspected at most and belong to no template", path: ["siteFindings"] });
+    }
+    for (const finding of [...findings, ...site]) {
+      if (new Set(finding.pages).size !== finding.pages.length) ctx.addIssue({ code: "custom", message: `finding ${finding.id} lists a page twice`, path: ["templates"] });
+    }
+  });
+export type SiteReport = z.infer<typeof siteReportSchema>;

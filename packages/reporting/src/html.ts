@@ -5,7 +5,8 @@
 import { MAX_FRAME_DEPTH, MAX_FRAMES } from "@ally-ai/capture";
 import { describeState, type FrameNotReadReason } from "@ally-ai/shared";
 import { ledgerSummary } from "./ledger.ts";
-import type { Ledger, Report, ReportFinding } from "./schema.ts";
+import type { Ledger, Report, ReportFinding, SiteReport, SiteReportFinding } from "./schema.ts";
+import { SITE_FINDINGS_NOTE } from "./site.ts";
 
 type Evidence = ReportFinding["evidence"][number];
 type Criterion = ReportFinding["criteria"][number];
@@ -49,11 +50,14 @@ function list(items: string[], empty: string): string {
   return items.length === 0 ? `<p>${esc(empty)}</p>` : `<ul>${items.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>`;
 }
 
-function evidenceList(base: string, fixture: string, evidence: Evidence[], altFor: (item: Evidence) => string): string {
+/** Where an evidence reference links to, from the HTML file. */
+type EvidenceHref = (ref: string) => string;
+
+function evidenceList(evidence: Evidence[], hrefOf: EvidenceHref, altFor: (item: Evidence) => string): string {
   if (evidence.length === 0) return "<p>No evidence files were cited.</p>";
   const items = evidence.map((item) => {
     if (!item.found) return `<li>${esc(sentenceCase(words(item.kind)))}: ${esc(item.note)}</li>`;
-    const href = evidencePath(base, fixture, item.ref);
+    const href = hrefOf(item.ref);
     const link = `<a href="${esc(href)}">${esc(sentenceCase(words(item.kind)))} file ${esc(item.ref)}</a>`;
     const image = item.kind === "screenshot" ? `<br><img src="${esc(href)}" alt="${esc(altFor(item))}" loading="lazy">` : "";
     return `<li>${link}${image}</li>`;
@@ -66,11 +70,15 @@ function field(label: string, value: string): string {
 }
 
 /** The reason shown for an inconclusive result. A cassette miss gets the fixed sentence, not the recording command. */
-function observedText(finding: ReportFinding): string {
+function observedText(finding: Pick<ReportFinding, "verdict" | "observed">): string {
   return finding.verdict === "inconclusive" && finding.observed.startsWith("No recorded model answer") ? NO_MODEL_ANSWER : finding.observed;
 }
 
-function findingBlock(base: string, finding: ReportFinding, anchor: string, label: string, unit: string): string {
+/**
+ * One finding as an article. `where` are the rows that say where it was found (the fixture, or a
+ * site finding's template and pages), shown after the rule; `level` is its heading's level.
+ */
+function findingBlock(finding: Omit<ReportFinding, "fixture">, anchor: string, label: string, where: string[], hrefOf: EvidenceHref, level = 3): string {
   const inconclusive = finding.verdict === "inconclusive";
   const alt = (item: Evidence) => `Screenshot for ${VERDICT_WORDS[finding.verdict].toLowerCase()} of ${finding.title}, rule ${finding.rule.id} version ${finding.rule.version}, flow ${finding.flowId} step ${finding.stepId}`;
   const element = finding.element
@@ -83,7 +91,7 @@ function findingBlock(base: string, finding: ReportFinding, anchor: string, labe
     field("Confidence the rule applies", esc(`${Math.round(finding.confidence * 100)}%`)),
     field("WCAG criteria", `<ul>${finding.criteria.map((c) => `<li>${esc(criterionText(c))}</li>`).join("")}</ul>`),
     field("Rule", `<code>${esc(finding.rule.id)}</code>, version ${esc(finding.rule.version)}`),
-    field(unit, esc(finding.fixture)),
+    ...where,
     field("Flow and step", `${esc(finding.flowId)}, step ${esc(finding.stepId)}`),
     field("Element", element),
     field("Expected", esc(finding.expected)),
@@ -91,9 +99,9 @@ function findingBlock(base: string, finding: ReportFinding, anchor: string, labe
     ...(finding.suggestedFix !== undefined ? [field("Suggested fix", esc(finding.suggestedFix))] : []),
     field("Assumptions", list(finding.assumptions, "None recorded.")),
     field("Limitations", list(finding.limitations, "None recorded.")),
-    field("Evidence", evidenceList(base, finding.fixture, finding.evidence, alt)),
+    field("Evidence", evidenceList(finding.evidence, hrefOf, alt)),
   ];
-  return `<article class="block" aria-labelledby="${anchor}-title"><h3 id="${anchor}-title">${esc(label)}: ${esc(finding.title)}</h3><dl>${rows.join("")}</dl></article>`;
+  return `<article class="block" aria-labelledby="${anchor}-title"><h${level} id="${anchor}-title">${esc(label)}: ${esc(finding.title)}</h${level}><dl>${rows.join("")}</dl></article>`;
 }
 
 function table(caption: string, headers: string[], rows: string[][], rawCells = false, className?: string): string {
@@ -154,14 +162,15 @@ function summarySection(report: Report): string {
   return `<section aria-labelledby="summary"><h2 id="summary">Summary</h2><p class="state">${esc(report.stateMessage)}</p>${warned}<dl>${rows.join("")}</dl></section>`;
 }
 
-function testFailureBlock(base: string, failure: Report["testFailures"][number], index: number, unit: string): string {
-  const alt = () => `Screenshot for the test failure ${words(failure.reason)} at flow ${failure.flowId} step ${failure.stepId} of ${unit.toLowerCase()} ${failure.fixture}`;
+/** One test failure as an article. `unit` names what it happened on ("Fixture", "Page") and `at` which one. */
+function testFailureBlock(failure: Omit<Report["testFailures"][number], "fixture">, index: number, unit: string, at: string, hrefOf: EvidenceHref): string {
+  const alt = () => `Screenshot for the test failure ${words(failure.reason)} at flow ${failure.flowId} step ${failure.stepId} of ${unit.toLowerCase()} ${at}`;
   const rows = [
     field("Reason", esc(sentenceCase(words(failure.reason)))),
     field("Detail", esc(failure.detail)),
-    field(unit, esc(failure.fixture)),
+    field(unit, esc(at)),
     field("Flow and step", `${esc(failure.flowId)}, step ${esc(failure.stepId)}`),
-    field("Evidence", evidenceList(base, failure.fixture, failure.evidence, alt)),
+    field("Evidence", evidenceList(failure.evidence, hrefOf, alt)),
   ];
   return `<article class="block" aria-labelledby="tf-${index}-title"><h3 id="tf-${index}-title">${esc(sentenceCase(words(failure.reason)))} at ${esc(failure.flowId)}, step ${esc(failure.stepId)}</h3><dl>${rows.join("")}</dl></article>`;
 }
@@ -200,7 +209,7 @@ function testedInCell(row: Ledger["rows"][number]): string {
 }
 
 /** Every criterion of the criteria list with its status in words, in a labelled region that scrolls on its own on a narrow screen. */
-function ledgerSection(ledger: Ledger): string {
+function ledgerSection(ledger: Ledger, siteNote = ""): string {
   const rows = ledger.rows.map((row) => {
     const reason = [
       esc(row.reason),
@@ -212,7 +221,7 @@ function ledgerSection(ledger: Ledger): string {
   const caption = `Every WCAG 2.2 level A and AA criterion (${ledger.total}) and its status in this run`;
   return `<section aria-labelledby="ledger"><h2 id="ledger">${esc(LEDGER_HEADING)}</h2>
 <p>${esc(ledgerSummary(ledger))}</p>
-<p class="note">Settled means a rule in Ally's knowledge base tests the criterion; it is never a pass. Ally reports only what it found in what it tested, and a person checks the rest. Tested in names the window sizes and states the run used; tested on desktop only means no small screen, zoom or text spacing was tried. Criteria list version ${esc(ledger.criteriaVersion)}.</p>
+<p class="note">Settled means a rule in Ally's knowledge base tests the criterion; it is never a pass. Ally reports only what it found in what it tested, and a person checks the rest. Tested in names the window sizes and states the run used; tested on desktop only means no small screen, zoom or text spacing was tried. Criteria list version ${esc(ledger.criteriaVersion)}.</p>${siteNote ? `\n<p class="note">${esc(siteNote)}</p>` : ""}
 <div class="scroll" role="region" aria-label="${esc(LEDGER_HEADING)} table" tabindex="0">${table(caption, ["Criterion", "Name", "Level", "Status", "Tested in", "Reason"], rows, true, "ledger")}</div>
 </section>`;
 }
@@ -270,12 +279,12 @@ export function renderHtml(report: Report, evidenceBase = "", options: HtmlOptio
   report.inconclusive.forEach((finding, index) => anchorOf(finding, `inconclusive-${index + 1}`, `Inconclusive ${index + 1}`));
 
   const findings = report.findings.length
-    ? report.findings.map((finding, index) => findingBlock(base, finding, `finding-${index + 1}`, `Finding ${index + 1}`, unit)).join("")
+    ? report.findings.map((finding, index) => findingBlock(finding, `finding-${index + 1}`, `Finding ${index + 1}`, [field(unit, esc(finding.fixture))], (ref) => evidencePath(base, finding.fixture, ref))).join("")
     : "<p>No confirmed or suspected failures.</p>";
   const inconclusive = report.inconclusive.length
-    ? report.inconclusive.map((finding, index) => findingBlock(base, finding, `inconclusive-${index + 1}`, `Inconclusive ${index + 1}`, unit)).join("")
+    ? report.inconclusive.map((finding, index) => findingBlock(finding, `inconclusive-${index + 1}`, `Inconclusive ${index + 1}`, [field(unit, esc(finding.fixture))], (ref) => evidencePath(base, finding.fixture, ref))).join("")
     : "<p>No inconclusive results.</p>";
-  const testFailures = report.testFailures.length ? report.testFailures.map((failure, index) => testFailureBlock(base, failure, index, unit)).join("") : "<p>No test failures.</p>";
+  const testFailures = report.testFailures.length ? report.testFailures.map((failure, index) => testFailureBlock(failure, index, unit, failure.fixture, (ref) => evidencePath(base, failure.fixture, ref))).join("") : "<p>No test failures.</p>";
 
   const headline = report.state === "no_results" ? "no results" : report.state === "no_failures" ? "no failures found, not a pass" : `${report.findings.length} failures found`;
   const title = `Accessibility report for run ${report.runId}: ${headline}`;
@@ -300,6 +309,176 @@ ${summarySection(report)}
 <section aria-labelledby="test-failures"><h2 id="test-failures">${esc(TEST_FAILURES_HEADING)}</h2>${testFailures}</section>
 ${report.frames ? `${framesSection(report.frames, unit)}\n` : ""}${report.ledger ? `${ledgerSection(report.ledger)}\n` : ""}${coverageSection(report, anchors)}
 ${runSection(report, unit)}
+</main>
+</body>
+</html>
+`;
+}
+
+// ----- the site report (decision 0061) ----------------------------------------------------
+
+export const SITE_HTML_FILE = "site-report.html";
+export const SITE_FINDINGS_HEADING = "Site-level findings (suspected, a person decides)";
+export const PAGES_HEADING = "What each page got";
+export const PAGES_COVERED_HEADING = "Pages found and not tested";
+
+/** What a fetched page's plan was, in words (decision 0060). */
+export const SITE_PLAN_WORDS: Record<SiteReport["pages"][number]["plan"], string> = {
+  discovery: "Full plan, from discovery",
+  "any-view": "Full plan: the flows every view gets",
+  "initial-state": "View-only rules: the page as loaded",
+  none: "No plan: the page didn't open again",
+};
+
+const PAGE_NOT_TESTED_WORDS: Record<NonNullable<SiteReport["pages"][number]["notTestedReason"]>, string> = {
+  "no-plan": "it got no plan, so nothing ran on it",
+  "test-failure": "every flow ended in a test failure",
+  parked: "every flow was parked",
+  "test-failure-and-parked": "no flow completed: some ended in a test failure and the rest were parked",
+};
+
+const NOT_FETCHED_WORDS = { cap: "The page cap was reached before it was fetched.", robots: "robots.txt disallows it." } as const;
+const SKIPPED_WORDS = { redirect: "It redirects to another address.", "not-html": "It isn't an HTML page.", "load-failed": "It didn't load." } as const;
+
+/** Relative path from site-report.html to a site run's evidence file (evidence/page-NNN/…), each segment encoded. */
+function siteEvidencePath(base: string, ref: string): string {
+  return [...(base ? base.split("/") : []), "evidence", ...ref.split("/")].map((part) => (part === ".." ? part : encodeURIComponent(part))).join("/");
+}
+
+/** The site report's headings go one level deeper (template, criteria, finding); added after CSS so the single-run report keeps its bytes. */
+const SITE_CSS = `
+h3 { font-size: 1.25rem; margin: 1.5rem 0 0.5rem; }
+h4 { font-size: 1.1rem; margin: 1rem 0 0.5rem; }
+h5 { font-size: 1rem; margin: 0 0 0.5rem; }
+.block > h4 { font-size: 1rem; margin-top: 0; }
+`;
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+function siteSummarySection(report: SiteReport): string {
+  const s = report.summary;
+  const rows = [
+    field("Pages", esc(report.coverage.line)),
+    field("Confirmed failures", esc(s.confirmed)),
+    field("Suspected failures", esc(s.suspected)),
+    field("Inconclusive results", esc(s.inconclusive)),
+    field("Site-level findings (suspected, a person decides)", esc(s.siteSuspected)),
+    field("Test failures (blocked, not product issues)", esc(s.testFailures)),
+    field("Pages with the full plan", esc(s.pagesFullPlan)),
+    field("Pages with the view-only rules", esc(s.pagesViewOnly)),
+    field("Fetched pages not tested", `${esc(s.pagesNotTested)} <a href="#pages">See what each page got</a>.`),
+    ...(report.ledger ? [field(LEDGER_HEADING, `${esc(ledgerSummary(report.ledger))} <a href="#ledger">See the criteria ledger</a>.`)] : []),
+  ];
+  const warned = report.warnings.length > 0 ? `<p>${esc(count(report.warnings.length, "warning", "warnings"))}. See <a href="#warnings">the warnings</a>.</p>` : "";
+  return `<section aria-labelledby="summary"><h2 id="summary">Summary</h2><p class="state">${esc(report.stateMessage)}</p>${warned}<dl>${rows.join("")}</dl></section>`;
+}
+
+/** The rows that say where a site finding was seen: its template and each of its pages, once. */
+function siteWhere(finding: SiteReportFinding): string[] {
+  const pages = finding.pages.length === 0 ? "<p>No page named.</p>" : `<p>${esc(`Seen on ${count(finding.pages.length, "page", "pages")}. The flow, step and element below are from the first.`)}</p><ul>${finding.pages.map((page) => `<li><code>${esc(page)}</code></li>`).join("")}</ul>`;
+  return [...(finding.template !== null ? [field("Template", esc(finding.template))] : []), field("Pages", pages)];
+}
+
+function siteFindingsHtml(base: string, groups: SiteReport["siteFindings"], level: number, next: () => number): string {
+  return groups
+    .map((group) => {
+      const heading = group.criteria.map(criterionText).join(" and ");
+      const blocks = group.findings.map((finding) => {
+        const n = next();
+        return findingBlock(finding, `site-finding-${n}`, `Finding ${n}`, siteWhere(finding), (ref) => siteEvidencePath(base, ref), level + 1);
+      });
+      return `<h${level}>${esc(heading)}</h${level}>${blocks.join("")}`;
+    })
+    .join("");
+}
+
+function pagesSection(report: SiteReport): string {
+  const rows = report.pages.map((row) => {
+    const plan = [esc(SITE_PLAN_WORDS[row.plan]), ...(row.noDiscoveryPlan ? [esc(`Discovery's ${row.noDiscoveryPlan.kind}: ${row.noDiscoveryPlan.text}`)] : [])].join("<br>");
+    const f = row.flows;
+    const flows = esc(`${f.completed} completed, ${f.parked} parked, ${f.testFailure} ended in a test failure${row.tested ? "" : `. Not tested: ${PAGE_NOT_TESTED_WORDS[row.notTestedReason!]}`}`);
+    const rules = row.rules.length === 0 ? "None" : row.rules.map((rule) => `<code>${esc(rule.id)}</code> v${esc(rule.version)}`).join(", ");
+    const template = row.template === null ? "None" : `${esc(row.template)}${row.representative ? " (its first page)" : ""}`;
+    return [`<code>${esc(row.page)}</code>`, template, plan, flows, rules];
+  });
+  const s = report.summary;
+  const notTested = report.pages.filter((row) => !row.tested);
+  const notTestedList = notTested.length === 0
+    ? "<p>None: every fetched page completed at least one flow.</p>"
+    : `<ul>${notTested.map((row) => `<li><code>${esc(row.page)}</code>: ${esc(PAGE_NOT_TESTED_WORDS[row.notTestedReason!])}.</li>`).join("")}</ul>`;
+  return `<section aria-labelledby="pages"><h2 id="pages">${esc(PAGES_HEADING)}</h2>
+<p>${esc(`${count(s.pagesFullPlan, "page", "pages")} got the full plan, ${count(s.pagesViewOnly, "page", "pages")} the view-only rules. Each template's first page gets the full plan; every other page of it is tested as loaded only, with the rules listed.`)}</p>
+${rows.length ? `<div class="scroll" role="region" aria-label="${esc(PAGES_HEADING)} table" tabindex="0">${table("Each fetched page, its plan, its flows and the rules that ran", ["Page", "Template", "What it got", "Flows", "Rules that ran"], rows, true)}</div>` : "<p>No page was fetched.</p>"}
+<h3>Fetched pages not tested</h3>${notTestedList}
+</section>`;
+}
+
+function pagesCoveredSection(report: SiteReport): string {
+  const c = report.coverage;
+  const capped = c.notFetched.filter((page) => page.reason === "cap").length;
+  const cap = c.capped ? `<p class="state">${esc(`The page cap stopped the crawl: ${count(capped, "page", "pages")} found ${capped === 1 ? "was" : "were"} not fetched, so this report doesn't cover ${capped === 1 ? "it" : "them"}.`)}</p>` : "";
+  const notFetched = c.notFetched.length ? table("Pages found and not fetched", ["Page", "Why"], c.notFetched.map((page) => [`<code>${esc(page.page)}</code>`, esc(NOT_FETCHED_WORDS[page.reason])]), true) : "<p>None.</p>";
+  const skipped = c.skipped.length ? table("Pages found and skipped", ["Page", "Why"], c.skipped.map((page) => [`<code>${esc(page.page)}</code>`, esc(SKIPPED_WORDS[page.reason])]), true) : "<p>None.</p>";
+  const ambiguous = c.ambiguous.length ? `<ul>${c.ambiguous.map((id) => `<li><code>${esc(id)}</code></li>`).join("")}</ul>` : "<p>None.</p>";
+  return `<section aria-labelledby="pages-covered"><h2 id="pages-covered">${esc(PAGES_COVERED_HEADING)}</h2>
+<p>${esc(`${c.line}. Of ${count(c.pagesFound, "page", "pages")} found, the ones below were not tested, and nothing on them was judged. This is not a pass.`)}</p>${cap}
+<h3>Not fetched</h3>${notFetched}
+<h3>Skipped</h3>${skipped}
+<h3>Ambiguous page ids</h3><p class="note">A page id with a scrubbed part, such as [token], stood for more than one address; only the first was fetched.</p>${ambiguous}
+</section>`;
+}
+
+/** The ledger's note in a site report: what counts as tested over the pages. */
+export const SITE_LEDGER_NOTE = "Over the pages: a criterion counts as tested when a page that completed a flow ran one of its rules. The site-level checks don't count toward it, because their rules are not in the knowledge base yet.";
+
+/**
+ * Renders the site report. Deterministic: the same report gives the same bytes. `evidenceBase` is
+ * the relative path from the HTML file to the site run's folder, "" when the file sits in it.
+ */
+export function renderSiteHtml(report: SiteReport, evidenceBase = ""): string {
+  const base = evidenceBase;
+  let n = 0;
+  const next = () => ++n;
+  const byTemplate = report.templates
+    .map((template) => `<h3>${esc(`Template ${template.id}: ${count(template.pages, "page", "pages")}, first page ${template.representative}`)}</h3>${siteFindingsHtml(base, template.byCriterion, 4, next)}`)
+    .join("");
+  const unplaced = report.unplaced.length
+    ? `<h3>Findings that name no page</h3>${report.unplaced.map((finding) => {
+        const k = next();
+        return findingBlock(finding, `site-finding-${k}`, `Finding ${k}`, siteWhere(finding), (ref) => siteEvidencePath(base, ref), 4);
+      }).join("")}`
+    : "";
+  const findings = byTemplate || unplaced ? `${byTemplate}${unplaced}` : "<p>No findings on the pages tested. This is not a pass.</p>";
+  const siteFindings = report.siteFindings.length ? siteFindingsHtml(base, report.siteFindings, 3, next) : "<p>No site-level findings.</p>";
+  const testFailures = report.testFailures.length
+    ? report.testFailures.map((failure, index) => testFailureBlock(failure, index, "Page", failure.page, (ref) => siteEvidencePath(base, ref))).join("")
+    : "<p>No test failures.</p>";
+
+  const failures = report.summary.confirmed + report.summary.suspected;
+  const headline = report.state === "no_results" ? "no results" : report.state === "no_failures" ? "no failures found, not a pass" : `${count(failures, "failure", "failures")} found`;
+  const title = `Site accessibility report: ${report.coverage.line}, ${headline}`;
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<style>${CSS}${SITE_CSS}</style>
+</head>
+<body>
+<header>
+<h1>Site accessibility report</h1>
+<p class="standing">${esc(report.standingLine)}</p>
+<p class="note">Evidence links are relative paths. To see the evidence, open this file with the evidence folder beside it.</p>
+</header>
+<main>
+${siteSummarySection(report)}
+<section aria-labelledby="findings"><h2 id="findings">Findings by template</h2><p class="note">One finding per template, rule, criterion and component, with every page it was seen on, each once. Failures first, then inconclusive results, which are not passes.</p>${findings}</section>
+<section aria-labelledby="site-findings"><h2 id="site-findings">${esc(SITE_FINDINGS_HEADING)}</h2><p class="note">${esc(SITE_FINDINGS_NOTE)}</p>${siteFindings}</section>
+${pagesSection(report)}
+<section aria-labelledby="test-failures"><h2 id="test-failures">${esc(TEST_FAILURES_HEADING)}</h2>${testFailures}</section>
+${pagesCoveredSection(report)}
+${report.ledger ? `${ledgerSection(report.ledger, SITE_LEDGER_NOTE)}\n` : ""}<section aria-labelledby="warnings"><h2 id="warnings">Warnings</h2>${list(report.warnings, "None.")}</section>
 </main>
 </body>
 </html>
