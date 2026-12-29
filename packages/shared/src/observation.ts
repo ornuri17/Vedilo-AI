@@ -256,7 +256,81 @@ export type ProbeResult =
       dismissible: boolean | null;
       waitedMs: number;
       evidence: EvidenceRef[];
+    }
+  /**
+   * One widget the widget-keys probe tried (decision 0059): reached with Tab, then only navigation
+   * keys pressed in it. `key` is the tab list, listbox, combobox or menu button, in the view.
+   * - items: its tabs or options, or, for a combobox or menu button, the options or menu items of the
+   *   popup its opener key showed (keys of the snapshot in `evidence`; empty when nothing opened);
+   * - tabReached: the items (for a combobox or menu button: the opener) the page's Tab walk focused,
+   *   and tabComplete whether that walk went all the way round, so an item it missed isn't past its cap;
+   * - entered: Tab put focus on the widget again, so its keys could be pressed;
+   * - keyReached: items a key made current, by focus, aria-activedescendant or aria-selected;
+   * - restyled: items whose look (class, style or colours) a key changed, exposed or not;
+   * - popup: what the opener key did. expanded* are the opener's exposed state before, while open and
+   *   after Escape; null when it exposes none.
+   */
+  | {
+      kind: "widget-keys";
+      key: string;
+      widget: WidgetKind;
+      items: string[];
+      tabReached: string[];
+      tabComplete: boolean;
+      entered: boolean;
+      keyReached: string[];
+      restyled: string[];
+      presses: WidgetPress[];
+      popup?: WidgetPopup;
+      evidence: EvidenceRef[];
+    }
+  /**
+   * A dialog the dialog-focus probe opened by keyboard from `openerKey` (Enter), then closed with
+   * Escape (decision 0059). focusInside: focus was in the dialog once it opened. closedByEscape: it
+   * was gone after Escape. focusReturned: focus was back on the opener then; null when it didn't close.
+   * focusAfterOpen and focusAfterClose are keys of the snapshots in `evidence` (open, then closed).
+   */
+  | {
+      kind: "dialog-focus";
+      openerKey: string;
+      dialogKey: string;
+      modal: boolean;
+      focusAfterOpen: string;
+      focusInside: boolean;
+      closedByEscape: boolean;
+      focusAfterClose: string;
+      focusReturned: boolean | null;
+      evidence: EvidenceRef[];
     };
+
+export type WidgetKind = "tablist" | "listbox" | "combobox" | "menu-button";
+
+/** One key the widget-keys probe pressed, and what the page exposed after it. */
+export interface WidgetPress {
+  /** As Playwright names it: ArrowDown, Home, Alt+ArrowDown, Enter, Escape. */
+  press: string;
+  /** The focused node's key after it. */
+  focus: string;
+  /** The node the focused element's aria-activedescendant points to, when it is in the tree. */
+  activeDescendant?: string;
+  /** The items with aria-selected="true" after it. */
+  selected: string[];
+  /** The opener's exposed expanded state after it: combobox and menu button only, null when it exposes none. */
+  expanded?: boolean | null;
+}
+
+/** What a combobox's or menu button's opener key showed, and whether Escape closed it again. */
+export interface WidgetPopup {
+  opened: boolean;
+  /** The key that showed it: Alt+ArrowDown or ArrowDown on a combobox, Enter or ArrowDown on a menu button. */
+  openedWith?: string;
+  /** The outermost nodes it added (a listbox, a menu). */
+  keys: string[];
+  expandedBefore: boolean | null;
+  expandedOpen: boolean | null;
+  expandedClosed: boolean | null;
+  closedWithEscape: boolean;
+}
 
 export interface TargetRef {
   role: string;

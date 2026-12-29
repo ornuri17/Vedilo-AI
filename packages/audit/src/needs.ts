@@ -14,10 +14,13 @@
  * - paste: the opt-in paste probe, which pastes into empty fields and overwrites the clipboard.
  * - hover: the opt-in hover probe, which moves the pointer onto elements, Tabs through the page and
  *   presses Escape on content that appears. No rule needs it until the 1.4.13 rule is in kb/rules.
+ * - widgets: the opt-in widget probe, which Tabs through the page and presses navigation keys in tab
+ *   lists, listboxes, comboboxes and menu buttons. No rule needs it until the widget rules are in
+ *   kb/rules (decision 0059).
  * - pointer: a real pointer click, which audit never performs.
  * - model: a model pass, which sends the page's text, scrubbed, to Claude: only with model: "claude-code".
  */
-export type Need = "view" | "step" | "keyboard" | "keyboard-focus" | "tab-reach" | "paste" | "hover" | "pointer" | "model";
+export type Need = "view" | "step" | "keyboard" | "keyboard-focus" | "tab-reach" | "paste" | "hover" | "widgets" | "pointer" | "model";
 
 export const NEEDS: Record<string, readonly Need[]> = {
   "rule.forms.label-present": ["view"],
@@ -52,6 +55,7 @@ export const NEED_REASONS: Record<Need, string> = {
   "tab-reach": "needs the target reached with Tab and then activated, which audit doesn't do",
   paste: "needs the opt-in paste probe (probes: [\"paste\"]), which pastes into empty fields and overwrites the clipboard",
   hover: "needs the opt-in hover probe (probes: [\"hover\"]), which moves the pointer onto elements, Tabs through the page and presses Escape on content that appears",
+  widgets: "needs the opt-in widget probe (probes: [\"widgets\"]), which Tabs through the page and presses arrows, Home, End and Escape in tab lists, listboxes, comboboxes and menu buttons, and Alt+ArrowDown, ArrowDown or Enter on an opener",
   pointer: "needs a pointer click, which audit never performs",
   model: "needs a model pass, which is off by default because it sends the page's text, scrubbed, to Claude; turn it on with model: \"claude-code\" (it uses the claude CLI logged in on this machine)",
 };
