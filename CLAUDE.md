@@ -56,6 +56,8 @@ kb/            rules/, patterns/, products/
 docs/          specs and decision records
 ```
 
+A decision file is named after its issue, `docs/decisions/<issue>-<slug>.md`, never after a next free number: parallel PRs took the same one. How to name and refer to one: `docs/decisions/README.md`.
+
 ## Data hygiene
 
 - Never commit customer data: no vendor reports, internal screenshots, traces from live runs or credentials. This repo holds only our own code, rules and synthetic fixtures.
