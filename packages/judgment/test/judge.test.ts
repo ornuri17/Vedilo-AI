@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RUN_STATES, validateCoverageEntry } from "@ally-ai/shared";
+import { PHASE1_CRITERIA, RUN_STATES, validateCoverageEntry, type Phase1Criterion } from "@ally-ai/shared";
 import { judge, type Check, type CheckResult, type ResultVerdict } from "../src/index.ts";
 import { fakeObservation, fakeSnapshot, rules, severity } from "./fakes.ts";
 
@@ -124,5 +124,86 @@ describe("judge", () => {
   it("refuses to emit a finding that fails validateFinding", () => {
     const noEvidence = fakeObservation({ scenario: "empty-submit", after: snapshot, evidence: [] });
     expect(() => run(scripted([{ observation: noEvidence, verdict: "confirmed_failure" }]))).toThrow(/NO_EVIDENCE/);
+  });
+});
+
+describe("judge with no-pass criteria (decision 0054)", () => {
+  /** A phase 1 list made in the test: 3.3.1 and 3.3.2 never read pass; nothing in PHASE1_CRITERIA sets noPass yet. */
+  const NO_PASS: Phase1Criterion[] = PHASE1_CRITERIA.map((entry) => (entry.id === "3.3.1" || entry.id === "3.3.2" ? { ...entry, noPass: true } : entry));
+
+  /** A check on `ruleId` v1 that returns one result per outcome, each about the given criteria. */
+  function scriptedOn(ruleId: string, outcomes: { observation: typeof empty; verdict: ResultVerdict; criteria: string[]; observed?: string; pageWide?: true }[]): Check {
+    return {
+      ruleId,
+      ruleVersion: 1,
+      emits: [...new Set(outcomes.map((outcome) => outcome.verdict))],
+      run: () =>
+        outcomes.map(({ observation, verdict, criteria, observed, pageWide }): CheckResult => ({
+          ruleId,
+          ruleVersion: 1,
+          criteria,
+          verdict,
+          observation,
+          expected: "the rule holds",
+          observed: observed ?? `observed in ${observation.context.scenario}`,
+          evidence: [],
+          assumptions: [],
+          confidence: 0.9,
+          strength: "browser_interaction",
+          ...(pageWide ? {} : { element: { key: "field", snapshot: observation.browser.after } }),
+        })),
+    };
+  }
+
+  const judgeWith = (checks: Check[], criteria?: readonly Phase1Criterion[]) =>
+    judge({ runId: "run_test", observations: [initial, empty, invalid], checks, rules, severity, ...(criteria ? { criteria } : {}) });
+
+  it("records a pass on a rule whose every criterion is no-pass as not_tested for a person, with the result's reason", () => {
+    const check = scriptedOn("rule.forms.error-described-in-text", [
+      { observation: initial, verdict: "pass", criteria: ["3.3.1"], observed: "played 10.0 s; at most 2 flashes in any second" },
+      { observation: initial, verdict: "pass", criteria: ["3.3.1"], observed: "a second clean result" },
+    ]);
+    const { findings, coverage } = judgeWith([check], NO_PASS);
+    expect(findings).toEqual([]);
+    expect(coverage).toEqual([
+      {
+        wcag: "3.3.1",
+        ruleId: "rule.forms.error-described-in-text",
+        scenario: "initial-state",
+        outcome: "not_tested",
+        findingIds: [],
+        reason: "played 10.0 s; at most 2 flashes in any second",
+        reasonCode: "needs_person",
+      },
+    ]);
+    expect(coverage.every((item) => validateCoverageEntry(item, rules).ok)).toBe(true);
+    // The same results with the real list, where no row sets noPass yet, still read pass.
+    expect(judgeWith([check]).coverage.map((item) => item.outcome)).toEqual(["pass"]);
+  });
+
+  it("leaves a pass on any other rule, and a finding or inconclusive on a no-pass rule, as they were", () => {
+    const noPass = scriptedOn("rule.forms.error-described-in-text", [
+      { observation: empty, verdict: "pass", criteria: ["3.3.1"] },
+      { observation: empty, verdict: "suspected_failure", criteria: ["3.3.1"] },
+      { observation: invalid, verdict: "inconclusive", criteria: ["3.3.1"], pageWide: true },
+    ]);
+    const other = scriptedOn("rule.focus.order", [{ observation: initial, verdict: "pass", criteria: ["2.4.3"] }]);
+    const { findings, coverage } = judgeWith([noPass, other], NO_PASS);
+    expect(coverage).toEqual([
+      { wcag: "3.3.1", ruleId: "rule.forms.error-described-in-text", scenario: "empty-submit", outcome: "suspected_failure", findingIds: [findings[0]!.id] },
+      { wcag: "3.3.1", ruleId: "rule.forms.error-described-in-text", scenario: "invalid-submit", outcome: "inconclusive", findingIds: [] },
+      { wcag: "2.4.3", ruleId: "rule.focus.order", scenario: "initial-state", outcome: "pass", findingIds: [] },
+    ]);
+  });
+
+  it("keeps the pass of a rule that covers one no-pass and one other criterion, on both criteria", () => {
+    // rule.forms.label-present names 1.3.1 and 3.3.2; only 3.3.2 is no-pass here. The rule's pass
+    // evidence settles 1.3.1, so judgment doesn't hide it; checkCriteria refuses such a rule in the
+    // real knowledge base instead, so that a no-pass criterion still never reads pass.
+    const mixed = scriptedOn("rule.forms.label-present", [{ observation: initial, verdict: "pass", criteria: ["1.3.1", "3.3.2"] }]);
+    expect(judgeWith([mixed], NO_PASS).coverage).toEqual([
+      { wcag: "1.3.1", ruleId: "rule.forms.label-present", scenario: "initial-state", outcome: "pass", findingIds: [] },
+      { wcag: "3.3.2", ruleId: "rule.forms.label-present", scenario: "initial-state", outcome: "pass", findingIds: [] },
+    ]);
   });
 });
