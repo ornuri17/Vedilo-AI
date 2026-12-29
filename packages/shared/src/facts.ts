@@ -159,9 +159,66 @@ export interface ColorFacts {
   boundariesNotRead: number;
 }
 
-/** Facts about the view; a later card adds a group (controls). */
+/**
+ * The label a control shows (decision #95), read from the accessible-name sources Chromium returns,
+ * superseded ones too: the control's own contents, or the `label` elements tied to it.
+ */
+export interface VisibleLabelFacts {
+  /** contents: the control's own text (an input button's value); label: its `label` elements. */
+  from: "contents" | "label";
+  /**
+   * The part of it that is shown: its visible text nodes in document order (an input button: its
+   * value), whitespace collapsed, scrubbed and cut to 200 characters.
+   */
+  text: string;
+  /** The shown text was longer than 200 characters and is cut. */
+  cut: boolean;
+  /** Part of its text no one can see: no box, clipped to 1 px, invisible, transparent or off the page. */
+  hidden: boolean;
+  /** Part of its shown text is cut off, by an ancestor that clips its overflow or by an ellipsis. */
+  clipped: boolean;
+  /** It holds an image with a text alternative (an `img` with alt, an SVG with a title, an image input): maybe an image of text. */
+  image: boolean;
+  /** A ::before or ::after in it adds text with a letter or digit, which isn't a text node. */
+  generated: boolean;
+}
+
+/** One interactive node of the tree, and what 2.5.3 and 2.5.8 ask about it (decision #95). */
+export interface ControlFacts {
+  key: string;
+  role: string;
+  /** Absent when neither its contents nor a `label` element give it a label. */
+  label?: VisibleLabelFacts;
+  /**
+   * A pointer can reach it: a box over 1 px each way, visible, not inert, not clipped away by an
+   * ancestor, on the page and without `pointer-events: none`.
+   */
+  shown: boolean;
+  /** It is laid out inline (`display: inline`) in a block that also holds text with a letter or digit outside any control: in a sentence. */
+  inline: boolean;
+  /**
+   * browser: a native form control (an input, a select, a textarea, or a button with only text in
+   * it) whose width, height and padding no author rule sets, so the browser sets its size;
+   * author: anything else.
+   */
+  sizedBy: "browser" | "author";
+  /** A ::before or ::after on it that is positioned absolutely or fixed, which can take clicks outside its box. */
+  pseudoHitArea: boolean;
+}
+
+/** The view's interactive nodes (decision #95). */
+export interface ControlsFacts {
+  /** In tree order, at most 500. */
+  controls: ControlFacts[];
+  /** How many interactive nodes were past the limit and not read. */
+  controlsNotRead: number;
+}
+
+/** Facts about the view. */
 export interface ViewFacts {
   page: PageFacts;
   /** The colours of text and controls (decision #94). Absent in facts read before it. */
   colors?: ColorFacts;
+  /** The interactive nodes' labels and sizing (decision #95). Absent in facts read before it. */
+  controls?: ControlsFacts;
 }

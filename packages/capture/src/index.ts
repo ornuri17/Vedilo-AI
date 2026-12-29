@@ -20,3 +20,4 @@ export * from "./widgets.ts";
 export * from "./dialog.ts";
 export * from "./colors.ts";
 export * from "./facts.ts";
+export * from "./controls.ts";

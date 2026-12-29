@@ -3,13 +3,15 @@
 // element's playback state and the in-page links. It sends no input and changes nothing on the page.
 // When media is playing with sound it reads again after 3 s, so judgment can tell whether the sound
 // lasts more than 3 s. Media sources are never read; the title and link texts are scrubbed. The
-// colours of text and controls (decision #94) are read by colors.ts.
+// colours of text and controls (decision #94) are read by colors.ts, and the labels and sizing of
+// the interactive nodes (decision #95) by controls.ts.
 
 import type { Page } from "playwright";
 import type { MediaFacts, PageFacts, ViewFacts } from "@ally-ai/shared";
 import { nextStepId, stepObservation, type ObserveContext, type Observed } from "./observe.ts";
 import { scrubText } from "./scrub.ts";
 import { readColors } from "./colors.ts";
+import { readControls } from "./controls.ts";
 import { captureTree, type CapturedTree } from "./snapshot.ts";
 import { readingStream } from "./walker.ts";
 
@@ -51,10 +53,12 @@ const audible = (media: { paused: boolean; muted: boolean; volume: number; ended
 
 /**
  * Reads the view facts. `resampleMs` is the wait before the second read of media playing with sound.
- * `tree` is the view's tree, which the colours are keyed by; it is captured when not given.
+ * `tree` is the view's tree, which the colours and controls are keyed by; it is captured once when not given.
  */
 export async function readViewFacts(page: Page, { resampleMs = AUDIO_RESAMPLE_MS, tree }: { resampleMs?: number; tree?: CapturedTree } = {}): Promise<ViewFacts> {
-  const colors = await readColors(page, tree);
+  const captured = tree ?? (await captureTree(page));
+  const colors = await readColors(page, captured);
+  const controls = await readControls(page, captured);
   const raw = await page.evaluate(
     ({ maxLinks }) => {
       const root = document.documentElement;
@@ -106,7 +110,7 @@ export async function readViewFacts(page: Page, { resampleMs = AUDIO_RESAMPLE_MS
     skipLinks: raw.skipLinks.map((link) => ({ ...link, text: scrubText(link.text.slice(0, MAX_TEXT)), fragment: scrubText(link.fragment.slice(0, MAX_TEXT)) })),
     linkCount: raw.linkCount,
   };
-  return { page: pageFacts, colors };
+  return { page: pageFacts, colors, controls };
 }
 
 /** The view-facts plan probe: the view as it is (snapshot and reading stream) with its facts. Sends no input. */
@@ -121,5 +125,5 @@ export async function observeViewFacts(page: Page, context: ObserveContext, opti
     await context.evidence.putJson("reading_stream", `${prefix}-reading.json`, reading),
   ];
   const browser = { after: tree.snapshot, reading, probes: [], evidence, facts };
-  return { observation: stepObservation(context, stepId, "read the page's title, language, media, in-page links and colours", browser), tree };
+  return { observation: stepObservation(context, stepId, "read the page's title, language, media, in-page links, colours and controls", browser), tree };
 }

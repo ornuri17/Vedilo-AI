@@ -1,0 +1,399 @@
+// The controls part of the view-facts probe (decision #95): for each interactive node of the tree, the
+// label it shows and how its size is set, so judgment can test 2.5.3 Label in Name and 2.5.8 Target
+// Size (Minimum). The label comes from the accessible-name sources Chromium returns, superseded ones
+// too: the control's own contents, or the `label` elements tied to it. Its text is read from the DOM's
+// visible text nodes, so text no one can see, text cut off and images of text are marked, never
+// guessed. Whether an author rule sets a native control's width, height or padding is read through
+// CDP `CSS.getMatchedStylesForNode`, in a session of its own that is closed after. It sends no input and
+// changes nothing on the page.
+
+import type { CDPSession, Page } from "playwright";
+import type { A11ySnapshot, ControlFacts, ControlsFacts } from "@ally-ai/shared";
+import { cdpSession, release, resolveNodes } from "./cdp.ts";
+import { scrubText } from "./scrub.ts";
+import { captureTree, INTERACTIVE_ROLES, type CapturedTree } from "./snapshot.ts";
+
+export const MAX_CONTROLS = 500;
+const MAX_LABEL = 200;
+
+/** Roles of the nodes read: the interactive roles (a grid cell isn't a control of its own), and a toggle button. */
+export const CONTROL_ROLES: ReadonlySet<string> = new Set([...INTERACTIVE_ROLES].filter((role) => role !== "gridcell").concat("togglebutton"));
+
+/** CSS properties that set a box's size: an author rule with one of them takes the size from the browser. */
+export const SIZING_PROPERTIES: ReadonlySet<string> = new Set([
+  "width", "height", "min-width", "min-height", "max-width", "max-height",
+  "inline-size", "block-size", "min-inline-size", "min-block-size", "max-inline-size", "max-block-size",
+  "padding", "padding-top", "padding-right", "padding-bottom", "padding-left",
+  "padding-inline", "padding-block", "padding-inline-start", "padding-inline-end", "padding-block-start", "padding-block-end",
+]);
+
+interface AXSource {
+  type: string;
+  value?: { value?: unknown };
+  nativeSource?: string;
+  nativeSourceValue?: { relatedNodes?: { backendDOMNodeId?: number }[] };
+}
+
+/** Where a control's label is read from: its `label` elements (by backend id), or its contents. */
+type LabelSource = { from: "label"; labels: number[] } | { from: "contents"; value: string };
+
+/**
+ * The label source of a control from its name sources, in Chromium's order: the `label` elements
+ * (labelfor, labelwrapped) when they give text, else its contents when its role takes a name from
+ * them and they give text, else the `label` elements with no text (a hidden label: Chromium gives
+ * none of its text), else the empty contents. Superseded sources count: the name may come from
+ * somewhere else, and that is what 2.5.3 asks.
+ */
+export function labelSourceOf(sources: AXSource[] | undefined): LabelSource | null {
+  let silentLabel: LabelSource | null = null;
+  for (const source of sources ?? []) {
+    if (source.type === "relatedElement" && source.nativeSource?.startsWith("label")) {
+      const labels = (source.nativeSourceValue?.relatedNodes ?? []).flatMap((node) => (node.backendDOMNodeId !== undefined ? [node.backendDOMNodeId] : []));
+      const text = typeof source.value?.value === "string" ? source.value.value : "";
+      if (labels.length > 0 && text.trim() !== "") return { from: "label", labels };
+      if (labels.length > 0) silentLabel ??= { from: "label", labels };
+    }
+    if (source.type === "contents") {
+      const value = typeof source.value?.value === "string" ? source.value.value : "";
+      return value.trim() === "" && silentLabel ? silentLabel : { from: "contents", value };
+    }
+  }
+  return silentLabel;
+}
+
+interface InPageControl {
+  /** Index of the control into the node arguments. */
+  index: number;
+  /** label: the label elements' indexes; contents: the control itself, with Chromium's text for an input button. */
+  label: { from: "label"; roots: number[] } | { from: "contents"; value: string } | null;
+}
+
+interface InPageLabel {
+  from: "contents" | "label";
+  text: string;
+  hidden: boolean;
+  clipped: boolean;
+  image: boolean;
+  generated: boolean;
+}
+
+interface InPageResult {
+  index: number;
+  shown: boolean;
+  inline: boolean;
+  /** A native form control, whose size the browser sets unless an author rule does. */
+  native: boolean;
+  pseudoHitArea: boolean;
+  label?: InPageLabel;
+}
+
+/**
+ * Runs in the page, with the nodes (null where one couldn't be resolved) after the options.
+ * Self-contained: it is sent as source. Reads only.
+ */
+function controlsInPage(options: { controls: InPageControl[]; maxText: number }, ...nodes: (Node | null)[]): InPageResult[] {
+  type Box = { left: number; top: number; right: number; bottom: number };
+  const styles = new Map<Element, CSSStyleDeclaration>();
+  const styleOf = (element: Element) => {
+    let style = styles.get(element);
+    if (!style) {
+      style = getComputedStyle(element);
+      styles.set(element, style);
+    }
+    return style;
+  };
+  const flatParent = (node: Node): Element | null => {
+    const slot = (node as Element | Text).assignedSlot;
+    if (slot) return slot;
+    if (node.parentElement) return node.parentElement;
+    const parent = node.parentNode;
+    return parent instanceof ShadowRoot ? parent.host : null;
+  };
+  const chainOf = (start: Element | null): Element[] => {
+    const chain: Element[] = [];
+    for (let element = start; element; element = flatParent(element)) chain.push(element);
+    return chain;
+  };
+  const boxOf = (element: Element): Box => {
+    const rect = element.getBoundingClientRect();
+    return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
+  };
+  const textBoxes = (node: Text): Box[] => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    return Array.from(range.getClientRects()).filter((rect) => rect.width > 0 && rect.height > 0).map((rect) => ({ left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom }));
+  };
+  const scroll = { x: window.scrollX, y: window.scrollY };
+  const offPage = (boxes: Box[]) => boxes.every((box) => box.right + scroll.x <= 0 || box.bottom + scroll.y <= 0);
+  const clips = (style: CSSStyleDeclaration) => style.overflowX !== "visible" || style.overflowY !== "visible" || style.clip !== "auto" || style.clipPath !== "none";
+  /** An ancestor that clips to 1 px or less: the screen-reader-only pattern. */
+  const clippedAway = (chain: Element[]) =>
+    chain.some((element) => {
+      if (!clips(styleOf(element))) return false;
+      const box = boxOf(element);
+      return box.right - box.left <= 1 || box.bottom - box.top <= 1;
+    });
+  const transparentColor = (style: CSSStyleDeclaration) => {
+    const color = (style.webkitTextFillColor || style.color).replace(/\s+/g, "");
+    return color === "transparent" || /^rgba\(\d+(\.\d+)?,\d+(\.\d+)?,\d+(\.\d+)?,0\)$/.test(color);
+  };
+  const invisible = (chain: Element[]) => styleOf(chain[0]!).visibility !== "visible" || chain.some((element) => Number.parseFloat(styleOf(element).opacity) === 0);
+
+  const SKIPPED_TEXT_PARENTS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "TITLE", "TEXTAREA", "OPTION", "OPTGROUP", "SELECT"]);
+  /** Every text node under `root` with more than whitespace, in document order, open shadow roots too. */
+  const textNodesOf = (root: Node, limit: number): Text[] => {
+    const out: Text[] = [];
+    const visit = (from: Node) => {
+      const walker = document.createTreeWalker(from, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+      for (let node: Node | null = walker.currentNode; node && out.length < limit; node = walker.nextNode()) {
+        if (node.nodeType === Node.TEXT_NODE) {
+          const parent = node.parentElement;
+          if ((node.textContent ?? "").trim() !== "" && !(parent && SKIPPED_TEXT_PARENTS.has(parent.tagName))) out.push(node as Text);
+        } else if ((node as Element).shadowRoot) visit((node as Element).shadowRoot!);
+      }
+    };
+    visit(root);
+    return out;
+  };
+  const elementsOf = (root: Element): Element[] => [root, ...Array.from(root.querySelectorAll("*"))];
+
+  const INLINE_DISPLAYS = new Set(["inline", "contents"]);
+  const blockOf = (node: Node): Element | null => {
+    for (let current = flatParent(node); current; current = flatParent(current)) if (!INLINE_DISPLAYS.has(styleOf(current).display)) return current;
+    return null;
+  };
+
+  /** Text of one label root that is shown, with what is hidden, cut off, an image or generated in it. */
+  const VALUE_BUTTONS = new Set(["submit", "button", "reset"]);
+  const readLabel = (roots: Element[], control: Element, from: "contents" | "label", value: string): InPageLabel => {
+    const label: InPageLabel = { from, text: "", hidden: false, clipped: false, image: false, generated: false };
+    if (from === "contents" && control instanceof HTMLInputElement) {
+      if (control.type === "image") label.image = true;
+      else if (VALUE_BUTTONS.has(control.type)) label.text = control.value || value;
+      return label;
+    }
+    const parts: string[] = [];
+    let lastBlock: Element | null = null;
+    for (const root of roots) {
+      // Each label element is a text of its own, as Chromium joins them.
+      if (parts.length > 0) parts.push(" ");
+      for (const node of textNodesOf(root, 400)) {
+        const parent = flatParent(node);
+        if (!parent) continue;
+        // The control inside its own label: its text is its own, not the label's.
+        if (from === "label" && control.contains(node)) continue;
+        const boxes = textBoxes(node);
+        const chain = chainOf(parent);
+        const tiny = boxes.length === 0 || boxes.every((box) => box.right - box.left <= 1 || box.bottom - box.top <= 1);
+        if (tiny || clippedAway(chain) || offPage(boxes) || transparentColor(styleOf(parent)) || invisible(chain)) {
+          label.hidden = true;
+          continue;
+        }
+        const block = blockOf(node) ?? parent;
+        parts.push(`${lastBlock && lastBlock !== block ? " " : ""}${node.textContent ?? ""}`);
+        lastBlock = block;
+        // Cut off: an ancestor that hides its overflow doesn't hold all of the text on that axis, or an
+        // ellipsis shows. A scroll box (auto, scroll) only scrolls the text away, so it doesn't count.
+        const hides = (overflow: string) => overflow === "hidden" || overflow === "clip";
+        const cut = chain.some((element) => {
+          const style = styleOf(element);
+          if (style.textOverflow === "ellipsis" && element.scrollWidth > element.clientWidth + 1) return true;
+          const across = hides(style.overflowX);
+          const down = hides(style.overflowY);
+          if (!across && !down) return false;
+          const box = boxOf(element);
+          return boxes.some((text) => (across && (text.left < box.left - 1 || text.right > box.right + 1)) || (down && (text.top < box.top - 1 || text.bottom > box.bottom + 1)));
+        });
+        if (cut) label.clipped = true;
+      }
+      for (const element of elementsOf(root)) {
+        if (from === "label" && control.contains(element)) continue;
+        for (const pseudo of ["::before", "::after"]) {
+          const content = getComputedStyle(element, pseudo).content;
+          if (content === "none" || content === "normal") continue;
+          if (/url\(|image-set\(|gradient\(/.test(content)) label.image = true;
+          if (/attr\(|counter/.test(content) || /"[^"]*[\p{L}\p{N}][^"]*"/u.test(content)) label.generated = true;
+        }
+        const box = boxOf(element);
+        if (box.right - box.left <= 1 || box.bottom - box.top <= 1) continue;
+        const alt =
+          element instanceof HTMLImageElement ? element.alt :
+          element instanceof HTMLInputElement && element.type === "image" ? element.alt :
+          element instanceof SVGSVGElement ? (element.getAttribute("aria-label") ?? element.querySelector(":scope > title")?.textContent ?? "") :
+          element.getAttribute("role") === "img" ? (element.getAttribute("aria-label") ?? "") : "";
+        if (alt.trim() !== "") label.image = true;
+      }
+    }
+    label.text = parts.join("").replace(/\s+/g, " ").trim().slice(0, options.maxText);
+    return label;
+  };
+
+  const NATIVE_FIELDS = new Set(["INPUT", "SELECT", "TEXTAREA"]);
+  const NOT_TEXT = "img, svg, picture, video, canvas, object, embed, iframe";
+  const CONTROL_SELECTOR = "a[href], button, input, select, textarea, summary, [tabindex], [contenteditable], [role=button], [role=link], [role=checkbox], [role=radio], [role=switch], [role=tab], [role=menuitem], [role=option]";
+  /** Whether `node` is inside a control below `block`. */
+  const inControl = (node: Node, block: Element) => {
+    for (let current = flatParent(node); current && current !== block; current = flatParent(current)) if (current.matches(CONTROL_SELECTOR)) return true;
+    return false;
+  };
+
+  return options.controls.map((entry) => {
+    const element = nodes[entry.index];
+    if (!(element instanceof Element)) return { index: entry.index, shown: false, inline: false, native: false, pseudoHitArea: false };
+    const style = styleOf(element);
+    const chain = chainOf(element);
+    const box = boxOf(element);
+    const shown =
+      box.right - box.left > 1 && box.bottom - box.top > 1 && style.visibility === "visible" && style.pointerEvents !== "none" &&
+      !element.closest("[inert]") && !invisible(chain) && !clippedAway(chain.slice(1)) && !offPage([box]);
+
+    // In a sentence: laid out inline in a block whose own lines (not a block inside it) hold text with a
+    // letter or digit outside any control.
+    let inline = false;
+    const block = style.display === "inline" ? blockOf(element) : null;
+    if (block) {
+      inline = textNodesOf(block, 500).some((node) => {
+        const parent = flatParent(node);
+        if (!parent || element.contains(node) || inControl(node, block) || blockOf(node) !== block) return false;
+        return /[\p{L}\p{N}]/u.test(node.textContent ?? "") && textBoxes(node).length > 0;
+      });
+    }
+
+    const native =
+      (NATIVE_FIELDS.has(element.tagName) && !(element instanceof HTMLInputElement && (element.type === "hidden" || element.type === "image"))) ||
+      (element.tagName === "BUTTON" && element.querySelector(NOT_TEXT) === null);
+    const pseudoHitArea = ["::before", "::after"].some((pseudo) => {
+      const own = getComputedStyle(element, pseudo);
+      return own.content !== "none" && own.content !== "normal" && (own.position === "absolute" || own.position === "fixed");
+    });
+
+    const result: InPageResult = { index: entry.index, shown, inline, native, pseudoHitArea };
+    if (entry.label?.from === "label") {
+      const roots = entry.label.roots.map((index) => nodes[index]).filter((node): node is Element => node instanceof Element);
+      if (roots.length > 0) result.label = readLabel(roots, element, "label", "");
+    } else if (entry.label?.from === "contents") {
+      result.label = readLabel([element], element, "contents", entry.label.value);
+    }
+    return result;
+  });
+}
+
+/** The in-page function as sent, with a `__name` that does nothing for a loader that keeps names (see colors.ts). */
+const IN_PAGE_SOURCE = `function (...args) { const __name = (target) => target; return (${controlsInPage.toString()}).apply(this, args); }`;
+
+/** Whether a matched style set by the author (a style sheet, the style attribute or an HTML attribute) sets a sizing property. */
+interface MatchedStyles {
+  inlineStyle?: { cssProperties: CssProperty[] };
+  attributesStyle?: { cssProperties: CssProperty[] };
+  matchedCSSRules?: { rule: { origin: string; style: { cssProperties: CssProperty[] } } }[];
+}
+interface CssProperty {
+  name: string;
+  disabled?: boolean;
+  parsedOk?: boolean;
+}
+
+export function authorSetsSize(matched: MatchedStyles): boolean {
+  const sets = (properties: CssProperty[] | undefined) => (properties ?? []).some((property) => SIZING_PROPERTIES.has(property.name) && property.disabled !== true && property.parsedOk !== false);
+  if (sets(matched.inlineStyle?.cssProperties) || sets(matched.attributesStyle?.cssProperties)) return true;
+  return (matched.matchedCSSRules ?? []).some(({ rule }) => rule.origin === "regular" && sets(rule.style.cssProperties));
+}
+
+/**
+ * Which of the elements (by backend id) an author rule sizes, read in a session of its own that is
+ * closed after, so the DOM and CSS domains stay off in the shared one. A node that can't be read
+ * counts as author-sized: it is then never exempt as sized by the browser.
+ */
+async function authorSized(page: Page, backendIds: number[]): Promise<boolean[]> {
+  if (backendIds.length === 0) return [];
+  const session: CDPSession = await page.context().newCDPSession(page);
+  try {
+    await session.send("DOM.enable");
+    await session.send("CSS.enable");
+    await session.send("DOM.getDocument", { depth: 0 });
+    const { nodeIds } = await session.send("DOM.pushNodesByBackendIdsToFrontend", { backendNodeIds: backendIds });
+    return await Promise.all(
+      nodeIds.map(async (nodeId) => {
+        if (!nodeId) return true;
+        try {
+          return authorSetsSize((await session.send("CSS.getMatchedStylesForNode", { nodeId })) as MatchedStyles);
+        } catch {
+          return true;
+        }
+      }),
+    );
+  } finally {
+    await session.detach().catch(() => undefined);
+  }
+}
+
+/** Reads the labels and sizing of the view's interactive nodes. `tree` is the view's tree, captured now when not given. */
+export async function readControls(page: Page, tree?: CapturedTree): Promise<ControlsFacts> {
+  const captured = tree ?? (await captureTree(page));
+  const snapshot: A11ySnapshot = captured.snapshot;
+  const all = snapshot.order.filter((key) => {
+    const node = snapshot.nodes[key]!;
+    return captured.backendIdForKey.has(key) && (CONTROL_ROLES.has(node.role) || (node.dom?.clickSignals.length ?? 0) > 0);
+  });
+  const keys = all.slice(0, MAX_CONTROLS);
+  if (keys.length === 0) return { controls: [], controlsNotRead: 0 };
+  const cdp = await cdpSession(page);
+  const { nodes: axNodes } = (await cdp.send("Accessibility.getFullAXTree")) as { nodes: { backendDOMNodeId?: number; name?: { sources?: AXSource[] } }[] };
+  const sourcesFor = new Map(axNodes.flatMap((node) => (node.backendDOMNodeId !== undefined ? [[node.backendDOMNodeId, node.name?.sources] as const] : [])));
+
+  // The node arguments: every control, then every label element, each once.
+  const backendIds: number[] = keys.map((key) => captured.backendIdForKey.get(key)!);
+  const argumentFor = new Map(backendIds.map((id, index) => [id, index]));
+  const argumentOf = (backendId: number) => {
+    let index = argumentFor.get(backendId);
+    if (index === undefined) {
+      index = backendIds.length;
+      backendIds.push(backendId);
+      argumentFor.set(backendId, index);
+    }
+    return index;
+  };
+  const controls: InPageControl[] = keys.map((key, index) => {
+    const source = labelSourceOf(sourcesFor.get(captured.backendIdForKey.get(key)!));
+    const label: InPageControl["label"] = !source ? null : source.from === "label" ? { from: "label", roots: source.labels.map(argumentOf) } : { from: "contents", value: source.value };
+    return { index, label };
+  });
+
+  const group = `ally-controls-${Math.random().toString(36).slice(2)}`;
+  try {
+    const objectIds = await resolveNodes(cdp, backendIds, group);
+    const { result: documentObject } = await cdp.send("Runtime.evaluate", { expression: "document", objectGroup: group });
+    const { result, exceptionDetails } = await cdp.send("Runtime.callFunctionOn", {
+      functionDeclaration: IN_PAGE_SOURCE,
+      objectId: documentObject.objectId!,
+      arguments: [{ value: { controls, maxText: MAX_LABEL * 2 } }, ...objectIds.map((objectId) => (objectId ? { objectId } : { value: null }))],
+      returnByValue: true,
+    });
+    if (exceptionDetails) throw new Error(`control facts failed in the page: ${exceptionDetails.exception?.description ?? exceptionDetails.text}`);
+    const raw = result.value as InPageResult[];
+    const natives = raw.filter((entry) => entry.native);
+    const sized = await authorSized(page, natives.map((entry) => backendIds[entry.index]!));
+    const authorSizedAt = new Map(natives.map((entry, at) => [entry.index, sized[at]!]));
+    const facts: ControlFacts[] = raw.map((entry) => {
+      const node = snapshot.nodes[keys[entry.index]!]!;
+      const out: ControlFacts = {
+        key: node.key,
+        role: node.role,
+        shown: entry.shown,
+        inline: entry.inline,
+        sizedBy: entry.native && authorSizedAt.get(entry.index) === false ? "browser" : "author",
+        pseudoHitArea: entry.pseudoHitArea,
+      };
+      // A source with nothing in it (a checkbox's empty contents) gives no label.
+      const nothing = entry.label && entry.label.text === "" && !entry.label.hidden && !entry.label.image && !entry.label.generated;
+      if (entry.label && !nothing) {
+        const text = scrubText(entry.label.text).replace(/\s+/g, " ").trim();
+        out.label = { ...entry.label, text: text.slice(0, MAX_LABEL).trim(), cut: text.length > MAX_LABEL };
+      }
+      return out;
+    });
+    return { controls: facts, controlsNotRead: all.length - keys.length };
+  } finally {
+    await release(cdp, group);
+  }
+}
