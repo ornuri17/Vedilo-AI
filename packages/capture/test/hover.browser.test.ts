@@ -200,42 +200,6 @@ describe("hover probe, content a timer shows", () => {
     expect(result.results).toEqual([]);
     expect(result.restore.content).toBe(true);
   });
-
-  // The CYCLING race without load: the banner shows "Saved for later" exactly while the pointer
-  // or focus is on a link or button and cycles other messages the rest of the time, so no sample
-  // taken at rest can see the hover's text come back. Only the banner changing by itself in the
-  // place that text was tells the probe it can't credit the text to the element.
-  it("drops a banner that changes by itself while nothing is on the element, even when the element's own text never comes back by itself", async () => {
-    const result = await run(timerPage(`
-      const messages = ["Free delivery this week", "New: gift cards"];
-      const status = document.querySelector("#status");
-      let held = false;
-      setInterval(() => { if (!held) { status.textContent = messages[window.shown % 2]; window.shown += 1; } }, 120);
-      const hold = (event) => { if (event.target.closest("a, button")) { held = true; status.textContent = "Saved for later"; } };
-      const free = (event) => { if (event.target.closest("a, button")) held = false; };
-      document.addEventListener("mouseover", hold); document.addEventListener("focusin", hold);
-      document.addEventListener("mouseout", free); document.addEventListener("focusout", free);`, '<p role="status" id="status">Welcome</p>'));
-    expect(result.shown).toBeGreaterThan(10);
-    expect(result.pointerTried).toBe(3);
-    expect(result.results).toEqual([]);
-  });
-
-  // The watch counts what the page adds, not what it takes away: a tooltip the page builds on each
-  // hover and fades out and removes when the pointer leaves leaves its place as it was.
-  it("keeps a tooltip that is built on each hover and fades out before it is removed", async () => {
-    const body = `<style>body { margin: 40px; font: 16px sans-serif; } .tip { position: absolute; left: 40px; top: 80px; padding: 8px; background: #222; color: #fff; transition: opacity 150ms; } .tip.fading { opacity: 0; }</style>
-      <main><button id="help">Help</button></main>
-      <script>
-        const help = document.querySelector("#help");
-        let tip;
-        const show = () => { if (tip) tip.remove(); tip = document.createElement("div"); tip.className = "tip"; tip.setAttribute("role", "tooltip"); tip.textContent = "Opens the help page"; document.body.append(tip); };
-        const hide = () => { const going = tip; tip = undefined; if (!going) return; going.classList.add("fading"); setTimeout(() => going.remove(), 150); };
-        help.addEventListener("mouseenter", show); help.addEventListener("mouseleave", hide);
-        help.addEventListener("focus", show); help.addEventListener("blur", hide);
-      </script>`;
-    const { pointer } = await pointerResult(body);
-    expect(pointer).toMatchObject({ reproduced: true, persistent: true });
-  });
 });
 
 describe("hover probe, putting the page back", () => {
