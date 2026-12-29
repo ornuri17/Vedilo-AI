@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { RUN_STATES, validateCoverageEntry } from "@ally-ai/shared";
 import { judge, type Check, type CheckResult, type ResultVerdict } from "../src/index.ts";
 import { fakeObservation, fakeSnapshot, rules, severity } from "./fakes.ts";
 
@@ -78,6 +79,27 @@ describe("judge", () => {
       { wcag: "3.3.1", ruleId: "rule.forms.error-described-in-text", scenario: "invalid-submit", outcome: "confirmed_failure", findingIds: [findings[0]!.id] },
       { wcag: "3.3.3", ruleId: "rule.forms.error-suggestion", scenario: "all", outcome: "not_tested", findingIds: [] },
     ]);
+  });
+
+  it("keeps coverage apart per run state, from the result's state or else the environment's, and adds no state field without one", () => {
+    const small = { ...initial, environment: { ...initial.environment, state: RUN_STATES["small-320"] } };
+    const base = scripted([{ observation: initial, verdict: "pass" }]);
+    const withStates: Check = {
+      ...base,
+      run: (observations, rule) => {
+        const [plain] = base.run(observations, rule);
+        return [plain!, { ...plain!, observation: small }, { ...plain!, state: RUN_STATES["zoom-200"] }, { ...plain!, observation: small, verdict: "inconclusive", observed: "in small-320 again" }];
+      },
+    };
+    const { coverage } = judge({ runId: "run_test", observations: [initial, small], checks: [withStates], rules, severity });
+    const entry = { wcag: "3.3.1", ruleId: "rule.forms.error-described-in-text", scenario: "initial-state", findingIds: [] };
+    expect(coverage).toEqual([
+      { ...entry, outcome: "pass" },
+      { ...entry, outcome: "inconclusive", state: "small-320" },
+      { ...entry, outcome: "pass", state: "zoom-200" },
+    ]);
+    expect(Object.keys(coverage[0]!)).not.toContain("state");
+    expect(coverage.every((item) => validateCoverageEntry(item, rules).ok)).toBe(true);
   });
 
   it("applies the severity escalation when a result says the defect blocks keyboard completion", () => {

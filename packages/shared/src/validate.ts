@@ -102,6 +102,7 @@ export const coverageEntrySchema = z.strictObject({
   findingIds: z.array(nonEmptyString),
   reason: nonEmptyString.optional(),
   reasonCode: z.enum(COVERAGE_REASON_CODES).optional(),
+  state: nonEmptyString.optional(),
 });
 
 // The schemas must describe exactly the contract types; this fails to compile if they drift apart.

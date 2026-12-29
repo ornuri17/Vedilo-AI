@@ -6,6 +6,7 @@ import type { A11ySnapshot, Environment, SettleResult, TreeDiff, Utterance } fro
 import { diffSnapshots } from "./diff.ts";
 import { armSettle, disarmSettle, waitForSettle } from "./settle.ts";
 import { captureTree, type CapturedTree } from "./snapshot.ts";
+import { stateOf } from "./states.ts";
 
 export interface CaptureProvider {
   /** Normalized tree: role, name, states, focus, relations, semantic node keys. */
@@ -52,13 +53,14 @@ export async function captureStep(
   return { before, after, diff: diffSnapshots(before.snapshot, after.snapshot), settle };
 }
 
-/** The environment part of the observation contract, recorded for reproducibility. */
+/** The environment part of the observation contract, recorded for reproducibility, with the run state when one was applied. */
 export async function captureEnvironment(page: Page, featureFlags: string[] = []): Promise<Environment> {
   const details = await page.evaluate(() => ({
     userAgent: navigator.userAgent,
     locale: Intl.DateTimeFormat().resolvedOptions().locale,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   }));
+  const state = stateOf(page);
   return {
     browser: page.context().browser()?.version() ?? "unknown",
     userAgent: details.userAgent,
@@ -66,5 +68,6 @@ export async function captureEnvironment(page: Page, featureFlags: string[] = []
     locale: details.locale,
     timezone: details.timezone,
     featureFlags,
+    ...(state ? { state } : {}),
   };
 }

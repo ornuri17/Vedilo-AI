@@ -72,6 +72,8 @@ export interface CoverageEntry {
   reason?: string;
   /** Why the rule wasn't tested, as a code a report can count. Only on not_tested entries, and optional. */
   reasonCode?: CoverageReasonCode;
+  /** The id of the run state the entry was tested in (states.ts). Absent when the run set none, so older files still read. */
+  state?: string;
 }
 
 /** needs_person: the check needs a person's judgment, so the run left it to one. */

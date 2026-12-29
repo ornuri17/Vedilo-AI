@@ -2,7 +2,7 @@
 // source of truth for what a run found; the HTML rendering is built from it, never beside it.
 
 import { z } from "zod";
-import { EVIDENCE_KINDS, SEVERITIES, TEST_FAILURE_REASONS } from "@ally-ai/shared";
+import { EVIDENCE_KINDS, SEVERITIES, TEST_FAILURE_REASONS, type RunState } from "@ally-ai/shared";
 
 export const REPORT_FORMAT = "ally-ai.report/v1";
 export const RUN_META_FORMAT = "ally-ai.run-meta/v1";
@@ -13,6 +13,21 @@ export const STANDING_LINE = "Chrome accessibility-tree analysis, not verified w
 const text = z.string().refine((value) => value.trim().length > 0, "must not be empty");
 
 // ----- run-meta.json (input) --------------------------------------------------------------
+
+const viewportSchema = z.strictObject({ width: z.number().int().positive(), height: z.number().int().positive() });
+
+const runStateSchema = z.strictObject({
+  id: text,
+  viewport: viewportSchema,
+  zoom: z.number().positive().optional(),
+  textSpacing: z
+    .strictObject({ lineHeight: z.number().nonnegative(), paragraphSpacing: z.number().nonnegative(), letterSpacing: z.number().nonnegative(), wordSpacing: z.number().nonnegative() })
+    .optional(),
+});
+// The schema must describe exactly the shared type; this fails to compile if they drift apart.
+type Equals<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+const stateSchemaMatchesType: Equals<z.infer<typeof runStateSchema>, RunState> = true;
+void stateSchemaMatchesType;
 
 export const runMetaSchema = z.strictObject({
   format: z.literal(RUN_META_FORMAT),
@@ -32,10 +47,12 @@ export const runMetaSchema = z.strictObject({
     .strictObject({
       browser: text,
       userAgent: z.string(),
-      viewport: z.strictObject({ width: z.number().int().positive(), height: z.number().int().positive() }),
+      viewport: viewportSchema,
       locale: text,
       timezone: text,
       featureFlags: z.array(z.string()),
+      /** The run state (shared/src/states.ts). Absent for a run that set none, as every run before states was. */
+      state: runStateSchema.optional(),
     })
     .optional(),
 });

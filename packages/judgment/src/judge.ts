@@ -124,14 +124,16 @@ export function judge({ runId, observations, checks, rules, severity, model, not
     findingFor.set(key, validation.value);
   }
 
-  // Coverage: one entry per criterion, rule and scenario. A scenario that contributed to a finding
-  // reports that finding's verdict; otherwise the strongest of inconclusive and pass.
+  // Coverage: one entry per criterion, rule, scenario and run state. A scenario that contributed to
+  // a finding reports that finding's verdict; otherwise the strongest of inconclusive and pass. A
+  // result with no state keeps the key and entry it had before states, so that output is unchanged.
   const entries = new Map<string, { entry: CoverageEntry; strongest: number }>();
   for (const result of results) {
+    const state = (result.state ?? result.observation.environment.state)?.id;
     for (const criterion of result.criteria) {
-      const key = `${criterion}|${result.ruleId}|${result.observation.context.scenario}`;
+      const key = [criterion, result.ruleId, result.observation.context.scenario, ...(state === undefined ? [] : [state])].join("|");
       const current = entries.get(key) ?? {
-        entry: { wcag: criterion, ruleId: result.ruleId, scenario: result.observation.context.scenario, outcome: "pass", findingIds: [] },
+        entry: { wcag: criterion, ruleId: result.ruleId, scenario: result.observation.context.scenario, outcome: "pass", findingIds: [], ...(state === undefined ? {} : { state }) },
         strongest: -1,
       };
       const finding = result.verdict === "pass" ? undefined : findingFor.get(groupKey(result));

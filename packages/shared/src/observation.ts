@@ -2,6 +2,7 @@
 // step, shared by every capture provider. Phase 1 fills the browser evidence from Chrome's
 // accessibility tree; the assistive-technology part is defined now and stays empty until phase 2.
 
+import type { RunState } from "./states.ts";
 import type { EvidenceRef } from "./types.ts";
 
 export interface Bounds {
@@ -255,6 +256,8 @@ export interface Environment {
   locale: string;
   timezone: string;
   featureFlags: string[];
+  /** The run state the page was in (states.ts). Absent for a run that set none, as every run before states was. */
+  state?: RunState;
 }
 
 export interface Observation {
