@@ -9,8 +9,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MemoryEvidenceStore, captureTree, observeView } from "@ally-ai/capture";
 import { CHECKS, NOT_TESTED, judge } from "@ally-ai/judgment";
 import { loadRules, loadSeverity } from "@ally-ai/kb";
-import { buildReport, readRun, renderHtml } from "../src/index.ts";
-import { approval, coverage, finding, plan, repoLedger, tempDir, testFailure, writeFile, writeResults } from "./helpers.ts";
+import { buildReport, buildSiteReport, readRun, renderHtml, renderSiteHtml } from "../src/index.ts";
+import { approval, coverage, finding, plan, repoLedger, repoRules, siteResults, tempDir, testFailure, writeFile, writeResults } from "./helpers.ts";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const rules = loadRules(join(ROOT, "kb", "rules")).registry;
@@ -75,6 +75,7 @@ const pages: [string, () => string][] = [
   ["a clean run with the criteria ledger", ledgerHtml],
   ["the milestone 3 benchmark report with the criteria ledger", () => renderHtml(buildReport(readRun(join(ROOT, "benchmarks", "m3", "results-1280x800.json")), { ledger: repoLedger() }))],
   ["the milestone 3 benchmark report", () => renderHtml(buildReport(readRun(join(ROOT, "benchmarks", "m3", "results-1280x800.json"))))],
+  ["a site report with the criteria ledger", () => renderSiteHtml(buildSiteReport(JSON.parse(JSON.stringify(siteResults())), { rules: repoRules(), ledger: repoLedger() }))],
 ];
 
 describe.each(pages)("the report page for %s", (_name, make) => {
@@ -187,6 +188,31 @@ describe("the harness itself", () => {
     const { page, close } = await open(`<!doctype html><html lang="en"><head><title>Bad</title></head><body><main><form><input placeholder="Full name"></form></main></body></html>`);
     const judgment = await judged(page, { width: 1000, height: 700 });
     expect(judgment.findings.some((entry) => entry.verdict === "confirmed_failure")).toBe(true);
+    await close();
+  });
+});
+
+describe("the site report in the browser", () => {
+  const siteHtml = () => renderSiteHtml(buildSiteReport(JSON.parse(JSON.stringify(siteResults())), { rules: repoRules(), ledger: repoLedger() }));
+
+  for (const viewport of [{ width: 1000, height: 700 }, { width: 320, height: 640 }]) {
+    it(`has no failure the repo's own checks find, confirmed or suspected, at ${viewport.width} px`, async () => {
+      const { page, close } = await open(siteHtml(), viewport);
+      const judgment = await judged(page, viewport);
+      const failures = judgment.findings.filter((entry) => entry.verdict === "confirmed_failure" || entry.verdict === "suspected_failure");
+      expect(failures.map((entry) => `${entry.verdict} ${entry.rule.id}: ${entry.observed}`)).toEqual([]);
+      await close();
+    });
+  }
+
+  it("puts the pages table in a labelled region the keyboard reaches", async () => {
+    const { page, close } = await open(siteHtml());
+    const { snapshot } = await captureTree(page);
+    const nodes = Object.values(snapshot.nodes);
+    expect(nodes.some((node) => node.role === "region" && node.name === "What each page got table")).toBe(true);
+    expect(nodes.some((node) => node.role === "table" && node.name === "Each fetched page, its plan, its flows and the rules that ran")).toBe(true);
+    await page.locator('div[role="region"][aria-label="What each page got table"]').focus();
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("What each page got table");
     await close();
   });
 });
