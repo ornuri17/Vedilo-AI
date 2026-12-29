@@ -8,15 +8,16 @@ import { screenshotGate } from "../src/scrub.ts";
 
 describe("checkProbes", () => {
   it("takes the known probes once each and refuses any other name", () => {
-    expect(checkProbes(["paste", "keyboard", "paste", "hover"])).toEqual(["paste", "keyboard", "hover"]);
+    expect(checkProbes(["paste", "keyboard", "paste", "hover", "widgets"])).toEqual(["paste", "keyboard", "hover", "widgets"]);
     expect(checkProbes([])).toEqual([]);
-    expect(() => checkProbes(["keyboard", "mouse"])).toThrow(/unknown probe "mouse": audit's probes are "keyboard", "paste" and "hover"$/);
+    expect(() => checkProbes(["keyboard", "mouse"])).toThrow(/unknown probe "mouse": audit's probes are "keyboard", "paste", "hover" and "widgets"$/);
   });
 
-  it("gives the keyboard probe both keyboard needs, and the paste and hover probes their own", () => {
+  it("gives the keyboard probe both keyboard needs, and the paste, hover and widgets probes their own", () => {
     expect(needsOf(["keyboard"])).toEqual(["keyboard", "keyboard-focus"]);
     expect(needsOf(["paste"])).toEqual(["paste"]);
     expect(needsOf(["hover"])).toEqual(["hover"]);
+    expect(needsOf(["widgets"])).toEqual(["widgets"]);
   });
 });
 

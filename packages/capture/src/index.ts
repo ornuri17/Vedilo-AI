@@ -16,3 +16,5 @@ export * from "./candidates.ts";
 export * from "./states.ts";
 export * from "./frames.ts";
 export * from "./links.ts";
+export * from "./widgets.ts";
+export * from "./dialog.ts";

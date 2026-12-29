@@ -32,6 +32,10 @@ export interface AuditOptions extends FolderOptions {
    * - "hover": move the pointer onto up to 20 elements and Tab through up to 20 stops (1.4.13), and
    *   on content that appears press Escape and move the pointer onto it. No rule is judged from it
    *   until the 1.4.13 rule is in kb/rules. A page it can't put back fails the audit.
+   * - "widgets": Tab through the page, then press arrows, Home, End and Escape in each tab list,
+   *   listbox, ARIA combobox and menu button, and Alt+ArrowDown, ArrowDown or Enter on an opener
+   *   (2.1.1, 4.1.2). It never chooses an option or menu item. No rule is judged from it until the
+   *   widget rules are in kb/rules. A page it can't put back fails the audit.
    * Focus is put back by keyboard and the scroll position restored; `result.probes` says whether it worked.
    */
   probes?: readonly ViewProbe[];

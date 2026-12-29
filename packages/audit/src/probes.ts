@@ -11,6 +11,12 @@
 //   appears, Escape is pressed and the pointer moves onto the content (capture's hover.ts). Escape
 //   may close something else that listens for it. The probe puts the pointer at rest, focus back by
 //   Tab and the scroll position back itself, and fails the audit when it can't.
+// - widgets: Tab walks the page once, then each tab list, listbox, ARIA combobox and menu button (up
+//   to 10) is reached with Tab and only navigation keys are pressed in it: arrows, Home, End and
+//   Escape, and Alt+ArrowDown, ArrowDown or Enter on an opener (capture's widgets.ts). It never
+//   presses Enter or Space on an item, so no option or menu item is chosen. The arrows can move a
+//   tab list's selection: the probe moves it back, closes each popup it opened, and fails the audit
+//   when the page isn't back.
 // After each probe, focus is put back with Tab only (never by script) and the scroll position is
 // restored. Whether that worked is reported, never assumed.
 
@@ -24,6 +30,7 @@ import {
   observeOpenDialog,
   observePaste,
   observeTraversal,
+  observeWidgetKeys,
   openModalDialogs,
   returnFocus,
   scrollTo,
@@ -37,9 +44,9 @@ import type { Need } from "./needs.ts";
 import type { NotTested } from "./result.ts";
 
 /** Probes audit may run on the team's page. Each sends input; none runs unless named. */
-export type ViewProbe = "keyboard" | "paste" | "hover";
+export type ViewProbe = "keyboard" | "paste" | "hover" | "widgets";
 
-export const VIEW_PROBES: readonly ViewProbe[] = ["keyboard", "paste", "hover"];
+export const VIEW_PROBES: readonly ViewProbe[] = ["keyboard", "paste", "hover", "widgets"];
 
 /** What the probes did to the page, and whether it was put back. */
 export interface ProbeReport {
@@ -58,11 +65,13 @@ export const PROBE_REASONS = {
   noPasteField: "no empty password or one-time-code field in the view to paste into",
   fieldHasValue: "a password or one-time-code field has a value, and the paste probe runs only on empty fields because it would delete the value",
   noHoverContent: "no content appeared when the hover probe moved the pointer onto up to 20 elements and Tabbed through up to 20 stops",
+  noWidget: "no tab list, listbox, ARIA combobox or menu button in the view for the widget probe to try",
 };
 
 const NO_TRAP = "rule.keyboard.no-trap";
 const PASTE_ALLOWED = "rule.auth.paste-allowed";
 const CONTENT_ON_HOVER = "rule.hover.content-on-hover";
+const WIDGET_RULES = ["rule.keyboard.widget-keys", "rule.controls.state-exposed"];
 
 /** Throws for a probe name audit doesn't know, so a typo never silently runs nothing. */
 export function checkProbes(probes: readonly string[]): ViewProbe[] {
@@ -71,7 +80,7 @@ export function checkProbes(probes: readonly string[]): ViewProbe[] {
   return [...new Set(probes as ViewProbe[])];
 }
 
-const NEEDS_OF: Record<ViewProbe, Need[]> = { keyboard: ["keyboard", "keyboard-focus"], paste: ["paste"], hover: ["hover"] };
+const NEEDS_OF: Record<ViewProbe, Need[]> = { keyboard: ["keyboard", "keyboard-focus"], paste: ["paste"], hover: ["hover"], widgets: ["widgets"] };
 
 /** What each probe offers the checks. */
 export function needsOf(probes: readonly ViewProbe[]): Need[] {
@@ -145,6 +154,10 @@ export async function runProbes(page: Page, context: ObserveContext, view: Captu
     if (probes.includes("hover")) {
       await step("initial-state", () => observeHover(page, context));
       if (observations.at(-1)!.browser.probes.length === 0) untested.set(CONTENT_ON_HOVER, PROBE_REASONS.noHoverContent);
+    }
+    if (probes.includes("widgets")) {
+      await step("initial-state", () => observeWidgetKeys(page, context));
+      if (observations.at(-1)!.browser.probes.length === 0) for (const ruleId of WIDGET_RULES) untested.set(ruleId, PROBE_REASONS.noWidget);
     }
   } finally {
     context.scenario = initialScenario;
