@@ -1,4 +1,4 @@
-// Checks over the view facts (decision 0060): the page's title (2.4.2), the language on <html>
+// Checks over the view facts (decision #93): the page's title (2.4.2), the language on <html>
 // (3.1.1), audio that plays on its own (1.4.2) and a way past a block of links (2.4.1). They are
 // exported as PAGE_CHECKS but are not in CHECKS: judge() throws for a check whose rule isn't
 // loaded, and the rule files land in their own card. Each check reads only observations that carry
@@ -116,6 +116,8 @@ function audioVerdict(media: MediaFacts, ownControl: boolean): AudioVerdict | nu
       return { verdict: "inconclusive", observed: `autoplays, but ${why}` };
     }
     if (played > SOUND_LIMIT_S) return lastingVerdict(media, ownControl, `autoplayed with sound for ${total} before it stopped`);
+    // `played` holds a loop's timeline once, however many times it went round, so it can't show how long a loop played.
+    if (media.loop) return { verdict: "inconclusive", observed: `autoplayed on a loop and had stopped when it was read, so how long its sound lasted is unknown (its ${total} timeline played at least once)` };
     return { verdict: "pass", observed: `autoplayed with sound for ${total} in all, and had stopped when it was read` };
   }
   if (media.played > SOUND_LIMIT_S) return lastingVerdict(media, ownControl, `plays with sound for more than 3 s (${seconds(media.played)} played when it was read)`);

@@ -1,4 +1,4 @@
-// The page checks (decision 0060) end to end: pages built in the test from card #93's conditions,
+// The page checks (decision #93) end to end: pages built in the test from card #93's conditions,
 // read by the real view-facts probe, each defect next to its correct version. Then the 29 benchmark
 // fixture pages, read only (nothing in fixtures/ is edited): none of the four checks fires, and two
 // runs give byte-identical results. The rules aren't in kb/rules yet, so they are defined here.
@@ -98,6 +98,13 @@ describe("1.4.2 on built pages", () => {
   it("passes autoplay that stops with 3 s or less played, read while it plays or after it ended", { timeout: 30_000 }, async () => {
     expect(judged(audioControl, await factsOn(audio("autoplay"), playing, { toneSeconds: 2, readWhen: "media.currentTime > 0" }))).toEqual(["pass"]);
     expect(judged(audioControl, await factsOn(audio("autoplay"), playing, { toneSeconds: 1.5, readWhen: "media.ended" }))).toEqual(["pass"]);
+  });
+
+  it("is inconclusive, never a pass, for a short loop the page paused after more than 3 s", { timeout: 30_000 }, async () => {
+    const paused = doc({ body: `<main><audio autoplay loop src="/tone.wav"></audio><p>Welcome</p><script>setTimeout(() => document.querySelector("audio").pause(), 4000)</script></main>` });
+    const observation = await factsOn(paused, playing, { toneSeconds: 1, readWhen: "media.paused && media.played.length > 0" });
+    expect(observation.browser.facts?.page.media[0]).toMatchObject({ loop: true, paused: true });
+    expect(judged(audioControl, observation)).toEqual(["inconclusive"]);
   });
 
   it("is inconclusive, never a pass, when the browser blocks the autoplay", async () => {

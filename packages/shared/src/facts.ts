@@ -1,4 +1,4 @@
-// View facts (decision 0060): what one read-only look at the page's DOM tells that the accessibility
+// View facts (decision #93): what one read-only look at the page's DOM tells that the accessibility
 // snapshot doesn't hold. Read in the top document only, by capture's facts.ts. Never a media
 // source, a URL's query or a credential; the title and link texts are scrubbed.
 

@@ -76,7 +76,7 @@ const CONTENT_ON_HOVER = "rule.hover.content-on-hover";
 const WIDGET_RULES = ["rule.keyboard.widget-keys", "rule.controls.state-exposed"];
 
 /**
- * Adds the view facts (decision 0060) to the view audit recorded. Unlike the probes above it runs on
+ * Adds the view facts (decision #93) to the view audit recorded. Unlike the probes above it runs on
  * every call, with no opt-in: it only reads the page (title, language on <html>, media state and
  * in-page links) and sends no input. Media playing with sound makes it wait 3 s and read again.
  */

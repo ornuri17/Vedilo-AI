@@ -1,4 +1,4 @@
-// The view-facts probe (decision 0060): one read-only look at the top document for what the
+// The view-facts probe (decision #93): one read-only look at the top document for what the
 // accessibility snapshot doesn't hold: the title, the language on <html>, each audio and video
 // element's playback state and the in-page links. It sends no input and changes nothing on the page.
 // When media is playing with sound it reads again after 3 s, so judgment can tell whether the sound
@@ -18,6 +18,33 @@ const MAX_TEXT = 80;
 
 type MediaState = NonNullable<MediaFacts["later"]>;
 
+/**
+ * Runs in the page: the state of each audio and video element at `indexes` (its place among them in
+ * document order), or of all of them when `indexes` is null. Never its source. Both reads use it.
+ */
+function readMedia(indexes: number[] | null): (Omit<MediaFacts, "later"> | null)[] {
+  const all = Array.from(document.querySelectorAll("audio, video")) as HTMLMediaElement[];
+  return (indexes ?? all.map((_, index) => index)).map((index) => {
+    const el = all[index];
+    if (!el) return null;
+    return {
+      tag: el.tagName.toLowerCase() as "audio" | "video",
+      autoplay: el.autoplay,
+      paused: el.paused,
+      muted: el.muted,
+      volume: el.volume,
+      loop: el.loop,
+      duration: Number.isFinite(el.duration) ? el.duration : null,
+      stream: el.duration === Infinity,
+      controls: el.controls,
+      currentTime: el.currentTime,
+      ended: el.ended,
+      readyState: el.readyState,
+      played: Array.from({ length: el.played.length }, (_, range) => el.played.end(range) - el.played.start(range)).reduce((sum, seconds) => sum + seconds, 0),
+    };
+  });
+}
+
 const audible = (media: { paused: boolean; muted: boolean; volume: number; ended: boolean }) => !media.paused && !media.ended && !media.muted && media.volume > 0;
 
 /** Reads the page facts. `resampleMs` is the wait before the second read of media playing with sound. */
@@ -25,25 +52,6 @@ export async function readViewFacts(page: Page, { resampleMs = AUDIO_RESAMPLE_MS
   const raw = await page.evaluate(
     ({ maxLinks }) => {
       const root = document.documentElement;
-      const media = Array.from(document.querySelectorAll("audio, video")).map((element) => {
-        const el = element as HTMLMediaElement;
-        const duration = Number.isFinite(el.duration) ? el.duration : null;
-        return {
-          tag: el.tagName.toLowerCase() as "audio" | "video",
-          autoplay: el.autoplay,
-          paused: el.paused,
-          muted: el.muted,
-          volume: el.volume,
-          loop: el.loop,
-          duration,
-          stream: el.duration === Infinity,
-          controls: el.controls,
-          currentTime: el.currentTime,
-          ended: el.ended,
-          readyState: el.readyState,
-          played: Array.from({ length: el.played.length }, (_, range) => el.played.end(range) - el.played.start(range)).reduce((sum, seconds) => sum + seconds, 0),
-        };
-      });
       const links = Array.from(document.querySelectorAll("a[href]"));
       const skipLinks = links
         .map((link, linkIndex) => ({ link, linkIndex, href: link.getAttribute("href") ?? "" }))
@@ -64,7 +72,6 @@ export async function readViewFacts(page: Page, { resampleMs = AUDIO_RESAMPLE_MS
         hasTitleElement: document.querySelector("title") !== null,
         lang: root.getAttribute("lang"),
         xmlLang: root.getAttribute("xml:lang"),
-        media,
         skipLinks,
         linkCount: links.length,
       };
@@ -72,23 +79,15 @@ export async function readViewFacts(page: Page, { resampleMs = AUDIO_RESAMPLE_MS
     { maxLinks: MAX_SKIP_LINKS },
   );
 
-  const media: MediaFacts[] = raw.media;
+  const media = (await page.evaluate(readMedia, null)).filter((entry): entry is MediaFacts => entry !== null);
   const playing = media.flatMap((entry, index) => (audible(entry) ? [index] : []));
   if (playing.length > 0) {
     // A measurement wait, not input: the page plays on its own while the probe waits.
     await page.waitForTimeout(resampleMs);
-    const later = await page.evaluate((indexes) => {
-      const all = Array.from(document.querySelectorAll("audio, video")) as HTMLMediaElement[];
-      return indexes.map((index) => {
-        const el = all[index];
-        if (!el) return null;
-        const played = Array.from({ length: el.played.length }, (_, range) => el.played.end(range) - el.played.start(range)).reduce((sum, seconds) => sum + seconds, 0);
-        return { paused: el.paused, muted: el.muted, volume: el.volume, currentTime: el.currentTime, ended: el.ended, played };
-      });
-    }, playing);
+    const later = await page.evaluate(readMedia, playing);
     playing.forEach((index, at) => {
-      const state: MediaState | null = later[at] ?? null;
-      if (state) media[index]!.later = state;
+      const state = later[at];
+      if (state) media[index]!.later = { paused: state.paused, muted: state.muted, volume: state.volume, currentTime: state.currentTime, ended: state.ended, played: state.played } satisfies MediaState;
     });
   }
 

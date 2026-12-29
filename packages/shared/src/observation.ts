@@ -382,7 +382,7 @@ export interface Observation {
     settle?: SettleResult;
     probes: ProbeResult[];
     evidence: EvidenceRef[];
-    /** What the view-facts probe read from the DOM (decision 0060). Absent when it didn't run. */
+    /** What the view-facts probe read from the DOM (decision #93). Absent when it didn't run. */
     facts?: ViewFacts;
   };
   /** Empty in phase 1. */

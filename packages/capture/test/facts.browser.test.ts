@@ -1,4 +1,4 @@
-// The view-facts probe (decision 0060) on pages built in the test: what it reads, what it never
+// The view-facts probe (decision #93) on pages built in the test: what it reads, what it never
 // reads (a media source, a URL's credentials), and that it changes nothing on the page.
 
 import type { Browser, Page } from "playwright";

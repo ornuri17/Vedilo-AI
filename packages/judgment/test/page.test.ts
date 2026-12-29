@@ -1,4 +1,4 @@
-// The page checks (decision 0060) on hand-built view facts and views. Their rules aren't in kb/rules
+// The page checks (decision #93) on hand-built view facts and views. Their rules aren't in kb/rules
 // yet, so the tests define them here, and the checks are exported but kept out of CHECKS.
 
 import { describe, expect, it } from "vitest";
@@ -122,6 +122,14 @@ describe("rule.media.audio-control (1.4.2)", () => {
   it("is inconclusive when the sound was muted between the reads with more than 3 s played, or its time stood still", () => {
     expect(judged({ later: later({ muted: true }) })).toEqual(["inconclusive"]);
     expect(judged({ later: later({ currentTime: 0.2, played: 0.2 }) })).toEqual(["inconclusive"]);
+  });
+
+  it("is inconclusive, never a pass, for a looping autoplay that had stopped: played holds a loop's timeline once", () => {
+    // A 1 s loop the page paused at 6 s: played is 1 s, though its sound lasted 6 s.
+    expect(judged({ loop: true, duration: 1, paused: true, currentTime: 0.4, played: 1, later: undefined })).toEqual(["inconclusive"]);
+    expect(judged({ loop: true, duration: 1, paused: true, currentTime: 0.4, played: 1, later: undefined, controls: true })).toEqual(["inconclusive"]);
+    // A loop whose timeline alone is over 3 s did last.
+    expect(judged({ loop: true, duration: 5, paused: true, currentTime: 4, played: 4, later: undefined })).toEqual(["confirmed_failure"]);
   });
 
   it("is inconclusive when the page has its own control that may pause the sound", () => {
