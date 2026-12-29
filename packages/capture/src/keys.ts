@@ -72,7 +72,7 @@ function hash(signature: string): string {
   return `k${createHash("sha256").update(signature).digest("hex").slice(0, 16)}`;
 }
 
-// Frames (decision 0045). A frame's nodes are keyed inside their own document, as if it were a page,
+// Frames (decision 0051). A frame's nodes are keyed inside their own document, as if it were a page,
 // then prefixed with the key of the frame's element, so a node keeps its key while the frame's
 // element keeps its own. A frame's tree path continues from its element's path.
 

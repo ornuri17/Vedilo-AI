@@ -72,7 +72,7 @@ async function focusedInFrame(frame: FrameRead): Promise<number | null> {
 /**
  * The focused node's key in `tree`, the tree's root key when focus is on the document, or null
  * when the focused element isn't in `tree` (the DOM changed since it was captured). When focus is
- * inside a frame that was read, it is the node inside the frame (decision 0045), or the frame's
+ * inside a frame that was read, it is the node inside the frame (decision 0051), or the frame's
  * document key when focus is on that document itself.
  */
 export async function focusedKey(page: Page, tree: CapturedTree): Promise<string | null> {

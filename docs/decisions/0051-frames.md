@@ -1,4 +1,4 @@
-# 0045 — Frames: read same-origin and cross-origin frames, list the frames not judged
+# 0051 — Frames: read same-origin and cross-origin frames, list the frames not judged
 
 Date: 2026-12-29 · Status: Agent-decided (tech lead on #74, "Card E"; engineer, issue #89, the choices marked as the engineer's). Feature J (#74), card E. Nothing protected changes: no fixture, rule, spec or benchmark file.
 

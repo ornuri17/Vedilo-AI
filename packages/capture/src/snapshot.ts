@@ -1,7 +1,7 @@
 // Reads Chromium's full accessibility tree over CDP and normalizes it into an A11ySnapshot:
 // ignored nodes are dropped (their children move up), DOM facts and bounds are added in one
 // batched page call, and every node gets a semantic key. Page.accessibility is deprecated, so
-// this never uses it. Frames are read into the tree under their element (decision 0045).
+// this never uses it. Frames are read into the tree under their element (decision 0051).
 
 import type { CDPSession, Page } from "playwright";
 import type { A11yNode, A11ySnapshot, Bounds, ClickSignal, FrameEntry, NameSource, NodeStates, RelationTarget } from "@ally-ai/shared";
@@ -70,7 +70,7 @@ export interface FrameRead {
 /**
  * The snapshot plus a map from backend DOM node ids to keys, valid while the page's DOM is unchanged.
  * The two maps hold the top document's nodes only: a probe that measures a node by its backend id
- * measures in the top document's coordinates, so nodes inside frames stay out of them (decision 0045).
+ * measures in the top document's coordinates, so nodes inside frames stay out of them (decision 0051).
  */
 export interface CapturedTree {
   snapshot: A11ySnapshot;

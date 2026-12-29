@@ -1,4 +1,4 @@
-// Frames in capture (decision 0045): same-origin, sandboxed, cross-origin and out-of-process frames
+// Frames in capture (decision 0051): same-origin, sandboxed, cross-origin and out-of-process frames
 // are read into the snapshot under their element; a frame that can't be read is listed with a
 // reason. Pages are built here, never copied from fixtures. The last test holds the 29 fixtures,
 // which have no frame, to byte-identical snapshots against a frozen copy of capture before frames.
