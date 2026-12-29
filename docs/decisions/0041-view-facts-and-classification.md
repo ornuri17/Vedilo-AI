@@ -1,6 +1,6 @@
 # 0041 — View facts and classification: how signals add up, the threshold, the margin and when to ask
 
-Date: 2026-12-29 · Status: Agent-decided (engineer, issue #107, PR #PR). Feature F (#68), Card 3. Decision 0040 left "how weights add up to a confidence" to this card.
+Date: 2026-12-29 · Status: Agent-decided (engineer, issue #107, PR #113). Feature F (#68), Card 3. Decision 0040 left "how weights add up to a confidence" to this card.
 
 **Decision.** `viewFacts(snapshot)` in `packages/discovery/src/facts.ts` settles the view's facts with the functions the reference planner already uses (`view.ts`, `values.ts`). `classify(facts, patterns)` in `classify.ts` filters the entries, scores each one and returns a classification or a question. No model is called and no page text goes into a question.
 
