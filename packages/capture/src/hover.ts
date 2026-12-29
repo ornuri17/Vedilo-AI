@@ -84,7 +84,7 @@ const RECTS_FN = `function () {
     if (!node || !node.isConnected) return null;
     try {
       let r;
-      if (node.nodeType === Node.ELEMENT_NODE) r = node.getBoundingClientRect();
+      if (node.nodeType === 1) r = node.getBoundingClientRect();
       else {
         const range = document.createRange();
         range.selectNodeContents(node);
