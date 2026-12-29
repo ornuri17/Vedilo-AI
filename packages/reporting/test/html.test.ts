@@ -3,8 +3,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { NO_MODEL_ANSWER, TEST_FAILURES_HEADING, buildReport, readRun, renderHtml, type Report } from "../src/index.ts";
-import { coverage, finding, plan, approval, tempDir, testFailure, writeFile, writeResults } from "./helpers.ts";
+import { LEDGER_HEADING, NO_MODEL_ANSWER, TEST_FAILURES_HEADING, buildReport, readRun, renderHtml, reportSchema, type Report } from "../src/index.ts";
+import { coverage, finding, plan, approval, repoLedger, tempDir, testFailure, writeFile, writeResults } from "./helpers.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
@@ -39,7 +39,7 @@ function richRun() {
 }
 
 const headingLevels = (html: string) => [...html.matchAll(/<h([1-6])[\s>]/g)].map((m) => Number(m[1]));
-const tables = (html: string) => [...html.matchAll(/<table>[\s\S]*?<\/table>/g)].map((m) => m[0]);
+const tables = (html: string) => [...html.matchAll(/<table[\s>][\s\S]*?<\/table>/g)].map((m) => m[0]);
 
 function expectStructure(html: string) {
   expect(html).toMatch(/^<!doctype html>\n<html lang="en">/);
@@ -197,6 +197,86 @@ describe("empty and error states", () => {
   });
 });
 
+describe("the criteria ledger", () => {
+  /** A run in which every coverage entry passed: "No failures found", with the ledger built from the repo's list. */
+  function cleanReport(): Report {
+    const dir = tempDir();
+    writeResults(dir, [{ coverage: [coverage(), coverage({ wcag: "4.1.2", ruleId: "rule.controls.accessible-name" })] }]);
+    return buildReport(readRun(join(dir, "results.json")), { ledger: repoLedger() });
+  }
+  const section = (html: string) => html.slice(html.indexOf('<section aria-labelledby="ledger">'), html.indexOf('<section aria-labelledby="coverage">'));
+
+  it("shows No failures found, then the ledger numbers, in the summary", () => {
+    const report = cleanReport();
+    expect(report.state).toBe("no_failures");
+    expect(report.stateMessage).toMatch(/^No failures found\. This is not a pass: 0 checks were inconclusive and 14 criteria were not tested; of the 55 criteria, 2 are settled by Ally, 8 need a person, 31 are not built yet and 14 were not tested in this run\.$/);
+    const html = renderHtml(report);
+    expect(html).toContain(`<p class="state">${report.stateMessage}</p>`);
+    expect(html).toContain('<dt>Criteria ledger</dt><dd>2 of 55 settled by Ally, 0 flagged only, 8 need a person, 31 not built yet, 14 not tested in this run. <a href="#ledger">See the criteria ledger</a>.</dd>');
+  });
+
+  it("is a section after the test failures: heading, summary line, then a captioned table in a labelled, focusable region", () => {
+    const html = renderHtml(cleanReport());
+    const headings = [...html.matchAll(/<h2[^>]*>([^<]*)<\/h2>/g)].map((m) => m[1]);
+    expect(headings).toEqual(["Summary", "Findings", "Inconclusive results", TEST_FAILURES_HEADING, LEDGER_HEADING, "Coverage", "Run details"]);
+    const ledger = section(html);
+    expect(ledger).toMatch(/^<section aria-labelledby="ledger"><h2 id="ledger">Criteria ledger<\/h2>\n<p>2 of 55 settled by Ally, 0 flagged only, 8 need a person, 31 not built yet, 14 not tested in this run\.<\/p>/);
+    expect(ledger).toContain('<div class="scroll" role="region" aria-label="Criteria ledger table" tabindex="0"><table class="ledger"><caption>Every WCAG 2.2 level A and AA criterion (55) and its status in this run</caption>');
+    expect(ledger).toContain('<thead><tr><th scope="col">Criterion</th><th scope="col">Name</th><th scope="col">Level</th><th scope="col">Status</th><th scope="col">Reason</th></tr></thead>');
+    expect(ledger.match(/<tr><th scope="row">/g)).toHaveLength(55);
+    expectStructure(html);
+  });
+
+  it("gives every status in words, never pass, and a clean criterion reads nothing found in what was tested", () => {
+    const ledger = section(renderHtml(cleanReport()));
+    const statuses = [...ledger.matchAll(/<tr><th scope="row">[^<]+<\/th><td>[^<]*<\/td><td>[^<]*<\/td><td>([^<]+)<\/td>/g)].map((m) => m[1]);
+    expect(statuses).toHaveLength(55);
+    expect(new Set(statuses)).toEqual(new Set(["Settled", "Needs a person", "Not built yet", "Not tested in this run"]));
+    // No row says pass, in its status or its reason; the only "pass" in the section is the note's "never a pass".
+    expect(ledger.slice(ledger.indexOf("<tbody>"))).not.toMatch(/\bpass/i);
+    expect(ledger.match(/\bpass/gi)).toEqual(["pass"]);
+    expect(ledger).toContain("it is never a pass");
+    expect(ledger).toContain('<tr><th scope="row">1.3.1</th><td>Info and Relationships</td><td>A</td><td>Settled</td><td>Nothing found in what was tested; a person checks the rest.</td></tr>');
+    // A criterion with no rule, or that a person decides, never reads as settled.
+    expect(ledger).toMatch(/<tr><th scope="row">1\.4\.3<\/th><td>Contrast \(Minimum\)<\/td><td>AA<\/td><td>Not built yet<\/td><td>No rule tests this criterion yet; a person checks it\.<\/td><\/tr>/);
+    expect(ledger).toMatch(/<tr><th scope="row">1\.2\.2<\/th><td>Captions \(Prerecorded\)<\/td><td>A<\/td><td>Needs a person<\/td><td>[^<]+<br>What to look at: Each prerecorded video with sound/);
+    expect(ledger).toMatch(/<tr><th scope="row">2\.4\.3<\/th><td>Focus Order<\/td><td>A<\/td><td>Not tested in this run<\/td><td>Not tested in this run: no rule for it ran\.<\/td><\/tr>/);
+  });
+
+  it("says a capped criterion's strongest verdict is suspected", () => {
+    const dir = tempDir();
+    writeResults(dir, [{ coverage: [coverage({ wcag: "1.3.2", ruleId: "rule.reading.meaningful-sequence" })] }]);
+    const html = renderHtml(buildReport(readRun(join(dir, "results.json")), { ledger: repoLedger() }));
+    expect(html).toContain('<tr><th scope="row">1.3.2</th><td>Meaningful Sequence</td><td>A</td><td>Settled</td><td>Nothing found in what was tested; a person checks the rest.<br>Strongest verdict: suspected</td></tr>');
+  });
+
+  it("leaves the section out of a report built without the list, and an old report file without a ledger still reads and renders", () => {
+    const dir = tempDir();
+    writeResults(dir, [{ coverage: [coverage()] }]);
+    const old = buildReport(readRun(join(dir, "results.json")));
+    expect(old).not.toHaveProperty("ledger");
+    expect(old.stateMessage).toBe("No failures found. This is not a pass: 0 checks were inconclusive and 15 criteria were not tested.");
+    const reread = reportSchema.parse(JSON.parse(JSON.stringify(old)));
+    const html = renderHtml(reread);
+    expect(html).not.toContain(LEDGER_HEADING);
+    expect(html).not.toContain('role="region"');
+  });
+
+  it("refuses a ledger whose counts don't match its rows", () => {
+    const report = cleanReport();
+    const broken = { ...report, ledger: { ...report.ledger!, counts: { ...report.ledger!.counts, settled: 55 } } };
+    expect(reportSchema.safeParse(broken).success).toBe(false);
+  });
+
+  it("escapes a reason the run supplied", () => {
+    const dir = tempDir();
+    writeResults(dir, [{ coverage: [coverage({ outcome: "not_tested", reason: "<img src=x onerror=alert(1)>" })] }]);
+    const html = renderHtml(buildReport(readRun(join(dir, "results.json")), { ledger: repoLedger() }));
+    expect(section(html)).toContain("Not tested in this run: &lt;img src=x onerror=alert(1)&gt;.");
+    expect(section(html)).not.toContain("<img");
+  });
+});
+
 describe("the evidence note and determinism", () => {
   it("tells the reader to open the file with the evidence folder beside it", () => {
     expect(htmlFor(richRun())).toContain("open this file with the evidence folder beside it");
@@ -211,10 +291,14 @@ describe("the evidence note and determinism", () => {
 describe("npm run report", () => {
   it("writes report.html beside report.json", () => {
     const dir = richRun();
-    execFileSync("npx", ["tsx", join(ROOT, "packages", "reporting", "src", "cli.ts"), join(dir, "results.json")], { cwd: ROOT, stdio: "pipe" });
+    const stdout = execFileSync("npx", ["tsx", join(ROOT, "packages", "reporting", "src", "cli.ts"), join(dir, "results.json")], { cwd: ROOT, stdio: "pipe" }).toString();
     expect(existsSync(join(dir, "report.html"))).toBe(true);
     const report = JSON.parse(readFileSync(join(dir, "report.json"), "utf8")) as Report;
     expect(readFileSync(join(dir, "report.html"), "utf8")).toBe(renderHtml(report));
+    // The ledger comes from the repo's own criteria list and rules.
+    expect(report.ledger).toEqual(buildReport(readRun(join(dir, "results.json")), { ledger: repoLedger() }).ledger);
+    expect(report.ledger?.total).toBe(55);
+    expect(stdout).toMatch(/^criteria ledger: \d+ of 55 settled by Ally, /m);
   }, 30_000);
 
   it("keeps evidence links valid when --out is in another folder", () => {

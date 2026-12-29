@@ -4,12 +4,12 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { REPORT_FORMAT, STANDING_LINE, buildReport, readRun, renderHtml, reportSchema, scrubReportText } from "../src/index.ts";
-import { RUN_ID, approval, coverage, finding, plan, tempDir, testFailure, writeFile, writeResults } from "./helpers.ts";
+import { RUN_ID, approval, coverage, finding, plan, repoLedger, tempDir, testFailure, writeFile, writeResults } from "./helpers.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
-function reportFor(dir: string) {
-  return buildReport(readRun(join(dir, "results.json")));
+function reportFor(dir: string, withLedger = false) {
+  return buildReport(readRun(join(dir, "results.json")), withLedger ? { ledger: repoLedger() } : {});
 }
 
 describe("a full benchmark run", () => {
@@ -82,6 +82,36 @@ describe("states", () => {
     expect(report.state).toBe("no_failures");
     expect(report.stateMessage).toBe("No failures found. This is not a pass: 1 checks were inconclusive and 15 criteria were not tested.");
     expect(report.inconclusive[0]?.observed).toBe("no error state appeared");
+  });
+});
+
+describe("the criteria ledger", () => {
+  const results = join(ROOT, "benchmarks", "m3", "results-1280x800.json");
+
+  it("is built from the list and the run's coverage, validates and is deterministic", () => {
+    const report = buildReport(readRun(results), { ledger: repoLedger() });
+    expect(reportSchema.safeParse(JSON.parse(JSON.stringify(report))).success).toBe(true);
+    expect(report.ledger?.total).toBe(55);
+    expect(report.ledger?.criteriaVersion).toBe(repoLedger().version);
+    expect(JSON.stringify(buildReport(readRun(results), { ledger: repoLedger() }))).toBe(JSON.stringify(report));
+    // Without the list the report is the same as before the ledger, byte for byte apart from the field.
+    const { ledger: _ledger, ...rest } = report;
+    expect(JSON.stringify(rest)).toBe(JSON.stringify(buildReport(readRun(results))));
+  });
+
+  it("leaves the failures-found message as it was", () => {
+    const report = buildReport(readRun(results), { ledger: repoLedger() });
+    expect(report.state).toBe("failures_found");
+    expect(report.stateMessage).toBe(buildReport(readRun(results)).stateMessage);
+  });
+
+  it("scrubs a reason the run gave before it is written", () => {
+    const dir = tempDir();
+    writeResults(dir, [{ coverage: [coverage({ outcome: "not_tested", reason: "the form asked for password: hunter2 first" })] }]);
+    const report = reportFor(dir, true);
+    const row = report.ledger?.rows.find((entry) => entry.id === "1.3.1");
+    expect(row?.reason).toBe("Not tested in this run: the form asked for password: [removed] first.");
+    expect(JSON.stringify(report)).not.toContain("hunter2");
   });
 });
 

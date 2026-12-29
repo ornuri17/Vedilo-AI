@@ -2,7 +2,8 @@
 // requests. It is built from the report and holds nothing the report doesn't. Every value is
 // escaped, because a name, a detail or a path comes from the page that was tested.
 
-import type { Report, ReportFinding } from "./schema.ts";
+import { ledgerSummary } from "./ledger.ts";
+import type { Ledger, Report, ReportFinding } from "./schema.ts";
 
 type Evidence = ReportFinding["evidence"][number];
 type Criterion = ReportFinding["criteria"][number];
@@ -10,6 +11,7 @@ type Criterion = ReportFinding["criteria"][number];
 export const HTML_FILE = "report.html";
 export const NO_MODEL_ANSWER = "No recorded model answer for this check.";
 export const TEST_FAILURES_HEADING = "Test failures (the test was blocked, not a product issue)";
+export const LEDGER_HEADING = "Criteria ledger";
 
 const esc = (value: string | number): string =>
   String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -80,10 +82,10 @@ function findingBlock(base: string, finding: ReportFinding, anchor: string, labe
   return `<article class="block" aria-labelledby="${anchor}-title"><h3 id="${anchor}-title">${esc(label)}: ${esc(finding.title)}</h3><dl>${rows.join("")}</dl></article>`;
 }
 
-function table(caption: string, headers: string[], rows: string[][], rawCells = false): string {
+function table(caption: string, headers: string[], rows: string[][], rawCells = false, className?: string): string {
   const head = headers.map((header) => `<th scope="col">${esc(header)}</th>`).join("");
   const body = rows.map((row) => `<tr>${row.map((cell, index) => (index === 0 ? `<th scope="row">${rawCells ? cell : esc(cell)}</th>` : `<td>${rawCells ? cell : esc(cell)}</td>`)).join("")}</tr>`).join("");
-  return `<table><caption>${esc(caption)}</caption><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+  return `<table${className ? ` class="${className}"` : ""}><caption>${esc(caption)}</caption><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
 }
 
 const CSS = `
@@ -112,6 +114,10 @@ caption { text-align: left; font-weight: 600; padding: 0.25rem 0; }
 th, td { border: 1px solid #595959; padding: 0.35rem 0.4rem; text-align: left; vertical-align: top; overflow-wrap: break-word; }
 thead th { background: #e6e6e6; }
 tbody th { font-weight: 600; background: #f7f7f7; }
+.scroll { max-width: 100%; overflow-x: auto; margin: 0 0 1rem; border: 1px solid #595959; }
+.scroll:focus-visible { outline: 3px solid #0b4a9e; outline-offset: 2px; }
+.scroll table { margin: 0; min-width: 40rem; table-layout: auto; }
+.ledger :is(th, td):is(:first-child, :nth-child(3)) { white-space: nowrap; }
 `;
 
 function summarySection(report: Report): string {
@@ -125,6 +131,7 @@ function summarySection(report: Report): string {
     field("Test failures (blocked, not product issues)", esc(s.testFailures)),
     field("Flows", esc(`${s.flowsCompleted} of ${s.flowsTotal} completed, ${s.flowsParked} parked, ${s.flowsTestFailure} ended in a test failure`)),
     field("Criteria tested", esc(`${s.criteriaTested} tested, ${s.criteriaNotTested} not tested`)),
+    ...(report.ledger ? [field(LEDGER_HEADING, `${esc(ledgerSummary(report.ledger))} <a href="#ledger">See the criteria ledger</a>.`)] : []),
     field("Cost", esc(cost)),
     field("Duration", esc(duration)),
   ];
@@ -155,6 +162,24 @@ function coverageSection(report: Report, anchors: Map<string, { anchor: string; 
     return [`${esc(criterionText(row.criterion))}<br>${rule}`, `${outcome}${why}`, links.length === 0 ? "None" : links.join("<br>")];
   });
   return `<section aria-labelledby="coverage"><h2 id="coverage">Coverage</h2>${table("Coverage by WCAG criterion and rule", ["Criterion and rule", "Outcome", "Findings"], rows, true)}</section>`;
+}
+
+/** Every criterion of the criteria list with its status in words, in a labelled region that scrolls on its own on a narrow screen. */
+function ledgerSection(ledger: Ledger): string {
+  const rows = ledger.rows.map((row) => {
+    const reason = [
+      esc(row.reason),
+      ...(row.lookAt ? [`What to look at: ${esc(row.lookAt)}`] : []),
+      ...(row.strongestVerdict === "suspected_failure" ? ["Strongest verdict: suspected"] : []),
+    ].join("<br>");
+    return [esc(row.id), esc(row.title), esc(row.level), esc(sentenceCase(row.status)), reason];
+  });
+  const caption = `Every WCAG 2.2 level A and AA criterion (${ledger.total}) and its status in this run`;
+  return `<section aria-labelledby="ledger"><h2 id="ledger">${esc(LEDGER_HEADING)}</h2>
+<p>${esc(ledgerSummary(ledger))}</p>
+<p class="note">Settled means a rule in Ally's knowledge base tests the criterion; it is never a pass. Ally reports only what it found in what it tested, and a person checks the rest. Criteria list version ${esc(ledger.criteriaVersion)}.</p>
+<div class="scroll" role="region" aria-label="${esc(LEDGER_HEADING)} table" tabindex="0">${table(caption, ["Criterion", "Name", "Level", "Status", "Reason"], rows, true, "ledger")}</div>
+</section>`;
 }
 
 function runSection(report: Report, unit: string): string {
@@ -237,7 +262,7 @@ ${summarySection(report)}
 <section aria-labelledby="findings"><h2 id="findings">Findings</h2><p class="note">Most severe first, then by criterion.</p>${findings}</section>
 <section aria-labelledby="inconclusive"><h2 id="inconclusive">Inconclusive results</h2><p class="note">The evidence did not settle these checks. The reason is given for each. They are not passes.</p>${inconclusive}</section>
 <section aria-labelledby="test-failures"><h2 id="test-failures">${esc(TEST_FAILURES_HEADING)}</h2>${testFailures}</section>
-${coverageSection(report, anchors)}
+${report.ledger ? `${ledgerSection(report.ledger)}\n` : ""}${coverageSection(report, anchors)}
 ${runSection(report, unit)}
 </main>
 </body>

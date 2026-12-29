@@ -9,6 +9,7 @@ import { mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:
 import { join, resolve } from "node:path";
 import { buildReport, HTML_FILE, readRun, reportSchema, RESULTS_FORMAT, RUN_META_FORMAT, renderHtml, type Report } from "@ally-ai/reporting";
 import type { Environment } from "@ally-ai/shared";
+import { knowledge } from "./knowledge.ts";
 import { CASSETTE_FOLDER, type ModelCost } from "./model.ts";
 import { NOTHING_TO_AUDIT, type AuditResult } from "./result.ts";
 import { scrubDocument } from "./scrub.ts";
@@ -178,7 +179,7 @@ export class ReportWriter {
     writeAtomic(resultsFile, json(scrubDocument({ format: RESULTS_FORMAT, runId: this.runId, fixtures })));
     writeAtomic(join(this.folder, RUN_META_FILE), json(scrubDocument({ format: RUN_META_FORMAT, runId: this.runId, ...(this.cost ? { cost: this.cost } : {}), ...(this.environment ? { environment: this.environment } : {}) })));
 
-    let report = buildReport(readRun(resultsFile));
+    let report = buildReport(readRun(resultsFile), { ledger: knowledge().criteria });
     // Every call found an empty page: say so, rather than "no failures found" over nothing.
     if (this.calls.every((entry) => entry.empty)) report = reportSchema.parse({ ...report, state: "no_results", stateMessage: NOTHING_TO_AUDIT });
     writeAtomic(join(this.folder, REPORT_FILE), json(report));

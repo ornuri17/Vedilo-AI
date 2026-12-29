@@ -74,6 +74,17 @@ describe("the report folder", () => {
     expect(html).toContain("<dt>Audit call</dt><dd>audit-1</dd>");
     expect(html).not.toContain("<dt>Fixture</dt>");
     expect(html).toMatch(/Not tested<br>Why not tested: needs a pointer click/);
+
+    // The report carries the criteria ledger, with the same counts as the call's result.
+    expect(report.ledger?.total).toBe(55);
+    expect(report.ledger?.counts).toEqual(result.ledger.counts);
+    expect(html).toContain('<h2 id="ledger">Criteria ledger</h2>');
+    expect(report.ledger?.rows.find((row) => row.id === "4.1.2")?.status).toBe("settled");
+    // A criterion whose rules didn't run reads "not tested in this run", with the rules' reasons.
+    const untested = report.ledger?.rows.filter((row) => row.status === "not tested in this run") ?? [];
+    expect(untested.length).toBe(result.ledger.counts["not tested in this run"]);
+    expect(untested.length).toBeGreaterThan(0);
+    for (const row of untested) expect(row.reason, row.id).toMatch(/^Not tested in this run: \S/);
     // Nothing half-written is left behind.
     expect(filesIn(folder).filter((file) => file.endsWith(".tmp"))).toEqual([]);
   });

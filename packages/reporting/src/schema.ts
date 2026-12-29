@@ -154,6 +154,57 @@ const deviationSchema = z.strictObject({
   reason: text,
 });
 
+// ----- the criteria ledger (decision 0041) ------------------------------------------------
+
+/**
+ * A criterion's status in the ledger: the four static statuses of the criteria list, and "not tested
+ * in this run" for a criterion with a rule that the run never tested. None of them is a pass.
+ */
+export const LEDGER_STATUSES = ["settled", "flagged only", "needs a person", "not built yet", "not tested in this run"] as const;
+export type LedgerStatus = (typeof LEDGER_STATUSES)[number];
+
+const count = z.number().int().nonnegative();
+
+const ledgerRowSchema = z.strictObject({
+  id: text,
+  title: text,
+  level: z.enum(["A", "AA"]),
+  status: z.enum(LEDGER_STATUSES),
+  /** One line: why the criterion has this status, or what this run found for it. */
+  reason: text,
+  /** One line: what a person looks at. Only on criteria a person decides (allyCan: flag). */
+  lookAt: text.optional(),
+  /** Set on a settled criterion that its rules can at most find as suspected. */
+  strongestVerdict: z.literal("suspected_failure").optional(),
+});
+export type LedgerRow = z.infer<typeof ledgerRowSchema>;
+
+export const ledgerSchema = z
+  .strictObject({
+    /** The `version` of the criteria list the ledger was built from. */
+    criteriaVersion: z.number().int().positive(),
+    total: count,
+    counts: z.strictObject({
+      settled: count,
+      "flagged only": count,
+      "needs a person": count,
+      "not built yet": count,
+      "not tested in this run": count,
+    } satisfies Record<LedgerStatus, typeof count>),
+    /** One row per criterion, in the list's order. */
+    rows: z.array(ledgerRowSchema),
+  })
+  .superRefine((ledger, ctx) => {
+    if (ledger.total !== ledger.rows.length) ctx.addIssue({ code: "custom", message: "total must be the number of rows", path: ["total"] });
+    for (const status of LEDGER_STATUSES) {
+      if (ledger.counts[status] !== ledger.rows.filter((row) => row.status === status).length) {
+        ctx.addIssue({ code: "custom", message: `counts must match the rows for "${status}"`, path: ["counts", status] });
+      }
+    }
+  });
+export type Ledger = z.infer<typeof ledgerSchema>;
+export type LedgerCounts = Ledger["counts"];
+
 export const REPORT_STATES = ["no_results", "no_failures", "failures_found"] as const;
 
 export const reportSchema = z
@@ -200,6 +251,8 @@ export const reportSchema = z
     }),
     /** Input items the reporter left out because they didn't validate. Never silently dropped. */
     warnings: z.array(z.string()),
+    /** Every criterion of the criteria list with its status. Absent when the report was built without the list, as every report before the ledger was. */
+    ledger: ledgerSchema.optional(),
   })
   .superRefine((report, ctx) => {
     if (report.findings.some((finding) => finding.verdict === "inconclusive")) {

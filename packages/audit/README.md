@@ -26,6 +26,7 @@ Inside a Playwright Test test you can leave out `name`: the test's title names t
 
 - **Reads the view as it is.** By default `audit(page)` sends no input. It captures the accessibility tree and the reading order over the Chrome DevTools Protocol and runs only the checks that one view can settle.
 - **Reports what it didn't test.** Every rule it didn't run is listed as `not_tested` with the reason. "No failures found" is not a pass.
+- **Says what it can't test yet.** `result.ledger` counts the 55 WCAG 2.2 A and AA criteria by status: settled by Ally, flagged only, need a person, not built yet, or not tested in this call. The report has a "Criteria ledger" table with one row per criterion.
 - **Writes a report folder**, `ally-ai-report/<name>/`: `report.json`, `report.html`, `results.json`, `run-meta.json` and `evidence/`. Every call in one test adds to the same report. A new run of the test replaces it.
 - **Fails only on confirmed failures.** `result.assertNoConfirmed()` throws with one line per confirmed failure and the report's path. Suspected and inconclusive results never throw. A blocked audit (closed page, navigation, a browser that isn't Chromium) is a test failure, never a finding.
 - **Judges your own step.** `auditStep(page, () => page.keyboard.press("Enter"), { name })` runs the action your test performs and judges what it did.

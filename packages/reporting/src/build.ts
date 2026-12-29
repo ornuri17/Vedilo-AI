@@ -2,6 +2,7 @@
 // copies what the run recorded and never adds a verdict, a fix or a judgment of its own.
 
 import { PHASE1_CRITERIA, getPhase1Criterion, type EvidenceRef, type Finding } from "@ally-ai/shared";
+import { buildLedger, ledgerClause, type LedgerInput } from "./ledger.ts";
 import type { FixtureInput, RunInput } from "./read.ts";
 import { REPORT_FORMAT, STANDING_LINE, reportSchema, type Report, type ReportFinding } from "./schema.ts";
 import { scrubReport } from "./scrub.ts";
@@ -87,7 +88,12 @@ function durationOf(run: RunInput): number | undefined {
   return undefined;
 }
 
-export function buildReport(run: RunInput): Report {
+export interface BuildOptions {
+  /** The criteria list's statuses. With it the report carries the criteria ledger; without it, none (as before the ledger). */
+  ledger?: LedgerInput;
+}
+
+export function buildReport(run: RunInput, options: BuildOptions = {}): Report {
   const warnings = [...run.warnings];
   if (run.meta?.runId && run.meta.runId !== run.runId) {
     warnings.push(`run-meta.json is for run ${run.meta.runId}, not ${run.runId}; its values are used anyway`);
@@ -173,12 +179,13 @@ export function buildReport(run: RunInput): Report {
   const criteriaNotTested = PHASE1_CRITERIA.length - criteriaTested;
   const nothingRan = flows.length === 0 && failures.length === 0 && inconclusive.length === 0 && coverage.every((row) => row.ruleId === null);
 
+  const ledger = options.ledger ? buildLedger(options.ledger, run.fixtures.flatMap((fixture) => fixture.coverage)) : undefined;
   const state = nothingRan ? "no_results" : failures.length === 0 ? "no_failures" : "failures_found";
   const stateMessage =
     state === "no_results"
       ? "This run produced no results. See test failures below."
       : state === "no_failures"
-        ? `No failures found. This is not a pass: ${inconclusive.length} checks were inconclusive and ${criteriaNotTested} criteria were not tested.`
+        ? `No failures found. This is not a pass: ${inconclusive.length} checks were inconclusive and ${criteriaNotTested} criteria were not tested${ledger ? `; ${ledgerClause(ledger)}` : ""}.`
         : `${failures.length} failures found: ${confirmed} confirmed and ${suspected} suspected.`;
 
   const duration = durationOf(run);
@@ -214,6 +221,7 @@ export function buildReport(run: RunInput): Report {
       environment: run.meta?.environment ? { status: "recorded", value: run.meta.environment } : { status: "not_recorded" },
     },
     warnings,
+    ...(ledger ? { ledger } : {}),
   };
 
   // Scrub last, then validate the scrubbed copy: what is checked is what is written.
