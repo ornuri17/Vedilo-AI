@@ -42,6 +42,12 @@ export interface Finding {
   limitations: string[]; // copied from the rule
   severity: "critical" | "serious" | "moderate" | "minor";
   suggestedFix?: string;
+  /**
+   * The pages of a site run the finding was seen on, as page ids (site.ts): one finding per template,
+   * rule, criterion and component lists every page it folds (decision 0043). Absent on a one-page
+   * run, so older files read unchanged. Never empty, and no page twice.
+   */
+  pages?: string[];
 }
 
 export interface TestFailure {
