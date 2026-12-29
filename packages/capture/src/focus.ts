@@ -3,9 +3,12 @@
 
 import type { Page } from "playwright";
 import { cdpSession } from "./cdp.ts";
-import { captureTree, type CapturedTree } from "./snapshot.ts";
+import { captureTree, type CapturedTree, type FrameRead } from "./snapshot.ts";
 
-/** The backend DOM node id of the focused element, or null when focus is on the document itself. */
+/**
+ * The backend DOM node id of the focused element, or null when focus is on the document itself.
+ * When focus is inside a frame this is the frame's element; `focusedKey` finds the node inside it.
+ */
 export async function focusedBackendId(page: Page): Promise<number | null> {
   const cdp = await cdpSession(page);
   const { result } = await cdp.send("Runtime.evaluate", {
@@ -21,14 +24,55 @@ export async function focusedBackendId(page: Page): Promise<number | null> {
   }
 }
 
+/** Extra reads, 50 ms apart, of an out-of-process frame that says its document itself has focus. */
+const OUT_OF_PROCESS_FOCUS_RETRIES = 4;
+
+const ACTIVE_IN_DOCUMENT = "function () { const active = this.activeElement; return active && active !== this.body ? active : null; }";
+
+/** The backend id of the element focused in a frame's document, or null when focus is on that document itself. */
+async function focusedInFrame(frame: FrameRead): Promise<number | null> {
+  const { session } = frame;
+  const group = `ally-focus-${Math.random().toString(36).slice(2)}`;
+  try {
+    const { object } = await session.send("DOM.resolveNode", { backendNodeId: frame.documentBackendId, objectGroup: group });
+    const { result } = await session.send("Runtime.callFunctionOn", { functionDeclaration: ACTIVE_IN_DOCUMENT, objectId: object.objectId!, objectGroup: group });
+    if (!result.objectId) return null;
+    const { node } = await session.send("DOM.describeNode", { objectId: result.objectId });
+    return node.backendNodeId;
+  } finally {
+    await session.send("Runtime.releaseObjectGroup", { objectGroup: group }).catch(() => undefined);
+  }
+}
+
 /**
  * The focused node's key in `tree`, the tree's root key when focus is on the document, or null
- * when the focused element isn't in `tree` (the DOM changed since it was captured).
+ * when the focused element isn't in `tree` (the DOM changed since it was captured). When focus is
+ * inside a frame that was read, it is the node inside the frame (decision 0044), or the frame's
+ * document key when focus is on that document itself.
  */
 export async function focusedKey(page: Page, tree: CapturedTree): Promise<string | null> {
-  const backendId = await focusedBackendId(page);
+  let backendId = await focusedBackendId(page);
   if (backendId === null) return tree.snapshot.rootKey;
-  return tree.keyForBackendId.get(backendId) ?? null;
+  let keys = tree.keyForBackendId;
+  let frames = tree.frames ?? [];
+  const pageSession = await cdpSession(page);
+  for (;;) {
+    const frame = frames.find((candidate) => candidate.ownerBackendId === backendId);
+    if (!frame) return keys.get(backendId) ?? null;
+    let inner = await focusedInFrame(frame).catch(() => undefined);
+    // Chromium hands focus to an out-of-process frame a moment after the page itself moved it
+    // there, so the frame's own document may not have its focused element yet. Look again,
+    // briefly, before saying focus is on that document.
+    for (let retry = 0; inner === null && frame.session !== pageSession && retry < OUT_OF_PROCESS_FOCUS_RETRIES; retry++) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      inner = await focusedInFrame(frame).catch(() => undefined);
+    }
+    if (inner === undefined) return null; // the frame's document went away since the capture
+    if (inner === null) return frame.rootKey;
+    backendId = inner;
+    keys = frame.keyForBackendId;
+    frames = frame.frames;
+  }
 }
 
 export interface FocusAttempt {

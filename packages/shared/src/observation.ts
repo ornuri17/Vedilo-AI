@@ -81,6 +81,32 @@ export interface A11yNode {
   treePath: string;
 }
 
+/**
+ * Why capture didn't read a frame (decision 0044):
+ * - load-failed: the frame's page didn't load (the site refused to be framed, or the request failed);
+ * - not-loaded: the frame had no page yet (a lazy or slow frame still on its first blank document);
+ * - hidden: the frame exists but its element isn't in the accessibility tree;
+ * - no-session: an out-of-process frame whose own CDP session couldn't be opened;
+ * - read-failed: reading the frame's tree failed;
+ * - too-deep, too-many: past capture's limits on nesting and on frames per page.
+ */
+export const FRAME_NOT_READ_REASONS = ["load-failed", "not-loaded", "hidden", "no-session", "read-failed", "too-deep", "too-many"] as const;
+export type FrameNotReadReason = (typeof FRAME_NOT_READ_REASONS)[number];
+
+/** One frame of the page, read into the snapshot or not (decision 0044). */
+export interface FrameEntry {
+  /** The key of the frame's element (role Iframe) in this snapshot. Absent when the element isn't in the tree. */
+  key?: string;
+  /** Cut to origin and path (no query, fragment or credentials), then scrubbed. */
+  url: string;
+  /** True when the frame's nodes are in the snapshot, under its element, with keys prefixed by it. */
+  read: boolean;
+  /** Why it wasn't read. Absent when it was. */
+  reason?: FrameNotReadReason;
+  /** The frame's origin next to the top page's: opaque is a sandboxed frame without allow-same-origin. */
+  origin?: "same-origin" | "cross-origin" | "opaque";
+}
+
 export interface A11ySnapshot {
   url: string;
   takenAt: string;
@@ -92,6 +118,8 @@ export interface A11ySnapshot {
   nodes: Record<string, A11yNode>;
   /** Every node's key in document order. */
   order: string[];
+  /** Every frame of the page, read or not. Absent on a page with no frame, as on every snapshot before frames. */
+  frames?: FrameEntry[];
 }
 
 export interface TreeDiff {

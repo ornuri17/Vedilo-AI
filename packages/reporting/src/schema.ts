@@ -2,7 +2,7 @@
 // source of truth for what a run found; the HTML rendering is built from it, never beside it.
 
 import { z } from "zod";
-import { EVIDENCE_KINDS, SEVERITIES, TEST_FAILURE_REASONS, type RunState } from "@ally-ai/shared";
+import { EVIDENCE_KINDS, FRAME_NOT_READ_REASONS, SEVERITIES, TEST_FAILURE_REASONS, type RunState } from "@ally-ai/shared";
 
 export const REPORT_FORMAT = "ally-ai.report/v1";
 export const RUN_META_FORMAT = "ally-ai.run-meta/v1";
@@ -171,6 +171,24 @@ const deviationSchema = z.strictObject({
   reason: text,
 });
 
+// ----- frames (decision 0044) -------------------------------------------------------------
+
+/** A frame some snapshot of the run couldn't read: nothing inside it was judged there. */
+const frameNotJudgedSchema = z.strictObject({
+  fixture: text,
+  /** Origin and path only, scrubbed. Empty when the frame had no address. */
+  url: z.string(),
+  reason: z.enum(FRAME_NOT_READ_REASONS),
+});
+export type FrameNotJudged = z.infer<typeof frameNotJudgedSchema>;
+
+export const framesSchema = z.strictObject({
+  /** Distinct frames (by fixture and URL) read into a snapshot and judged with their page. */
+  read: z.number().int().nonnegative(),
+  /** Every distinct frame, reason and fixture where a snapshot couldn't read the frame. */
+  notJudged: z.array(frameNotJudgedSchema),
+});
+
 // ----- the criteria ledger (decision 0041) ------------------------------------------------
 
 /**
@@ -268,6 +286,8 @@ export const reportSchema = z
     }),
     /** Input items the reporter left out because they didn't validate. Never silently dropped. */
     warnings: z.array(z.string()),
+    /** The frames of the pages. Absent when no snapshot listed a frame, as in every report before frames. */
+    frames: framesSchema.optional(),
     /** Every criterion of the criteria list with its status. Absent when the report was built without the list, as every report before the ledger was. */
     ledger: ledgerSchema.optional(),
   })

@@ -2,7 +2,8 @@
 // requests. It is built from the report and holds nothing the report doesn't. Every value is
 // escaped, because a name, a detail or a path comes from the page that was tested.
 
-import { describeState } from "@ally-ai/shared";
+import { MAX_FRAME_DEPTH, MAX_FRAMES } from "@ally-ai/capture";
+import { describeState, type FrameNotReadReason } from "@ally-ai/shared";
 import { ledgerSummary } from "./ledger.ts";
 import type { Ledger, Report, ReportFinding } from "./schema.ts";
 
@@ -13,6 +14,18 @@ export const HTML_FILE = "report.html";
 export const NO_MODEL_ANSWER = "No recorded model answer for this check.";
 export const TEST_FAILURES_HEADING = "Test failures (the test was blocked, not a product issue)";
 export const LEDGER_HEADING = "Criteria ledger";
+export const FRAMES_HEADING = "Frames not judged";
+
+/** Why a frame wasn't read, in words (decision 0044). */
+export const FRAME_REASON_WORDS: Record<FrameNotReadReason, string> = {
+  "load-failed": "Its page didn't load: the site refused to be shown in a frame, or the request failed.",
+  "not-loaded": "Its page hadn't loaded yet when the page was read.",
+  hidden: "Its frame element isn't in the accessibility tree.",
+  "no-session": "It runs in another browser process, and Ally couldn't connect to it.",
+  "read-failed": "Reading it failed.",
+  "too-deep": `It is inside more than ${MAX_FRAME_DEPTH} levels of frames, deeper than Ally reads.`,
+  "too-many": `The page has more than ${MAX_FRAMES} frames, more than Ally reads.`,
+};
 
 const esc = (value: string | number): string =>
   String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -132,6 +145,7 @@ function summarySection(report: Report): string {
     field("Test failures (blocked, not product issues)", esc(s.testFailures)),
     field("Flows", esc(`${s.flowsCompleted} of ${s.flowsTotal} completed, ${s.flowsParked} parked, ${s.flowsTestFailure} ended in a test failure`)),
     field("Criteria tested", esc(`${s.criteriaTested} tested, ${s.criteriaNotTested} not tested`)),
+    ...(report.frames ? [field(FRAMES_HEADING, `${esc(report.frames.notJudged.length)} <a href="#frames">See the frames</a>.`)] : []),
     ...(report.ledger ? [field(LEDGER_HEADING, `${esc(ledgerSummary(report.ledger))} <a href="#ledger">See the criteria ledger</a>.`)] : []),
     field("Cost", esc(cost)),
     field("Duration", esc(duration)),
@@ -163,6 +177,17 @@ function coverageSection(report: Report, anchors: Map<string, { anchor: string; 
     return [`${esc(criterionText(row.criterion))}<br>${rule}`, `${outcome}${why}`, links.length === 0 ? "None" : links.join("<br>")];
   });
   return `<section aria-labelledby="coverage"><h2 id="coverage">Coverage</h2>${table("Coverage by WCAG criterion and rule", ["Criterion and rule", "Outcome", "Findings"], rows, true)}</section>`;
+}
+
+/** The frames a snapshot couldn't read: nothing inside them was judged. Never left out when there are any. */
+function framesSection(frames: NonNullable<Report["frames"]>, unit: string): string {
+  const read = `${frames.read === 1 ? "1 frame was" : `${frames.read} frames were`} read and judged with ${frames.read === 1 ? "its" : "their"} page.`;
+  if (frames.notJudged.length === 0) return `<section aria-labelledby="frames"><h2 id="frames">${esc(FRAMES_HEADING)}</h2><p>None. ${esc(read)}</p></section>`;
+  const rows = frames.notJudged.map((frame) => [frame.fixture, frame.url || "(no address)", FRAME_REASON_WORDS[frame.reason]]);
+  return `<section aria-labelledby="frames"><h2 id="frames">${esc(FRAMES_HEADING)}</h2>
+<p>${esc(read)} Nothing inside the frames below was judged, in at least one step: a person checks them. This is not a pass.</p>
+${table("Frames not judged", [unit, "Frame", "Why it wasn't judged"], rows)}
+</section>`;
 }
 
 /** Every criterion of the criteria list with its status in words, in a labelled region that scrolls on its own on a narrow screen. */
@@ -264,7 +289,7 @@ ${summarySection(report)}
 <section aria-labelledby="findings"><h2 id="findings">Findings</h2><p class="note">Most severe first, then by criterion.</p>${findings}</section>
 <section aria-labelledby="inconclusive"><h2 id="inconclusive">Inconclusive results</h2><p class="note">The evidence did not settle these checks. The reason is given for each. They are not passes.</p>${inconclusive}</section>
 <section aria-labelledby="test-failures"><h2 id="test-failures">${esc(TEST_FAILURES_HEADING)}</h2>${testFailures}</section>
-${report.ledger ? `${ledgerSection(report.ledger)}\n` : ""}${coverageSection(report, anchors)}
+${report.frames ? `${framesSection(report.frames, unit)}\n` : ""}${report.ledger ? `${ledgerSection(report.ledger)}\n` : ""}${coverageSection(report, anchors)}
 ${runSection(report, unit)}
 </main>
 </body>
