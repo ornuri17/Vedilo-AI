@@ -52,6 +52,24 @@ export type ValidFinding = Finding & { readonly [validFindingBrand]: true };
 
 const nonEmptyString = z.string().refine((value) => value.trim().length > 0, "must not be empty");
 
+/**
+ * A page of a site: its same-origin path, with no query or fragment (decision 0043). The path is
+ * scrubbed before it gets here (capture's pageIdFor); this checks only its shape.
+ */
+export const pageIdSchema = z.string().regex(/^\/[^?#\s]*$/, "must be a path that starts with / and has no query, fragment or space");
+
+/** A list of page ids with at least one page and no page twice. */
+export const pageListSchema = z
+  .array(pageIdSchema)
+  .min(1, "must list at least one page")
+  .superRefine((pages, context) => {
+    const seen = new Set<string>();
+    pages.forEach((page, index) => {
+      if (seen.has(page)) context.addIssue({ code: "custom", path: [index], message: `lists ${page} twice` });
+      seen.add(page);
+    });
+  });
+
 export const evidenceRefSchema = z.strictObject({
   kind: z.enum(EVIDENCE_KINDS),
   ref: nonEmptyString,
@@ -83,6 +101,7 @@ export const findingSchema = z.strictObject({
   limitations: z.array(z.string()),
   severity: z.enum(SEVERITIES),
   suggestedFix: z.string().optional(),
+  pages: pageListSchema.optional(),
 });
 
 export const testFailureSchema = z.strictObject({
