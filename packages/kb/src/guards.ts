@@ -101,8 +101,8 @@ export interface Guards {
 
 export type GuardLoad = { ok: true; guards: Guards } | { ok: false; issues: string[] };
 
-/** Keys that belong to rules. A guard can never decide a verdict. */
-const VERDICT_KEYS = ["requiredEvidence", "verdict", "verdicts", "wcag", "minEvidenceStrength"];
+/** Keys that belong to rules. A guard or a pattern entry can never decide a verdict. */
+export const VERDICT_KEYS = ["requiredEvidence", "verdict", "verdicts", "wcag", "minEvidenceStrength"];
 
 function latestFile(dir: string): { version: number; data: unknown; file: string } | { error: string } {
   let files: string[];
