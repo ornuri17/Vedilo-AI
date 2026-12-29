@@ -62,14 +62,20 @@ describe("view-facts controls: the visible label", () => {
     expect(of("button", "Close").label?.text).toBe("Shut");
   });
 
-  it("puts a space between blocks, and gives no label where nothing gives one", async () => {
+  it("puts a space between blocks and at a line break, and gives no label where nothing gives one", async () => {
     const { of } = await controlsOn(`<main>
       <button aria-label="Buy now"><span style="display:block">Buy</span><span style="display:block">now</span></button>
+      <button>Save<br>draft</button>
+      <label for="note">Your<br><b>note</b></label><input id="note">
+      <button aria-label="Kept"><b>Bold</b><br style="display:none">face</button>
       <button aria-label="Search" style="${ICON}"><svg aria-hidden="true" width="16" height="16"></svg></button>
       <input type="checkbox" aria-label="Alone">
       <input aria-label="Bare">
     </main>`);
     expect(of("button", "Buy now").label?.text).toBe("Buy now");
+    expect(of("button", "Save draft").label?.text).toBe("Save draft");
+    expect(of("textbox", "Your note").label?.text).toBe("Your note");
+    expect(of("button", "Kept").label?.text).toBe("Boldface");
     expect(of("button", "Search").label).toBeUndefined();
     expect(of("checkbox", "Alone").label).toBeUndefined();
     expect(of("textbox", "Bare").label).toBeUndefined();
@@ -148,12 +154,14 @@ describe("view-facts controls: inline, size and reach", () => {
   });
 
   it("tells a size the browser sets from one an author rule sets", async () => {
-    const { of } = await controlsOn(`<style>.reset{padding:0}.small{inline-size:20px}</style><main>
+    const { of } = await controlsOn(`<style>.reset{padding:0}.small{inline-size:20px}.bare{all:unset}</style><main>
       <input type="checkbox" aria-label="Native">
       <input type="checkbox" aria-label="Sized" style="width:16px;height:16px">
       <button>Plain</button>
       <button class="reset">Reset</button>
       <button class="small">S</button>
+      <button class="bare">Bare</button>
+      <button style="all:unset;font-size:10px">Unset</button>
       <button aria-label="Icon"><svg width="12" height="12" aria-hidden="true"></svg></button>
       <select aria-label="Pick"><option>One</option></select>
       <a href="/l">Link</a>
@@ -161,7 +169,7 @@ describe("view-facts controls: inline, size and reach", () => {
     expect(of("checkbox", "Native").sizedBy).toBe("browser");
     expect(of("button", "Plain").sizedBy).toBe("browser");
     expect(of("combobox", "Pick").sizedBy).toBe("browser");
-    for (const [role, name] of [["checkbox", "Sized"], ["button", "Reset"], ["button", "S"], ["button", "Icon"], ["link", "Link"]] as const) expect(of(role, name).sizedBy, name).toBe("author");
+    for (const [role, name] of [["checkbox", "Sized"], ["button", "Reset"], ["button", "S"], ["button", "Bare"], ["button", "Unset"], ["button", "Icon"], ["link", "Link"]] as const) expect(of(role, name).sizedBy, name).toBe("author");
   });
 
   it("tells a control a pointer can reach, and a pseudo-element that may widen its hit area", async () => {
@@ -217,6 +225,7 @@ describe("view-facts controls: the CDP readers", () => {
     expect(authorSetsSize({ matchedCSSRules: [rule("regular", "color", "font-size")] })).toBe(false);
     expect(authorSetsSize({ matchedCSSRules: [rule("inspector", "width")] })).toBe(false);
     expect(authorSetsSize({ matchedCSSRules: [rule("regular", "min-block-size")] })).toBe(true);
+    expect(authorSetsSize({ matchedCSSRules: [rule("regular", "all")] })).toBe(true);
     expect(authorSetsSize({ inlineStyle: { cssProperties: [{ name: "padding-left" }] } })).toBe(true);
     expect(authorSetsSize({ attributesStyle: { cssProperties: [{ name: "width" }] } })).toBe(true);
     expect(authorSetsSize({ inlineStyle: { cssProperties: [{ name: "width", disabled: true }, { name: "height", parsedOk: false }] } })).toBe(false);

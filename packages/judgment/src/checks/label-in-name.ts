@@ -7,8 +7,7 @@
 import { scrubText } from "@ally-ai/capture";
 import type { A11yNode, VisibleLabelFacts } from "@ally-ai/shared";
 import type { Check, CheckResult } from "../types.ts";
-import { controlPagesOf } from "./targets.ts";
-import { result } from "./util.ts";
+import { controlPagesOf, result } from "./util.ts";
 
 /**
  * Text as 2.5.3 compares it: compatibility-folded, lower case, with punctuation and symbols (which

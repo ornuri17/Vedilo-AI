@@ -78,7 +78,7 @@ describe("rule.targets.minimum-size (2.5.8)", () => {
     expect(spaced.map((entry) => [entry.verdict, entry.observed])).toEqual([["pass", "3 target(s) are 24 by 24 px or spaced so a 24 px circle meets no other"]]);
   });
 
-  it("exempts a target in a sentence and one the browser sizes, and a native select's options", () => {
+  it("exempts a target in a sentence and one the browser sizes, and a native select's options, and passes them", () => {
     const observation = observe([
       { key: "terms", role: "link", tag: "a", bounds: box(0, 0, 40, 14), inline: true },
       { key: "privacy", role: "link", tag: "a", bounds: box(44, 0, 40, 14), inline: true },
@@ -87,14 +87,14 @@ describe("rule.targets.minimum-size (2.5.8)", () => {
       { key: "one", role: "option", tag: "option", bounds: box(0, 60, 100, 18) },
       { key: "two", role: "option", tag: "option", bounds: box(0, 78, 100, 18) },
     ]);
-    expect(verdicts(observation)).toEqual([]);
+    expect(run(observation).map((entry) => [entry.verdict, entry.observed])).toEqual([["pass", "6 target(s) in a sentence or sized by the browser are exempt"]]);
     const withLarge = run(observe([{ key: "terms", role: "link", tag: "a", bounds: box(0, 0, 40, 14), inline: true }, { key: "go", bounds: box(0, 100, 80, 40) }]));
     expect(withLarge.map((entry) => entry.observed)).toEqual(["1 target(s) are 24 by 24 px or spaced so a 24 px circle meets no other; 1 in a sentence or sized by the browser are exempt"]);
   });
 
   it("counts an exempt target against its undersized neighbours", () => {
     const results = run(observe([{ key: "tick", role: "checkbox", tag: "input", bounds: box(0, 0, 13), sizedBy: "browser" }, { key: "help", bounds: box(14, 0) }]));
-    expect(results.map((entry) => [entry.verdict, entry.element?.key])).toEqual([["suspected_failure", "help"]]);
+    expect(results.map((entry) => [entry.verdict, entry.element?.key])).toEqual([["suspected_failure", "help"], ["pass", undefined]]);
   });
 
   it("gives one inconclusive per page when an exception may apply: essential, equivalent, a pseudo-element's hit area or a label element", () => {

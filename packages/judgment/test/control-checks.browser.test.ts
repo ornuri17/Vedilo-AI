@@ -59,15 +59,21 @@ describe("2.5.8 on built pages", () => {
     expect(results[0]!.observed).toBe('button "Bold" is 16 by 16 px, under 24 by 24, and a 24 px circle on it meets 1 other target(s), the first button "Italic"');
   });
 
-  it("passes 16 px buttons spaced so 24 px circles don't overlap, and exempts a link inside a sentence", async () => {
+  it("passes 16 px buttons spaced so 24 px circles don't overlap, and a link inside a sentence as exempt", async () => {
     expect(judged(targetSize, await factsOn(`<main><div style="display:flex;gap:8px"><button aria-label="Bold" style="${ICON}"></button><button aria-label="Italic" style="${ICON}"></button><button aria-label="Underline" style="${ICON}"></button></div></main>`))).toEqual(["pass"]);
     const sentence = await factsOn(`<main><p style="font-size:12px;line-height:14px">By signing up you agree to the <a href="/terms">Terms</a> and the <a href="/privacy">Privacy policy</a>.</p></main>`);
-    expect(judged(targetSize, sentence)).toEqual([]);
+    expect(judged(targetSize, sentence)).toEqual(["pass"]);
   });
 
-  it("exempts native checkboxes the browser sizes, and reports the same ones an author sized", async () => {
-    expect(judged(targetSize, await factsOn(`<main><input type="checkbox" aria-label="A" style="margin:0"><input type="checkbox" aria-label="B" style="margin:0"></main>`))).toEqual([]);
+  it("passes native checkboxes the browser sizes as exempt, and reports the same ones an author sized", async () => {
+    expect(judged(targetSize, await factsOn(`<main><input type="checkbox" aria-label="A" style="margin:0"><input type="checkbox" aria-label="B" style="margin:0"></main>`))).toEqual(["pass"]);
     expect(judged(targetSize, await factsOn(`<main><input type="checkbox" aria-label="A" style="margin:0;width:16px;height:16px"><input type="checkbox" aria-label="B" style="margin:0;width:16px;height:16px"></main>`))).toEqual(["suspected_failure", "suspected_failure"]);
+  });
+
+  it("reports adjacent icon buttons reset with all: unset (the author sets their size)", async () => {
+    const reset = `all:unset;font-size:10px`;
+    const observation = await factsOn(`<main><div><button aria-label="Close" style="${reset}">&times;</button><button aria-label="Pin" style="${reset}">&times;</button><button aria-label="Hide" style="${reset}">&times;</button></div></main>`);
+    expect(judged(targetSize, observation)).toEqual(["suspected_failure", "suspected_failure", "suspected_failure"]);
   });
 
   it("is inconclusive for an undersized target with an equivalent of 24 px, or a pseudo-element that may widen it", async () => {
@@ -92,6 +98,8 @@ describe("2.5.3 on built pages", () => {
   it("reports visible text a screen reader skips (aria-hidden), and passes case and punctuation differences", async () => {
     expect(judged(labelInName, await factsOn(`<main><button aria-label="Go"><span aria-hidden="true">Submit order</span></button></main>`))).toEqual(["confirmed_failure"]);
     expect(judged(labelInName, await factsOn(`<main><a href="/next" aria-label="next page">Next&hellip;</a></main>`))).toEqual(["pass"]);
+    // A line break is a space in both the label and Chromium's name.
+    expect(judged(labelInName, await factsOn(`<main><button>Save<br>draft</button></main>`))).toEqual(["pass"]);
   });
 
   it("is inconclusive for hidden or clipped label text, or an image of text", async () => {

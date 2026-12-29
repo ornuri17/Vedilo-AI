@@ -5,9 +5,9 @@
 // reported per element; the targets it can't settle give the page ONE inconclusive, and the targets
 // that meet the criterion one pass.
 
-import type { A11yNode, A11ySnapshot, Bounds, ControlFacts, ControlsFacts, Observation } from "@ally-ai/shared";
+import type { A11yNode, A11ySnapshot, Bounds, ControlFacts, Observation } from "@ally-ai/shared";
 import type { Check, CheckResult } from "../types.ts";
-import { ancestors, normalize, result } from "./util.ts";
+import { ancestors, controlPagesOf, normalize, result } from "./util.ts";
 
 /** 2.5.8: a target is at least 24 by 24 CSS pixels, and the spacing exception draws 24 px circles. */
 export const TARGET_MIN_PX = 24;
@@ -15,20 +15,6 @@ export const TARGET_MIN_PX = 24;
 const LAYOUT_UNIT = 1 / 64;
 /** Only absorbs floating-point error: circles that just touch don't intersect. */
 const EPSILON = 1e-9;
-
-/** The first observation with control facts for each page of the run, in run order. */
-export function controlPagesOf(observations: Observation[]): { observation: Observation; controls: ControlsFacts }[] {
-  const seen = new Set<string>();
-  const out: { observation: Observation; controls: ControlsFacts }[] = [];
-  for (const observation of observations) {
-    const controls = observation.browser.facts?.controls;
-    const url = observation.browser.after.url;
-    if (!controls || seen.has(url)) continue;
-    seen.add(url);
-    out.push({ observation, controls });
-  }
-  return out;
-}
 
 /** Under 24 px wide or high. */
 export const undersized = (bounds: Bounds) => bounds.width < TARGET_MIN_PX - LAYOUT_UNIT || bounds.height < TARGET_MIN_PX - LAYOUT_UNIT;
@@ -148,7 +134,12 @@ export const targetSize: Check = {
         ];
         out.push(result(this, rule, { observation, strength: "dom", verdict: "inconclusive", observed: parts.join("; ") }));
       }
-      if (met > 0) out.push(result(this, rule, { observation, strength: "dom", verdict: "pass", observed: `${met} target(s) are 24 by 24 px or spaced so a 24 px circle meets no other${exempt > 0 ? `; ${exempt} in a sentence or sized by the browser are exempt` : ""}` }));
+      // Exempt targets meet the criterion too: a page whose only small targets are exempt gets a pass, not silence.
+      if (met + exempt > 0) {
+        const exempted = `${exempt}${met > 0 ? "" : " target(s)"} in a sentence or sized by the browser are exempt`;
+        const observed = [...(met > 0 ? [`${met} target(s) are 24 by 24 px or spaced so a 24 px circle meets no other`] : []), ...(exempt > 0 ? [exempted] : [])].join("; ");
+        out.push(result(this, rule, { observation, strength: "dom", verdict: "pass", observed }));
+      }
     }
     return out;
   },

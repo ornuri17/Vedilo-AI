@@ -23,6 +23,8 @@ export const CONTROL_ROLES: ReadonlySet<string> = new Set([...INTERACTIVE_ROLES]
 export const SIZING_PROPERTIES: ReadonlySet<string> = new Set([
   "width", "height", "min-width", "min-height", "max-width", "max-height",
   "inline-size", "block-size", "min-inline-size", "min-block-size", "max-inline-size", "max-block-size",
+  // `all` resets padding, and with `initial` or `revert-layer` the rest: the author sets the size.
+  "all",
   "padding", "padding-top", "padding-right", "padding-bottom", "padding-left",
   "padding-inline", "padding-block", "padding-inline-start", "padding-inline-end", "padding-block-start", "padding-block-end",
 ]);
@@ -140,15 +142,26 @@ function controlsInPage(options: { controls: InPageControl[]; maxText: number },
   const invisible = (chain: Element[]) => styleOf(chain[0]!).visibility !== "visible" || chain.some((element) => Number.parseFloat(styleOf(element).opacity) === 0);
 
   const SKIPPED_TEXT_PARENTS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "TITLE", "TEXTAREA", "OPTION", "OPTGROUP", "SELECT"]);
-  /** Every text node under `root` with more than whitespace, in document order, open shadow roots too. */
-  const textNodesOf = (root: Node, limit: number): Text[] => {
+  /**
+   * Every text node under `root` with more than whitespace, in document order, open shadow roots too.
+   * When `afterBreak` is given, it gets each text node that a rendered `<br>` comes before (since the
+   * previous text node): Chromium's name has a space for the line break.
+   */
+  const textNodesOf = (root: Node, limit: number, afterBreak?: Set<Text>): Text[] => {
     const out: Text[] = [];
+    let broken = false;
     const visit = (from: Node) => {
       const walker = document.createTreeWalker(from, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
       for (let node: Node | null = walker.currentNode; node && out.length < limit; node = walker.nextNode()) {
         if (node.nodeType === Node.TEXT_NODE) {
           const parent = node.parentElement;
-          if ((node.textContent ?? "").trim() !== "" && !(parent && SKIPPED_TEXT_PARENTS.has(parent.tagName))) out.push(node as Text);
+          if ((node.textContent ?? "").trim() !== "" && !(parent && SKIPPED_TEXT_PARENTS.has(parent.tagName))) {
+            out.push(node as Text);
+            if (broken) afterBreak?.add(node as Text);
+            broken = false;
+          }
+        } else if ((node as Element).tagName === "BR") {
+          if (styleOf(node as Element).display !== "none") broken = true;
         } else if ((node as Element).shadowRoot) visit((node as Element).shadowRoot!);
       }
     };
@@ -177,8 +190,12 @@ function controlsInPage(options: { controls: InPageControl[]; maxText: number },
     for (const root of roots) {
       // Each label element is a text of its own, as Chromium joins them.
       if (parts.length > 0) parts.push(" ");
-      for (const node of textNodesOf(root, 400)) {
+      const afterBreak = new Set<Text>();
+      // A line break since the last text shown: a text hidden after it still leaves the break.
+      let lineBreak = false;
+      for (const node of textNodesOf(root, 400, afterBreak)) {
         const parent = flatParent(node);
+        if (afterBreak.has(node)) lineBreak = true;
         if (!parent) continue;
         // The control inside its own label: its text is its own, not the label's.
         if (from === "label" && control.contains(node)) continue;
@@ -190,7 +207,10 @@ function controlsInPage(options: { controls: InPageControl[]; maxText: number },
           continue;
         }
         const block = blockOf(node) ?? parent;
-        parts.push(`${lastBlock && lastBlock !== block ? " " : ""}${node.textContent ?? ""}`);
+        // A new block or a line break between two texts is a space, as in Chromium's name.
+        const apart = lastBlock !== null && (lastBlock !== block || lineBreak);
+        lineBreak = false;
+        parts.push(`${apart ? " " : ""}${node.textContent ?? ""}`);
         lastBlock = block;
         // Cut off: an ancestor that hides its overflow doesn't hold all of the text on that axis, or an
         // ellipsis shows. A scroll box (auto, scroll) only scrolls the text away, so it doesn't count.

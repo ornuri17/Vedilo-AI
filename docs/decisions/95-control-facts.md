@@ -43,7 +43,7 @@ Date: 2026-12-29 · Status: Agent-decided (tech lead on #70, "Card 4"; engineer,
 - **Text that is shown.** The label's text is read from the DOM's text nodes, open shadow roots too, not from Chromium's string:
   - Text that `aria-hidden` takes out of the name is still on the screen, so it is part of the label. A button named "Go" that shows an `aria-hidden` "Submit order" fails.
   - Text no one can see is left out and sets `hidden`. It uses the tests of decision #94: no box, a 1 px clipping ancestor, not visible, an opacity of 0, a transparent colour, or above or left of the page.
-  - Blocks and separate label elements are joined with a space.
+  - Blocks, separate label elements and a rendered `<br>` between two texts are joined with a space, as in Chromium's name: `<button>Save<br>draft</button>` reads "Save draft". A line that wraps adds none, since Chromium adds none.
   - The text is scrubbed and cut to 200 characters (`cut`).
 - **Cut off, images and generated text.**
   - `clipped` is set by an ellipsis that shows, or by an ancestor that clips its overflow and doesn't hold all of a text's boxes.
@@ -68,7 +68,7 @@ Date: 2026-12-29 · Status: Agent-decided (tech lead on #70, "Card 4"; engineer,
   - `input` (not hidden, not image), `select` and `textarea`;
   - a `button` with no image, SVG or other replaced element in it, since its content sets its size.
 
-  It is sized by the browser when no author rule sets its size: no style sheet rule of origin `regular`, no `style` attribute and no HTML attribute (`attributesStyle`) sets width, height, padding, or their min, max and logical forms. Font properties don't count. Inspector sheets, such as text-spacing states, aren't the author's. A node the CSS read fails on counts as author-sized, so it is never exempt by mistake. The options of a native `select` are treated like the select.
+  It is sized by the browser when no author rule sets its size: no style sheet rule of origin `regular`, no `style` attribute and no HTML attribute (`attributesStyle`) sets width, height, padding, their min, max and logical forms, or `all` (it resets padding, and with `initial` or `revert-layer` the rest, so `all: unset` on an icon button is author sizing). Font, border and line-height properties don't count, as card #95 asks; a button the author shrinks only with them (`font-size: 6px`) is exempt, which card 8 may revisit. Inspector sheets, such as text-spacing states, aren't the author's. A node the CSS read fails on counts as author-sized, so it is never exempt by mistake. The options of a native `select` are treated like the select.
 - **Spacing (2.5.8).**
   - A target is undersized when it is under 24 px each way, less 1/64 px, which is layout's unit.
   - Its circle conflicts with another undersized target when their centres are under 24 px apart. It conflicts with any target, undersized or not, whose box it enters. A box wider than its circle still counts by its box.
@@ -81,7 +81,7 @@ Date: 2026-12-29 · Status: Agent-decided (tech lead on #70, "Card 4"; engineer,
   - A `::before` or `::after` positioned absolutely or fixed may take clicks outside its box.
   - It has a `label` element with text, which takes clicks too.
 - **2.5.8 failures are suspected.** Every other failure is `suspected_failure`. Code can't see an equivalent with another name, or a hit area drawn by a wrapper's listener.
-- **One verdict per page.** Each check reads the first observation with control facts for each URL, as in decisions #93 and #94. Failures are per control. What can't be settled gives one inconclusive per page, which names how many and the first. What meets the criterion gets one pass.
+- **One verdict per page.** Each check reads the first observation with control facts for each URL, as in decisions #93 and #94. Failures are per control. What can't be settled gives one inconclusive per page, which names how many and the first. What meets the criterion gets one pass, and for 2.5.8 an exempt target meets it: a page whose only small targets are exempt gets a pass, not silence.
 
 ## The 29 fixtures
 
@@ -99,4 +99,5 @@ So no fixture needs a new version (decision 0007). The fixture suite scores agai
 - Text that clips, such as a box with `overflow: hidden`, is judged by boxes. Text scrolled out of view inside a scroll box counts as clipped.
 - 2.5.8 reads each element's border box. A target that another element covers, or whose hit area a wrapper's listener extends, isn't seen. Neither is an equivalent with another name.
 - Touch-only behaviour isn't tested.
+- 2.5.3 counts all of a control's shown text as its label. A count badge ("🔔 12" on a button named "Notifications") or a tag ("Reports New" named "Reports") is then a confirmed failure. Card 7 decides whether such text is part of the label, or makes it suspected.
 - The probe reads the top document only, like the rest of the view facts.
