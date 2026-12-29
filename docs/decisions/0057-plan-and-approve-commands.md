@@ -1,4 +1,4 @@
-# 0056 — The plan and approve commands: a proposal folder, an answers file and what an approval binds to
+# 0057 — The plan and approve commands: a proposal folder, an answers file and what an approval binds to
 
 Date: 2026-12-29 · Status: Agent-decided (engineer, issue #109). Feature F (#68), Card 6. Builds on decisions 0040 (discovery: loopback only, approval through an answers file, corrections as labeled examples), 0040-perceive-candidates and 0045 (plan builder).
 
