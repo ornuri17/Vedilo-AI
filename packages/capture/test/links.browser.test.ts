@@ -111,7 +111,10 @@ describe("readLinks", () => {
     await page.evaluate(() => {
       const seen: string[] = [];
       (window as unknown as { seen: string[] }).seen = seen;
-      for (const type of ["click", "focus", "focusin", "blur", "keydown", "mouseover", "mousemove", "pointerdown", "pointerover"]) {
+      // mouseover, mousemove and pointerover are left out: Chromium sends them into a freshly loaded page by itself,
+      // with nothing done to it (about 1 page in 9 under CPU load, issue #132), so seeing one doesn't show readLinks
+      // did anything. A focus, click or key press still shows up in the events below (decision 0048).
+      for (const type of ["click", "focus", "focusin", "blur", "keydown", "pointerdown"]) {
         document.addEventListener(type, () => seen.push(type), true);
       }
     });
