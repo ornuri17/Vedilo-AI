@@ -299,3 +299,15 @@ describe("the dialog-focus probe", () => {
     expect(none.run.traces.map((trace) => trace.outcome)).toEqual(["skipped"]);
   });
 });
+
+describe("the view-facts probe", () => {
+  const facts = flow("facts", [step("s1", { action: { type: "probe", probe: "view-facts" }, risk: "read" })], { scenario: "initial-state" });
+
+  it("runs as a read step with no target and records the page's facts with the view", async () => {
+    const { run } = await execute(`<main><a href="#end">Skip</a><p id="end">Hello</p></main>`, [facts]);
+    expect(status(run)).toEqual({ facts: "completed" });
+    const [observation] = run.observations;
+    expect(observation!.browser.facts?.page).toMatchObject({ lang: expect.any(String), media: [], skipLinks: [{ fragment: "end", targetExists: true, linkIndex: 0 }] });
+    expect(observation!.browser.reading).toBeDefined();
+  });
+});

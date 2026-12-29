@@ -49,9 +49,10 @@ export function actionRiskFloor(action: PlanAction): RiskClass {
  * candidates and Tabs through the page to test content that appears on hover or focus (1.4.13);
  * widget-keys, which reaches tab lists, menu buttons, comboboxes and listboxes with Tab and presses
  * only navigation keys in them; and dialog-focus, which opens a dialog from its target by keyboard,
- * then presses Escape, and records where focus went each time (decision 0059).
+ * then presses Escape, and records where focus went each time (decision 0059); and view-facts, which
+ * reads the page's title, language, media and in-page links and sends no input (decision #93).
  */
-export const PROBES = ["tab-sequence", "trap", "paste", "pointer-activation", "browse-walk", "hover-content", "widget-keys", "dialog-focus"] as const;
+export const PROBES = ["tab-sequence", "trap", "paste", "pointer-activation", "browse-walk", "hover-content", "widget-keys", "dialog-focus", "view-facts"] as const;
 export type ProbeName = (typeof PROBES)[number];
 
 /** Probes that activate the step's target (a click, or Enter on it): they need a target and carry submit risk. */

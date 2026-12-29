@@ -19,6 +19,7 @@ import {
   observePointer,
   observeTraversal,
   observeView,
+  observeViewFacts,
   observeWidgetKeys,
   pageResources,
   resolveTarget,
@@ -419,6 +420,9 @@ async function act(page: Page, context: ObserveContext, flow: PlanFlow, step: Pl
         case "dialog-focus":
           // Null when no dialog opened: the step is then skipped, as for the trap probe.
           return observeDialogFocus(page, context, resolved.key!, tree, settle);
+        case "view-facts":
+          // Reads only: no input is sent.
+          return observeViewFacts(page, context);
       }
       break;
     case "fill-view": {

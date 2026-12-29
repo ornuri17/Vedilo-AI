@@ -2,6 +2,7 @@
 // step, shared by every capture provider. Phase 1 fills the browser evidence from Chrome's
 // accessibility tree; the assistive-technology part is defined now and stays empty until phase 2.
 
+import type { ViewFacts } from "./facts.ts";
 import type { RunState } from "./states.ts";
 import type { EvidenceRef } from "./types.ts";
 
@@ -381,6 +382,8 @@ export interface Observation {
     settle?: SettleResult;
     probes: ProbeResult[];
     evidence: EvidenceRef[];
+    /** What the view-facts probe read from the DOM (decision #93). Absent when it didn't run. */
+    facts?: ViewFacts;
   };
   /** Empty in phase 1. */
   assistiveTechnology: { utterances: Utterance[] };
