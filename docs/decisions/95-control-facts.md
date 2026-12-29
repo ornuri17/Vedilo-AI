@@ -63,7 +63,8 @@ Date: 2026-12-29 · Status: Agent-decided (tech lead on #70, "Card 4"; engineer,
   - and its block container's own lines, not a block inside it, hold text with a letter or digit;
   - and that text is outside any control below the block.
 
-  Links between separators ("Privacy | Help") aren't in a sentence. A button (`inline-block`) never is.
+  Links between separators ("Privacy | Help") aren't in a sentence.
+- **An inline-level box in a sentence (2.5.8).** An `inline-block` or other `inline-*` control, such as a `button`, is in a sentence only when it passes the same test and its height is the line-height of its block, within half a pixel. Then the sentence's lines set its size, which is what 2.5.8's inline exception means by "constrained by the line-height of non-target text". A default button (its own padding, border and `line-height: normal`) or a 16 px icon button in a line of text still isn't. Agent-decided by the engineer in PR #168, after CI failed: on the runner's wider font, fx-13's link-styled "Terms of Service" button wrapped to the start of its line, right above the cookie banner's button, and was reported, though it is in a sentence and fx-13 seeds no 2.5.8 defect. Checked over the 29 fixtures in nine fonts.
 - **Sized by the browser (2.5.8).** Only these native form controls can be sized by the browser:
   - `input` (not hidden, not image), `select` and `textarea`;
   - a `button` with no image, SVG or other replaced element in it, since its content sets its size.

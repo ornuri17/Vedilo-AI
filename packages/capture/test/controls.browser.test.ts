@@ -148,11 +148,16 @@ describe("view-facts controls: inline, size and reach", () => {
       <p><a href="/learn">Learn more</a></p>
       <p><a href="/privacy">Privacy</a> | <a href="/help">Help</a></p>
       <p>Pick one <button>Inline block</button> here.</p>
+      <p style="font:14px/1.5 sans-serif">You agree to the <button style="padding:0;border:0;font:inherit;background:none">Terms of Service</button>.</p>
+      <p style="font:14px/1.5 sans-serif">Format it <button aria-label="Bold" style="width:16px;height:16px;padding:0;border:0"></button> here.</p>
+      <p style="font:14px/1.5 sans-serif"><button style="padding:0;border:0;font:inherit">Alone</button></p>
       <div>Intro text<div><a href="/nested">Nested</a></div></div>
     </main>`);
     expect(of("link", "Terms").inline).toBe(true);
     for (const name of ["Home", "Learn more", "Privacy", "Help", "Nested"]) expect(of("link", name).inline, name).toBe(false);
-    expect(of("button", "Inline block").inline).toBe(false);
+    // A button is inline-block: in a sentence only when its height is the sentence's line-height.
+    expect(of("button", "Terms of Service").inline).toBe(true);
+    for (const name of ["Inline block", "Bold", "Alone"]) expect(of("button", name).inline, name).toBe(false);
   });
 
   it("tells a size the browser sets from one an author rule sets", async () => {

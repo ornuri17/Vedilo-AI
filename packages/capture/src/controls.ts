@@ -258,6 +258,13 @@ function controlsInPage(options: { controls: InPageControl[]; maxText: number },
     return false;
   };
 
+  /** Whether an inline-level box is as high as the line-height of the block it sits in (within half a pixel). */
+  const fillsLine = (element: Element, box: Box) => {
+    const block = blockOf(element);
+    const lineHeight = block ? parseFloat(styleOf(block).lineHeight) : NaN;
+    return Number.isFinite(lineHeight) && Math.abs(box.bottom - box.top - lineHeight) <= 0.5;
+  };
+
   return options.controls.map((entry) => {
     const element = nodes[entry.index];
     if (!(element instanceof Element)) return { index: entry.index, shown: false, inline: false, native: false, pseudoHitArea: false };
@@ -269,9 +276,10 @@ function controlsInPage(options: { controls: InPageControl[]; maxText: number },
       !element.closest("[inert]") && !invisible(chain) && !clippedAway(chain.slice(1)) && !offPage([box]);
 
     // In a sentence: laid out inline in a block whose own lines (not a block inside it) hold text with a
-    // letter or digit outside any control.
+    // letter or digit outside any control. An inline-level box (inline-block, inline-flex) counts only
+    // when its height is the line-height of that block: its size is set by the sentence's lines.
     let inline = false;
-    const block = style.display === "inline" ? blockOf(element) : null;
+    const block = style.display === "inline" || (style.display.startsWith("inline-") && fillsLine(element, box)) ? blockOf(element) : null;
     if (block) {
       inline = textNodesOf(block, 500).some((node) => {
         const parent = flatParent(node);
