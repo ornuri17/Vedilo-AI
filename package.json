@@ -17,7 +17,8 @@
     "fixtures:run": "tsx fixtures/harness/src/cli.ts",
     "report": "tsx packages/reporting/src/cli.ts",
     "ally-ai": "tsx packages/audit/src/cli.ts",
-    "adjudicate": "tsx packages/adjudication/src/cli.ts"
+    "adjudicate": "tsx packages/adjudication/src/cli.ts",
+    "discover": "tsx packages/approval/src/cli.ts"
   },
   "devDependencies": {
     "@types/node": "22.20.5",
