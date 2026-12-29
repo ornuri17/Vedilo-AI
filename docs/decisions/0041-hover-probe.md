@@ -1,4 +1,4 @@
-# 0039 — The hover and focus probe for 1.4.13
+# 0041 — The hover and focus probe for 1.4.13
 
 Date: 2026-12-28 · Status: Agent-decided (tech lead on #74, "Card D"; engineer, issue #87, the choices marked as the engineer's). Feature J (#74), card D. The rule file, spec row, `scope.ts` entry and fixtures are card H, which Or merges.
 
