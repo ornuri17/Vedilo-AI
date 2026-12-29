@@ -12,6 +12,7 @@ import { fieldStates, fieldStyleProbes, type FieldState, keyboardTraversal, past
 import { captureStep } from "./provider.ts";
 import { targetRefFor } from "./resolve.ts";
 import { captureTree, type CapturedTree } from "./snapshot.ts";
+import { DIALOG_ROLES, isWithin, visible } from "./tree.ts";
 import { readingStream } from "./walker.ts";
 
 export interface ObserveContext {
@@ -289,8 +290,6 @@ export async function observePointer(page: Page, context: ObserveContext, key: s
   return { observation: stepObservation(context, stepId, "activate the element with the pointer", browser, { type: "pointer" }, targetRefFor(before.snapshot, key)), tree: pointer.after };
 }
 
-const DIALOG_ROLES = new Set(["dialog", "alertdialog"]);
-
 /**
  * Activates `openerKey` by keyboard. If a dialog opened, tries to leave it with the trap probe.
  * Returns null when no dialog appeared, so nothing is recorded for buttons that open nothing.
@@ -318,17 +317,10 @@ export async function observeDialog(page: Page, context: ObserveContext, openerK
 
 /** Modal dialogs open and on screen in the tree, outermost first. */
 export function openModalDialogs(tree: CapturedTree): string[] {
-  const { nodes } = tree.snapshot;
-  const modal = (key: string) => {
-    const node = nodes[key]!;
-    return DIALOG_ROLES.has(node.role) && node.states.modal === true && node.bounds !== undefined && node.bounds.width > 0 && node.bounds.height > 0;
-  };
-  const isInside = (key: string, container: string) => {
-    for (let parent = nodes[key]!.parent; parent; parent = nodes[parent]?.parent) if (parent === container) return true;
-    return false;
-  };
-  const dialogs = tree.snapshot.order.filter(modal);
-  return dialogs.filter((key) => !dialogs.some((other) => other !== key && isInside(key, other)));
+  const { snapshot } = tree;
+  const modal = (key: string) => DIALOG_ROLES.has(snapshot.nodes[key]!.role) && snapshot.nodes[key]!.states.modal === true && visible(snapshot, key);
+  const dialogs = snapshot.order.filter(modal);
+  return dialogs.filter((key) => !dialogs.some((other) => other !== key && isWithin(snapshot, key, other)));
 }
 
 /**

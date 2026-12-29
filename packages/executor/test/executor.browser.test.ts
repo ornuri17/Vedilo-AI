@@ -243,3 +243,59 @@ describe("the hover-content probe", () => {
     expect(run.observations).toEqual([]);
   });
 });
+
+describe("the widget-keys probe", () => {
+  const MENU = (closes: boolean) => `<main><button type="button" id="b" aria-haspopup="menu" aria-expanded="false">Actions</button>
+    <ul role="menu" id="m" hidden><li role="menuitem" tabindex="-1">Rename</li><li role="menuitem" tabindex="-1">Delete</li></ul></main>
+    <script>
+      const b = document.getElementById("b"), m = document.getElementById("m"), items = [...m.children];
+      b.addEventListener("click", () => { m.hidden = false; b.setAttribute("aria-expanded", "true"); items[0].focus(); });
+      m.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowDown") items[(items.indexOf(document.activeElement) + 1) % items.length].focus();
+        if (${closes} && event.key === "Escape") { m.hidden = true; b.setAttribute("aria-expanded", "false"); b.focus(); }
+      });
+    </script>`;
+  const widgets = flow("widgets", [step("s1", { action: { type: "probe", probe: "widget-keys" }, risk: "read" })], { scenario: "initial-state" });
+
+  it("runs as a read step and records each widget, with the view as the probe found it", async () => {
+    const { run } = await execute(MENU(true), [widgets]);
+    expect(status(run)).toEqual({ widgets: "completed" });
+    const [observation] = run.observations;
+    expect(observation!.browser.probes.map((probe) => probe.kind === "widget-keys" && [probe.widget, probe.popup?.opened, probe.keyReached.length])).toEqual([["menu-button", true, 2]]);
+    expect(Object.values(observation!.browser.after.nodes).some((node) => node.role === "menu")).toBe(false);
+  });
+
+  it("ends the flow in environment_error when the page can't be put back", async () => {
+    const { run } = await execute(MENU(false), [widgets]);
+    expect(reasons(run)).toEqual(["widgets:environment_error"]);
+    expect(run.testFailures[0]!.detail).toMatch(/widget-keys probe couldn't put the page back/);
+  });
+});
+
+describe("the dialog-focus probe", () => {
+  const DIALOG = `<main><button type="button" id="open">Terms</button><button type="button">Other</button></main>
+    <div role="dialog" aria-modal="true" aria-label="Terms" id="d" hidden><button type="button" id="close">Close</button></div>
+    <script>
+      const open = document.getElementById("open"), d = document.getElementById("d");
+      open.addEventListener("click", () => { d.hidden = false; document.getElementById("close").focus(); });
+      document.addEventListener("keydown", (event) => { if (event.key === "Escape") { d.hidden = true; open.focus(); } });
+    </script>`;
+  const target = (name: string) => ({ role: "button", name });
+  const dialog = (name: string) => flow("dialog", [step("s1", { target: target(name), action: { type: "probe", probe: "dialog-focus" }, risk: "submit", pre: [{ kind: "target-resolves", target: target(name) }] })], { scenario: "open-dialog" });
+
+  it("needs a target and carries submit risk, like the trap probe", () => {
+    const bare = { format: "ally-ai.plan/v1" as const, planId: "p", target: { url: `${APP}/`, classification: "form" as const, confidence: 1 }, source: "reference-planner" as const, createdAt: "2026-12-17T00:00:00Z" };
+    const issues = (steps: PlanStep[]) => { const result = validatePlan({ ...bare, flows: [flow("f", steps, { scenario: "open-dialog" })] }, rules); return result.ok ? [] : result.issues.map((issue) => issue.code); };
+    expect(issues([step("s1", { action: { type: "probe", probe: "dialog-focus" }, risk: "submit" })])).toContain("TARGET_REQUIRED");
+    expect(issues([step("s1", { target: target("Terms"), action: { type: "probe", probe: "dialog-focus" }, risk: "read" })])).toContain("RISK_BELOW_ACTION");
+  });
+
+  it("opens the dialog from its target, records where focus went, and skips a target that opens nothing", async () => {
+    const { run } = await execute(DIALOG, [dialog("Terms")]);
+    expect(status(run)).toEqual({ dialog: "completed" });
+    expect(run.observations[0]!.browser.probes).toEqual([expect.objectContaining({ kind: "dialog-focus", modal: true, focusInside: true, closedByEscape: true, focusReturned: true })]);
+    const none = await execute(DIALOG, [dialog("Other")]);
+    expect(none.run.observations).toEqual([]);
+    expect(none.run.traces.map((trace) => trace.outcome)).toEqual(["skipped"]);
+  });
+});

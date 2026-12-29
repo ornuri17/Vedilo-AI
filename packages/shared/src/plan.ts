@@ -40,16 +40,26 @@ export function actionRiskFloor(action: PlanAction): RiskClass {
     case "pointer":
       return "submit";
     case "probe":
-      return action.probe === "trap" || action.probe === "pointer-activation" ? "submit" : action.probe === "paste" ? "type" : "read";
+      return activatesTarget(action.probe) ? "submit" : action.probe === "paste" ? "type" : "read";
   }
 }
 
 /**
- * The probes a plan step can run: the milestone 2 ones, and hover-content, which moves the pointer
- * onto candidates and Tabs through the page to test content that appears on hover or focus (1.4.13).
+ * The probes a plan step can run: the milestone 2 ones; hover-content, which moves the pointer onto
+ * candidates and Tabs through the page to test content that appears on hover or focus (1.4.13);
+ * widget-keys, which reaches tab lists, menu buttons, comboboxes and listboxes with Tab and presses
+ * only navigation keys in them; and dialog-focus, which opens a dialog from its target by keyboard,
+ * then presses Escape, and records where focus went each time (decision 0059).
  */
-export const PROBES = ["tab-sequence", "trap", "paste", "pointer-activation", "browse-walk", "hover-content"] as const;
+export const PROBES = ["tab-sequence", "trap", "paste", "pointer-activation", "browse-walk", "hover-content", "widget-keys", "dialog-focus"] as const;
 export type ProbeName = (typeof PROBES)[number];
+
+/** Probes that activate the step's target (a click, or Enter on it): they need a target and carry submit risk. */
+const TARGET_ACTIVATING_PROBES: readonly ProbeName[] = ["pointer-activation", "trap", "dialog-focus"];
+
+export function activatesTarget(probe: ProbeName): boolean {
+  return TARGET_ACTIVATING_PROBES.includes(probe);
+}
 
 export type ValueSource =
   | { generated: { purpose: string; variant: "valid" | "invalid" | "empty" } }
@@ -345,7 +355,7 @@ export function validatePlan(input: unknown, rules: RuleLookup, limits: PlanLimi
       }
 
       const needsTarget = step.action.type === "type" || step.action.type === "pointer" || step.action.type === "keyboard"
-        || (step.action.type === "probe" && (step.action.probe === "pointer-activation" || step.action.probe === "trap"));
+        || (step.action.type === "probe" && activatesTarget(step.action.probe));
       if (needsTarget && !step.target) add("TARGET_REQUIRED", `${stepPath}.target`, `a ${step.action.type} step needs a target`);
 
       const targets: { path: string; target: TargetRef }[] = [];
