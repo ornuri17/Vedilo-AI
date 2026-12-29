@@ -77,10 +77,17 @@ const POINTER_ROLES = new Set([
 /** Roles of what content can cover: text and controls, not the containers around them. */
 const COVERABLE_ROLES = new Set([...POINTER_ROLES, "StaticText", "heading"]);
 
+// A content root can be a text node, which has no getBoundingClientRect: a Range measures it.
 const RECTS_FN = `function () {
-  return Array.from(arguments).map((element) => {
-    if (!element || !element.isConnected) return null;
-    const r = element.getBoundingClientRect();
+  return Array.from(arguments).map((node) => {
+    if (!node || !node.isConnected) return null;
+    let r;
+    if (node.nodeType === Node.ELEMENT_NODE) r = node.getBoundingClientRect();
+    else {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      r = range.getBoundingClientRect();
+    }
     return r.width > 0 && r.height > 0 ? [r.left, r.top, r.width, r.height] : null;
   });
 }`;

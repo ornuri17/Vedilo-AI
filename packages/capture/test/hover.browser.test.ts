@@ -99,6 +99,25 @@ describe("hover probe, one condition per page", () => {
     expect(pointer).toMatchObject({ reproduced: true, persistent: false, hoverable: null, dismissible: null });
   });
 
+  it("measures content whose root is a text node: the hover text is a text node in a status the page already had", async () => {
+    const body = `<main><button id="help">Help</button><p role="status" id="note" style="margin-top: 40px"></p></main>
+      <script>
+        const help = document.querySelector("#help"), note = document.querySelector("#note");
+        help.addEventListener("mouseenter", () => (note.textContent = "Opens the help page in a new tab"));
+        help.addEventListener("mouseleave", () => (note.textContent = ""));
+      </script>`;
+    const { page: tab, close } = await openHtml(browser, body);
+    const evidence = new MemoryEvidenceStore("run_hover");
+    const run = await hoverProbe(tab, { ...FAST, evidence });
+    await close();
+    const pointer = run.results.find((result) => result.via === "pointer" && result.key === keyOf(run.baseline.snapshot, "button", "Help"));
+    const open = JSON.parse(String([...evidence.items.values()][0])) as typeof run.baseline.snapshot;
+    expect(pointer!.content.map((key) => open.nodes[key]!.role)).toEqual(["StaticText"]);
+    // It got to the hoverable check, which measures the text node: moving onto the text leaves the
+    // button, so the text goes. Nothing listens for Escape.
+    expect(pointer).toMatchObject({ reproduced: true, persistent: true, hoverable: false, dismissible: false });
+  });
+
   it("keeps a tooltip that stays once the pointer leaves, unreproduced and with no condition tested", async () => {
     const sticky = page(`.wrap.open .tip { display: block; }`, `document.querySelector(".wrap").addEventListener("mouseenter", (event) => event.currentTarget.classList.add("open"));`);
     const { pointer } = await pointerResult(sticky);
