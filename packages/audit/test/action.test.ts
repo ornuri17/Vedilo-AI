@@ -126,6 +126,8 @@ describe("inputs and state", () => {
 });
 
 describe("fetching the base commit", () => {
+  // A cold tsx start-up plus a fetch from the local git server can pass vitest's 5 s default when the full suite runs in parallel (#156).
+  const SPAWNS_TSX_AND_GIT = 30_000;
   const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
   const AUTH = `basic ${Buffer.from(`x-access-token:${TOKEN}`).toString("base64")}`;
 
@@ -211,7 +213,7 @@ describe("fetching the base commit", () => {
     } finally {
       await new Promise((done) => server.close(done));
     }
-  });
+  }, SPAWNS_TSX_AND_GIT);
 });
 
 describe("the base commit in the comment", () => {
