@@ -2,7 +2,7 @@
 // its reason and as not_tested coverage, never as a pass.
 
 import { relative, isAbsolute } from "node:path";
-import { buildLedger, ledgerClause, scrubReportText, STANDING_LINE, type LedgerCounts, type LedgerInput } from "@ally-ai/reporting";
+import { buildLedger, ledgerClause, scrubReportText, STANDING_LINE, type LedgerCounts, type LedgerEnvironment, type LedgerInput, type TestedIn } from "@ally-ai/reporting";
 import { PHASE1_CRITERIA, type CoverageEntry, type ObservedScenario, type TestFailure, type ValidFinding } from "@ally-ai/shared";
 import { knowledge } from "./knowledge.ts";
 import { restoreNote, type ProbeReport } from "./probes.ts";
@@ -42,8 +42,11 @@ export interface AuditResult {
   /**
    * The criteria ledger's counts for this call: how many of the list's criteria (total) are settled,
    * flagged only, need a person, are not built yet or weren't tested in this call. None is a pass.
+   * `testedIn` holds, for each criterion this call tested, the states it was tested in, as the
+   * report's ledger has them ("tested on desktop only", or the states by name). A criterion not
+   * tested has no entry.
    */
-  ledger: { criteriaVersion: number; total: number; counts: LedgerCounts };
+  ledger: { criteriaVersion: number; total: number; counts: LedgerCounts; testedIn: Record<string, TestedIn> };
   testFailures: TestFailure[];
   /** What the opt-in probes ran and whether the page was put back; undefined when no probe ran. */
   probes?: ProbeReport;
@@ -70,6 +73,8 @@ export interface ResultParts {
   probes?: ProbeReport;
   /** The criteria list's statuses; the repo's own kb/criteria (knowledge().criteria) unless a test passes its own. */
   criteria?: LedgerInput;
+  /** The page's environment: what a coverage entry without a state was tested in. */
+  environment?: LedgerEnvironment;
 }
 
 /** Criteria with a coverage entry that isn't not_tested. */
@@ -89,8 +94,9 @@ export function buildResult(parts: ResultParts): AuditResult {
   const inconclusive = findings.filter((finding) => finding.verdict === "inconclusive");
   const failures = confirmed.length + suspected.length;
   const notTestedCount = PHASE1_CRITERIA.length - criteriaTested(coverage);
-  const { criteriaVersion, total, counts } = buildLedger(parts.criteria ?? knowledge().criteria, coverage);
-  const ledger = { criteriaVersion, total, counts };
+  const { criteriaVersion, total, counts, rows } = buildLedger(parts.criteria ?? knowledge().criteria, coverage, parts.environment);
+  const testedIn = Object.fromEntries(rows.flatMap((row) => (row.testedIn ? [[row.id, row.testedIn]] : [])));
+  const ledger = { criteriaVersion, total, counts, testedIn };
 
   let state: AuditState;
   let message: string;

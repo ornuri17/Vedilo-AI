@@ -161,7 +161,7 @@ describe("the criteria ledger in the browser", () => {
         return { text: cell.textContent ?? "", color: style.color, background: style.backgroundColor, border: style.borderTopStyle };
       }),
     );
-    expect(cells.map((cell) => cell.text)).toEqual(["1.1.1", "Non-text Content", "A", "Not built yet", "No rule tests this criterion yet; a person checks it."]);
+    expect(cells.map((cell) => cell.text)).toEqual(["1.1.1", "Non-text Content", "A", "Not built yet", "Not tested", "No rule tests this criterion yet; a person checks it."]);
     for (const cell of cells) {
       expect(cell.color).not.toBe(cell.background);
       expect(cell.border).toBe("solid");
