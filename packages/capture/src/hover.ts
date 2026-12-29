@@ -84,7 +84,7 @@ const RECTS_FN = `function () {
     if (!node || !node.isConnected) return null;
     try {
       let r;
-      if (node.nodeType === Node.ELEMENT_NODE) r = node.getBoundingClientRect();
+      if (node.nodeType === 1) r = node.getBoundingClientRect(); // an element; 1, not the page's own Node global
       else {
         const range = document.createRange();
         range.selectNodeContents(node);
@@ -186,6 +186,73 @@ async function liveRects(page: Page, tree: CapturedTree, keys: string[]): Promis
   }
 }
 
+// Keeps the DOM parents of the content's roots, read while the content shows. Returns no parents
+// for a root that is already gone.
+const PARENTS_FN = `function () {
+  return { parents: [...new Set(Array.from(arguments).map((node) => node && node.parentNode).filter(Boolean))] };
+}`;
+// Starts watching those parents: the page adding an element or a non-empty text as a child of one,
+// or changing the text of a child, marks the content's place as changed. Removals and attributes
+// don't, so content that fades out or is taken out of the page leaves the place unchanged.
+const WATCH_FN = `function () {
+  const state = this;
+  state.changed = false;
+  const counts = (node) => node.nodeType === 1 || (node.nodeType === 3 && node.data.trim() !== "");
+  state.observer = new MutationObserver((records) => {
+    for (const record of records) {
+      if (record.type === "childList" && state.parents.includes(record.target) && Array.from(record.addedNodes).some(counts)) state.changed = true;
+      if (record.type === "characterData" && state.parents.includes(record.target.parentNode) && counts(record.target)) state.changed = true;
+    }
+  });
+  for (const parent of state.parents) state.observer.observe(parent, { childList: true, characterData: true, subtree: true });
+}`;
+const STOP_FN = `function () {
+  if (this.observer) this.observer.disconnect();
+  return this.changed === true;
+}`;
+
+/**
+ * Watches the place `content` showed in, from inside the page, so a change the page makes there
+ * by itself is seen however slowly the probe samples the tree. `prepare` reads the content's
+ * parents while it shows; `start` begins watching once it has gone; `stop` says whether anything
+ * new was put there since. A part that fails (the content had no DOM node) leaves it unwatched:
+ * `stop` then says false and the probe decides by its samples alone.
+ */
+async function placeWatch(page: Page, tree: CapturedTree, content: string[]) {
+  const cdp = await cdpSession(page);
+  const group = `ally-hover-watch-${Math.random().toString(36).slice(2)}`;
+  let handle: string | undefined;
+  const call = async (fn: string, returnByValue: boolean) => {
+    if (!handle) return undefined;
+    const { result, exceptionDetails } = await cdp.send("Runtime.callFunctionOn", { functionDeclaration: fn, objectId: handle, returnByValue });
+    return exceptionDetails ? undefined : result;
+  };
+  try {
+    const ids = content.flatMap((key) => tree.backendIdForKey.get(key) ?? []);
+    const objects = (await resolveNodes(cdp, ids, group)).filter((id): id is string => id !== undefined);
+    if (objects.length > 0) {
+      const { result, exceptionDetails } = await cdp.send("Runtime.callFunctionOn", {
+        functionDeclaration: PARENTS_FN, objectId: objects[0], arguments: objects.map((objectId) => ({ objectId })), returnByValue: false,
+      });
+      if (!exceptionDetails) handle = result.objectId;
+    }
+  } catch {
+    handle = undefined;
+  }
+  return {
+    start: async () => void (await call(WATCH_FN, true).catch(() => undefined)),
+    stop: async (): Promise<boolean> => {
+      try {
+        return (await call(STOP_FN, true))?.value === true;
+      } catch {
+        return false;
+      } finally {
+        await release(cdp, group);
+      }
+    },
+  };
+}
+
 type Rect = [number, number, number, number];
 const inViewport = ([x, y]: [number, number], viewport: [number, number]) => x >= 0 && y >= 0 && x < viewport[0] && y < viewport[1];
 
@@ -263,17 +330,25 @@ export async function hoverProbe(page: Page, options: HoverOptions = {}): Promis
   };
   /**
    * Once the pointer or focus has left the element: "stayed" when the content still shows after
-   * hideWaitMs, "returned" when it went and came back by itself within another hideWaitMs, and
-   * "gone" when it went and stayed gone. Only "gone" lets the probe test whether the element shows it.
+   * hideWaitMs, "returned" when it went and came back by itself within another hideWaitMs,
+   * "changed" when it stayed gone but the page put something new in its place by itself in that time
+   * (a banner on a timer: the samples can miss the content coming back, the watch can't), and "gone"
+   * when it went and its place stayed as it was. Only "gone" lets the probe test whether the element
+   * shows it. `watch` is the content's place, read while the content showed.
    */
-  const withdrawn = async (content: string[]): Promise<"stayed" | "returned" | "gone"> => {
-    if (showing((await awaitGone(content)).snapshot, content)) return "stayed";
-    const started = Date.now();
-    while (Date.now() - started < hideWaitMs) {
-      await sleep(100);
-      if (showing((await captureTree(page)).snapshot, content)) return "returned";
+  const withdrawn = async (content: string[], watch: Awaited<ReturnType<typeof placeWatch>>): Promise<"stayed" | "returned" | "changed" | "gone"> => {
+    let away: "stayed" | "returned" | "gone" = "gone";
+    if (showing((await awaitGone(content)).snapshot, content)) away = "stayed";
+    else {
+      await watch.start();
+      const started = Date.now();
+      while (away === "gone" && Date.now() - started < hideWaitMs) {
+        await sleep(100);
+        if (showing((await captureTree(page)).snapshot, content)) away = "returned";
+      }
     }
-    return "gone";
+    const changed = await watch.stop();
+    return away === "gone" && changed ? "changed" : away;
   };
   const record = async (key: string, via: HoverContentProbe["via"], open: CapturedTree, content: string[], reproduced: boolean) => {
     for (const root of content) opened.add(root);
@@ -319,8 +394,9 @@ export async function hoverProbe(page: Page, options: HoverOptions = {}): Promis
     // Did the hover show it? The pointer goes to rest, then back onto the element.
     let shown: CapturedTree | undefined;
     if (content.length > 0) {
+      const watch = await placeWatch(page, open, content);
       await rest();
-      const away = await withdrawn(content);
+      const away = await withdrawn(content, watch);
       if (away === "stayed") await record(key, "pointer", open, content, false);
       if (away === "gone") {
         await page.mouse.move(...target);
@@ -381,8 +457,9 @@ export async function hoverProbe(page: Page, options: HoverOptions = {}): Promis
     previous = open;
     if (content.length === 0 || !baseline.snapshot.nodes[key]) continue;
     // Did focus show it? Tab moves focus on, then Shift+Tab brings it back.
+    const watch = await placeWatch(page, open, content);
     await page.keyboard.press("Tab");
-    const away = await withdrawn(content);
+    const away = await withdrawn(content, watch);
     await page.keyboard.press("Shift+Tab");
     await sleep(showWaitMs);
     const shown = await captureTree(page);
