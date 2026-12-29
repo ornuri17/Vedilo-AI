@@ -2,6 +2,7 @@
 // requests. It is built from the report and holds nothing the report doesn't. Every value is
 // escaped, because a name, a detail or a path comes from the page that was tested.
 
+import { describeState } from "@ally-ai/shared";
 import { ledgerSummary } from "./ledger.ts";
 import type { Ledger, Report, ReportFinding } from "./schema.ts";
 
@@ -203,6 +204,7 @@ function runSection(report: Report, unit: string): string {
             field("Locale", esc(e.locale)),
             field("Time zone", esc(e.timezone)),
             field("Feature flags", e.featureFlags.length ? esc(e.featureFlags.join(", ")) : "None"),
+            ...(e.state ? [field("State", esc(describeState(e.state)))] : []),
           ].join("")}</dl>`;
         })()
       : "<p>Not recorded.</p>";

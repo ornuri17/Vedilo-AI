@@ -208,6 +208,12 @@ describe("validateCoverageEntry", () => {
     }
   });
 
+  it("accepts an entry with the id of the state it was tested in, and one without, and refuses an empty state", () => {
+    expect(validateCoverageEntry({ ...entry, state: "small-320" }, rules)).toEqual({ ok: true, value: { ...entry, state: "small-320" } });
+    expect(validateCoverageEntry(entry, rules)).toEqual({ ok: true, value: entry });
+    expect(validateCoverageEntry({ ...entry, state: " " }, rules).ok).toBe(false);
+  });
+
   it("rejects a reasonCode it doesn't know", () => {
     const result = validateCoverageEntry({ ...entry, outcome: "not_tested", findingIds: [], reasonCode: "skipped" }, rules);
     expect(result.ok ? [] : result.issues.map((issue) => [issue.code, issue.path])).toEqual([["SCHEMA", "reasonCode"]]);

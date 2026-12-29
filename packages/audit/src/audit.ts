@@ -6,7 +6,7 @@
 // never a throw.
 
 import type { Frame, Page } from "playwright";
-import { observeView, scrubText, type ObserveContext } from "@ally-ai/capture";
+import { observeView, scrubText, stateOf, type ObserveContext } from "@ally-ai/capture";
 import { CHECKS, judge, type Check, type Judgment } from "@ally-ai/judgment";
 import type { RuleRegistry } from "@ally-ai/kb";
 import type { A11ySnapshot, Environment, ObservedScenario, TestFailure } from "@ally-ai/shared";
@@ -120,12 +120,14 @@ export function hasContent(snapshot: A11ySnapshot): boolean {
   });
 }
 
+/** The environment of the page, with the run state when capture applied one (applyState). */
 export async function environmentOf(page: Page): Promise<Environment> {
   const browser = page.context().browser();
   const facts = await page.evaluate(() => {
     const intl = Intl.DateTimeFormat().resolvedOptions();
     return { userAgent: navigator.userAgent, locale: intl.locale, timezone: intl.timeZone, width: innerWidth, height: innerHeight };
   });
+  const state = stateOf(page);
   return {
     browser: browser ? `${browser.browserType().name()} ${browser.version()}` : "chromium",
     userAgent: facts.userAgent,
@@ -133,6 +135,7 @@ export async function environmentOf(page: Page): Promise<Environment> {
     locale: facts.locale,
     timezone: facts.timezone,
     featureFlags: [],
+    ...(state ? { state } : {}),
   };
 }
 

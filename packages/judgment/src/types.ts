@@ -1,6 +1,6 @@
 // The contract between a deterministic check and the judgment pipeline.
 
-import type { A11ySnapshot, EvidenceRef, EvidenceStrength, Observation, Rule } from "@ally-ai/shared";
+import type { A11ySnapshot, EvidenceRef, EvidenceStrength, Observation, Rule, RunState } from "@ally-ai/shared";
 import type { ModelPort } from "./model/types.ts";
 
 export type ResultVerdict = "confirmed_failure" | "suspected_failure" | "pass" | "inconclusive";
@@ -26,6 +26,8 @@ export interface CheckResult {
   strength: EvidenceStrength;
   /** Set when the defect stops a keyboard user completing the flow (severity escalation). */
   blocksKeyboardCompletion?: boolean;
+  /** The run state the verdict was reached in, when it differs from the observation's (a probe that switched state). Defaults to observation.environment.state. */
+  state?: RunState;
 }
 
 /** What `judge` hands every check for one run. The model port is made on first use, so a run with no model check never loads it. */

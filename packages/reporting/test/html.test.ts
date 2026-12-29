@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { RUN_STATES } from "@ally-ai/shared";
 import { LEDGER_HEADING, NO_MODEL_ANSWER, TEST_FAILURES_HEADING, buildReport, readRun, renderHtml, reportSchema, type Report } from "../src/index.ts";
 import { coverage, finding, plan, approval, repoLedger, tempDir, testFailure, writeFile, writeResults } from "./helpers.ts";
 
@@ -274,6 +275,31 @@ describe("the criteria ledger", () => {
     const html = renderHtml(buildReport(readRun(join(dir, "results.json")), { ledger: repoLedger() }));
     expect(section(html)).toContain("Not tested in this run: &lt;img src=x onerror=alert(1)&gt;.");
     expect(section(html)).not.toContain("<img");
+  });
+});
+
+describe("the run state", () => {
+  const environment = { browser: "chromium 1", userAgent: "ua", viewport: { width: 1280, height: 800 }, locale: "en-US", timezone: "UTC", featureFlags: [] };
+  const runWith = (env: object) => {
+    const dir = tempDir();
+    writeResults(dir, [{ coverage: [coverage()] }]);
+    writeFile(dir, "run-meta.json", { format: "ally-ai.run-meta/v1", environment: env });
+    return buildReport(readRun(join(dir, "results.json")));
+  };
+
+  it("shows the state under Environment, in words", () => {
+    const report = runWith({ ...environment, state: RUN_STATES["zoom-200"] });
+    expect(report.warnings).toEqual([]);
+    const html = renderHtml(reportSchema.parse(JSON.parse(JSON.stringify(report))));
+    expect(html).toContain("<dt>State</dt><dd>zoom-200: 1280 by 800 pixels at 200% zoom</dd>");
+  });
+
+  it("leaves State out of a run that set none, and an old report file without one still reads and renders", () => {
+    const old = runWith(environment);
+    expect(old.run.environment).toEqual({ status: "recorded", value: environment });
+    const html = renderHtml(reportSchema.parse(JSON.parse(JSON.stringify(old))));
+    expect(html).toContain("<dt>Feature flags</dt>");
+    expect(html).not.toContain("<dt>State</dt>");
   });
 });
 
