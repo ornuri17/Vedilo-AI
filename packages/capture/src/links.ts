@@ -24,6 +24,11 @@ const LANDMARKS = new Set(["banner", "main", "contentinfo", "navigation", "compl
 const NAMED_LANDMARKS = new Set(["region", "form"]);
 const NO_REGION = "document";
 
+/** True for a landmark role: region and form only when the node has a name, as ARIA says. */
+export function isLandmark(role: string, named: boolean): boolean {
+  return LANDMARKS.has(role) || (NAMED_LANDMARKS.has(role) && named);
+}
+
 /**
  * The page id of a same-origin URL: its path, with no query or fragment. Each path part is scrubbed
  * as written and decoded, so a token or an email that is percent-encoded is caught too; a part that
@@ -90,7 +95,7 @@ export function regionsOf(snapshot: A11ySnapshot): Map<string, string> {
     const node = snapshot.nodes[key]!;
     const parentRegion = node.parent !== undefined ? regions.get(node.parent) ?? NO_REGION : NO_REGION;
     const name = scrubText(normalizeLabel(node.name, false));
-    const landmark = LANDMARKS.has(node.role) || (NAMED_LANDMARKS.has(node.role) && name !== "");
+    const landmark = isLandmark(node.role, name !== "");
     if (!landmark) {
       regions.set(key, parentRegion);
       continue;
