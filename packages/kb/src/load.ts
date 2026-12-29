@@ -43,7 +43,8 @@ export function createRegistry(rules: Rule[]): RuleRegistry {
   };
 }
 
-function listFiles(dir: string): string[] {
+/** Every file under `dir`, as sorted paths relative to it with / separators. */
+export function listFiles(dir: string): string[] {
   return readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => relative(dir, join(entry.parentPath, entry.name)).split(sep).join("/"))
