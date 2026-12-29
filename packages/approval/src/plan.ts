@@ -76,7 +76,7 @@ function parse(text: string, base?: URL): URL | undefined {
  * even a loopback server. Service workers are blocked when the context is made, since their
  * requests skip the route.
  */
-async function guardLoopback(context: BrowserContext): Promise<void> {
+export async function guardLoopback(context: BrowserContext): Promise<void> {
   await context.routeWebSocket(/.*/, (socket) => void socket.close().catch(() => undefined));
   await context.route("**/*", async (route: Route) => {
     const url = parse(route.request().url());
