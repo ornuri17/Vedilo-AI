@@ -1,12 +1,13 @@
 // Reads Chromium's full accessibility tree over CDP and normalizes it into an A11ySnapshot:
 // ignored nodes are dropped (their children move up), DOM facts and bounds are added in one
 // batched page call, and every node gets a semantic key. Page.accessibility is deprecated, so
-// this never uses it.
+// this never uses it. Frames are read into the tree under their element (decision 0051).
 
 import type { CDPSession, Page } from "playwright";
-import type { A11yNode, A11ySnapshot, Bounds, ClickSignal, NameSource, NodeStates, RelationTarget } from "@ally-ai/shared";
-import { callWithObjects, cdpSession, release, resolveNodes } from "./cdp.ts";
-import { assignKeys, normalizeLabel } from "./keys.ts";
+import type { A11yNode, A11ySnapshot, Bounds, ClickSignal, FrameEntry, NameSource, NodeStates, RelationTarget } from "@ally-ai/shared";
+import { callOn, callWithObjects, cdpSession, release, resolveNodes } from "./cdp.ts";
+import { MAX_FRAME_DEPTH, MAX_FRAMES, cutFrameUrl, frameOrigin, knownFrames, originLabel } from "./frames.ts";
+import { assignKeys, frameKey, framePath, normalizeLabel } from "./keys.ts";
 
 interface AXValue {
   type: string;
@@ -49,11 +50,34 @@ interface PageFacts {
   ownListener?: boolean;
 }
 
-/** The snapshot plus a map from backend DOM node ids to keys, valid while the page's DOM is unchanged. */
+/** A frame read into the tree: what focus needs to find the focused node inside it. */
+export interface FrameRead {
+  frameId: string;
+  /** The session the frame's DOM is reached through: the page's own, or the frame's own when it runs in another process. */
+  session: CDPSession;
+  /** The backend id of the frame's element, in the session of the document that holds it. */
+  ownerBackendId: number;
+  /** The backend id of the frame's document, in `session`. */
+  documentBackendId: number;
+  /** The key of the frame's document node in the snapshot. */
+  rootKey: string;
+  /** The frame's nodes by backend id in `session`. */
+  keyForBackendId: Map<number, string>;
+  /** Frames read inside this one. */
+  frames: FrameRead[];
+}
+
+/**
+ * The snapshot plus a map from backend DOM node ids to keys, valid while the page's DOM is unchanged.
+ * The two maps hold the top document's nodes only: a probe that measures a node by its backend id
+ * measures in the top document's coordinates, so nodes inside frames stay out of them (decision 0051).
+ */
 export interface CapturedTree {
   snapshot: A11ySnapshot;
   keyForBackendId: Map<number, string>;
   backendIdForKey: Map<string, number>;
+  /** The frames read into the snapshot, outermost first. Absent on a page with no frame. */
+  frames?: FrameRead[];
 }
 
 const DROPPED_ROLES = new Set(["InlineTextBox"]);
@@ -164,10 +188,11 @@ function states(node: AXNode): NodeStates {
   return out;
 }
 
-function toBounds(rect: PageFacts["rect"]): Bounds | undefined {
+/** A rect in the node's own document, moved by `offset` into the top document's coordinates. */
+function toBounds(rect: PageFacts["rect"], offset?: { x: number; y: number }): Bounds | undefined {
   if (!rect) return undefined;
   const [x, y, width, height] = rect;
-  return { x, y, width, height };
+  return offset ? { x: x + offset.x, y: y + offset.y, width, height } : { x, y, width, height };
 }
 
 /** Builds the kept-node tree: ignored and dropped nodes vanish and their children move up. */
@@ -222,10 +247,30 @@ async function pageFacts(cdp: CDPSession, backendIds: number[]): Promise<(PageFa
   }
 }
 
-/** Captures the page's accessibility tree with semantic keys, plus a backend-id index for probes. */
-export async function captureTree(page: Page): Promise<CapturedTree> {
-  const cdp = await cdpSession(page);
-  const { nodes } = (await cdp.send("Accessibility.getFullAXTree")) as { nodes: AXNode[] };
+/** Where a frame's document sits in the snapshot: under its element's key and path, moved by an offset. */
+interface Placement {
+  ownerKey: string;
+  ownerPath: string;
+  /** The top-document position of the frame's document origin (its content box, less its own scroll). */
+  offset: { x: number; y: number };
+}
+
+/** One document's nodes, keyed and in document order. */
+interface DocumentTree {
+  nodes: A11yNode[];
+  rootKey: string;
+  /** The backend id of the document node, when the tree has one. */
+  documentBackendId?: number;
+  keyForBackendId: Map<number, string>;
+  backendIdForKey: Map<string, number>;
+  /** The frame elements (iframe, frame) in the tree, in document order. */
+  owners: { key: string; treePath: string; backendId: number }[];
+}
+
+const FRAME_TAGS = new Set(["iframe", "frame"]);
+
+/** Reads one document's accessibility tree through `cdp`. Without a placement it is the top document, keyed as always. */
+async function readDocument(cdp: CDPSession, nodes: AXNode[], placement?: Placement): Promise<DocumentTree> {
   const kept = normalize(nodes);
   const backendIds = kept.map((entry) => entry.ax.backendDOMNodeId ?? -1);
   const facts = await pageFacts(cdp, backendIds.filter((id) => id >= 0));
@@ -265,7 +310,7 @@ export async function captureTree(page: Page): Promise<CapturedTree> {
         fixedOrSticky: fact.position === "fixed" || fact.position === "sticky",
       };
     }
-    const bounds = toBounds(fact?.rect ?? null);
+    const bounds = toBounds(fact?.rect ?? null, placement?.offset);
     if (bounds) draft.bounds = bounds;
     const level = property(ax, "level")?.value;
     if (typeof level === "number") draft.level = level;
@@ -291,9 +336,11 @@ export async function captureTree(page: Page): Promise<CapturedTree> {
   for (const { entry } of survivors) entry.children = [];
   for (const { entry } of survivors) if (entry.parent !== undefined) entryById.get(entry.parent)!.children.push(entry.ax.nodeId);
 
-  const { keyFor, treePathFor } = assignKeys(
+  const assigned = assignKeys(
     survivors.map(({ draft, entry }) => ({ id: draft.id, parent: entry.parent, role: draft.role, name: draft.name, text: draft.text })),
   );
+  const keyFor = new Map([...assigned.keyFor].map(([id, key]) => [id, placement ? frameKey(placement.ownerKey, key) : key]));
+  const treePathFor = (id: string) => (placement ? framePath(placement.ownerPath, assigned.treePathFor.get(id)!) : assigned.treePathFor.get(id)!);
 
   const keyForBackendId = new Map<number, string>();
   const backendIdForKey = new Map<string, number>();
@@ -315,10 +362,10 @@ export async function captureTree(page: Page): Promise<CapturedTree> {
       return target;
     });
 
-  const nodesByKey: Record<string, A11yNode> = {};
-  const order: string[] = [];
+  const out: A11yNode[] = [];
+  const owners: DocumentTree["owners"] = [];
   let rootKey = "";
-  let focusedKey = "";
+  let documentBackendId: number | undefined;
   for (const { draft, entry } of survivors) {
     const key = keyFor.get(draft.id)!;
     const { id: _id, ...rest } = draft;
@@ -332,14 +379,141 @@ export async function captureTree(page: Page): Promise<CapturedTree> {
         controls: relation(entry.ax, "controls"),
       },
       children: entry.children.map((child) => keyFor.get(child)!),
-      treePath: treePathFor.get(draft.id)!,
+      treePath: treePathFor(draft.id),
     };
     if (entry.parent !== undefined) node.parent = keyFor.get(entry.parent)!;
-    else rootKey = key;
-    if (node.states.focused) focusedKey = key;
-    nodesByKey[key] = node;
-    order.push(key);
+    else {
+      rootKey = key;
+      documentBackendId = entry.ax.backendDOMNodeId;
+    }
+    if (FRAME_TAGS.has(node.dom?.tag ?? "") && entry.ax.backendDOMNodeId !== undefined) owners.push({ key, treePath: node.treePath, backendId: entry.ax.backendDOMNodeId });
+    out.push(node);
   }
+  return { nodes: out, rootKey, ...(documentBackendId !== undefined ? { documentBackendId } : {}), keyForBackendId, backendIdForKey, owners };
+}
+
+// The content-box corner of a frame element in its own document, and a document's scroll.
+const CONTENT_ORIGIN = `function () {
+  const r = this.getBoundingClientRect();
+  const s = getComputedStyle(this);
+  return [r.left + scrollX + this.clientLeft + parseFloat(s.paddingLeft), r.top + scrollY + this.clientTop + parseFloat(s.paddingTop)];
+}`;
+const DOCUMENT_SCROLL = `function () { return [this.defaultView.scrollX, this.defaultView.scrollY]; }`;
+
+interface FramesRead {
+  entries: FrameEntry[];
+  reads: FrameRead[];
+  /** Each read frame's document, by the key of its element. */
+  documents: Map<string, DocumentTree>;
+}
+
+/** Attribute pairs from DOM.describeNode as a record. */
+function attributeRecord(flat: string[] | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (let i = 0; flat && i + 1 < flat.length; i += 2) out[flat[i]!] = flat[i + 1]!;
+  return out;
+}
+
+/** Reads every frame under the top document, depth first, and lists each one, read or not. */
+async function readFrames(page: Page, cdp: CDPSession, top: DocumentTree): Promise<FramesRead> {
+  const known = await knownFrames(page, cdp);
+  const topOrigin = frameOrigin(page.url(), undefined);
+  const entries: FrameEntry[] = [];
+  const documents = new Map<string, DocumentTree>();
+  const visited = new Set<string>();
+  const readIds = new Set<string>([known.mainId]);
+  let count = 0;
+
+  const visit = async (doc: DocumentTree, session: CDPSession, docUrl: string, offset: { x: number; y: number }, depth: number, docOrigin: string): Promise<FrameRead[]> => {
+    const reads: FrameRead[] = [];
+    for (const owner of doc.owners) {
+      const described = await session.send("DOM.describeNode", { backendNodeId: owner.backendId }).catch(() => null);
+      const attributes = attributeRecord(described?.node.attributes);
+      const frameId = described?.node.frameId;
+      const info = frameId ? known.frames.get(frameId) : undefined;
+      if (frameId) visited.add(frameId);
+      // The page the element asks for, when it asks for one by URL (srcdoc wins over src).
+      const src = attributes.srcdoc === undefined && attributes.src?.trim() ? URL.parse(attributes.src.trim(), docUrl)?.href : undefined;
+      const wantsPage = src !== undefined && !src.startsWith("about:blank");
+      // Still on its first, empty document while the page it asks for loads (or never comes).
+      const waiting = info !== undefined && (info.url === "" || info.url === "about:blank") && wantsPage;
+      const url = info?.unreachableUrl ?? (waiting || !info ? src : info.url) ?? "";
+      const entry: FrameEntry = { key: owner.key, url: cutFrameUrl(url), read: false };
+      entries.push(entry);
+      // A same-process frame element has its document in the page's DOM; an out-of-process one doesn't,
+      // and is known only through a session of its own.
+      if (!frameId) entry.reason = "not-loaded";
+      else if (!info) entry.reason = described?.node.contentDocument ? "not-loaded" : "no-session";
+      else if (info.unreachableUrl || info.url.startsWith("chrome-error:")) entry.reason = "load-failed";
+      else if (waiting) entry.reason = "not-loaded";
+      else if (depth > MAX_FRAME_DEPTH) entry.reason = "too-deep";
+      else if (count >= MAX_FRAMES) entry.reason = "too-many";
+      if (entry.reason || !info || !frameId) continue;
+
+      try {
+        const frameSession = info.session;
+        const { nodes } = (await frameSession.send("Accessibility.getFullAXTree", { frameId })) as { nodes: AXNode[] };
+        const corner = await callOn<[number, number]>(session, owner.backendId, CONTENT_ORIGIN);
+        const documentNode = nodes.find((node) => node.parentId === undefined)?.backendDOMNodeId;
+        const scroll = documentNode !== undefined ? await callOn<[number, number]>(frameSession, documentNode, DOCUMENT_SCROLL) : null;
+        if (!corner || !scroll) throw new Error("the frame's position couldn't be read");
+        const frameOffset = { x: offset.x + corner[0] - scroll[0], y: offset.y + corner[1] - scroll[1] };
+        const frameDoc = await readDocument(frameSession, nodes, { ownerKey: owner.key, ownerPath: owner.treePath, offset: frameOffset });
+        if (frameDoc.documentBackendId === undefined) throw new Error("the frame has no document node");
+        count += 1;
+        const origin = frameOrigin(info.url, docOrigin, attributes.sandbox);
+        entry.read = true;
+        entry.origin = originLabel(origin, topOrigin);
+        readIds.add(frameId);
+        documents.set(owner.key, frameDoc);
+        const inner = await visit(frameDoc, frameSession, info.url, frameOffset, depth + 1, origin);
+        reads.push({ frameId, session: frameSession, ownerBackendId: owner.backendId, documentBackendId: frameDoc.documentBackendId, rootKey: frameDoc.rootKey, keyForBackendId: frameDoc.keyForBackendId, frames: inner });
+      } catch {
+        // Nothing of a frame that failed part-way stays in the snapshot.
+        entry.read = false;
+        delete entry.origin;
+        entry.reason = "read-failed";
+        documents.delete(owner.key);
+        readIds.delete(frameId);
+      }
+    }
+    return reads;
+  };
+
+  const reads = await visit(top, cdp, page.url(), { x: 0, y: 0 }, 1, topOrigin);
+  // A frame no element led to is hidden from the tree. One inside a frame that wasn't read is
+  // covered by that frame's own entry.
+  for (const [id, info] of known.frames) {
+    if (visited.has(id) || (info.parentId !== undefined && !readIds.has(info.parentId))) continue;
+    entries.push({ url: cutFrameUrl(info.unreachableUrl ?? info.url), read: false, reason: "hidden" });
+  }
+  return { entries, reads, documents };
+}
+
+/** Captures the page's accessibility tree with semantic keys, plus a backend-id index for probes. */
+export async function captureTree(page: Page): Promise<CapturedTree> {
+  const cdp = await cdpSession(page);
+  const { nodes } = (await cdp.send("Accessibility.getFullAXTree")) as { nodes: AXNode[] };
+  const top = await readDocument(cdp, nodes);
+  // Only a page with a frame pays for reading frames, and only its snapshot gains `frames`.
+  const frames = page.frames().length > 1 ? await readFrames(page, cdp, top) : undefined;
+
+  const nodesByKey: Record<string, A11yNode> = {};
+  const order: string[] = [];
+  let focusedKey = "";
+  const add = (doc: DocumentTree) => {
+    for (const node of doc.nodes) {
+      nodesByKey[node.key] = node;
+      order.push(node.key);
+      if (node.states.focused) focusedKey = node.key;
+      const inner = frames?.documents.get(node.key);
+      if (!inner) continue;
+      node.children = [...node.children, inner.rootKey];
+      inner.nodes.find((child) => child.key === inner.rootKey)!.parent = node.key;
+      add(inner);
+    }
+  };
+  add(top);
 
   const viewport = page.viewportSize() ?? { width: 0, height: 0 };
   const scroll = await page.evaluate(() => ({ x: window.scrollX, y: window.scrollY }));
@@ -348,10 +522,13 @@ export async function captureTree(page: Page): Promise<CapturedTree> {
     takenAt: new Date().toISOString(),
     viewport,
     scroll,
-    focusedKey: focusedKey || rootKey,
-    rootKey,
+    focusedKey: focusedKey || top.rootKey,
+    rootKey: top.rootKey,
     nodes: nodesByKey,
     order,
+    ...(frames && frames.entries.length > 0 ? { frames: frames.entries } : {}),
   };
-  return { snapshot, keyForBackendId, backendIdForKey };
+  const tree: CapturedTree = { snapshot, keyForBackendId: top.keyForBackendId, backendIdForKey: top.backendIdForKey };
+  if (frames && frames.reads.length > 0) tree.frames = frames.reads;
+  return tree;
 }
