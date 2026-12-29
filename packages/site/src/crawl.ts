@@ -4,21 +4,25 @@
 //
 //   - A page is its same-origin path (`pageIdFor`): the query and fragment are dropped, so a page is
 //     requested by its path alone, and each page is requested once.
-//   - Every request the browser makes goes through `context.route`. One to another origin is aborted.
-//     A navigation the crawl didn't start, or one to a path robots.txt disallows, is refused with a
-//     204, so the page keeps its document. A browser follows a redirect without asking the route
-//     again, so the route fetches each request itself with redirects off: a page's redirect becomes a
-//     link the crawl may follow, and a subresource's redirect is aborted.
+//   - Every request the browser makes goes through `context.route`. One to another origin is aborted,
+//     and so is one to a path (and query) robots.txt disallows, a subresource too. The crawl's own
+//     navigation of a page's top frame goes through once; every later top-frame navigation of that
+//     page (a reload, a script setting `location` or its query, a popup) and any navigation to a
+//     disallowed path is refused with a 204, so the page keeps its document. A browser follows a
+//     redirect without asking the route again, so the route fetches each request itself with
+//     redirects off: a page's redirect becomes a link the crawl may follow, and a subresource's
+//     redirect is aborted.
 //   - Each page is opened in a new tab of one browser context, which is closed before the next page.
-//   - A link to another origin is `external` (readLinks), never followed. The crawl reads each page
-//     link's raw href over CDP, as readLinks does, only to request it; it never reaches the result.
+//   - A link to another origin is `external` (readLinks), never followed. The crawl classifies and
+//     follows each link from one read of its raw href (capture's `readLinkHrefs`), so it requests
+//     exactly the page it records; the href stays in memory and never reaches the result.
 //   - `maxPages` is 100 at most. The pages found beyond it are listed as not fetched, reason `cap`.
 //   - A page id with a scrub marker can stand for several paths. The first path found is fetched; when
 //     another path gives the same id, the id is listed in `ambiguous` (decision 0043).
 //   - Only a loopback start URL is crawled (decision 0040, point 6).
 
-import { chromium, type Browser, type BrowserContext, type CDPSession, type Page, type Route } from "playwright";
-import { captureTree, linkTarget, pageIdFor, readLinks, type CapturedTree } from "@ally-ai/capture";
+import { chromium, type Browser, type BrowserContext, type Page, type Route } from "playwright";
+import { captureTree, linkFacts, linkTarget, linkUrl, pageIdFor, readLinkHrefs, type LinkHrefs } from "@ally-ai/capture";
 import type { LinkFact, LinkTarget, SitePage } from "@ally-ai/shared";
 import { fetchRobots, type Robots, type RobotsSource } from "./robots.ts";
 import { readSitemaps, type SitemapSummary } from "./sitemap.ts";
@@ -95,6 +99,8 @@ interface Navigation {
   /** The page opened for this navigation; a page opened for each, so an aborted load leaves nothing behind. */
   page: Page;
   path: string;
+  /** Set when the route let the crawl's navigation of the top frame through; every later one is refused. */
+  started: boolean;
   outcome?: { kind: "redirect"; to: URL | undefined } | { kind: "not-html" };
 }
 
@@ -182,7 +188,7 @@ async function crawlPages(setup: CrawlSetup): Promise<CrawlResult> {
       requested++;
       const page = await context.newPage();
       page.setDefaultNavigationTimeout(timeout);
-      current = { page, path: entry.path };
+      current = { page, path: entry.path, started: false };
       const visit = await visitPage(`${origin}${entry.path}`, origin, current, timeout);
       current = undefined;
       // The visit's page, and any popup it opened (whose requests were refused), go before the next.
@@ -229,14 +235,18 @@ async function guard(context: BrowserContext, setup: GuardSetup): Promise<void> 
     const url = parse(request.url());
     if (!url || url.origin !== origin) return abort(route);
     const navigation = request.isNavigationRequest();
+    // Nothing on a disallowed path is requested: not a page, a frame, an image or a script's fetch.
+    if (!robots.allows(url.pathname + url.search)) return navigation ? refuse(route) : abort(route);
     let ours: Navigation | undefined;
     if (navigation) {
-      // Only the crawl navigates a page's top frame; a frame may load a page robots.txt allows.
+      // Only the crawl navigates a page's top frame, once, by its path alone; a frame may load a page
+      // robots.txt allows.
       const frame = request.frame();
       const current = setup.current();
-      if (!current || frame.page() !== current.page || !robots.allows(url.pathname)) return refuse(route);
+      if (!current || frame.page() !== current.page) return refuse(route);
       if (frame === current.page.mainFrame()) {
-        if (current.outcome || url.pathname !== current.path) return refuse(route);
+        if (current.started || url.pathname !== current.path || url.search !== "") return refuse(route);
+        current.started = true;
         ours = current;
       }
     }
@@ -302,34 +312,27 @@ async function visitPage(url: string, origin: string, navigation: Navigation, ti
   if (!loaded) return { kind: "skipped", reason: "load-failed" };
   try {
     const tree = await captureTree(page);
-    const facts = await readLinks(page, tree, { origin });
-    return { kind: "fetched", links: facts, next: await pageLinkUrls(page, tree, facts, origin) };
+    const hrefs = await readLinkHrefs(page, tree);
+    const facts = linkFacts(tree, hrefs, origin);
+    return { kind: "fetched", links: facts, next: pageLinkUrls(facts, hrefs, origin) };
   } catch {
     return { kind: "skipped", reason: "load-failed" };
   }
 }
 
 /**
- * The URLs of the page's same-origin links, in document order, to request them. readLinks keeps no
- * raw href, and a scrubbed page id is not a path the site has, so each href is read again over CDP,
- * as readLinks reads it (DOM.describeNode, no page script). The URLs stay in the crawl's memory.
+ * The URLs of the page's `page` links, in document order, to request them: each from the same href
+ * read its fact was classified from. The URLs stay in the crawl's memory.
  */
-async function pageLinkUrls(page: Page, tree: CapturedTree, facts: LinkFact[], origin: string): Promise<URL[]> {
-  const pageLinks = facts.filter((fact) => fact.target.kind === "page");
-  if (pageLinks.length === 0) return [];
-  const cdp = await page.context().newCDPSession(page);
-  try {
-    const base = (await baseUrl(cdp, tree)) ?? page.url();
-    const urls: URL[] = [];
-    for (const fact of pageLinks) {
-      const href = await hrefOf(cdp, tree.backendIdForKey.get(fact.key));
-      const url = href === null ? undefined : parse(href.trim(), parse(base));
-      if (url && url.origin === origin) urls.push(url);
-    }
-    return urls;
-  } finally {
-    await cdp.detach().catch(() => undefined);
+function pageLinkUrls(facts: LinkFact[], links: LinkHrefs, origin: string): URL[] {
+  const urls: URL[] = [];
+  for (const fact of facts) {
+    if (fact.target.kind !== "page") continue;
+    const href = links.hrefs.get(fact.key);
+    const url = href == null ? undefined : linkUrl(href, links.base);
+    if (url && url.origin === origin) urls.push(url);
   }
+  return urls;
 }
 
 const POLL_MS = 50;
@@ -352,26 +355,5 @@ async function documentComplete(page: Page, timeout: number): Promise<boolean> {
     }
   } finally {
     await cdp.detach().catch(() => undefined);
-  }
-}
-
-async function baseUrl(cdp: CDPSession, tree: CapturedTree): Promise<string | undefined> {
-  const rootId = tree.backendIdForKey.get(tree.snapshot.rootKey);
-  if (rootId === undefined) return undefined;
-  const described = await cdp.send("DOM.describeNode", { backendNodeId: rootId }).catch(() => undefined);
-  return described?.node.baseURL || undefined;
-}
-
-async function hrefOf(cdp: CDPSession, backendNodeId: number | undefined): Promise<string | null> {
-  if (backendNodeId === undefined) return null;
-  try {
-    const { node } = await cdp.send("DOM.describeNode", { backendNodeId });
-    const attributes = node.attributes ?? [];
-    for (let index = 0; index + 1 < attributes.length; index += 2) {
-      if (attributes[index] === "href" || attributes[index] === "xlink:href") return attributes[index + 1]!;
-    }
-    return null;
-  } catch {
-    return null; // the node went away between the tree read and now
   }
 }

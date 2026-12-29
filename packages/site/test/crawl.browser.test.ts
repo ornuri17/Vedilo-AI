@@ -220,4 +220,45 @@ describe("crawl", () => {
     expect(fetched(result)).toEqual(["/", "/a"]);
     expect(home.paths()).not.toContain("/elsewhere");
   });
+
+  it("requests a page that reloads itself or changes its own query once, and never with a query", async () => {
+    const script = (code: string, links: string[] = []) =>
+      `<!doctype html><html lang="en"><head><title>Page</title></head><body><main>${links.map((href) => `<a href="${href}">Link</a>`).join("")}</main><script>${code}</script></body></html>`;
+    const home = await site({
+      "/": linksPage(["/reload", "/query", "/timer", "/replace"]),
+      "/reload": script("location.reload();", ["/after-reload"]),
+      "/query": script('location.search = "?t=1";', ["/after-query"]),
+      "/timer": script('setTimeout(() => { location.search = "?t=" + Date.now(); }, 0);', ["/after-timer"]),
+      "/replace": script('location.replace("/replace?lang=en");'),
+      "/after-reload": linksPage([]),
+      "/after-query": linksPage([]),
+      "/after-timer": linksPage([]),
+    });
+    const result = await crawl(`${home.origin}/`, { browser });
+    const order = ["/", "/reload", "/query", "/timer", "/replace", "/after-reload", "/after-query", "/after-timer"];
+    expect(fetched(result)).toEqual(order);
+    expect(pageRequests(home)).toEqual(order);
+    expect(home.log.some((entry) => entry.includes("?"))).toBe(false);
+  });
+
+  it("requests no subresource on a path robots.txt disallows", async () => {
+    const home = await site({
+      "/robots.txt": { type: "text/plain", body: "User-agent: *\nDisallow: /private\nDisallow: /*?secret\n" },
+      "/": `<!doctype html><html lang="en"><head><title>Home</title><link rel="stylesheet" href="/private/style.css"></head><body><main><a href="/private/x">X</a><img src="/private/x" alt="x"><img src="/pic?secret=1" alt="pic"><iframe src="/private/frame" title="frame"></iframe></main><script>fetch("/private/y").catch(() => {}); fetch("/open").catch(() => {});</script></body></html>`,
+      "/private/x": linksPage([]),
+      "/private/y": linksPage([]),
+      "/private/frame": linksPage([]),
+      "/private/style.css": { type: "text/css", body: "" },
+      "/pic": { type: "image/png", body: "" },
+      "/open": { type: "text/plain", body: "ok" },
+    });
+    const result = await crawl(`${home.origin}/`, { browser });
+    expect(result.pages).toEqual([
+      { id: "/", fetched: true },
+      { id: "/private/x", fetched: false, notFetchedReason: "robots" },
+    ]);
+    expect(home.paths().filter((path) => path.startsWith("/private"))).toEqual([]);
+    expect(home.log.some((entry) => entry.includes("secret"))).toBe(false);
+    expect(home.paths()).toContain("/open"); // an allowed subresource still loads
+  });
 });

@@ -15,7 +15,7 @@ export type RobotsSource = "found" | "none" | "unreachable";
 
 export interface Robots {
   source: RobotsSource;
-  /** True when the crawler may request this path (a URL's pathname, as the URL parser writes it). */
+  /** True when the crawler may request this path: a URL's pathname and query (its `search`), as the URL parser writes them. */
   allows(path: string): boolean;
   /** The `Sitemap:` URLs, as written; sitemap.ts keeps those of the site's origin. */
   sitemaps: string[];
