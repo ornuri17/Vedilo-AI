@@ -51,12 +51,17 @@ const NOT_HOVERABLE = page(
    document.addEventListener("keydown", (event) => { if (event.key === "Escape") wrap.classList.add("dismissed"); });
    wrap.addEventListener("mouseleave", () => wrap.classList.remove("dismissed"));`,
 );
-// Not persistent: shows on hover and hides itself after 300 ms.
+// Not persistent: shows on hover and hides itself after HIDE_AFTER_MS. The probe reads the open
+// tooltip FAST.showWaitMs (250 ms) after the pointer arrives, plus the capture's own time, and checks
+// it again FAST.persistMs (700 ms) after that. 600 ms is showWaitMs + 350 and persistMs - 100: a
+// capture up to 350 ms slow still finds it open (one measured 53 ms at most, but CI runs 4 browser
+// workers), and it is gone well before the persistence check, which comes at 950 ms or later.
+const HIDE_AFTER_MS = 600;
 const NOT_PERSISTENT = page(
   `.wrap.open .tip { display: block; }`,
   `const wrap = document.querySelector(".wrap");
    let timer;
-   wrap.addEventListener("mouseenter", () => { wrap.classList.add("open"); clearTimeout(timer); timer = setTimeout(() => wrap.classList.remove("open"), 300); });
+   wrap.addEventListener("mouseenter", () => { wrap.classList.add("open"); clearTimeout(timer); timer = setTimeout(() => wrap.classList.remove("open"), ${HIDE_AFTER_MS}); });
    wrap.addEventListener("mouseleave", () => wrap.classList.remove("open"));
    document.addEventListener("keydown", (event) => { if (event.key === "Escape") wrap.classList.remove("open"); });`,
 );
