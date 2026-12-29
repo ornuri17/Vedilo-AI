@@ -84,7 +84,7 @@ The entries above are abbreviated.
 
 ## The harness
 
-`harness/` runs the agent's generic scenarios on every page: `npm run fixtures:run -- --viewport 1280x800 --out runs/<id>/results.json [--only <ids>]`. It enumerates the fixture directories, serves only their pages, discovers targets from each page's accessibility snapshot, and writes a results file for `npm run bench -- score`. It never reads `expected.json` and holds no per-fixture logic; `harness/test/generic.test.ts` fails if its source names a fixture, mentions `expected.json` or uses the expected-data loaders. Its scenarios, in order, each on a freshly loaded page:
+`harness/` runs the agent's generic scenarios on every page: `npm run fixtures:run -- --viewport 1280x800 --out runs/<id>/results.json [--only <ids>] [--jobs 4]`. It runs four pages at a time, each in its own browser context, and lists them in fixture order (decision 145-fixture-pages-run-four-at-once). It enumerates the fixture directories, serves only their pages, discovers targets from each page's accessibility snapshot, and writes a results file for `npm run bench -- score`. It never reads `expected.json` and holds no per-fixture logic; `harness/test/generic.test.ts` fails if its source names a fixture, mentions `expected.json` or uses the expected-data loaders. Its scenarios, in order, each on a freshly loaded page:
 
 1. **initial-state:** the snapshot and reading stream. Elements presented as controls without a control's role are clicked with the pointer, each on a fresh page.
 2. **keyboard-traversal:** the tab sequence, focus styles and obscured focus.

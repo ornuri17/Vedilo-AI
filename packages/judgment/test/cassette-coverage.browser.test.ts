@@ -2,7 +2,8 @@
 // viewports. It runs the same pipeline as `npm run fixtures:run` in replay, so a missing cassette,
 // a stale one (the prompt or the question builder changed) or an invalid one fails here with the
 // fixture, viewport and key. Record what it lists with `ALLY_JUDGMENT_MODEL=record npm run
-// fixtures:run -- --viewport <v>` (decisions 0012 and 0013), never by hand.
+// fixtures:run -- --viewport <v>` (decisions 0012 and 0013), never by hand. Pages run a few at a
+// time, as fixtures:run runs them (fixtures/harness/src/pool.ts).
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -13,6 +14,7 @@ import { fixtureIds, startFixtureServer, type FixtureServer } from "@ally-ai/ben
 import { MemoryEvidenceStore } from "@ally-ai/capture";
 import { loadGuards } from "@ally-ai/kb";
 import type { Environment } from "@ally-ai/shared";
+import { DEFAULT_JOBS, mapPool } from "../../../fixtures/harness/src/pool.ts";
 import { runPage } from "../../../fixtures/harness/src/run.ts";
 import { judge, limitsFromGuard, createModelPort, MODEL_FREE_CHECKS, CHECKS, type ModelError, type ModelPort } from "../src/index.ts";
 import { rules, severity } from "./fakes.ts";
@@ -50,10 +52,10 @@ describe("model answers for the benchmark fixtures", () => {
 
   for (const viewport of VIEWPORTS) {
     it(`has a recorded answer for every question at ${viewport.width}x${viewport.height}, and finds the seeded defect and nothing else`, { timeout: 600_000 }, async () => {
-      const unanswered: string[] = [];
-      const wrong: string[] = [];
       const environment: Environment = { browser: `chromium ${browser.version()}`, userAgent: "", viewport, locale: "en-US", timezone: "UTC", featureFlags: [] };
-      for (const fixture of fixtureIds(FIXTURES_DIR)) {
+      const pages = await mapPool(fixtureIds(FIXTURES_DIR), DEFAULT_JOBS, async (fixture) => {
+        const unanswered: string[] = [];
+        const wrong: string[] = [];
         const open = async () => {
           const context = await browser.newContext({ viewport, locale: "en-US", timezoneId: "UTC" });
           await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: server.origin });
@@ -62,7 +64,6 @@ describe("model answers for the benchmark fixtures", () => {
           return { page, close: () => context.close() };
         };
         const pageRun = await runPage({ runId: `coverage-${fixture}`, open, evidence: new MemoryEvidenceStore(`coverage-${fixture}`), environment });
-        const problems = unanswered.length + wrong.length;
         const replay: ModelPort = createModelPort({ mode: "replay", limits: limitsFromGuard(guards.guards.model) });
         const port: ModelPort = { ...replay, ask: (request) => {
           const reply = replay.ask(request);
@@ -71,7 +72,7 @@ describe("model answers for the benchmark fixtures", () => {
         } };
         const { findings } = judge({ runId: `coverage-${fixture}`, observations: pageRun.observations, checks: CHECKS, rules, severity, model: port });
         const where = `${fixture} @ ${viewport.width}x${viewport.height}`;
-        const answered = unanswered.length + wrong.length === problems;
+        const answered = unanswered.length + wrong.length === 0;
         for (const ruleId of MODEL_RULES) {
           const suspected = findings.filter((finding) => finding.rule.id === ruleId && finding.verdict === "suspected_failure");
           if (seededFor(fixture, ruleId)) {
@@ -80,7 +81,10 @@ describe("model answers for the benchmark fixtures", () => {
             wrong.push(`${where}: ${suspected.length} ${ruleId} finding(s) on a fixture with no such defect: ${suspected.map((finding) => finding.element?.name ?? "page").join(", ")}`);
           }
         }
-      }
+        return { unanswered, wrong };
+      });
+      const unanswered = pages.flatMap((page) => page.unanswered);
+      const wrong = pages.flatMap((page) => page.wrong);
       expect(wrong, "answers that don't fit").toEqual([]);
       expect(unanswered, "missing cassettes: record them (decisions 0012 and 0013)").toEqual([]);
     });
