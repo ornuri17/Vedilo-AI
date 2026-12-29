@@ -15,20 +15,9 @@ import { nextStepId, stepObservation, type ObserveContext, type Observed, type S
 import { captureStep } from "./provider.ts";
 import { targetRefFor } from "./resolve.ts";
 import { captureTree, type CapturedTree } from "./snapshot.ts";
+import { DIALOG_ROLES, isWithin, visible } from "./tree.ts";
 
 export type DialogFocusProbe = Extract<ProbeResult, { kind: "dialog-focus" }>;
-
-const DIALOG_ROLES = new Set(["dialog", "alertdialog"]);
-
-const visible = (snapshot: A11ySnapshot, key: string) => {
-  const bounds = snapshot.nodes[key]?.bounds;
-  return bounds !== undefined && bounds.width > 0 && bounds.height > 0;
-};
-
-function isWithin(snapshot: A11ySnapshot, key: string, container: string): boolean {
-  for (let current: string | undefined = key; current; current = snapshot.nodes[current]?.parent) if (current === container) return true;
-  return false;
-}
 
 /** The dialog a step added: a visible node with a dialog role or a modal state, modal ones first, outermost first. */
 export function addedDialog(before: A11ySnapshot, after: A11ySnapshot): string | undefined {

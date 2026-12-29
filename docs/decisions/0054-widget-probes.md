@@ -25,7 +25,7 @@ Date: 2026-12-29 · Status: Agent-decided (tech lead on #70, "Card 1"; engineer,
   - buttons whose `aria-haspopup` is `true` or `menu`.
 
   `aria-haspopup` and `aria-selected` are read from the element. The snapshot isn't changed, so no existing snapshot moves.
-- **Tab reach.** The probe walks the page with Tab once, for at most 60 stops, and stops when focus leaves the page or comes round again. `tabComplete` says whether the walk finished. A tab or option it didn't reach is only a failure when the walk finished; past the cap it is inconclusive. An opener counts as reached when Tab reached it or anything inside it (the textbox of an ARIA 1.1 combobox).
+- **Tab reach.** The probe walks the page with Tab once all the way round, for at most 60 presses, from wherever focus is when it starts: an executor step or an audit often starts mid-page. Focus leaving the page is the way from the last stop back to the first, so a walk that started mid-page passes through it once. The walk ends when Tab comes back to where it started or to a stop it already took, or leaves the page a second time (a walk from the document ends the first time). `tabComplete` says whether the walk finished. A tab or option it didn't reach is only a failure when the walk finished; past the cap it is inconclusive. An opener counts as reached when Tab reached it or anything inside it (the textbox of an ARIA 1.1 combobox).
 - **Keys.**
   - Tab lists press ArrowRight and ArrowDown (horizontal and vertical); listboxes press ArrowDown and ArrowRight. Each key is pressed until nothing moves, at most once per item plus once more. Then Home, End and ArrowUp.
   - A combobox opens with Alt+ArrowDown, then ArrowDown if that did nothing.

@@ -21,8 +21,10 @@ const ruleFor = (check: Check, wcag: string): Rule => ({
 });
 const judged = (check: Check, wcag: string, observation: Observation) => verdicts(check.run([observation], ruleFor(check, wcag)));
 
-async function widgetsOn(body: string): Promise<Observation> {
+/** Runs the probe on `body`; `startAt`, a selector, is where focus is when it starts. */
+async function widgetsOn(body: string, startAt?: string): Promise<Observation> {
   const page = await openHtml(browser, `<main>${body}</main>`);
+  if (startAt) await page.page.focus(startAt);
   const { observation } = await observeWidgetKeys(page.page, page.context("initial-state"), { waitMs: 60 });
   await page.close();
   return observation;
@@ -58,6 +60,13 @@ describe("rule.keyboard.widget-keys: probe and check", () => {
   it("passes a tab list the arrows walk, and suspects one whose other tab no key reaches", async () => {
     expect(judged(widgetKeys, "2.1.1", await widgetsOn(TABS(true)))).toEqual({ Plans: ["pass"] });
     expect(judged(widgetKeys, "2.1.1", await widgetsOn(TABS(false)))).toEqual({ Plans: ["suspected_failure"] });
+  });
+
+  it("passes a tab list whose tabs are all in the Tab order when focus starts below it", async () => {
+    const body = `<div role="tablist" aria-label="Plans"><button role="tab" aria-selected="true">Monthly</button><button role="tab" aria-selected="false">Yearly</button></div>
+      <input aria-label="Name"><button type="button">After</button>`;
+    expect(judged(widgetKeys, "2.1.1", await widgetsOn(body, "input"))).toEqual({ Plans: ["pass"] });
+    expect(judged(widgetKeys, "2.1.1", await widgetsOn(TABS(false) + `<input aria-label="Name">`, "input"))).toEqual({ Plans: ["suspected_failure"] });
   });
 
   it("passes a menu the arrows walk, and suspects one whose second item no key reaches", async () => {

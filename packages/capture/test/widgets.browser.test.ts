@@ -109,8 +109,10 @@ const COMBOBOX = ({ exposed = true } = {}) => page(
    });`,
 );
 
-const run = async (body: string) => {
+/** Opens `body` and runs the probe; `startAt`, a selector, is where focus is when the probe starts. */
+const run = async (body: string, startAt?: string) => {
   const { page: tab, close } = await openHtml(browser, body);
+  if (startAt) await tab.focus(startAt);
   const state = () => tab.evaluate(() => ({ focus: document.activeElement?.id || document.activeElement?.tagName, scroll: [scrollX, scrollY], activated: (window as unknown as { activated: number }).activated }));
   const start = await state();
   const probe = await widgetKeysProbe(tab, { waitMs: 60 });
@@ -154,6 +156,45 @@ describe("widget-keys probe on tab lists", () => {
     expect(result.keyReached).toEqual([]);
     expect(result.items.filter((item) => !result.tabReached.includes(item))).toEqual([keyOf(snapshot, "tab", "Yearly"), keyOf(snapshot, "tab", "Team")]);
     expectRestored(outcome);
+    await outcome.close();
+  });
+});
+
+// Focus on the "After" button, below the widget: the walk must still go all the way round.
+const BELOW = "main ~ p button";
+
+describe("widget-keys probe from focus below the widget", () => {
+  it("still reaches a tab list's tabs, and calls the walk complete only once it has come round", async () => {
+    const outcome = await run(TABS(false, true), BELOW);
+    const snapshot = outcome.probe.baseline.snapshot;
+    const result = outcome.result(keyOf(snapshot, "tablist", "Plans"));
+    expect(outcome.start.focus).toBe("BUTTON");
+    expect(result).toMatchObject({ tabComplete: true, entered: true });
+    expect(result.tabReached).toEqual(["Monthly", "Yearly", "Team"].map((name) => keyOf(snapshot, "tab", name)));
+    expectRestored(outcome);
+    await outcome.close();
+  });
+
+  it("still reaches a menu button and walks its items", async () => {
+    const outcome = await run(MENU(), BELOW);
+    const result = outcome.result(keyOf(outcome.probe.baseline.snapshot, "button", "Actions"));
+    expect(result).toMatchObject({ tabReached: [result.key], tabComplete: true, entered: true });
+    expect(result.keyReached).toEqual(result.items);
+    expectRestored(outcome);
+    await outcome.close();
+  });
+
+  it("goes round from an element Tab never stops on", async () => {
+    const outcome = await run(page(`<div role="tablist" aria-label="Plans"><button role="tab" aria-selected="true">Monthly</button><button role="tab" aria-selected="false">Yearly</button></div>
+      <p id="note" tabindex="-1">Read this first.</p>`), "#note");
+    const result = outcome.result(keyOf(outcome.probe.baseline.snapshot, "tablist", "Plans"));
+    expect(outcome.start.focus).toBe("note");
+    expect(result).toMatchObject({ tabComplete: true });
+    expect(result.tabReached).toHaveLength(2);
+    // Tab can't put focus back on an element outside the Tab order, so the page isn't back and the
+    // step fails as an environment error; nothing else was changed or activated.
+    expect(outcome.end).toEqual({ ...outcome.start, focus: "BUTTON", activated: 0 });
+    expect(outcome.probe.restore).toEqual({ focus: false, scroll: true, viewport: true, fields: true, selection: true, expanded: true, popups: true });
     await outcome.close();
   });
 });

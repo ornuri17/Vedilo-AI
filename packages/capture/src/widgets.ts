@@ -25,6 +25,7 @@ import { focusByKeyboard, focusedBackendId, returnFocus } from "./focus.ts";
 import { nextStepId, stepObservation, type ObserveContext, type Observed } from "./observe.ts";
 import { fieldValueFacts, scrollTo } from "./probes.ts";
 import { captureTree, type CapturedTree } from "./snapshot.ts";
+import { isWithin, visible } from "./tree.ts";
 
 export type WidgetKeysProbe = Extract<ProbeResult, { kind: "widget-keys" }>;
 
@@ -133,16 +134,6 @@ const ACTIVE_DESCENDANT = `(() => {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const visible = (snapshot: A11ySnapshot, key: string) => {
-  const bounds = snapshot.nodes[key]?.bounds;
-  return bounds !== undefined && bounds.width > 0 && bounds.height > 0;
-};
-
-function isWithin(snapshot: A11ySnapshot, key: string, container: string): boolean {
-  for (let current: string | undefined = key; current; current = snapshot.nodes[current]?.parent) if (current === container) return true;
-  return false;
-}
-
 /** The enabled, visible descendants of `key` with one of `roles`, in document order. */
 function itemsWithin(snapshot: A11ySnapshot, key: string, roles: Set<string>): string[] {
   return snapshot.order.filter((candidate) => candidate !== key && roles.has(snapshot.nodes[candidate]!.role) && !snapshot.nodes[candidate]!.states.disabled && visible(snapshot, candidate) && isWithin(snapshot, candidate, key));
@@ -238,22 +229,29 @@ export async function widgetKeysProbe(page: Page, options: WidgetOptions = {}): 
   const selectionBefore = new Map<string, string[]>();
   for (const widget of widgets) if (widget.items.length > 0) selectionBefore.set(widget.key, await selectedAt(baseline, widget.items));
 
-  // The Tab walk: every stop until focus leaves the page, comes round, or the cap.
+  // The Tab walk: once all the way round the page, from wherever focus starts. Focus leaving the
+  // page is the way from the last stop back to the first, so a walk that starts mid-page passes
+  // through it once. The walk is complete when Tab comes back to the start or to a stop it already
+  // took, or leaves the page a second time; else it ends at the cap.
   const walked = new Set<string>();
   let tabComplete = widgets.length === 0;
   let tabStops = 0;
   if (widgets.length > 0) {
-    let tree = baseline;
-    for (let presses = 0; presses < maxTab; presses++) {
+    const startKey = snapshot.focusedKey;
+    let leftPage = startKey === snapshot.rootKey;
+    for (let presses = 0; presses < maxTab && !tabComplete; presses++) {
       await page.keyboard.press("Tab");
-      tree = await captureTree(page);
-      const key = tree.snapshot.focusedKey;
-      if (key === tree.snapshot.rootKey || walked.has(key)) {
-        tabComplete = true;
-        break;
+      const { snapshot: now } = await captureTree(page);
+      const key = now.focusedKey;
+      if (key === now.rootKey) {
+        tabComplete = leftPage;
+        leftPage = true;
+      } else if (walked.has(key)) tabComplete = true;
+      else {
+        walked.add(key);
+        tabStops += 1;
+        tabComplete = key === startKey;
       }
-      walked.add(key);
-      tabStops += 1;
     }
   }
 
