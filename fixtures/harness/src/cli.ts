@@ -1,7 +1,10 @@
 // npm run fixtures:run -- [--viewport 1280x800] [--out runs/<id>/results.json] [--only id,id]
+//                         [--planner discovery|reference]
 //
 // Runs the generic harness on every page in the fixture suite, judges the observations with the
 // checks (the model pass replays its cassettes by default) and writes a milestone 1 results file.
+// The plan comes from discovery with the kb/patterns entries unless --planner reference asks for
+// the frozen milestone 3 reference planner (planner.ts).
 // Fixture directories are enumerated and served page-only; the harness never reads what any page
 // is expected to contain. Evidence goes next to the results file, under evidence/<page>/ (runs/ is
 // never committed), and so does run-meta.json: the run's times, model cost and environment
@@ -18,7 +21,7 @@ import { CHECKS, defaultModelPort, judge, NOT_TESTED, type LedgerSnapshot } from
 import { loadRules, loadSeverity } from "@ally-ai/kb";
 import type { Environment } from "@ally-ai/shared";
 import { writeRunMeta } from "./run-meta.ts";
-import { runPage } from "./run.ts";
+import { DEFAULT_PLANNER, PLANNERS, runPage, type Planner } from "./run.ts";
 
 const startedAt = new Date();
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
@@ -29,12 +32,15 @@ const { values } = parseArgs({
     viewport: { type: "string", default: "1280x800" },
     out: { type: "string" },
     only: { type: "string" },
+    planner: { type: "string", default: DEFAULT_PLANNER },
   },
 });
 
 const match = /^(\d+)x(\d+)$/.exec(values.viewport ?? "");
 if (!match) throw new Error(`--viewport must look like 1280x800, not ${values.viewport}`);
 const viewport = { width: Number(match[1]), height: Number(match[2]) };
+if (!(PLANNERS as readonly string[]).includes(values.planner ?? "")) throw new Error(`--planner must be ${PLANNERS.join(" or ")}, not ${values.planner}`);
+const planner = values.planner as Planner;
 const outFile = resolve(values.out ?? join(ROOT, "runs", `run-${values.viewport}`, "results.json"));
 const runId = basename(dirname(outFile)).replace(/[^A-Za-z0-9._-]/g, "-");
 
@@ -64,7 +70,7 @@ try {
       return { page, close: () => context.close() };
     };
     const evidence = new LocalEvidenceStore(join(dirname(outFile), "evidence", id), runId);
-    const pageRun = await runPage({ runId, open, evidence, environment });
+    const pageRun = await runPage({ runId, open, evidence, environment, planner });
     // The plan and its approval, kept beside the evidence for review. Neither holds typed values.
     mkdirSync(join(dirname(outFile), "plans"), { recursive: true });
     writeFileSync(join(dirname(outFile), "plans", `${id}.json`), `${JSON.stringify({ plan: pageRun.plan, approval: pageRun.approval }, null, 2)}\n`);

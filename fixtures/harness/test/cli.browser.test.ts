@@ -36,3 +36,24 @@ it("writes run-meta.json beside results.json, and the report reads it", () => {
   expect(report.summary.durationMs.status).toBe("recorded");
   expect(report.run.environment.status).toBe("recorded");
 });
+
+it("takes --planner: reference and the default discovery write the same results on a sign-up page, and an unknown planner is refused", () => {
+  const base = mkdtempSync(join(tmpdir(), "ally-harness-"));
+  const runCli = (dir: string, ...args: string[]) =>
+    execFileSync(process.execPath, ["--import", "tsx", join(ROOT, "fixtures", "harness", "src", "cli.ts"), "--only", "fx-01", "--out", join(base, dir, "results.json"), ...args], {
+      cwd: ROOT,
+      env: { ...process.env, ALLY_JUDGMENT_MODEL: "replay" },
+      stdio: "pipe",
+    });
+  runCli("same-run");
+  const discovered = readFileSync(join(base, "same-run", "results.json"), "utf8");
+  const discoveredPlan = JSON.parse(readFileSync(join(base, "same-run", "plans", "fx-01.json"), "utf8"));
+  runCli("same-run", "--planner", "reference");
+  const reference = readFileSync(join(base, "same-run", "results.json"), "utf8");
+  const referencePlan = JSON.parse(readFileSync(join(base, "same-run", "plans", "fx-01.json"), "utf8"));
+
+  expect(discoveredPlan.plan.source).toBe("discovery");
+  expect(referencePlan.plan.source).toBe("reference-planner");
+  expect(discovered).toBe(reference);
+  expect(() => runCli("bad-run", "--planner", "guess")).toThrow(/--planner must be discovery or reference, not guess/);
+});
