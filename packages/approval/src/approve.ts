@@ -1,4 +1,4 @@
-// The `approve` command (decision 0053; #68, Card 6). It reads a run folder's proposal and the
+// The `approve` command (decision 0056; #68, Card 6). It reads a run folder's proposal and the
 // person's answers (answers.json, which the approval page exports): whether the view is what
 // discovery says (match), the flows they keep, the flows they say are missing and their goal. With
 // "yes" it builds the final plan from the kept flows, validates it, hashes it and writes

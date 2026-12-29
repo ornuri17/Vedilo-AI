@@ -139,7 +139,6 @@ describe("plan keeps every request on loopback", () => {
     const result = await planView(guardedOptions("/hop", out));
     expect(result.ok).toBe(false);
     expect(existsSync(out)).toBe(false);
-    console.log("HOSTS", hosts, "SOCKETS", sockets);
     expect(hosts).toContain(`127.0.0.1:${port}/hop`);
     expect(hosts.filter((host) => host.startsWith(ELSEWHERE))).toEqual([]);
   });
@@ -153,7 +152,6 @@ describe("plan keeps every request on loopback", () => {
     const result = await planView(guardedOptions("/socket", join(tempDir(), "run")));
     expect(result.ok).toBe(true);
     expect(hosts).toContain(`127.0.0.1:${port}/closed.svg`);
-    console.log("HOSTS", hosts, "SOCKETS", sockets);
     expect(sockets).toEqual([]);
   });
 });

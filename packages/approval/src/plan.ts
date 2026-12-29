@@ -1,4 +1,4 @@
-// The `plan` command (decision 0053; #68, Card 6). It opens one loopback URL, perceives the view
+// The `plan` command (decision 0056; #68, Card 6). It opens one loopback URL, perceives the view
 // (the accessibility tree, a screenshot and the candidates of #106), runs discovery (discoverPlan,
 // #108) and writes a proposal into a new run folder: a validated plan with its target fingerprint,
 // the question discovery asks, or the reason it proposes nothing. It never overwrites: a folder
