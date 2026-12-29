@@ -1,4 +1,4 @@
-# 0051 — The harness runs discovery by default, with the reference planner behind `--planner reference`
+# 0058 — The harness runs discovery by default, with the reference planner behind `--planner reference`
 
 Date: 2026-12-29 · Status: Agent-decided (engineer, issue #141). Feature F (#68), Card 9. Builds on decisions 0045 (plan builder) and 0050 (seed entries and the parity test). `fixtures/harness/` and `CLAUDE.md` are protected, so Or merges.
 
