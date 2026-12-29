@@ -51,12 +51,17 @@ const NOT_HOVERABLE = page(
    document.addEventListener("keydown", (event) => { if (event.key === "Escape") wrap.classList.add("dismissed"); });
    wrap.addEventListener("mouseleave", () => wrap.classList.remove("dismissed"));`,
 );
-// Not persistent: shows on hover and hides itself after 300 ms.
+// Not persistent: shows on hover and hides itself after HIDE_AFTER_MS. The probe reads the open
+// tooltip FAST.showWaitMs (250 ms) after the pointer arrives, plus the capture's own time, and checks
+// it again FAST.persistMs (700 ms) after that. 600 ms is showWaitMs + 350 and persistMs - 100: a
+// capture up to 350 ms slow still finds it open (one measured 53 ms at most, but CI runs 4 browser
+// workers), and it is gone well before the persistence check, which comes at 950 ms or later.
+const HIDE_AFTER_MS = 600;
 const NOT_PERSISTENT = page(
   `.wrap.open .tip { display: block; }`,
   `const wrap = document.querySelector(".wrap");
    let timer;
-   wrap.addEventListener("mouseenter", () => { wrap.classList.add("open"); clearTimeout(timer); timer = setTimeout(() => wrap.classList.remove("open"), 300); });
+   wrap.addEventListener("mouseenter", () => { wrap.classList.add("open"); clearTimeout(timer); timer = setTimeout(() => wrap.classList.remove("open"), ${HIDE_AFTER_MS}); });
    wrap.addEventListener("mouseleave", () => wrap.classList.remove("open"));
    document.addEventListener("keydown", (event) => { if (event.key === "Escape") wrap.classList.remove("open"); });`,
 );
@@ -92,6 +97,25 @@ describe("hover probe, one condition per page", () => {
   it("reports a tooltip that disappears by itself, and leaves the other conditions untested", async () => {
     const { pointer } = await pointerResult(NOT_PERSISTENT);
     expect(pointer).toMatchObject({ reproduced: true, persistent: false, hoverable: null, dismissible: null });
+  });
+
+  it("measures content whose root is a text node: hover rewrites the text of a status the page already had", async () => {
+    const body = `<main><button id="help">Help</button><p role="status" id="note" style="margin-top: 40px">Ready</p></main>
+      <script>
+        const help = document.querySelector("#help"), note = document.querySelector("#note");
+        help.addEventListener("mouseenter", () => (note.textContent = "Your name as it appears on your card"));
+        help.addEventListener("mouseleave", () => (note.textContent = "Ready"));
+      </script>`;
+    const { page: tab, close } = await openHtml(browser, body);
+    const evidence = new MemoryEvidenceStore("run_hover");
+    const run = await hoverProbe(tab, { ...FAST, evidence });
+    await close();
+    const pointer = run.results.find((result) => result.via === "pointer" && result.key === keyOf(run.baseline.snapshot, "button", "Help"));
+    const open = JSON.parse(String([...evidence.items.values()][0])) as typeof run.baseline.snapshot;
+    expect(pointer!.content.map((key) => open.nodes[key]!.role)).toEqual(["StaticText"]);
+    // It got to the hoverable check, which measures the text node: moving onto the text leaves the
+    // button, so the text goes. Nothing listens for Escape.
+    expect(pointer).toMatchObject({ reproduced: true, persistent: true, hoverable: false, dismissible: false });
   });
 
   it("keeps a tooltip that stays once the pointer leaves, unreproduced and with no condition tested", async () => {
