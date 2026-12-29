@@ -1,4 +1,4 @@
-// The dialog-focus probe on pages built in the test, one condition per page, and over the 29
+// The dialog-focus probe on pages built in the test, one condition per page, and over the 32
 // benchmark fixture pages, read only: nothing in fixtures/ is edited.
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -120,8 +120,8 @@ async function openFixture(id: string): Promise<{ page: Page; close(): Promise<v
   return { page: tab, close: () => context.close() };
 }
 
-describe("dialog-focus probe over the 29 fixture pages", () => {
-  it("finds all 29", () => expect(FIXTURE_IDS).toHaveLength(29));
+describe("dialog-focus probe over the 32 fixture pages", () => {
+  it("finds all 32", () => expect(FIXTURE_IDS).toHaveLength(32));
 
   it("opens each page's terms dialog from its opener without a failure", { timeout: 300_000 }, async () => {
     const outcomes: { id: string; error?: string; skipped?: true; probe?: Partial<DialogFocusProbe> | null }[] = [];

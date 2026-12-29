@@ -1,5 +1,5 @@
 // The page checks (decision #93) end to end: pages built in the test from card #93's conditions,
-// read by the real view-facts probe, each defect next to its correct version. Then the 29 benchmark
+// read by the real view-facts probe, each defect next to its correct version. Then the 32 benchmark
 // fixture pages, read only (nothing in fixtures/ is edited): none of the four checks fires, and two
 // runs give byte-identical results. The rules aren't in kb/rules yet, so they are defined here.
 
@@ -160,8 +160,8 @@ async function pageResults(id: string): Promise<string> {
   }
 }
 
-describe("the page checks over the 29 fixture pages", () => {
-  it("finds all 29", () => expect(FIXTURE_IDS).toHaveLength(29));
+describe("the page checks over the 32 fixture pages", () => {
+  it("finds all 32", () => expect(FIXTURE_IDS).toHaveLength(32));
 
   it("fires on none of them, and gives byte-identical results on a second run", { timeout: 120_000 }, async () => {
     const first = new Map<string, string>();
