@@ -166,7 +166,7 @@ export function buildReport(run: RunInput, options: BuildOptions = {}): Report {
       rows.set(`${phase1.id}\u0000`, { criterion: criterion(phase1.id), ruleId: null, outcomes: { pass: 0, confirmed_failure: 0, suspected_failure: 0, inconclusive: 0, not_tested: 0 }, notTested: true, findingIds: [] });
     }
   }
-  // Frames (decision 0044): listed when any snapshot of the run listed one, so a frame that wasn't
+  // Frames (decision 0045): listed when any snapshot of the run listed one, so a frame that wasn't
   // read is never left out, and a run on pages without frames gives the same bytes as before.
   let frames: Report["frames"];
   if (run.fixtures.some((fixture) => fixture.frames.length > 0)) {

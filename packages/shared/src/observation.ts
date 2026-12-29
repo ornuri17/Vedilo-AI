@@ -82,7 +82,7 @@ export interface A11yNode {
 }
 
 /**
- * Why capture didn't read a frame (decision 0044):
+ * Why capture didn't read a frame (decision 0045):
  * - load-failed: the frame's page didn't load (the site refused to be framed, or the request failed);
  * - not-loaded: the frame had no page yet (a lazy or slow frame still on its first blank document);
  * - hidden: the frame exists but its element isn't in the accessibility tree;
@@ -93,7 +93,7 @@ export interface A11yNode {
 export const FRAME_NOT_READ_REASONS = ["load-failed", "not-loaded", "hidden", "no-session", "read-failed", "too-deep", "too-many"] as const;
 export type FrameNotReadReason = (typeof FRAME_NOT_READ_REASONS)[number];
 
-/** One frame of the page, read into the snapshot or not (decision 0044). */
+/** One frame of the page, read into the snapshot or not (decision 0045). */
 export interface FrameEntry {
   /** The key of the frame's element (role Iframe) in this snapshot. Absent when the element isn't in the tree. */
   key?: string;

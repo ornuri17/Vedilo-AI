@@ -16,7 +16,7 @@ export const TEST_FAILURES_HEADING = "Test failures (the test was blocked, not a
 export const LEDGER_HEADING = "Criteria ledger";
 export const FRAMES_HEADING = "Frames not judged";
 
-/** Why a frame wasn't read, in words (decision 0044). */
+/** Why a frame wasn't read, in words (decision 0045). */
 export const FRAME_REASON_WORDS: Record<FrameNotReadReason, string> = {
   "load-failed": "Its page didn't load: the site refused to be shown in a frame, or the request failed.",
   "not-loaded": "Its page hadn't loaded yet when the page was read.",

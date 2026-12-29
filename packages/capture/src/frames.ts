@@ -1,4 +1,4 @@
-// The frames of a page, for reading them into the snapshot (decision 0044). Same-process frames are
+// The frames of a page, for reading them into the snapshot (decision 0045). Same-process frames are
 // reached through the page's own CDP session; a frame Chromium runs in another process (a
 // cross-site frame under site isolation) only through its own. Nothing here changes the page.
 

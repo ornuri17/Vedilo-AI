@@ -1,4 +1,4 @@
-// Frames in capture (decision 0044): same-origin, sandboxed, cross-origin and out-of-process frames
+// Frames in capture (decision 0045): same-origin, sandboxed, cross-origin and out-of-process frames
 // are read into the snapshot under their element; a frame that can't be read is listed with a
 // reason. Pages are built here, never copied from fixtures. The last test holds the 29 fixtures,
 // which have no frame, to byte-identical snapshots against a frozen copy of capture before frames.
@@ -9,6 +9,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from "playwrig
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { A11ySnapshot } from "@ally-ai/shared";
 import { captureTree, cutFrameUrl, focusByKeyboard, focusedKey, resolveTarget, scrubSnapshot } from "../src/index.ts";
+import { cdpSession } from "../src/cdp.ts";
 import { legacyCaptureTree } from "./legacy-snapshot.ts";
 import { node } from "./helpers.ts";
 
@@ -172,6 +173,58 @@ describe("frames in the snapshot", () => {
       expect(await focusByKeyboard(page, field.key, tree)).toMatchObject({ reached: true, presses: 2 });
       // Read again on the same page: the frame's session is reused.
       expect((await captureTree(page)).snapshot.focusedKey).toBe(field.key);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it("waits for focus that is still on its way into an out-of-process frame, at every level", async () => {
+    // Chromium hands focus to an out-of-process frame a moment after Tab, so the top document, or
+    // a frame around the one with focus, may still say it holds focus itself. That moment can't be
+    // timed from a test, so the first reads of each document are made to say it, as they do then.
+    const inline = `<iframe title='Other site' src='${OTHER}/pay'></iframe>`;
+    const cases = [
+      { name: "the top document", top: `<button>Before</button><iframe title="Other site" src="${OTHER}/pay"></iframe>` },
+      { name: "a same-process frame around it", top: `<button>Before</button><iframe title="Inline" srcdoc="${inline}"></iframe>` },
+    ];
+    for (const { name, top } of cases) {
+      const { page, context } = await open(isolated, top, { [`${OTHER}/pay`]: { body: FORM } });
+      try {
+        await expect.poll(async () => node((await captureTree(page)).snapshot, "textbox", "Card number").key).toBeTruthy();
+        const tree = await captureTree(page);
+        const field = node(tree.snapshot, "textbox", "Card number");
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Tab");
+        await expect.poll(() => focusedKey(page, tree)).toBe(field.key);
+        // Every document read through the page's session says it holds focus itself, twice.
+        const session = await cdpSession(page);
+        const send = session.send.bind(session);
+        let lagging = 2;
+        session.send = (async (method: string, params?: Record<string, unknown>) => {
+          const readsFocus = (method === "Runtime.evaluate" && String(params?.expression).includes("activeElement")) || (method === "Runtime.callFunctionOn" && String(params?.functionDeclaration).includes("activeElement"));
+          if (readsFocus && lagging > 0) {
+            lagging--;
+            return { result: { type: "object", subtype: "null", value: null } };
+          }
+          return send(method as never, params as never);
+        }) as typeof session.send;
+        try {
+          expect(await focusedKey(page, tree), name).toBe(field.key);
+          expect(lagging, name).toBe(0);
+        } finally {
+          session.send = send;
+        }
+      } finally {
+        await context.close();
+      }
+    }
+    // A page with no out-of-process frame takes a document's own word for it at once.
+    const { page, context } = await open(isolated, `<button>Only</button><iframe title="Inline" srcdoc="<button>Inline button</button>"></iframe>`);
+    try {
+      const tree = await captureTree(page);
+      const started = Date.now();
+      expect(await focusedKey(page, tree)).toBe(tree.snapshot.rootKey);
+      expect(Date.now() - started).toBeLessThan(150);
     } finally {
       await context.close();
     }

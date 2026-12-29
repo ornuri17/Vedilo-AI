@@ -1,7 +1,7 @@
 // Focus establishment by keyboard (architecture brief, "Step loop", step 3): reaching a target by
 // keyboard is itself under test, so focus is moved with Tab and confirmed, never set by script.
 
-import type { Page } from "playwright";
+import type { CDPSession, Page } from "playwright";
 import { cdpSession } from "./cdp.ts";
 import { captureTree, type CapturedTree, type FrameRead } from "./snapshot.ts";
 
@@ -24,8 +24,33 @@ export async function focusedBackendId(page: Page): Promise<number | null> {
   }
 }
 
-/** Extra reads, 50 ms apart, of an out-of-process frame that says its document itself has focus. */
+/**
+ * Extra reads, 50 ms apart, of a document that says it has focus itself while focus may still be
+ * on its way into, or inside, an out-of-process frame.
+ */
 const OUT_OF_PROCESS_FOCUS_RETRIES = 4;
+
+/**
+ * Reads `read` again while it says the document itself has focus and `mayLag` is true. Chromium
+ * hands focus to an out-of-process frame a moment after the page moved it there, so for that
+ * moment both the frame's own document and the documents around it may say they hold focus.
+ */
+async function readSettled<T>(read: () => Promise<T | null>, mayLag: boolean): Promise<T | null> {
+  let value = await read();
+  for (let retry = 0; value === null && mayLag && retry < OUT_OF_PROCESS_FOCUS_RETRIES; retry++) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    value = await read();
+  }
+  return value;
+}
+
+/**
+ * Whether any of `frames`, read inside a document reached through `session`, or any frame inside
+ * them, runs in another process than the document around it.
+ */
+function holdsOutOfProcessFrame(frames: FrameRead[], session: CDPSession): boolean {
+  return frames.some((frame) => frame.session !== session || holdsOutOfProcessFrame(frame.frames, frame.session));
+}
 
 const ACTIVE_IN_DOCUMENT = "function () { const active = this.activeElement; return active && active !== this.body ? active : null; }";
 
@@ -47,31 +72,29 @@ async function focusedInFrame(frame: FrameRead): Promise<number | null> {
 /**
  * The focused node's key in `tree`, the tree's root key when focus is on the document, or null
  * when the focused element isn't in `tree` (the DOM changed since it was captured). When focus is
- * inside a frame that was read, it is the node inside the frame (decision 0044), or the frame's
+ * inside a frame that was read, it is the node inside the frame (decision 0045), or the frame's
  * document key when focus is on that document itself.
  */
 export async function focusedKey(page: Page, tree: CapturedTree): Promise<string | null> {
-  let backendId = await focusedBackendId(page);
-  if (backendId === null) return tree.snapshot.rootKey;
-  let keys = tree.keyForBackendId;
   let frames = tree.frames ?? [];
   const pageSession = await cdpSession(page);
+  // Look again, briefly, before saying focus is on a document that holds an out-of-process frame
+  // at any depth, or on the document of such a frame: either may not know yet where focus went.
+  let backendId = await readSettled(() => focusedBackendId(page), holdsOutOfProcessFrame(frames, pageSession));
+  if (backendId === null) return tree.snapshot.rootKey;
+  let keys = tree.keyForBackendId;
+  let session = pageSession;
   for (;;) {
     const frame = frames.find((candidate) => candidate.ownerBackendId === backendId);
     if (!frame) return keys.get(backendId) ?? null;
-    let inner = await focusedInFrame(frame).catch(() => undefined);
-    // Chromium hands focus to an out-of-process frame a moment after the page itself moved it
-    // there, so the frame's own document may not have its focused element yet. Look again,
-    // briefly, before saying focus is on that document.
-    for (let retry = 0; inner === null && frame.session !== pageSession && retry < OUT_OF_PROCESS_FOCUS_RETRIES; retry++) {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-      inner = await focusedInFrame(frame).catch(() => undefined);
-    }
+    const mayLag = frame.session !== session || holdsOutOfProcessFrame(frame.frames, frame.session);
+    const inner = await readSettled(() => focusedInFrame(frame), mayLag).catch(() => undefined);
     if (inner === undefined) return null; // the frame's document went away since the capture
     if (inner === null) return frame.rootKey;
     backendId = inner;
     keys = frame.keyForBackendId;
     frames = frame.frames;
+    session = frame.session;
   }
 }
 

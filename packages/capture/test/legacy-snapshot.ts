@@ -1,4 +1,4 @@
-// A frozen copy of capture's snapshot.ts as it was before frames (decision 0044), kept only as the
+// A frozen copy of capture's snapshot.ts as it was before frames (decision 0045), kept only as the
 // oracle for frames.browser.test.ts: the 29 fixtures, which have no frame, must give byte-identical
 // snapshots through the new capture. Never edit it; delete it with that test.
 

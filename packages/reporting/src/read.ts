@@ -46,7 +46,7 @@ export interface FixtureInput {
   coverage: CoverageEntry[];
   plan?: { plan: Plan; approval: PlanApproval | null; planHash: string };
   deviations: { flowId: string; stepId: string; tier: number; reason: string }[];
-  /** The frames the fixture's stored snapshots list, each distinct one once (decision 0044). Empty when none lists a frame. */
+  /** The frames the fixture's stored snapshots list, each distinct one once (decision 0045). Empty when none lists a frame. */
   frames: FrameSeen[];
   /** True when the ref names a scrubbed file that exists under this fixture's evidence folder. */
   evidenceExists(ref: string): boolean;

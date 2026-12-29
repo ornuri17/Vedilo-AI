@@ -1,4 +1,4 @@
-// "Frames not judged" (decision 0044): the report lists every frame a stored snapshot couldn't read,
+// "Frames not judged" (decision 0045): the report lists every frame a stored snapshot couldn't read,
 // and a run whose snapshots list no frame gives the report it gave before frames.
 
 import { join } from "node:path";

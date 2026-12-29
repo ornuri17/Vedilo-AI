@@ -171,7 +171,7 @@ const deviationSchema = z.strictObject({
   reason: text,
 });
 
-// ----- frames (decision 0044) -------------------------------------------------------------
+// ----- frames (decision 0045) -------------------------------------------------------------
 
 /** A frame some snapshot of the run couldn't read: nothing inside it was judged there. */
 const frameNotJudgedSchema = z.strictObject({
