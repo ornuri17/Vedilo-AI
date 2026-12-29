@@ -13,7 +13,7 @@ import type { A11ySnapshot, Environment, ObservedScenario, TestFailure } from "@
 import { knowledge } from "./knowledge.ts";
 import { checkModel, startPass, type AuditModel } from "./model.ts";
 import { NEED_REASONS, NEEDS, unmetNeed, type Need } from "./needs.ts";
-import { checkProbes, needsOf, probeNotTested, runProbes, type Probed, type ViewProbe } from "./probes.ts";
+import { addViewFacts, checkProbes, needsOf, probeNotTested, runProbes, type Probed, type ViewProbe } from "./probes.ts";
 import { buildResult, type AuditResult, type NotTested } from "./result.ts";
 import { sessionForFolder, type AuditSession } from "./session.ts";
 import { reportFolder, type FolderOptions } from "./write.ts";
@@ -180,6 +180,7 @@ async function judgeView(page: Page, session: AuditSession, flowId: string, prob
     environment = await environmentOf(page);
     const context: ObserveContext = { runId, flowId, scenario: "initial-state", evidence: session.evidenceFor(flowId, { screenshots }), environment, steps: 0 };
     observed = await observeView(page, context, "audit the view as it is");
+    await addViewFacts(page, observed.observation);
     // The probes start only from a view recorded whole, with something on it to probe.
     if (probes.length > 0 && !navigated && hasContent(observed.tree.snapshot)) {
       probing = true;
