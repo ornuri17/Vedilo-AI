@@ -70,12 +70,26 @@ describe("foldFindings", () => {
     ]);
   });
 
-  it("leads with the strongest verdict and keeps the highest severity", () => {
+  it("keeps each verdict's pages a finding of their own, so no page is named under a verdict its evidence doesn't hold", () => {
     const folded = foldFindings("site", [
-      page("/", "t1", [finding({ verdict: "suspected_failure", observed: "maybe", severity: "critical" })]),
-      page("/a", "t1", [finding({ verdict: "confirmed_failure", observed: "surely", severity: "moderate", stepId: "s2" })]),
+      page("/", "t1", [finding({ verdict: "confirmed_failure", observed: "surely" })]),
+      page("/a", "t1", [finding({ verdict: "inconclusive", observed: "unsure" })]),
+      page("/b", "t1", [finding({ verdict: "confirmed_failure", observed: "surely again" })]),
     ]);
-    expect(folded[0]).toMatchObject({ verdict: "confirmed_failure", observed: "surely", stepId: "s2", severity: "critical", pages: ["/", "/a"] });
+    expect(folded.map((each) => [each.verdict, each.observed, each.pages])).toEqual([
+      ["confirmed_failure", "surely", ["/", "/b"]],
+      ["inconclusive", "unsure", ["/a"]],
+    ]);
+    expect(new Set(folded.map((each) => each.id)).size).toBe(2);
+  });
+
+  it("leads with the first page in crawl order and keeps the highest severity", () => {
+    const folded = foldFindings("site", [
+      page("/", "t1", [finding({ observed: "first", severity: "moderate" })]),
+      page("/a", "t1", [finding({ observed: "second", severity: "critical", stepId: "s2" })]),
+    ]);
+    expect(folded).toHaveLength(1);
+    expect(folded[0]).toMatchObject({ observed: "first", stepId: "s1", severity: "critical", pages: ["/", "/a"] });
   });
 
   it("passes a finding that already names its pages through unchanged", () => {

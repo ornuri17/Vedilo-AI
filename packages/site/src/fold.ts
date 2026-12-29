@@ -1,10 +1,13 @@
-// The fold across pages (decision 0043, point 7; decision 0059). judge() already folds one page's
+// The fold across pages (decision 0043, point 7; decision 0060). judge() already folds one page's
 // results into one finding per rule, criteria and element (or page-wide scenario). A site run judges
 // each page apart, so a defect of a template's shared header comes back once per page. Here those
-// findings become one finding per template, rule, criteria and component, with `pages` listing every
-// page it was seen on, each once, in crawl order. A finding on pages of two templates stays two
-// findings, one per template. A finding that already names its pages (a site check's, from
-// judgeSite) is about pages compared, not one page, so it is passed through as it came.
+// findings become one finding per template, rule, criteria, component and verdict, with `pages`
+// listing every page it was seen on, each once, in crawl order. A finding on pages of two templates
+// stays two findings, one per template, and so does one confirmed on some pages and only suspected or
+// inconclusive on others: a finding's verdict holds on every page it names. A finding that already
+// names its pages (a site check's, from judgeSite) is about pages compared, not one page, so it is
+// passed through as it came; runSite sends none today (judge sets no `pages`, and judgeSite's
+// findings go to `siteFindings`), and the pass-through is there for K8, which moves them here.
 
 import { createHash } from "node:crypto";
 import type { Finding, Severity } from "@ally-ai/shared";
@@ -19,7 +22,6 @@ export interface JudgedPage {
   scenarios: Readonly<Record<string, string>>;
 }
 
-const STRENGTH: Record<Finding["verdict"], number> = { inconclusive: 1, suspected_failure: 2, confirmed_failure: 3 };
 const SEVERITY: Record<Severity, number> = { minor: 0, moderate: 1, serious: 2, critical: 3 };
 
 const shortHash = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 12);
@@ -35,14 +37,14 @@ export function componentKey(finding: Finding, scenarios: Readonly<Record<string
   return `page:${scenarios[finding.flowId] ?? finding.flowId}`;
 }
 
-/** The fold key: template, rule, criteria and component. */
+/** The fold key: template, rule, criteria, component and verdict. */
 export function foldKey(template: string, finding: Finding, scenarios: Readonly<Record<string, string>>): string {
-  return [template, finding.rule.id, finding.wcag.join("+"), componentKey(finding, scenarios)].join("|");
+  return [template, finding.rule.id, finding.wcag.join("+"), componentKey(finding, scenarios), finding.verdict].join("|");
 }
 
 /**
- * Folds per-page findings into one finding per template, rule, criteria and component. The strongest
- * verdict leads, its first page in crawl order supplying the flow, step, element and text; evidence and
+ * Folds per-page findings into one finding per template, rule, criteria, component and verdict. The
+ * group's first page in crawl order supplies the flow, step, element and text; evidence and
  * assumptions are pooled, each once; the severity is the highest of the group. Each folded finding gets
  * an id from its key, so the same defect gets the same id in every run of the same crawl. Findings
  * that already name their pages come after the folded ones, unchanged.
@@ -57,15 +59,16 @@ export function foldFindings(runId: string, pages: readonly JudgedPage[]): Findi
         continue;
       }
       const key = foldKey(template, finding, scenarios);
-      groups.set(key, [...(groups.get(key) ?? []), { page, finding }]);
+      const group = groups.get(key);
+      if (group) group.push({ page, finding });
+      else groups.set(key, [{ page, finding }]);
     }
   }
   return [...[...groups].map(([key, group]) => foldGroup(runId, key, group)), ...passed];
 }
 
 function foldGroup(runId: string, key: string, group: { page: string; finding: Finding }[]): Finding {
-  const strongest = Math.max(...group.map(({ finding }) => STRENGTH[finding.verdict]));
-  const lead = group.find(({ finding }) => STRENGTH[finding.verdict] === strongest)!.finding;
+  const lead = group[0]!.finding;
   const seen = new Set<string>();
   const evidence = group
     .flatMap(({ finding }) => finding.evidence)

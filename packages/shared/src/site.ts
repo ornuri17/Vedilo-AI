@@ -23,7 +23,7 @@ export interface SitePage {
   fetched: boolean;
   /** Only on a page not fetched, and required there. */
   notFetchedReason?: NotFetchedReason;
-  /** What a site run tested the page with (decision 0059). Only on a fetched page; absent before a run. */
+  /** What a site run tested the page with (decision 0060). Only on a fetched page; absent before a run. */
   test?: PageTest;
 }
 
@@ -93,9 +93,20 @@ export interface SiteTemplate {
 export interface SiteCoverage {
   /** Every page found, fetched or not. */
   pagesFound: number;
-  /** The pages fetched and tested: a page whose plan is `none` was fetched but not tested. */
+  /** The pages fetched and tested (pageTested): a page none of whose flows completed was fetched but not tested. */
   pagesTested: number;
   templates: number;
+}
+
+/**
+ * Whether a page counts as tested: fetched, and, once a site run tested it, with at least one flow
+ * that completed. A page whose every flow ended in a test failure, or was parked, or that got no plan,
+ * was not tested, so "not tested" is never counted as a pass (decision 0060). A crawl's page list has
+ * no tests yet, and there every fetched page counts.
+ */
+export function pageTested(page: Pick<SitePage, "fetched" | "test">): boolean {
+  if (!page.fetched) return false;
+  return page.test === undefined || page.test.flows.some((flow) => flow.status === "completed");
 }
 
 /** The shape of site-results.json. */
@@ -109,7 +120,7 @@ export interface SiteResults {
    * The findings of the site checks (judgeSite), which already name their pages. Their rules are
    * placeholders until K8 writes them into kb/rules, and their criteria aren't phase 1 criteria yet,
    * so validateFinding can't check them: they are kept apart from `findings` and checked for shape,
-   * evidence, confidence and the suspected cap only (decision 0059).
+   * evidence, confidence and the suspected cap only (decision 0060).
    */
   siteFindings?: Finding[];
   /** Pages the crawl found that are neither fetched nor not fetched, with the reason (decision 0050). */
@@ -203,10 +214,10 @@ export type SiteValidation = { ok: true; value: ValidSiteResults } | { ok: false
  * them. Page ids are unique; a page not fetched says why and has no template, a fetched one gives no
  * reason; every template named exists and its representative is a fetched page of it; a finding's
  * pages are fetched pages of the list; and the coverage counts agree with the page and template lists.
- * A site run's additions (decision 0059): only a fetched page has a test; a template's representative
+ * A site run's additions (decision 0060): only a fetched page has a test; a template's representative
  * has a full plan (discovery or any-view) and every other page the initial state, or none when the
- * page didn't open; a page with plan none isn't counted as tested; a site finding names fetched pages,
- * is never above suspected_failure and has an id no other finding has.
+ * page didn't open; a page with no completed flow isn't counted as tested (pageTested); a site
+ * finding names fetched pages, is never above suspected_failure and has an id no other finding has.
  */
 export function validateSiteResults(input: unknown, rules: RuleLookup): SiteValidation {
   const parsed = siteResultsSchema.safeParse(input);
@@ -292,11 +303,10 @@ export function validateSiteResults(input: unknown, rules: RuleLookup): SiteVali
     });
   });
 
-  // A fetched page a run couldn't open again (plan none) was not tested.
-  const fetched = site.pages.filter((page) => page.fetched && page.test?.plan !== "none").length;
+  const tested = site.pages.filter(pageTested).length;
   const counts: [keyof SiteCoverage, number, string][] = [
     ["pagesFound", site.pages.length, "pages in the list"],
-    ["pagesTested", fetched, "fetched pages tested"],
+    ["pagesTested", tested, "fetched pages tested"],
     ["templates", site.templates.length, "templates"],
   ];
   for (const [field, actual, what] of counts) {

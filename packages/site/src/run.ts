@@ -1,4 +1,4 @@
-// The site run (decision 0043, points 5, 7 and 8; decision 0059). In order:
+// The site run (decision 0043, points 5, 7 and 8; decision 0060). In order:
 //   1. crawl the loopback site (cap 100, crawl.ts) and group its pages into templates (templates.ts);
 //   2. plan each fetched page: a template's representative gets discovery's plan, or the flows of the
 //      entries every view gets (views/any-view) when discovery asks a question or gives a reason,
@@ -13,8 +13,8 @@
 // page's top frame only ever loads a page the crawl fetched: a link to another origin and a page past
 // the cap are never requested (guardRun). A flow that can't complete is a TestFailure, never a finding.
 
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser, type BrowserContext, type Route } from "playwright";
 import { captureTree, LocalEvidenceStore, MemoryEvidenceStore, pageIdFor, resolveTarget, scrubText, type EvidenceStore } from "@ally-ai/capture";
@@ -23,6 +23,7 @@ import { runPlan, type PageSession, type PlanRun } from "@ally-ai/executor";
 import { CHECKS, defaultModelPort, judge, judgeSite, NOT_TESTED, type Check, type ModelPort } from "@ally-ai/judgment";
 import { loadGuards, loadPatterns, loadRules, loadSeverity, type Guards, type PatternEntry, type RuleRegistry, type SeverityMap } from "@ally-ai/kb";
 import {
+  pageTested,
   planHash,
   validateSiteResults,
   type A11ySnapshot,
@@ -40,6 +41,7 @@ import {
 } from "@ally-ai/shared";
 import { crawl, isLoopbackUrl, pageCap, type CrawlResult } from "./crawl.ts";
 import { foldFindings, type JudgedPage } from "./fold.ts";
+import { abort, closeOtherHostSockets, fetchChain, parse, refuse } from "./guard.ts";
 import { groupTemplates } from "./templates.ts";
 
 export const SITE_RESULTS_FILE = "site-results.json";
@@ -121,7 +123,7 @@ interface PageOutcome {
 /**
  * Crawls, plans, runs, judges and folds a loopback site, and writes site-results.json into `out`.
  * Throws before any request for a start URL that isn't loopback, a `maxPages` below 1 or an `out`
- * that exists.
+ * that exists. A run that throws later removes the `out` folder it made.
  */
 export async function runSite(startUrl: string, options: SiteRunOptions = {}): Promise<SiteRun> {
   const start = checkStartUrl(startUrl);
@@ -133,10 +135,16 @@ export async function runSite(startUrl: string, options: SiteRunOptions = {}): P
   const runId = options.runId ?? `site-${new Date().toISOString().replace(/[^0-9]/g, "").slice(0, 14)}`;
   const viewport = options.viewport ?? DEFAULT_VIEWPORT;
   const timeout = options.navigationTimeoutMs ?? DEFAULT_NAVIGATION_TIMEOUT_MS;
-  if (out !== undefined) mkdirSync(out, { recursive: true });
 
   const browser = options.browser ?? (await chromium.launch());
+  let created = false;
   try {
+    if (out !== undefined) {
+      // Not recursive for the folder itself, so a folder made since the check above is refused, never used.
+      mkdirSync(dirname(out), { recursive: true });
+      mkdirSync(out);
+      created = true;
+    }
     const crawled = await crawl(start.url.href, { browser, navigationTimeoutMs: timeout, ...(options.maxPages !== undefined ? { maxPages: options.maxPages } : {}) });
     const templates = groupTemplates(crawled.pages, crawled.structures);
     const representatives = new Set(templates.map((template) => template.representative));
@@ -144,7 +152,7 @@ export async function runSite(startUrl: string, options: SiteRunOptions = {}): P
     const pagePaths = new Set(crawled.pages.flatMap((page) => crawled.requestPath(page.id) ?? []));
     const environment: Environment = { browser: `chromium ${browser.version()}`, userAgent: "", viewport, locale: "en-US", timezone: "UTC", featureFlags: [] };
     const notFetched = new Set(crawled.pages.filter((page) => !page.fetched).map((page) => page.id));
-    const context: RunContext = { browser, origin, viewport, timeout, environment, knowledge, runId, guard: { origin, allows: crawled.allows, pagePaths, notFetched }, options };
+    const context: RunContext = { browser, origin, viewport, timeout, environment, knowledge, runId, guard: { origin, allows: crawled.allows, pagePaths, notFetched, timeout }, options };
 
     const outcomes = new Map<string, PageOutcome>();
     let index = 0;
@@ -180,7 +188,7 @@ export async function runSite(startUrl: string, options: SiteRunOptions = {}): P
       pages,
       templates,
       findings: foldFindings(runId, judged).map(scrubFinding),
-      coverage: { pagesFound: pages.length, pagesTested: pages.filter((page) => page.fetched && page.test?.plan !== "none").length, templates: templates.length },
+      coverage: { pagesFound: pages.length, pagesTested: pages.filter(pageTested).length, templates: templates.length },
       siteFindings: site.findings.map(scrubFinding),
       skipped: crawled.skipped,
       ambiguous: crawled.ambiguous,
@@ -191,6 +199,11 @@ export async function runSite(startUrl: string, options: SiteRunOptions = {}): P
     const file = join(out, SITE_RESULTS_FILE);
     writeFileSync(file, `${JSON.stringify(results, null, 2)}\n`, { flag: "wx" });
     return { results: validation.value, file, crawl: crawled };
+  } catch (error) {
+    // A run that throws leaves no folder behind, so the same `out` can be given again. Only the
+    // folder this run made is removed.
+    if (created && out !== undefined) rmSync(out, { recursive: true, force: true });
+    throw error;
   } finally {
     if (!options.browser) await browser.close();
   }
@@ -354,6 +367,8 @@ interface GuardSetup {
   pagePaths: ReadonlySet<string>;
   /** The ids of the pages found but not fetched (cap or robots): never requested, not even by a page's script. */
   notFetched: ReadonlySet<string>;
+  /** The limit for each request of a redirect chain, in ms. */
+  timeout: number;
 }
 
 /**
@@ -362,18 +377,13 @@ interface GuardSetup {
  * request for a page the crawl found but didn't fetch, a script's fetch included. A top-frame GET
  * navigation may only load a page the crawl fetched, so a page past the cap or one never found is
  * never requested; a form's POST may go to any allowed path of the origin. A browser follows a
- * redirect without asking the route again, so each request is fetched here with redirects off and a
- * redirect is handed to the page only when its target passes the same rules. WebSockets to another
- * host are closed.
+ * redirect without asking the route again, so no redirect is ever handed to the browser: the route
+ * walks the chain itself (fetchChain), checks every hop with the same rules before requesting it, and
+ * fulfills the last response. WebSockets to another host are closed.
  */
 async function guardRun(context: BrowserContext, setup: GuardSetup): Promise<void> {
   const { origin } = setup;
-  const host = new URL(origin).host;
-  await context.routeWebSocket(/.*/, (socket) => {
-    const url = parse(socket.url());
-    if (url && url.host === host) socket.connectToServer();
-    else void socket.close().catch(() => undefined);
-  });
+  await closeOtherHostSockets(context, new URL(origin).host);
   await context.route("**/*", async (route: Route) => {
     const request = route.request();
     const navigation = request.isNavigationRequest();
@@ -384,37 +394,11 @@ async function guardRun(context: BrowserContext, setup: GuardSetup): Promise<voi
     };
     const refuseOrAbort = () => (navigation ? refuse(route) : abort(route));
     if (!allowed(parse(request.url()), request.method())) return refuseOrAbort();
-    let response;
-    try {
-      response = await route.fetch({ maxRedirects: 0 });
-    } catch {
-      return abort(route);
-    }
-    const location = response.headers()["location"];
-    if (response.status() >= 300 && response.status() < 400 && location !== undefined) {
-      // A redirect is followed with GET, except a 307 or 308, which keeps the method.
-      const method = response.status() === 307 || response.status() === 308 ? request.method() : "GET";
-      if (!allowed(parse(location, new URL(request.url())), method)) return refuseOrAbort();
-    }
-    return route.fulfill({ response }).catch(() => undefined);
+    const chain = await fetchChain(route, context.request, allowed, setup.timeout);
+    if (chain.kind === "refused") return refuseOrAbort();
+    if (chain.kind === "error") return abort(route);
+    return route.fulfill({ response: chain.response }).catch(() => undefined);
   });
-}
-
-function abort(route: Route): Promise<void> {
-  return route.abort("blockedbyclient").catch(() => undefined);
-}
-
-/** 204 No Content: the browser keeps the document it has, as the crawl's refusal does. */
-function refuse(route: Route): Promise<void> {
-  return route.fulfill({ status: 204 }).catch(() => undefined);
-}
-
-function parse(raw: string, base?: URL): URL | undefined {
-  try {
-    return new URL(raw, base);
-  } catch {
-    return undefined;
-  }
 }
 
 function firstLine(error: unknown): string {

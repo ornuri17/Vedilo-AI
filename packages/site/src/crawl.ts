@@ -25,6 +25,7 @@
 import { chromium, type Browser, type BrowserContext, type Page, type Route } from "playwright";
 import { captureTree, linkFacts, linkTarget, linkUrl, pageIdFor, readLinkHrefs, type LinkHrefs } from "@ally-ai/capture";
 import type { LinkFact, LinkTarget, SitePage, SkipReason } from "@ally-ai/shared";
+import { abort, closeOtherHostSockets, parse, refuse } from "./guard.ts";
 import { fetchRobots, type Robots, type RobotsSource } from "./robots.ts";
 import { readSitemaps, type SitemapSummary } from "./sitemap.ts";
 import { pageStructure, type PageStructure } from "./templates.ts";
@@ -250,11 +251,7 @@ interface GuardSetup {
 /** Routes every request of the context: see the file's head for what is aborted and why. */
 async function guard(context: BrowserContext, setup: GuardSetup): Promise<void> {
   const { origin, robots } = setup;
-  await context.routeWebSocket(/.*/, (socket) => {
-    const url = parse(socket.url());
-    if (url && url.host === new URL(origin).host) socket.connectToServer();
-    else void socket.close().catch(() => undefined);
-  });
+  await closeOtherHostSockets(context, new URL(origin).host);
   await context.route("**/*", async (route: Route) => {
     const request = route.request();
     const url = parse(request.url());
@@ -294,26 +291,6 @@ async function guard(context: BrowserContext, setup: GuardSetup): Promise<void> 
     }
     return route.fulfill({ response }).catch(() => undefined);
   });
-}
-
-function abort(route: Route): Promise<void> {
-  return route.abort("blockedbyclient").catch(() => undefined);
-}
-
-/**
- * Refuses a navigation with 204 No Content, which a browser answers by staying on the document it
- * has: an aborted navigation would replace it with an error page before its links are read.
- */
-function refuse(route: Route): Promise<void> {
-  return route.fulfill({ status: 204 }).catch(() => undefined);
-}
-
-function parse(raw: string, base?: URL): URL | undefined {
-  try {
-    return new URL(raw, base);
-  } catch {
-    return undefined;
-  }
 }
 
 type Visit =

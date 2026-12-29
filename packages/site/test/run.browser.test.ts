@@ -3,7 +3,7 @@
 // test failures and scrubbing. The page checks are the model-free ones, since a site written here has
 // no recorded model answers.
 
-import { mkdtempSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -11,7 +11,7 @@ import { chromium, type Browser } from "playwright";
 import { MODEL_FREE_CHECKS } from "@ally-ai/judgment";
 import { validateSiteResults, type Finding, type SiteResults } from "@ally-ai/shared";
 import { loadSiteKnowledge, runSite, SITE_RESULTS_FILE, type SiteRunOptions } from "../src/index.ts";
-import { serve, type Site, type TestServer } from "./server.ts";
+import { serve, type Answer, type Site, type TestServer } from "./server.ts";
 
 const knowledge = loadSiteKnowledge();
 let browser: Browser;
@@ -139,6 +139,50 @@ describe("runSite", () => {
     expect(JSON.stringify(results)).not.toContain(other.origin);
   }, 120_000);
 
+  it("checks every hop of a redirect chain, so two hops never reach a capped page, a disallowed path or another origin", async () => {
+    const other = await site({ "/x.png": { type: "image/png", body: "" } });
+    const hop = (to: string, status = 302): Answer => ({ status, headers: { location: to } });
+    const home = await site({
+      "/robots.txt": { type: "text/plain", body: "User-agent: *\nDisallow: /private\n" },
+      "/": article(1, {
+        next: ["/a", "/capped"],
+        body: [
+          `<p><img alt="" src="/r5"><img alt="" src="/r7"><img alt="" src="/r9"><img alt="" src="/r1"></p>`,
+          `<iframe title="Frame" src="/r11"></iframe>`,
+          `<button type="button" onclick="fetch('/r13').catch(() => {})">Load</button>`,
+          `<button type="button">Done</button>`,
+        ].join(""),
+      }),
+      "/a": article(2),
+      "/capped": article(3),
+      // Two hops into the capped page, a disallowed path and another origin, from an image, a frame's navigation and a script.
+      "/r5": hop("/r6"),
+      "/r6": hop("/capped"),
+      "/r7": hop("/r8"),
+      "/r8": hop("/private/two-hop"),
+      "/r9": hop("/r10"),
+      "/r10": hop(`${other.origin}/x.png`),
+      "/r11": hop("/r12", 303),
+      "/r12": hop("/capped", 307),
+      "/r13": hop("/r14"),
+      "/r14": hop("/private/fetched"),
+      // A chain that stays allowed is followed to its end.
+      "/r1": hop("/r2", 301),
+      "/r2": hop("/pixel.png", 308),
+      "/pixel.png": { type: "image/png", body: "" },
+    });
+    const { results } = await run(`${home.origin}/`, { maxPages: 2 });
+
+    expect(byId(results, "/capped")).toMatchObject({ fetched: false, notFetchedReason: "cap" });
+    expect(home.paths().filter((path) => path === "/capped" || path.startsWith("/private"))).toEqual([]);
+    expect(other.log).toEqual([]);
+    // The chains were walked up to the hop that was refused, and the allowed one to its end.
+    expect(home.paths()).toEqual(expect.arrayContaining(["/r6", "/r8", "/r10", "/r2", "/pixel.png"]));
+    expect(home.paths()).toEqual(expect.arrayContaining(["/r12", "/r14"]));
+    // The script's button was pressed.
+    expect(byId(results, "/").test!.flows.map((flow) => flow.id)).toContain("open-dialog-1");
+  }, 120_000);
+
   it("never fetches the 101st page, even when a page's button or script asks for it", async () => {
     const links = Array.from({ length: 101 }, (_, n) => `/p${n + 1}`);
     const pages: Site = {
@@ -178,6 +222,8 @@ describe("runSite", () => {
     // The page has the header defect too, but nothing was observed on it, so no finding names it.
     expect(results.findings.flatMap((finding) => finding.pages)).not.toContain("/changing");
     expect(unnamedLink(results.findings).map((finding) => finding.pages)).toEqual([["/"]]);
+    // No flow of the page completed, so it doesn't count as tested.
+    expect(results.coverage).toEqual({ pagesFound: 2, pagesTested: 1, templates: 2 });
   }, 120_000);
 
   it("keeps a token in a path and an email in a name out of the results and the evidence", async () => {
@@ -206,6 +252,15 @@ describe("runSite", () => {
     await expect(run(`${server.origin}/`, { out: tmpdir() })).rejects.toThrow(/already exists/);
     expect(server.log).toEqual([]);
   });
+
+  it("removes the out folder of a run that throws, so the same folder can be given again", async () => {
+    const server = await site({ "/": article(1) });
+    const folder = out();
+    await expect(run(`${server.origin}/`, { out: folder, model: () => { throw new Error("no model port"); } })).rejects.toThrow(/no model port/);
+    expect(existsSync(folder)).toBe(false);
+    const { file } = await run(`${server.origin}/`, { out: folder });
+    expect(existsSync(file!)).toBe(true);
+  }, 60_000);
 });
 
 function filesUnder(dir: string): string[] {

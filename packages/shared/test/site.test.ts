@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linkFactSchema, validateSiteResults, type Finding, type PageTest, type Rule, type RuleLookup, type SiteIssueCode, type SiteResults } from "../src/index.ts";
+import { linkFactSchema, pageTested, validateSiteResults, type Finding, type PageTest, type Rule, type RuleLookup, type SiteIssueCode, type SiteResults } from "../src/index.ts";
 
 const rule: Rule = {
   id: "rule.site.example",
@@ -128,8 +128,9 @@ describe("validateSiteResults", () => {
   });
 });
 
-describe("validateSiteResults on a site run (decision 0059)", () => {
-  const test = (plan: PageTest["plan"], extra: Partial<PageTest> = {}): PageTest => ({ plan, flows: [], rules: [], testFailures: [], ...extra });
+describe("validateSiteResults on a site run (decision 0060)", () => {
+  const completed = { id: "initial-state", scenario: "initial-state", status: "completed" } as const;
+  const test = (plan: PageTest["plan"], extra: Partial<PageTest> = {}): PageTest => ({ plan, flows: plan === "none" ? [] : [completed], rules: [], testFailures: [], ...extra });
   const run = (overrides: Partial<SiteResults> = {}, tests: Record<string, PageTest> = {}): SiteResults => {
     const base = site(overrides);
     const plans: Record<string, PageTest> = { "/": test("any-view"), "/about": test("initial-state"), "/help": test("discovery"), ...tests };
@@ -143,7 +144,7 @@ describe("validateSiteResults on a site run (decision 0059)", () => {
       "/": test("any-view", {
         pattern: "pattern.views.any-view",
         noDiscoveryPlan: { kind: "question", code: "not-a-form", text: "What kind of view is it?" },
-        flows: [{ id: "open-dialog-1", scenario: "open-dialog", status: "test_failure" }],
+        flows: [completed, { id: "open-dialog-1", scenario: "open-dialog", status: "test_failure" }],
         rules: [{ id: "rule.keyboard.no-trap", version: 1 }],
         testFailures: [failure],
       }),
@@ -161,9 +162,21 @@ describe("validateSiteResults on a site run (decision 0059)", () => {
 
   it("doesn't count a page with no plan as tested, and gives a page not fetched no test", () => {
     expect(codes(run({}, { "/about": test("none") }))).toEqual(["COVERAGE_COUNT_MISMATCH"]);
+    expect(codes(run({ coverage: { pagesFound: 5, pagesTested: 2, templates: 2 } }, { "/about": test("none") }))).toEqual([]);
     const input = run();
     input.pages[3] = { ...input.pages[3]!, test: test("initial-state") };
     expect(codes(input)).toEqual(["NOT_FETCHED_TEST"]);
+  });
+
+  it("counts a page as tested only when at least one of its flows completed", () => {
+    const failed = { id: "open-dialog-1", scenario: "open-dialog", status: "test_failure" } as const;
+    const parked = { id: "keyboard-traversal", scenario: "keyboard-traversal", status: "parked" } as const;
+    const untested = { "/about": test("initial-state", { flows: [{ ...completed, status: "test_failure" }] }), "/help": test("discovery", { flows: [failed, parked] }) };
+    expect(codes(run({}, untested))).toEqual(["COVERAGE_COUNT_MISMATCH"]);
+    expect(codes(run({ coverage: { pagesFound: 5, pagesTested: 1, templates: 2 } }, untested))).toEqual([]);
+    expect(pageTested({ fetched: true, test: test("discovery", { flows: [failed, completed] }) })).toBe(true);
+    // A crawl's page list has no tests yet: a fetched page counts, one not fetched never does.
+    expect([pageTested({ fetched: true }), pageTested({ fetched: false })]).toEqual([true, false]);
   });
 
   it("caps a site finding at suspected, and checks its pages, evidence and id", () => {

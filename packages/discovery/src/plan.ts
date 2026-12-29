@@ -115,7 +115,7 @@ export interface EntryPlanOptions extends Omit<DiscoverOptions, "patterns" | key
 /**
  * The plan of the given entries' intents for the view: discoverPlan's build once it has matched an
  * entry, with no classification of its own. A caller that plans without a match (a site run's
- * any-view flows, decision 0059) names the entries and what the plan's target says it is. A valid
+ * any-view flows, decision 0060) names the entries and what the plan's target says it is. A valid
  * plan or a reason, never a question.
  */
 export function planFromEntries(
