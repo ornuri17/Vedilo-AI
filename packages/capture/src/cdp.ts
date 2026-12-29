@@ -47,3 +47,14 @@ export async function callWithObjects<T>(cdp: CDPSession, fn: string, objectIds:
   if (exceptionDetails) throw new Error(`page function failed: ${exceptionDetails.text}`);
   return result.value as T;
 }
+
+/** Calls `fn` on the node with `backendId` and returns its JSON result, or null when the node is gone. */
+export async function callOn<T>(cdp: CDPSession, backendId: number, fn: string): Promise<T | null> {
+  const group = `ally-call-${Math.random().toString(36).slice(2)}`;
+  try {
+    const [objectId] = await resolveNodes(cdp, [backendId], group);
+    return objectId ? await callWithObjects<T>(cdp, fn, [objectId]) : null;
+  } finally {
+    await release(cdp, group);
+  }
+}

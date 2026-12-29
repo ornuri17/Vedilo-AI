@@ -75,7 +75,7 @@ function describe(finding: ReportFinding): string {
 }
 
 /** One line of a finding: verdict, rule, criteria and element, then folder and call. */
-function findingLine({ folder, finding, was }: ComparedFinding, tail = ""): string {
+export function findingLine({ folder, finding, was }: ComparedFinding, tail = ""): string {
   const moved = was ? ` (was ${VERDICT_WORD[was]})` : "";
   return `- **${VERDICT_WORD[finding.verdict]}**${moved} ${describe(finding)} in ${inert(folder)}, ${inert(finding.flowId)}${tail}`;
 }

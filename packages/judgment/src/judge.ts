@@ -3,7 +3,18 @@
 // against the shared contract, and derive the coverage report.
 
 import { createHash } from "node:crypto";
-import { ruleDefinesVerdict, validateFinding, type CoverageEntry, type Finding, type ProbeResult, type RuleLookup, type ValidFinding } from "@ally-ai/shared";
+import {
+  PHASE1_CRITERIA,
+  isNoPassCriterion,
+  ruleDefinesVerdict,
+  validateFinding,
+  type CoverageEntry,
+  type Finding,
+  type Phase1Criterion,
+  type ProbeResult,
+  type RuleLookup,
+  type ValidFinding,
+} from "@ally-ai/shared";
 import type { SeverityMap } from "@ally-ai/kb";
 import { defaultModelPort } from "./model/default.ts";
 import type { ModelPort } from "./model/types.ts";
@@ -27,6 +38,8 @@ export interface JudgeInput {
   model?: ModelPort;
   /** Rules judged later (the LLM pass), reported as not_tested. */
   notTested?: { ruleId: string; criteria: string[] }[];
+  /** The phase 1 criteria, which say which criteria never read pass. PHASE1_CRITERIA unless a test passes its own. */
+  criteria?: readonly Phase1Criterion[];
 }
 
 /** Throws when a check returns something its contract doesn't allow: a programming error, never a verdict. */
@@ -66,7 +79,7 @@ export function runContext(model?: ModelPort): RunContext {
 }
 
 /** Runs the checks over one page run and returns validated findings and coverage. */
-export function judge({ runId, observations, checks, rules, severity, model, notTested = [] }: JudgeInput): Judgment {
+export function judge({ runId, observations, checks, rules, severity, model, notTested = [], criteria: phase1 = PHASE1_CRITERIA }: JudgeInput): Judgment {
   const results: CheckResult[] = [];
   const context = runContext(model);
   for (const check of checks) {
@@ -127,7 +140,13 @@ export function judge({ runId, observations, checks, rules, severity, model, not
   // Coverage: one entry per criterion, rule, scenario and run state. A scenario that contributed to
   // a finding reports that finding's verdict; otherwise the strongest of inconclusive and pass. A
   // result with no state keeps the key and entry it had before states, so that output is unchanged.
-  const entries = new Map<string, { entry: CoverageEntry; strongest: number }>();
+  // A pass on a rule whose every criterion is no-pass is not a pass: it is left to a person, with
+  // what the first clean result observed as the reason (decision 0054).
+  const entries = new Map<string, { entry: CoverageEntry; strongest: number; noPass: boolean; passReason?: string }>();
+  const isNoPassRule = (result: CheckResult) => {
+    const wcag = rules.get(result.ruleId, result.ruleVersion)!.wcag;
+    return wcag.length > 0 && wcag.every((criterion) => isNoPassCriterion(criterion, phase1));
+  };
   for (const result of results) {
     const state = (result.state ?? result.observation.environment.state)?.id;
     for (const criterion of result.criteria) {
@@ -135,6 +154,7 @@ export function judge({ runId, observations, checks, rules, severity, model, not
       const current = entries.get(key) ?? {
         entry: { wcag: criterion, ruleId: result.ruleId, scenario: result.observation.context.scenario, outcome: "pass", findingIds: [], ...(state === undefined ? {} : { state }) },
         strongest: -1,
+        noPass: isNoPassRule(result),
       };
       const finding = result.verdict === "pass" ? undefined : findingFor.get(groupKey(result));
       const verdict: ResultVerdict = finding ? finding.verdict : result.verdict;
@@ -145,10 +165,14 @@ export function judge({ runId, observations, checks, rules, severity, model, not
         current.strongest = STRENGTH[verdict];
         current.entry.outcome = verdict;
       }
+      if (current.noPass && result.verdict === "pass" && current.passReason === undefined && result.observed.trim()) current.passReason = result.observed;
       entries.set(key, current);
     }
   }
-  const coverage = [...entries.values()].map(({ entry }) => entry);
+  const coverage = [...entries.values()].map(({ entry, noPass, passReason }): CoverageEntry => {
+    if (!noPass || entry.outcome !== "pass") return entry;
+    return { ...entry, outcome: "not_tested", ...(passReason === undefined ? {} : { reason: passReason }), reasonCode: "needs_person" };
+  });
   for (const { ruleId, criteria } of notTested) {
     for (const criterion of criteria) coverage.push({ wcag: criterion, ruleId, scenario: "all", outcome: "not_tested", findingIds: [] });
   }

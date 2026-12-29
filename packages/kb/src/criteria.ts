@@ -11,6 +11,7 @@ import {
   CRITERION_LEVELS,
   CRITERION_STATUSES,
   PHASE1_CRITERIA,
+  isNoPassCriterion,
   type CriteriaList,
   type Criterion,
   type CriterionStatus,
@@ -141,6 +142,19 @@ export function checkCriteria(list: CriteriaList, registry: RuleRegistry, phase1
     }
     if (criterion.level !== entry.level) {
       problems.push(`${entry.id}: the list's level ${criterion.level} differs from PHASE1_CRITERIA's ${entry.level}`);
+    }
+    // A flag criterion never reads pass, and only noPass makes judgment hold to that (decision 0054).
+    if (criterion.allyCan === "flag" && entry.noPass !== true) problems.push(`${entry.id}: allyCan is flag in the list, but PHASE1_CRITERIA doesn't set noPass`);
+    if (criterion.allyCan === "settle" && entry.noPass === true) problems.push(`${entry.id}: PHASE1_CRITERIA sets noPass, but allyCan is settle in the list`);
+  }
+
+  // Judgment turns a pass into not_tested only when every criterion of the rule is no-pass, so a
+  // rule that mixes the two would let its no-pass criterion read pass.
+  for (const ruleId of registry.ids()) {
+    const wcag = registry.latest(ruleId)?.wcag ?? [];
+    const noPass = wcag.filter((criterionId) => isNoPassCriterion(criterionId, phase1));
+    if (noPass.length > 0 && noPass.length < wcag.length) {
+      problems.push(`${ruleId}: names no-pass ${noPass.join(", ")} with ${wcag.filter((id) => !noPass.includes(id)).join(", ")}, so a clean check would read pass on ${noPass.join(", ")}`);
     }
   }
 

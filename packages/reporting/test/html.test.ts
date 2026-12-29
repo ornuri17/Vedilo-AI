@@ -146,6 +146,16 @@ describe("test failures and inconclusive results", () => {
     expect(html).toContain("<dt>Why it is inconclusive</dt><dd>the name comes from aria-label; visible text not checked</dd>");
   });
 
+  it("gives the reason of a not_tested entry that a clean check on a no-pass criterion left to a person (decision 0054)", () => {
+    const dir = tempDir();
+    const reason = "played 10.0 s; at most 2 flashes in any second";
+    writeResults(dir, [{ coverage: [coverage({ wcag: "2.3.1", ruleId: "rule.motion.flash-count", outcome: "not_tested", reason, reasonCode: "needs_person" })] }]);
+    const html = htmlFor(dir);
+    const section = html.slice(html.indexOf('id="coverage"'), html.indexOf("</section>", html.indexOf('id="coverage"')));
+    expect(section).toContain(`Not tested<br>Why not tested: ${reason}`);
+    expect(section).not.toContain("Pass");
+  });
+
   it("says a cassette miss is inconclusive for want of a recorded answer", () => {
     const dir = tempDir();
     writeResults(dir, [{ findings: [finding({ verdict: "inconclusive", observed: "No recorded model answer for rule.x v1 (key abc). Record it with ALLY_JUDGMENT_MODEL=record" })] }]);

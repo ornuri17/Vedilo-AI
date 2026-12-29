@@ -71,3 +71,17 @@ export function assignKeys(nodes: KeyInput[]): { keyFor: Map<string, string>; tr
 function hash(signature: string): string {
   return `k${createHash("sha256").update(signature).digest("hex").slice(0, 16)}`;
 }
+
+// Frames (decision 0051). A frame's nodes are keyed inside their own document, as if it were a page,
+// then prefixed with the key of the frame's element, so a node keeps its key while the frame's
+// element keeps its own. A frame's tree path continues from its element's path.
+
+/** The key of a node inside a frame: the frame element's key, "_", the node's key in its own document. */
+export function frameKey(ownerKey: string, innerKey: string): string {
+  return `${ownerKey}_${innerKey}`;
+}
+
+/** The tree path of a node inside a frame, under the frame element's path. */
+export function framePath(ownerPath: string, innerPath: string): string {
+  return `${ownerPath}/${innerPath}`;
+}

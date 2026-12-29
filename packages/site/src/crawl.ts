@@ -1,6 +1,7 @@
 // The page list of a site (decision 0043, points 2 and 3): robots.txt first, then the sitemaps,
 // then breadth-first from the start URL through the links of each page, one page at a time, within
-// the start URL's exact origin, with Playwright and Chromium.
+// the start URL's exact origin, with Playwright and Chromium. Each fetched page's links and structure
+// (templates.ts) are read from one capture of its tree.
 //
 //   - A page is its same-origin path (`pageIdFor`): the query and fragment are dropped, so a page is
 //     requested by its path alone, and each page is requested once.
@@ -26,6 +27,7 @@ import { captureTree, linkFacts, linkTarget, linkUrl, pageIdFor, readLinkHrefs, 
 import type { LinkFact, LinkTarget, SitePage } from "@ally-ai/shared";
 import { fetchRobots, type Robots, type RobotsSource } from "./robots.ts";
 import { readSitemaps, type SitemapSummary } from "./sitemap.ts";
+import { pageStructure, type PageStructure } from "./templates.ts";
 
 /** The most pages a crawl fetches; a caller may only lower it. */
 export const MAX_PAGES = 100;
@@ -60,6 +62,11 @@ export interface CrawlResult {
   pages: SitePage[];
   /** Each fetched page's links, by page id, from readLinks. */
   links: Record<string, LinkFact[]>;
+  /**
+   * Each fetched page's structure, by page id, from the tree its links were read from: landmarks,
+   * heading levels and control roles, with no name, text or URL. groupTemplates reads it.
+   */
+  structures: Record<string, PageStructure>;
   /** True when the page cap left a found page not fetched. */
   capped: boolean;
   /** Page ids with a scrub marker that stood for more than one path; only the first path was fetched. */
@@ -149,6 +156,7 @@ async function crawlPages(setup: CrawlSetup): Promise<CrawlResult> {
   const ambiguous = new Set<string>();
   const skipped: SkippedPage[] = [];
   const links: Record<string, LinkFact[]> = {};
+  const structures: Record<string, PageStructure> = {};
   let capped = false;
 
   const found = (url: URL) => {
@@ -201,6 +209,7 @@ async function crawlPages(setup: CrawlSetup): Promise<CrawlResult> {
       }
       entry.status = "fetched";
       links[entry.id] = visit.links;
+      structures[entry.id] = visit.structure;
       visit.next.forEach(found);
     }
   } finally {
@@ -212,7 +221,7 @@ async function crawlPages(setup: CrawlSetup): Promise<CrawlResult> {
     if (entry.status === "fetched") pages.push({ id: entry.id, fetched: true });
     else if (entry.status === "cap" || entry.status === "robots") pages.push({ id: entry.id, fetched: false, notFetchedReason: entry.status });
   }
-  return { start: pageIdFor(setup.start), pages, links, capped, ambiguous: [...ambiguous], skipped, robots: robots.source, sitemap: setup.sitemap };
+  return { start: pageIdFor(setup.start), pages, links, structures, capped, ambiguous: [...ambiguous], skipped, robots: robots.source, sitemap: setup.sitemap };
 }
 
 interface GuardSetup {
@@ -292,7 +301,7 @@ function parse(raw: string, base?: URL): URL | undefined {
 }
 
 type Visit =
-  | { kind: "fetched"; links: LinkFact[]; next: URL[] }
+  | { kind: "fetched"; links: LinkFact[]; structure: PageStructure; next: URL[] }
   | { kind: "skipped"; reason: SkipReason; to?: URL };
 
 async function visitPage(url: string, origin: string, navigation: Navigation, timeout: number): Promise<Visit> {
@@ -314,7 +323,7 @@ async function visitPage(url: string, origin: string, navigation: Navigation, ti
     const tree = await captureTree(page);
     const hrefs = await readLinkHrefs(page, tree);
     const facts = linkFacts(tree, hrefs, origin);
-    return { kind: "fetched", links: facts, next: pageLinkUrls(facts, hrefs, origin) };
+    return { kind: "fetched", links: facts, structure: pageStructure(tree.snapshot), next: pageLinkUrls(facts, hrefs, origin) };
   } catch {
     return { kind: "skipped", reason: "load-failed" };
   }

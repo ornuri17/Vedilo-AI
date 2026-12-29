@@ -1,6 +1,6 @@
 import { chromium, type Browser } from "playwright";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { crawl, MAX_PAGES, pageCap, type CrawlResult } from "../src/index.ts";
+import { crawl, groupTemplates, MAX_PAGES, pageCap, type CrawlResult } from "../src/index.ts";
 import { linksPage, serve, type Site, type TestServer } from "./server.ts";
 
 let browser: Browser;
@@ -260,5 +260,65 @@ describe("crawl", () => {
     expect(home.paths().filter((path) => path.startsWith("/private"))).toEqual([]);
     expect(home.log.some((entry) => entry.includes("secret"))).toBe(false);
     expect(home.paths()).toContain("/open"); // an allowed subresource still loads
+  });
+});
+
+describe("crawl and templates", () => {
+  /** An article page: a header menu, a title, sections and a footer. */
+  const articlePage = (title: string, sections: string[]) =>
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title></head><body><header><nav aria-label="Main"><a href="/">Home</a> <a href="/posts/one">One</a> <a href="/posts/two">Two</a> <a href="/posts/three">Three</a> <a href="/login">Sign in</a></nav></header><main><h1>${title}</h1>${sections
+      .map((section) => `<h2>${section}</h2><p>${section} is about <a href="/posts/one">reading</a>.</p>`)
+      .join("")}</main><footer><a href="/">Home</a></footer></body></html>`;
+  /** A sign-in page: no menu, a form and no footer. */
+  const signInPage = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Sign in</title></head><body><main><h1>Sign in</h1><form aria-label="Sign in"><label>Email <input type="email"></label><label>Password <input type="password"></label><button>Sign in</button></form><p><a href="/">Back</a></p></main></body></html>`;
+
+  it("groups 3 pages of one layout and 1 of another into 2 templates, each led by its first page in crawl order", async () => {
+    // Pages of one layout with different text and section counts, and a sign-in page; the cap leaves
+    // out the second sign-in page, which gets no template.
+    const swapped = await site({
+      "/": articlePage("Welcome to the garden", ["Seeds", "Water"]),
+      "/posts/one": signInPage,
+      "/posts/two": articlePage("Pruning roses", ["When"]),
+      "/posts/three": articlePage("Composting", ["Bins", "Greens", "Browns", "Turning"]),
+      "/login": signInPage,
+    });
+    const crawled = await crawl(`${swapped.origin}/`, { browser, maxPages: 4 });
+    expect(fetched(crawled)).toEqual(["/", "/posts/one", "/posts/two", "/posts/three"]);
+    expect(Object.keys(crawled.structures)).toEqual(fetched(crawled));
+    const templates = groupTemplates(crawled.pages, crawled.structures);
+    expect(templates).toEqual([
+      { id: "t1", representative: "/" },
+      { id: "t2", representative: "/posts/one" },
+    ]);
+    expect(crawled.pages).toEqual([
+      { id: "/", fetched: true, template: "t1" },
+      { id: "/posts/one", fetched: true, template: "t2" },
+      { id: "/posts/two", fetched: true, template: "t1" },
+      { id: "/posts/three", fetched: true, template: "t1" },
+      { id: "/login", fetched: false, notFetchedReason: "cap" },
+    ]);
+    // Each page was requested once: the structure comes from the tree the links were read from.
+    expect(pageRequests(swapped)).toEqual(["/", "/posts/one", "/posts/two", "/posts/three"]);
+  });
+
+  it("reads a page's structure from the browser's tree, with no text, name or URL in it", async () => {
+    const home = await site({ "/": articlePage("Planting tomatoes", ["Soil", "Sun"]), "/login": signInPage });
+    const result = await crawl(`${home.origin}/`, { browser, maxPages: 1 });
+    expect(result.structures["/"]).toEqual({
+      landmarks: ["banner", "banner/navigation", "main", "contentinfo"],
+      headings: [
+        { region: "main", level: 1 },
+        { region: "main", level: 2 },
+        { region: "main", level: 2 },
+      ],
+      controls: [
+        ...Array.from({ length: 5 }, () => ({ region: "banner/navigation", role: "link" })),
+        { region: "main", role: "link" },
+        { region: "main", role: "link" },
+        { region: "contentinfo", role: "link" },
+      ],
+    });
+    const written = JSON.stringify(result.structures);
+    for (const text of ["Planting", "tomatoes", "Soil", "Home", "Main", "posts", "/login", "127.0.0.1", "http"]) expect(written).not.toContain(text);
   });
 });

@@ -29,6 +29,11 @@ export interface Phase1Criterion {
   method: string;
   /** Highest verdict phase 1 tree evidence can support. */
   cap: FailureVerdict;
+  /**
+   * Set on a criterion Ally can at most flag (allyCan: flag in kb/criteria): a clean check never
+   * reads pass on it, a person decides. checkCriteria keeps it on exactly those rows. Decision 0054.
+   */
+  noPass?: true;
 }
 
 export const PHASE1_CRITERIA: readonly Phase1Criterion[] = [
@@ -58,6 +63,12 @@ export function getPhase1Criterion(id: string): Phase1Criterion | undefined {
 
 export function isPhase1Criterion(id: string): boolean {
   return criteriaById.has(id);
+}
+
+/** True when `id` is a no-pass criterion of `criteria`, which is PHASE1_CRITERIA unless a test passes its own. */
+export function isNoPassCriterion(id: string, criteria: readonly Phase1Criterion[] = PHASE1_CRITERIA): boolean {
+  const criterion = criteria === PHASE1_CRITERIA ? criteriaById.get(id) : criteria.find((entry) => entry.id === id);
+  return criterion?.noPass === true;
 }
 
 /** True when `verdict` is within the criterion's phase 1 cap for evidence of this strength. */
