@@ -109,8 +109,11 @@ export async function applyState(page: Page, state: RunState): Promise<AppliedSt
         await cdp.send("CSS.setStyleSheetText", { styleSheetId: shotSheetId, text: css });
         await nextFrames(cdp);
       }
+      // The clip here is in the viewport, as Playwright's is; the protocol's is in the document, so add the scroll, as Playwright does.
+      const [scrollX, scrollY] = (await evaluateIsolated(cdp, "[scrollX, scrollY]")) as [number, number];
+      const clip = { ...options.clip, x: options.clip.x + scrollX, y: options.clip.y + scrollY, scale: 1 };
       // Asked for from this session, a clipped shot is laid out with this session's metrics: the zoom.
-      const { data } = await cdp.send("Page.captureScreenshot", { format: "png", clip: { ...options.clip, scale: 1 } });
+      const { data } = await cdp.send("Page.captureScreenshot", { format: "png", clip });
       return Buffer.from(data, "base64");
     } finally {
       if (shotSheetId) await cdp.send("CSS.setStyleSheetText", { styleSheetId: shotSheetId, text: "" }).catch(() => undefined);

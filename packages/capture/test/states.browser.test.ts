@@ -181,6 +181,30 @@ describe("screenshots in a state", () => {
       },
     ));
 
+  it("in zoom-200 on a scrolled page, the shot is of the viewport, not the top of the document", () =>
+    // Bands of 300 CSS pixels in the document, nothing fixed: what a shot shows depends on the scroll.
+    withPage(
+      `<style>body { margin: 0; }</style><div style="height: 300px; background: rgb(255, 0, 0)"></div><div style="height: 300px; background: rgb(0, 255, 0)"></div><div style="height: 300px; background: rgb(0, 0, 255)"></div><div style="height: 300px; background: rgb(0, 0, 0)"></div><p>Text</p>`,
+      async (page) => {
+        await applyState(page, ZOOM);
+        const band = (documentY: number) => (documentY < 300 ? "red" : documentY < 600 ? "green" : documentY < 900 ? "blue" : "black");
+        const colourName = (png: Buffer) => {
+          const { data } = PNG.sync.read(png);
+          const [r, g, b] = [data[0], data[1], data[2]];
+          return r === 255 && g === 0 && b === 0 ? "red" : r === 0 && g === 255 && b === 0 ? "green" : r === 0 && g === 0 && b === 255 ? "blue" : r === 0 && g === 0 && b === 0 ? "black" : `rgb(${r}, ${g}, ${b})`;
+        };
+        for (const scroll of [0, 100, 350, 650]) {
+          await page.evaluate((y) => window.scrollTo(0, y), scroll);
+          const scrolled = await page.evaluate(() => scrollY);
+          for (const viewportY of [10, 200, 390]) {
+            const png = await screenshot(page, { clip: { x: 10, y: viewportY, width: 50, height: 5 } });
+            expect({ scroll: scrolled, viewportY, colour: colourName(png) }).toEqual({ scroll: scrolled, viewportY, colour: band(scrolled + viewportY) });
+          }
+        }
+        await stillZoomed(page);
+      },
+    ));
+
   it("with no zoom in effect it is Playwright's screenshot", () =>
     withPage(HALVES, async (page) => {
       await applyState(page, RUN_STATES["text-spacing"]);
