@@ -30,6 +30,7 @@ Date: 2026-12-29 · Status: Agent-decided (tech lead on #76, "Card L2"; engineer
 - **Canvas, though `pngjs` is already a dependency of capture.** Decoding in Node would run on the event loop that has to acknowledge each frame. A late acknowledgement slows the screencast, and fewer frames mean fewer flashes counted. The decoder page blocks every request. A test counts the scripts Chromium parsed in the page under test before and after recording, and expects the same number. A page with no browser to open a context in (a persistent context) decodes in a blank page beside it instead.
 - **Peak frames.** These are the two frames either side of the first change in the worst second, of the kind that covered more: both states of the flash. They are stored as `screenshot` evidence (`<flow>-<step>-flash-peak-1.png` and `-2.png`), only when the evidence store accepts screenshots, and only when something flashed. Audit's store refuses screenshots unless they are on, so audit keeps none by default.
 - **Not wired further.** The probe is not in `audit(page)` (`audit/src/probes.ts`) or in the planner. L6 adds it to the planner's `initial-state` with the rule.
+- **No pinned fixture count.** The fixture test reads every `fx-NN` page and asserts at least the 29 locked ones, not exactly 29. An exact count failed CI once main added fx-30 to fx-32 (#158), and a new fixture should be recorded and checked, not break the test. Agent-decided by the engineer in PR #166.
 
 ## IRIS
 

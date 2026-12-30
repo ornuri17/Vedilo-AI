@@ -1,6 +1,6 @@
 // The flash-record probe (decision #102) on pages built in the test: a still view stops after a
 // second, a flashing one is counted, a small or red flash is told apart, only numbers are kept
-// (peak frames only when screenshots are on), and the 29 fixture pages record without a failure.
+// (peak frames only when screenshots are on), and every fixture page records without a failure.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -159,8 +159,9 @@ async function openFixture(id: string): Promise<{ page: Page; close(): Promise<v
   return { page: tab, close: () => context.close() };
 }
 
-describe("flash-record over the 29 fixture pages", () => {
-  it("finds all 29", () => expect(FIXTURE_IDS).toHaveLength(29));
+describe("flash-record over every fixture page", () => {
+  // At least the 29 locked ones; no exact count, so a fixture added on main (fx-30 to fx-32, #158) is checked, not a failure.
+  it("finds the fixtures", () => expect(FIXTURE_IDS.length).toBeGreaterThanOrEqual(29));
 
   it("records every page without a failure, and none flashes", { timeout: 600_000 }, async () => {
     const outcomes: { id: string; error?: string; stopped?: string; general?: number; red?: number }[] = [];
@@ -181,7 +182,7 @@ describe("flash-record over the 29 fixture pages", () => {
     }));
     outcomes.sort((a, b) => a.id.localeCompare(b.id));
     expect(outcomes.filter((outcome) => outcome.error)).toEqual([]);
-    // None of the 29 flashes today; a flash here needs a look before the 2.3.1 rule lands.
+    // None of them flashes today; a flash here needs a look before the 2.3.1 rule lands.
     expect(outcomes.filter((outcome) => (outcome.general ?? 0) > 0 || (outcome.red ?? 0) > 0)).toEqual([]);
   });
 });

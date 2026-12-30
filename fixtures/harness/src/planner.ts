@@ -23,6 +23,7 @@ const SCENARIO_RULES: Record<Scenario, string[]> = {
     "rule.forms.instructions-reachable",
     "rule.forms.input-purpose",
     "rule.labels.descriptive",
+    "rule.hover.content-on-hover",
   ],
   "keyboard-traversal": ["rule.keyboard.operable", "rule.focus.order", "rule.focus.visible", "rule.focus.not-obscured"],
   "fill-form": ["rule.keyboard.operable", "rule.auth.paste-allowed"],
@@ -79,9 +80,15 @@ export function planFor(snapshot: A11ySnapshot, options: PlannerOptions): Plan {
   const hasFields = fieldsIn(snapshot, container).length > 0;
   const submitKey = submitControl(snapshot, container);
 
-  // 1. initial-state: the view as loaded, then each element presented as a control without a
+  // 1. initial-state: the view as loaded, then the pointer and Tab onto its elements for content that
+  //    appears on hover or focus (1.4.13), then each element presented as a control without a
   //    control's role, activated with the pointer on a fresh page.
-  flows.push(flow("initial-state", "initial-state", "Read the view as loaded", [step("s1", "initial-state", { intent: "Read the view and its reading order", action: { type: "probe", probe: "browse-walk" }, risk: "read" })]));
+  flows.push(
+    flow("initial-state", "initial-state", "Read the view as loaded", [
+      step("s1", "initial-state", { intent: "Read the view and its reading order", action: { type: "probe", probe: "browse-walk" }, risk: "read" }),
+      step("s2", "initial-state", { intent: "Hover and Tab onto elements, and test content that appears", action: { type: "probe", probe: "hover-content" }, risk: "read" }),
+    ]),
+  );
   roleExposedCandidates(snapshot)
     .map((node) => targetRefFor(snapshot, node.key))
     .filter((target) => resolveTarget(snapshot, target).ok)

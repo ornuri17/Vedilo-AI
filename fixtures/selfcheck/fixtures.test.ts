@@ -155,7 +155,7 @@ describe("every fixture", () => {
 
   it("has a valid expected.json", () => {
     expect(issues).toEqual([]);
-    expect(fixtures).toHaveLength(29);
+    expect(fixtures).toHaveLength(32);
   });
 
   it("is served page-only: expected.json and other files are refused", async () => {
@@ -797,6 +797,148 @@ describe("model rule fixtures (milestone 4)", () => {
           await submitWith(page, { name: "Ada Lovelace", email: "ada@example.com", password: "lovelace" });
           expect(Object.values(await errors(page))).toEqual([null, null, null]);
           expect(await text(page, "#signup-status")).toBe("Check your email. We sent you a link to confirm your account.");
+        },
+        viewport,
+      );
+    });
+  }
+});
+
+describe("hover and focus fixtures (1.4.13)", () => {
+  const LINK = "footer a[href='#privacy']";
+  const TIP = "#privacy-tip";
+  type Box = { x: number; y: number; width: number; height: number };
+
+  const boxOf = async (page: Page, selector: string): Promise<Box> => {
+    const box = await page.locator(selector).boundingBox();
+    if (!box) throw new Error(`${selector} has no box`);
+    return box;
+  };
+  const centre = (box: Box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+  const overlaps = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  const shown = (page: Page) => page.locator(TIP).isVisible();
+
+  /** Scrolls the footer into view, rests the pointer in the page's top corner, then moves it onto the Privacy link's centre. */
+  async function hoverLink(page: Page) {
+    await page.locator(LINK).scrollIntoViewIfNeeded();
+    await page.mouse.move(1, 1);
+    const link = centre(await boxOf(page, LINK));
+    await page.mouse.move(link.x, link.y, { steps: 5 });
+  }
+
+  /** Moves the pointer from where it is, in a straight line, onto the tooltip's centre, the way a person reaches it. */
+  async function moveOntoTip(page: Page, tip: Box) {
+    const target = centre(tip);
+    await page.mouse.move(target.x, target.y, { steps: 20 });
+  }
+
+  /** The tooltip, open, sits over the Help and Contact links: it covers other content. */
+  async function coversNeighbours(page: Page) {
+    const tip = await boxOf(page, TIP);
+    expect(overlaps(tip, await boxOf(page, "footer a[href='#help']"))).toBe(true);
+    expect(overlaps(tip, await boxOf(page, "footer a[href='#contact']"))).toBe(true);
+    return tip;
+  }
+
+  for (const viewport of VIEWPORTS) {
+    const size = `${viewport.width}×${viewport.height}`;
+
+    it(`fx-30: at ${size} the Privacy link's tooltip shows on hover and focus, stays, can be hovered, covers the links beside it, and Escape doesn't hide it`, async () => {
+      await withFixture(
+        "fx-30",
+        async (page) => {
+          expect(await shown(page)).toBe(false);
+          expect(findElement(await axNodes(page), { role: "link", name: "Privacy" })).toHaveLength(1);
+          await hoverLink(page);
+          expect(await shown(page)).toBe(true);
+          const tip = await coversNeighbours(page);
+          await page.waitForTimeout(2500);
+          expect(await shown(page)).toBe(true);
+          await page.keyboard.press("Escape");
+          await page.waitForTimeout(300);
+          expect(await shown(page)).toBe(true);
+          await moveOntoTip(page, tip);
+          expect(await shown(page)).toBe(true);
+          await page.mouse.move(1, 1);
+          expect(await shown(page)).toBe(false);
+          // By keyboard: Tab onto the link shows it, and Escape leaves it showing, with focus in place.
+          expect(await tabTo(page, LINK)).toBe(true);
+          expect(await shown(page)).toBe(true);
+          await page.keyboard.press("Escape");
+          await page.waitForTimeout(300);
+          expect(await shown(page)).toBe(true);
+          expect(await isFocused(page, LINK)).toBe(true);
+          await page.keyboard.press("Tab");
+          expect(await shown(page)).toBe(false);
+        },
+        viewport,
+      );
+    });
+
+    it(`fx-31: at ${size} the Privacy link's tooltip stays and Escape hides it, but it sits 12 px away and goes when the pointer moves onto it`, async () => {
+      await withFixture(
+        "fx-31",
+        async (page) => {
+          expect(await shown(page)).toBe(false);
+          await hoverLink(page);
+          expect(await shown(page)).toBe(true);
+          const tip = await coversNeighbours(page);
+          const link = await boxOf(page, LINK);
+          expect(Math.round(tip.x - (link.x + link.width))).toBe(12);
+          await page.waitForTimeout(2500);
+          expect(await shown(page)).toBe(true);
+          await page.keyboard.press("Escape");
+          await page.waitForTimeout(300);
+          expect(await shown(page)).toBe(false);
+          // Back onto the link shows it again; moving onto it hides it.
+          await hoverLink(page);
+          expect(await shown(page)).toBe(true);
+          await moveOntoTip(page, tip);
+          expect(await shown(page)).toBe(false);
+          // By keyboard: Tab onto the link shows it, and Escape hides it with focus in place.
+          await page.mouse.move(1, 1);
+          expect(await tabTo(page, LINK)).toBe(true);
+          expect(await shown(page)).toBe(true);
+          await page.keyboard.press("Escape");
+          await page.waitForTimeout(300);
+          expect(await shown(page)).toBe(false);
+          expect(await isFocused(page, LINK)).toBe(true);
+        },
+        viewport,
+      );
+    });
+
+    it(`fx-32: at ${size} the Privacy link's tooltip shows on hover and focus, stays, stays with the pointer on it, and Escape hides it`, async () => {
+      await withFixture(
+        "fx-32",
+        async (page) => {
+          expect(await shown(page)).toBe(false);
+          await hoverLink(page);
+          expect(await shown(page)).toBe(true);
+          const tip = await coversNeighbours(page);
+          await page.waitForTimeout(2500);
+          expect(await shown(page)).toBe(true);
+          await moveOntoTip(page, tip);
+          expect(await shown(page)).toBe(true);
+          await page.waitForTimeout(1000);
+          expect(await shown(page)).toBe(true);
+          // Escape with the pointer back on the link hides it; it stays hidden until the pointer leaves and returns.
+          await hoverLink(page);
+          expect(await shown(page)).toBe(true);
+          await page.keyboard.press("Escape");
+          await page.waitForTimeout(300);
+          expect(await shown(page)).toBe(false);
+          await hoverLink(page);
+          expect(await shown(page)).toBe(true);
+          // By keyboard: Tab onto the link shows it, and Escape hides it with focus in place.
+          await page.mouse.move(1, 1);
+          expect(await shown(page)).toBe(false);
+          expect(await tabTo(page, LINK)).toBe(true);
+          expect(await shown(page)).toBe(true);
+          await page.keyboard.press("Escape");
+          await page.waitForTimeout(300);
+          expect(await shown(page)).toBe(false);
+          expect(await isFocused(page, LINK)).toBe(true);
         },
         viewport,
       );

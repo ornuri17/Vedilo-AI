@@ -1,28 +1,12 @@
-// The 1.4.13 check on hand-built hover-content probes. Its rule isn't in kb/rules yet, so the tests
-// define one here, and the check is exported but kept out of CHECKS.
+// The 1.4.13 check on hand-built hover-content probes, judged against its rule in kb/rules.
 
 import { describe, expect, it } from "vitest";
-import { createRegistry, type SeverityMap } from "@ally-ai/kb";
-import type { ProbeResult, Rule } from "@ally-ai/shared";
+import type { SeverityMap } from "@ally-ai/kb";
+import type { ProbeResult } from "@ally-ai/shared";
 import { CHECKS, contentOnHover, judge } from "../src/index.ts";
 import { fakeObservation, fakeSnapshot, rules } from "./fakes.ts";
 
-const RULE: Rule = {
-  id: "rule.hover.content-on-hover",
-  version: 1,
-  wcag: ["1.4.13"],
-  appliesWhen: ["content appears when the pointer moves onto an element or the element receives keyboard focus"],
-  preconditions: ["the content is drawn by the page, not a browser title tooltip"],
-  requiredEvidence: {
-    suspected_failure: ["the content went away by itself, went away when the pointer moved onto it, or Escape didn't dismiss content that covers other content"],
-    pass: ["the content stays, stays with the pointer on it, and Escape dismisses it"],
-  },
-  acceptedImplementations: [],
-  notThisRule: [],
-  inconclusiveWhen: ["a condition couldn't be tested"],
-  limitations: ["test rule"],
-  minEvidenceStrength: "browser_interaction",
-};
+const RULE = rules.get("rule.hover.content-on-hover", 1)!;
 
 type HoverProbe = Extract<ProbeResult, { kind: "hover-content" }>;
 const BOX = { x: 10, y: 40, width: 200, height: 30 };
@@ -78,23 +62,24 @@ describe("rule.hover.content-on-hover check", () => {
     expect(verdicts(probe({ key: "gone" }))).toEqual([]);
   });
 
-  it("keeps judge()'s contract with the rule loaded; a finding waits for 1.4.13 in the spec's scope", () => {
-    const registry = createRegistry([...rules.all(), RULE]);
+  it("keeps judge()'s contract with its rule: passes are coverage, a failure is a valid suspected 1.4.13 finding", () => {
     const severity: SeverityMap = { version: 1, severityFor: () => "moderate" };
-    const run = (...probes: HoverProbe[]) => judge({ runId: "run_hover", observations: [observe(...probes)], checks: [contentOnHover], rules: registry, severity });
+    const run = (...probes: HoverProbe[]) => judge({ runId: "run_hover", observations: [observe(...probes)], checks: [contentOnHover], rules, severity });
     const passed = run(probe(), probe({ via: "focus", hoverable: null }));
     expect(passed.findings).toEqual([]);
     expect(passed.results.map((result) => result.verdict)).toEqual(["pass", "pass"]);
     expect(passed.coverage).toEqual([expect.objectContaining({ wcag: "1.4.13", ruleId: RULE.id, outcome: "pass" })]);
-    // The spec row for 1.4.13 (shared/src/scope.ts) comes with the rule, in its own card.
-    expect(() => run(probe({ hoverable: false }))).toThrow(/WCAG_OUT_OF_SCOPE 1\.4\.13/);
+    const failed = run(probe({ hoverable: false }));
+    expect(failed.findings.map((finding) => [finding.verdict, finding.wcag, finding.evidenceStrength, finding.rule])).toEqual([["suspected_failure", ["1.4.13"], "browser_interaction", { id: RULE.id, version: 1 }]]);
+    expect(failed.findings[0]!.limitations).toEqual(RULE.limitations);
   });
 });
 
 describe("registration", () => {
-  it("is not in CHECKS while kb/rules has no rule for it, because judge() would throw", () => {
-    expect(CHECKS).not.toContain(contentOnHover);
-    expect(rules.has(contentOnHover.ruleId)).toBe(false);
-    expect(() => judge({ runId: "run_hover", observations: [], checks: [contentOnHover], rules, severity: { version: 1, severityFor: () => "moderate" } })).toThrow(/the rule doesn't exist/);
+  it("is in CHECKS, with its rule in kb/rules", () => {
+    expect(CHECKS).toContain(contentOnHover);
+    expect(rules.has(contentOnHover.ruleId)).toBe(true);
+    // The rule's cap is suspected: it defines no confirmed evidence, so the check can't confirm.
+    expect(Object.keys(RULE.requiredEvidence).sort()).toEqual(["pass", "suspected_failure"]);
   });
 });

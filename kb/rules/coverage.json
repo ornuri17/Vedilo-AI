@@ -168,6 +168,20 @@
         "fx-23.p1"
       ]
     },
+    "rule.hover.content-on-hover": {
+      "fixtures": [
+        "fx-30",
+        "fx-31",
+        "fx-32"
+      ],
+      "defects": [
+        "fx-30.d1",
+        "fx-31.d1"
+      ],
+      "passes": [
+        "fx-32.p1"
+      ]
+    },
     "rule.keyboard.no-trap": {
       "fixtures": [
         "fx-07"

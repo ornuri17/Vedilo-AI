@@ -1,4 +1,4 @@
-// The widget-keys probe on pages built in the test, one condition per page, and over the 29
+// The widget-keys probe on pages built in the test, one condition per page, and over the 32
 // benchmark fixture pages, read only: nothing in fixtures/ is edited.
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -297,8 +297,8 @@ async function openFixture(id: string): Promise<{ page: Page; close(): Promise<v
   return { page: tab, close: () => context.close() };
 }
 
-describe("widget-keys probe over the 29 fixture pages", () => {
-  it("finds all 29", () => expect(FIXTURE_IDS).toHaveLength(29));
+describe("widget-keys probe over the 32 fixture pages", () => {
+  it("finds all 32", () => expect(FIXTURE_IDS).toHaveLength(32));
 
   it("runs on every page at the default waits without a failure, and puts each page back", { timeout: 300_000 }, async () => {
     const outcomes: { id: string; error?: string; results: string[] }[] = [];
@@ -317,7 +317,7 @@ describe("widget-keys probe over the 29 fixture pages", () => {
       }
     }));
     expect(outcomes.filter((outcome) => outcome.error)).toEqual([]);
-    // None of the 29 sign-up pages has a tab list, listbox, ARIA combobox or menu button today; a
+    // None of the 32 fixture pages has a tab list, listbox, ARIA combobox or menu button today; a
     // new result here needs a look before the rules land (decision 0007 if a frozen fixture fails one).
     expect(outcomes.filter((outcome) => outcome.results.length > 0)).toEqual([]);
   });

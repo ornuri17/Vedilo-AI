@@ -315,9 +315,12 @@ describe("what the probes leave in the report folder", () => {
 });
 
 describe("the hover probe", () => {
-  it("runs, puts the page back and judges nothing until the 1.4.13 rule is in kb/rules", async () => {
-    const page = await openPage(FORM.replace("<h1>", `<style>.wrap { position: relative; } .tip { display: none; position: absolute; top: 100%; background: #222; color: #fff; } .wrap:hover .tip { display: block; }</style>
-      <span class="wrap"><button type="button" aria-describedby="tip">Help</button><span class="tip" role="tooltip" id="tip">We never share your email</span></span><h1>`));
+  const TOOLTIP = FORM.replace("<h1>", `<style>.wrap { position: relative; } .tip { display: none; position: absolute; top: 100%; background: #222; color: #fff; } .wrap:hover .tip { display: block; }</style>
+      <span class="wrap"><button type="button" aria-describedby="tip">Help</button><span class="tip" role="tooltip" id="tip">We never share your email</span></span><h1>`);
+  const HOVER_RULE = "rule.hover.content-on-hover";
+
+  it("runs, puts the page back and reports a tooltip Escape can't dismiss as suspected 1.4.13, never confirmed", async () => {
+    const page = await openPage(TOOLTIP);
     const before = await prepareForm(page);
     const plain = await audit(page, at("hover-plain"));
     const result = await audit(page, { ...at("hover-form"), probes: ["hover"] });
@@ -327,8 +330,28 @@ describe("the hover probe", () => {
     expect(after).toEqual(before);
     expect(result.flow.status).toBe("completed");
     expect(result.probes).toEqual({ ran: ["hover"], focusRestored: true, scrollRestored: true, fieldsRestored: true });
-    expect(result.findings.map((finding) => finding.rule.id).sort()).toEqual(plain.findings.map((finding) => finding.rule.id).sort());
-    expect(result.coverage.some((entry) => entry.wcag === "1.4.13")).toBe(false);
+    const hover = result.findings.filter((finding) => finding.rule.id === HOVER_RULE);
+    expect(hover.map((finding) => [finding.verdict, finding.wcag, finding.element?.role, finding.element?.name, finding.evidenceStrength])).toEqual([["suspected_failure", ["1.4.13"], "button", "Help", "browser_interaction"]]);
+    expect(hover[0]!.observed).toMatch(/Escape didn't dismiss it, and it covers other content/);
+    expect(result.confirmed.filter((finding) => finding.rule.id === HOVER_RULE)).toEqual([]);
+    // The other rules' findings are the view audit's, unchanged by the probe.
+    expect(result.findings.filter((finding) => finding.rule.id !== HOVER_RULE).map((finding) => finding.rule.id).sort()).toEqual(plain.findings.map((finding) => finding.rule.id).sort());
+  });
+
+  it("reports 1.4.13 not tested, with the reason, when the probe wasn't asked for", async () => {
+    const page = await openPage(TOOLTIP);
+    const result = await audit(page, at("hover-off"));
+    await page.context().close();
+    expect(result.notTested.filter((entry) => entry.ruleId === HOVER_RULE)).toEqual([{ ruleId: HOVER_RULE, ruleVersion: 1, criteria: ["1.4.13"], reason: expect.stringMatching(/opt-in hover probe \(probes: \["hover"\]\)/) }]);
+    expect(result.coverage.filter((entry) => entry.wcag === "1.4.13").map((entry) => [entry.outcome, entry.reason])).toEqual([["not_tested", expect.stringMatching(/opt-in hover probe/)]]);
+  });
+
+  it("reports 1.4.13 not tested, with the reason, when the probe ran and nothing appeared", async () => {
+    const page = await openPage(FORM);
+    const result = await audit(page, { ...at("hover-nothing"), probes: ["hover"] });
+    await page.context().close();
+    expect(result.findings.filter((finding) => finding.rule.id === HOVER_RULE)).toEqual([]);
+    expect(result.coverage.filter((entry) => entry.wcag === "1.4.13").map((entry) => [entry.outcome, entry.reason])).toEqual([["not_tested", PROBE_REASONS.noHoverContent]]);
   });
 });
 

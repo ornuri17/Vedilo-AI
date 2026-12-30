@@ -18,6 +18,7 @@ export * from "./frames.ts";
 export * from "./links.ts";
 export * from "./widgets.ts";
 export * from "./dialog.ts";
+export * from "./colors.ts";
 export * from "./facts.ts";
 export * from "./flash-math.ts";
 export * from "./screencast.ts";

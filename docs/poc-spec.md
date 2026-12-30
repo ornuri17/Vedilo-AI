@@ -10,13 +10,14 @@ The core invariant applies throughout: the agent decides where and when to test,
 
 ## WCAG scope
 
-Phase 1 covers 16 WCAG 2.2 AA criteria relevant to sign-up flows. Each one has a cap on the strongest verdict tree evidence can support, and anything above that cap needs a person or phase 2.
+Phase 1 covers 17 WCAG 2.2 AA criteria: the 16 chosen for sign-up flows, and 1.4.13 (issue #145), the first added toward every A and AA criterion. Each one has a cap on the strongest verdict tree evidence can support, and anything above that cap needs a person or phase 2.
 
 | Criterion | Level | Phase 1 method | Highest phase 1 verdict |
 | --- | --- | --- | --- |
 | 1.3.1 Info and Relationships | A | Labels, groups and error associations exposed in the tree | Confirmed |
 | 1.3.2 Meaningful Sequence | A | Reading stream compared with visual order | Suspected |
 | 1.3.5 Identify Input Purpose | AA | `autocomplete` tokens on fields matching a listed purpose | Confirmed |
+| 1.4.13 Content on Hover or Focus | AA | Pointer moved onto elements and Tab through the view; content that appears is tested for persistent, hoverable and dismissible by Escape | Suspected |
 | 2.1.1 Keyboard | A | Flow completed with keyboard only | Confirmed |
 | 2.1.2 No Keyboard Trap | A | Focus can leave every component by standard keys | Confirmed |
 | 2.4.3 Focus Order | A | Tab sequence and focus after actions, judged against the rule | Suspected |
@@ -266,6 +267,7 @@ Every disagreement between the agent and the vendor report is judged blind by tw
 The live monday.com run is gated on two consecutive nightly runs that pass every fixture-based target.
 
 - **On every PR** to rules, judgment or discovery: the full fixture suite, once. Any regression blocks the merge.
+- **Every fixture's initial state** runs the `hover-content` probe step after reading the view: the pointer onto up to 20 elements and Tab through up to 20 stops, testing content that appears for 1.4.13. It adds about 10 seconds a page, and a page it can't put back ends that flow in `environment_error`, never in a finding.
 - **Nightly:** the suite five times under varied conditions: no added latency, 200 ms added latency and a slow-3G profile; viewports of 1280×800 and 1440×900; random timing jitter on page scripts.
 - **Report:** a per-criterion table of precision, recall, inconclusive rate and stability, compared with the previous night.
 - **Baseline:** recorded from the first full nightly run, and every later report is compared with it.

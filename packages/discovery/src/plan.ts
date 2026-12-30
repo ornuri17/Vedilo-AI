@@ -237,10 +237,13 @@ function buildFlows(snapshot: A11ySnapshot, facts: ViewFacts, held: readonly Sou
   const planned = (scenario: Scenario) => byScenario(scenario).length > 0;
   const hasFields = facts.fields.length > 0;
 
-  // initial-state: the view as loaded, then each element presented as a control without a
-  // control's role, activated with the pointer on a fresh page.
+  // initial-state: the view as loaded, then the hover-content probe (1.4.13), then each element
+  // presented as a control without a control's role, activated with the pointer on a fresh page.
   if (planned("initial-state")) {
-    add("initial-state", "initial-state", [step("s1", "initial-state", { intent: "Read the view and its reading order", action: { type: "probe", probe: "browse-walk" }, risk: "read" })]);
+    add("initial-state", "initial-state", [
+      step("s1", "initial-state", { intent: "Read the view and its reading order", action: { type: "probe", probe: "browse-walk" }, risk: "read" }),
+      step("s2", "initial-state", { intent: "Hover and Tab onto elements, and test content that appears", action: { type: "probe", probe: "hover-content" }, risk: "read" }),
+    ]);
     facts.roleExposedCandidates.slice(0, maxPointerCandidates).forEach((target, index) => {
       add(`initial-state-pointer-${index + 1}`, "initial-state", [
         step("s1", "initial-state", {
