@@ -36,3 +36,6 @@ export { FLASH_CHECKS, threeFlashes } from "./flash.ts";
 export { SCREEN_CHECKS, reflow, orientation } from "./layout.ts";
 // Exported but not in CHECKS until its rule is in kb/rules (decision #103).
 export { TIMING_CHECKS, pageTimer, PAGE_TIMER_PROMPT_VERSION } from "./timing.ts";
+// Exported but not in CHECKS until their rules are in kb/rules (decision #172: cards L8 and L7).
+export { MEDIA_CHECKS, alternativePresent, captionsPresent, descriptionOrAlternative, audioDescription, liveCaptions } from "./media.ts";
+export { REFRESH_CHECKS, metaRefresh, TWENTY_HOURS_S } from "./refresh.ts";

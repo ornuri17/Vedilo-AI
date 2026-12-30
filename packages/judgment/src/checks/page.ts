@@ -6,21 +6,10 @@
 
 import type { MediaFacts, Observation, PageFacts } from "@ally-ai/shared";
 import type { Check, CheckResult } from "../types.ts";
-import { result, streamOf } from "./util.ts";
+import { factsPagesOf, ordinal, result, streamOf } from "./util.ts";
 
 /** The first observation with facts for each page of the run, in run order. */
-function pagesOf(observations: Observation[]): { observation: Observation; page: PageFacts }[] {
-  const seen = new Set<string>();
-  const out: { observation: Observation; page: PageFacts }[] = [];
-  for (const observation of observations) {
-    const page = observation.browser.facts?.page;
-    const url = observation.browser.after.url;
-    if (!page || seen.has(url)) continue;
-    seen.add(url);
-    out.push({ observation, page });
-  }
-  return out;
-}
+const pagesOf = (observations: Observation[]): { observation: Observation; page: PageFacts }[] => factsPagesOf(observations, "page").map(({ observation, facts }) => ({ observation, page: facts }));
 
 /** rule.page.title v1 (2.4.2): the page has a title that isn't blank. Whether it describes the page is a person's question. */
 export const pageTitle: Check = {
@@ -80,7 +69,6 @@ const SOUND_CONTROL = /\b(pause|stop|mute|unmute|sound|audio|volume|play)\b/i;
 const CONTROL_ROLES = new Set(["button", "switch", "checkbox", "slider", "togglebutton"]);
 
 const withSound = (state: { paused: boolean; ended: boolean; muted: boolean; volume: number }) => !state.paused && !state.ended && !state.muted && state.volume > 0;
-const ordinal = (n: number) => `${n}${n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th"}`;
 
 /** 1.4.2 applies to sound that plays for more than this many seconds. */
 export const SOUND_LIMIT_S = 3;
