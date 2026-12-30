@@ -1,0 +1,84 @@
+{
+  "fixture": "fx-33",
+  "title": "An app bar covers the focused controls at 320 px only",
+  "kind": "seeded",
+  "page": "index.html",
+  "states": [
+    "desktop-1280",
+    "desktop-1440",
+    "small-320"
+  ],
+  "defects": [
+    {
+      "id": "fx-33.d1",
+      "wcag": "2.4.11",
+      "verdict": "confirmed_failure",
+      "rule": "rule.focus.not-obscured",
+      "severity": "serious",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "textbox",
+          "name": "Full name"
+        },
+        {
+          "role": "textbox",
+          "name": "Work email"
+        },
+        {
+          "role": "textbox",
+          "name": "Password"
+        },
+        {
+          "role": "checkbox",
+          "name": "Email me product tips (optional)"
+        },
+        {
+          "role": "button",
+          "name": "Terms of Service"
+        },
+        {
+          "role": "button",
+          "name": "Create account"
+        },
+        {
+          "role": "link",
+          "name": "Privacy"
+        },
+        {
+          "role": "link",
+          "name": "Help"
+        },
+        {
+          "role": "link",
+          "name": "Contact"
+        }
+      ],
+      "scenarios": [
+        "keyboard-traversal"
+      ],
+      "states": [
+        "small-320"
+      ],
+      "note": "Below 600 px a fixed app bar covers the bottom 400 px of the viewport. At 320 by 568 px, every one of the nine controls is entirely under it when Tab gives it focus: the three text fields, the tips checkbox, the two form buttons and the three footer links. The first control starts below the bar’s top edge before any scrolling, and Chromium centres a control it scrolls to, which lands under the bar too. The bar leaves only the top 168 px uncovered, so this holds whatever the font: no control’s edge comes within 100 px of the bar’s."
+    }
+  ],
+  "passes": [
+    {
+      "id": "fx-33.p1",
+      "wcag": "2.4.11",
+      "rule": "rule.focus.not-obscured",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "keyboard-traversal"
+      ],
+      "states": [
+        "desktop-1280",
+        "desktop-1440"
+      ],
+      "note": "At the desktop sizes the app bar isn’t shown (display: none above 600 px), so the page is fx-01 and nothing covers a focused control."
+    }
+  ],
+  "testFailures": []
+}

@@ -32,3 +32,5 @@ export { DESCRIPTIVE_PROMPT_VERSION } from "./descriptive.ts";
 export { contentOnHover };
 // Exported but not in CHECKS until its rule is in kb/rules (decision #102).
 export { FLASH_CHECKS, threeFlashes } from "./flash.ts";
+// Exported but not in CHECKS until their rules are in kb/rules (decision #143).
+export { SCREEN_CHECKS, reflow, orientation } from "./layout.ts";

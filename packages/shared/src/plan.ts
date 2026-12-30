@@ -52,9 +52,11 @@ export function actionRiskFloor(action: PlanAction): RiskClass {
  * then presses Escape, and records where focus went each time (decision 0059); and view-facts, which
  * reads the page's title, language, media and in-page links and sends no input (decision #93); and
  * flash-record, which records the view's frames for up to 10 s and counts its flashes (2.3.1,
- * decision #102), also with no input.
+ * decision #102), also with no input; and reflow and orientation, which put the page in the
+ * small-320 run state or in the other orientation, compare it with the run's own layout, and put it
+ * back (1.4.10 and 1.3.4, decision #143), also with no input.
  */
-export const PROBES = ["tab-sequence", "trap", "paste", "pointer-activation", "browse-walk", "hover-content", "widget-keys", "dialog-focus", "view-facts", "flash-record"] as const;
+export const PROBES = ["tab-sequence", "trap", "paste", "pointer-activation", "browse-walk", "hover-content", "widget-keys", "dialog-focus", "view-facts", "flash-record", "reflow", "orientation"] as const;
 export type ProbeName = (typeof PROBES)[number];
 
 /** Probes that activate the step's target (a click, or Enter on it): they need a target and carry submit risk. */

@@ -13,13 +13,15 @@
     },
     "rule.controls.accessible-name": {
       "fixtures": [
-        "fx-02"
+        "fx-02",
+        "fx-34"
       ],
       "defects": [
         "fx-02.d3"
       ],
       "passes": [
-        "fx-02.p1"
+        "fx-02.p1",
+        "fx-34.p1"
       ]
     },
     "rule.controls.role-exposed": {
@@ -35,12 +37,16 @@
     },
     "rule.focus.not-obscured": {
       "fixtures": [
-        "fx-13"
+        "fx-13",
+        "fx-33"
       ],
       "defects": [
-        "fx-13.d1"
+        "fx-13.d1",
+        "fx-33.d1"
       ],
-      "passes": []
+      "passes": [
+        "fx-33.p1"
+      ]
     },
     "rule.focus.order": {
       "fixtures": [
@@ -148,11 +154,14 @@
     },
     "rule.forms.label-present": {
       "fixtures": [
-        "fx-02"
+        "fx-02",
+        "fx-34"
       ],
       "defects": [
         "fx-02.d1",
-        "fx-02.d2"
+        "fx-02.d2",
+        "fx-34.d1",
+        "fx-34.d2"
       ],
       "passes": []
     },
