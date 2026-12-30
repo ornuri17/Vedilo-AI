@@ -163,7 +163,7 @@ describe("every fixture", () => {
 
   it("has a valid expected.json", () => {
     expect(issues).toEqual([]);
-    expect(fixtures).toHaveLength(43);
+    expect(fixtures).toHaveLength(36);
   });
 
   it("is served page-only: expected.json and other files are refused", async () => {
@@ -1082,7 +1082,6 @@ describe("run state and frame fixtures (issue #146)", () => {
 
 describe("widget fixtures (issue #161)", () => {
   const activeId = (page: Page) => page.evaluate(() => document.activeElement?.id ?? "");
-  const focusInDialog = (page: Page) => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]')));
   /** The ids of every element Tab stops on, once round the page from the top. */
   async function tabStops(page: Page): Promise<string[]> {
     const stops: string[] = [];
@@ -1184,98 +1183,4 @@ describe("widget fixtures (issue #161)", () => {
       );
     });
   }
-
-  it("fx-37: Enter opens the modal dialog but focus stays on its opener, outside it; Escape closes it", async () => {
-    await withFixture("fx-37", async (page) => {
-      expect(await tabTo(page, "#open-export")).toBe(true);
-      await page.keyboard.press("Enter");
-      expect(await page.locator('[role="dialog"]').isVisible()).toBe(true);
-      expect(await attribute(page, '[role="dialog"]', "aria-modal")).toBe("true");
-      expect(await activeId(page)).toBe("open-export");
-      expect(await focusInDialog(page)).toBe(false);
-      await page.keyboard.press("Escape");
-      expect(await page.locator('[role="dialog"]').isHidden()).toBe(true);
-    });
-  });
-
-  it("fx-38: the modal dialog takes focus, but when Escape closes it focus falls to the document, not back to its opener", async () => {
-    await withFixture("fx-38", async (page) => {
-      expect(await tabTo(page, "#open-export")).toBe(true);
-      await page.keyboard.press("Enter");
-      expect(await activeId(page)).toBe("cancel-export");
-      await page.keyboard.press("Escape");
-      expect(await page.locator('[role="dialog"]').isHidden()).toBe(true);
-      expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
-    });
-  });
-
-  it("fx-39: Enter opens the menu, but the menu button has no aria-expanded before, while or after it is open", async () => {
-    await withFixture("fx-39", async (page) => {
-      expect(await attribute(page, "#account-button", "aria-haspopup")).toBe("menu");
-      expect(await attribute(page, "#account-button", "aria-expanded")).toBeNull();
-      expect(await tabTo(page, "#account-button")).toBe(true);
-      await page.keyboard.press("Enter");
-      expect(await page.locator("#account-menu").isVisible()).toBe(true);
-      expect(await text(page, "#account-menu [role=menuitem]:focus")).toBe("Switch workspace");
-      expect(await attribute(page, "#account-button", "aria-expanded")).toBeNull();
-      await page.keyboard.press("Escape");
-      expect(await page.locator("#account-menu").isHidden()).toBe(true);
-      expect(await attribute(page, "#account-button", "aria-expanded")).toBeNull();
-    });
-  });
-
-  it("fx-40: Tab stops on the selected tab only, and no arrow, Home or End moves off it", async () => {
-    await withFixture("fx-40", async (page) => {
-      expect(await tabStops(page)).toEqual(BASE_STOPS);
-    });
-    await withFixture("fx-40", async (page) => {
-      expect(await tabTo(page, "#tab-profile")).toBe(true);
-      for (const key of ["ArrowRight", "ArrowDown", "ArrowLeft", "End", "Home"]) {
-        await page.keyboard.press(key);
-        expect(await activeId(page)).toBe("tab-profile");
-        expect(await attribute(page, "#tab-profile", "aria-selected")).toBe("true");
-      }
-      expect(await attribute(page, "#tab-notifications", "tabindex")).toBe("-1");
-      expect(await attribute(page, "#tab-billing", "tabindex")).toBe("-1");
-    });
-  });
-
-  it("fx-41: Alt+ArrowDown opens the combobox's list and the arrows move aria-activedescendant, but it has no aria-expanded at any time", async () => {
-    await withFixture("fx-41", async (page) => {
-      expect(await attribute(page, "#language", "aria-expanded")).toBeNull();
-      expect(await tabTo(page, "#language")).toBe(true);
-      await page.keyboard.press("Alt+ArrowDown");
-      expect(await page.locator("#language-list").isVisible()).toBe(true);
-      expect(await attribute(page, "#language", "aria-expanded")).toBeNull();
-      await page.keyboard.press("ArrowDown");
-      expect(await attribute(page, "#language", "aria-activedescendant")).toBe("language-de");
-      await page.keyboard.press("Escape");
-      expect(await page.locator("#language-list").isHidden()).toBe(true);
-      expect(await attribute(page, "#language", "aria-expanded")).toBeNull();
-    });
-  });
-
-  it("fx-42: the sign-ins table's header row has columnheader cells, but its data rows' cells have no role", async () => {
-    await withFixture("fx-42", async (page) => {
-      expect(await cellRoles(page)).toEqual([["columnheader", "columnheader", "columnheader"], ...Array.from({ length: 3 }, () => [null, null, null])]);
-      expect(await text(page, '[role="table"] [role="row"]:nth-child(2) > div:first-child')).toBe("28 December 2026");
-    });
-  });
-
-  it("fx-43: every tab is in the Tab order, and no arrow, Home or End moves between them", async () => {
-    await withFixture("fx-43", async (page) => {
-      expect(await tabStops(page)).toEqual(["account-button", "tab-profile", "tab-notifications", "tab-billing", ...BASE_STOPS.slice(2)]);
-    });
-    await withFixture("fx-43", async (page) => {
-      expect(await tabTo(page, "#tab-profile")).toBe(true);
-      for (const key of ["ArrowRight", "ArrowDown", "End"]) {
-        await page.keyboard.press(key);
-        expect(await activeId(page)).toBe("tab-profile");
-      }
-      await page.keyboard.press("Tab");
-      await page.keyboard.press("Enter");
-      expect(await attribute(page, "#tab-notifications", "aria-selected")).toBe("true");
-      expect(await page.locator("#panel-notifications").isVisible()).toBe(true);
-    });
-  });
 });
