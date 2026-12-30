@@ -84,9 +84,9 @@ Date: 2026-12-29 · Status: Agent-decided (tech lead on #70, "Card 4"; engineer,
 - **2.5.8 failures are suspected.** Every other failure is `suspected_failure`. Code can't see an equivalent with another name, or a hit area drawn by a wrapper's listener.
 - **One verdict per page.** Each check reads the first observation with control facts for each URL, as in decisions #93 and #94. Failures are per control. What can't be settled gives one inconclusive per page, which names how many and the first. What meets the criterion gets one pass, and for 2.5.8 an exempt target meets it: a page whose only small targets are exempt gets a pass, not silence.
 
-## The 32 fixtures
+## The 35 fixtures
 
-Before any rule exists, both checks run over all 32 pages (fx-30 to fx-32, from main, included since the merge), and two runs give byte-identical results. Neither check reports a failure or an inconclusive on any fixture, and both pass on every page:
+Before any rule exists, both checks run over all 35 pages (fx-30 to fx-35, from main, included since the merges), and two runs give byte-identical results. Neither check reports a failure or an inconclusive on any fixture, and both pass on every page:
 
 - **2.5.8.** The default terms checkbox is 18 px and sized by the author, and the footer links are 17 px high. Each is spaced so that its 24 px circle meets no other target, so they pass on spacing.
 - **2.5.3.** Every name contains its control's visible label.
