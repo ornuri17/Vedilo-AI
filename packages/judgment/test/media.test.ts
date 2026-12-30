@@ -84,6 +84,7 @@ describe("rule.media.alternative-present (1.2.1)", () => {
     expect(observed(alternativePresent, AUDIO())[0]).toMatch(/1st audio element plays prerecorded audio with no picture, and nothing near it may lead to a transcript: no link or button in its <figure>/);
     expect(verdicts(alternativePresent, media({ hasAudio: false }))).toEqual(["suspected_failure"]);
     expect(observed(alternativePresent, media({ hasAudio: false, section: "body" }))[0]).toMatch(/video with no sound.*no link or button on the page/);
+    expect(observed(alternativePresent, media({ hasAudio: false, section: "role=region" }))[0]).toMatch(/no link or button in its region landmark or section/);
     // A sound file in a video element is audio-only too.
     expect(verdicts(alternativePresent, media({ hasVideo: false }))).toEqual(["suspected_failure"]);
   });

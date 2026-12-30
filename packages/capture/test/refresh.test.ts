@@ -39,8 +39,21 @@ describe("refreshFacts", () => {
     expect(refreshFacts(["600; url=page?again"], BASE, BASE).meta?.kind).toBe("redirect");
   });
 
-  it("acts on the first one that parses and counts the others as ignored", () => {
+  it("keeps the delay's fraction for comparing", () => {
+    expect(parseRefresh("2.9; url=/x", BASE)?.exactSeconds).toBe(2.9);
+    expect(parseRefresh(".5", BASE)?.exactSeconds).toBe(0.5);
+    expect(parseRefresh("1.2.3", BASE)?.exactSeconds).toBe(1);
+  });
+
+  it("acts on the soonest one that parses, the last on a tie, and counts the others as ignored", () => {
     expect(refreshFacts(["later", "10", "20; url=/x"], BASE, BASE)).toEqual({ meta: { delaySeconds: 10, kind: "reload", sameOrigin: true }, ignored: 2 });
+    // A long refresh before a short one doesn't hide it.
+    expect(refreshFacts(["86400; url=https://elsewhere.test/", "1; url=/next"], BASE, BASE)).toEqual({ meta: { delaySeconds: 1, kind: "redirect", sameOrigin: true }, ignored: 1 });
+    expect(refreshFacts(["1; url=/next", "5; url=https://elsewhere.test/"], BASE, BASE).meta).toEqual({ delaySeconds: 1, kind: "redirect", sameOrigin: true });
+    expect(refreshFacts(["1; url=https://elsewhere.test/", "1; url=/next"], BASE, BASE).meta?.sameOrigin).toBe(true);
+    expect(refreshFacts(["1; url=/next", "1; url=https://elsewhere.test/"], BASE, BASE).meta?.sameOrigin).toBe(false);
+    // The fraction decides between delays with the same whole seconds.
+    expect(refreshFacts(["1.2; url=/next", "1.5; url=https://elsewhere.test/"], BASE, BASE).meta?.sameOrigin).toBe(true);
     expect(refreshFacts(["later"], BASE, BASE)).toEqual({ ignored: 1 });
     expect(refreshFacts([], BASE, BASE)).toEqual({ ignored: 0 });
   });

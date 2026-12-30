@@ -274,7 +274,8 @@ export interface MediaElementFacts {
   /**
    * The container that counts as its section: the nearest sectioning element or landmark around it
    * (`figure`, `section`, `article`, `aside`, `nav`, `main`, `header`, `footer`, `details`, `dialog`,
-   * or an element with one of those roles, named by its tag), or `body` when there is none.
+   * named by its tag, or an element with a landmark role, named `role=<role>` such as `role=region`),
+   * or `body` when there is none. A page-chosen tag name is never kept.
    */
   section: string;
   /** The links and buttons in its section (not inside the media element), in document order, at most 10. One not in the tree has no key. */
@@ -307,9 +308,12 @@ export interface MetaRefreshFacts {
 
 /** Refresh declared in the page (decision #172), which 2.2.1's failures F40 and F41 are about. */
 export interface RefreshFacts {
-  /** The first `meta http-equiv="refresh"` in document order whose content the browser can parse; absent when there is none. */
+  /**
+   * The `meta http-equiv="refresh"` the browser acts on: of those whose content it can parse, the one
+   * with the shortest delay, and on a tie the last in document order. Absent when none parses.
+   */
   meta?: MetaRefreshFacts;
-  /** How many other `meta http-equiv="refresh"` elements the page has, which the browser ignores: unparseable, or after the first. */
+  /** How many other `meta http-equiv="refresh"` elements the page has, which the browser ignores: unparseable, or not the one it acts on. */
   ignored: number;
 }
 

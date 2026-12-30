@@ -45,7 +45,8 @@ function unknownWhy(media: MediaElementFacts): string {
 }
 
 const usable = (media: MediaElementFacts, kind: MediaTrackFacts["kind"]) => media.tracks.filter((track) => !track.empty && track.kind === kind).length;
-const where = (media: MediaElementFacts) => (media.section === "body" ? "on the page" : `in its <${media.section}>`);
+const where = (media: MediaElementFacts) =>
+  media.section === "body" ? "on the page" : media.section.startsWith("role=") ? `in its ${media.section.slice(5)} landmark or section` : `in its <${media.section}>`;
 const actionsNear = (media: MediaElementFacts) => media.nearby.filter((entry) => entry.key !== undefined).length + media.nearbyNotRead;
 
 /** What near the element may lead to an alternative: its section's links and buttons and its ARIA references (and, when asked, its text tracks). */

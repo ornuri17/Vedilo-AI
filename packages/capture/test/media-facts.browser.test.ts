@@ -149,6 +149,12 @@ describe("media facts: tracks, neighbours and references", () => {
     expect(audio!.nearbyNotRead).toBe(3);
   });
 
+  it("names a section found by its role with the role, not the page's tag", async () => {
+    const [video] = await mediaOf(doc(`<x-player-region role="region" aria-label="Player"><video src="/tone-and-picture.webm" preload="auto"></video><a href="/t">Transcript</a></x-player-region>`));
+    expect(video!.section).toBe("role=region");
+    expect(video!.nearby).toHaveLength(1);
+  });
+
   it("keys the targets of aria-describedby and aria-details that exist, a hidden one with no key", async () => {
     const { facts, keys } = await factsOf(doc(`<main><video controls src="/tone-and-picture.webm" preload="auto" aria-describedby="shown hidden missing" aria-details="more"></video>
       <p id="shown">A short summary</p><p id="hidden" hidden>Said when focused</p><section id="more" aria-label="Full description"><p>Long text</p></section></main>`));
@@ -218,8 +224,44 @@ describe("refresh facts", () => {
     expect((await refreshOf(`<meta http-equiv="refresh" content="72000; url=/next">`))?.meta).toEqual({ delaySeconds: 72000, kind: "redirect", sameOrigin: true });
   });
 
-  it("takes the first one the browser can parse and counts the rest as ignored, and reads none on a page with none", async () => {
-    expect(await refreshOf(`<meta http-equiv="refresh" content="soon"><meta http-equiv="refresh" content="120"><meta http-equiv="refresh" content="5; url=/next">`)).toEqual({ meta: { delaySeconds: 120, kind: "reload", sameOrigin: true }, ignored: 2 });
+  it("takes the soonest one the browser can parse and counts the rest as ignored, and reads none on a page with none", async () => {
+    expect(await refreshOf(`<meta http-equiv="refresh" content="soon"><meta http-equiv="refresh" content="120"><meta http-equiv="refresh" content="300; url=/next">`)).toEqual({ meta: { delaySeconds: 120, kind: "reload", sameOrigin: true }, ignored: 2 });
     expect(await refreshOf(`<meta name="refresh" content="5">`)).toEqual({ ignored: 0 });
+  });
+});
+
+// The facts against where Chromium actually goes: each page is read, then left to refresh.
+describe("refresh facts agree with Chromium", () => {
+  const DELAY_S = 2;
+  /** The facts right after load, and the path the page is on once its short refresh has had time to fire. */
+  const factsThenPath = async (head: string, arrivesAt?: string) => {
+    const { page, close } = await open(browser, doc("<main><p>Hi</p></main>", head));
+    try {
+      const refresh = (await readViewFacts(page, { resampleMs: 100 })).refresh;
+      // A measurement wait, not input: the page refreshes on its own.
+      if (arrivesAt) await page.waitForURL(`${ORIGIN}${arrivesAt}`, { timeout: (DELAY_S + 5) * 1000 });
+      else await page.waitForTimeout((DELAY_S + 1.5) * 1000);
+      return { refresh, path: new URL(page.url()).pathname };
+    } finally {
+      await close();
+    }
+  };
+
+  it("reads no refresh from a padded http-equiv, which Chromium ignores", async () => {
+    const { refresh, path } = await factsThenPath(`<meta http-equiv=" refresh " content="${DELAY_S}; url=/spaced">`);
+    expect(refresh).toEqual({ ignored: 0 });
+    expect(path).toBe("/");
+  });
+
+  it("reads the short refresh after a long one, which is where Chromium goes", async () => {
+    const { refresh, path } = await factsThenPath(`<meta http-equiv="refresh" content="86400; url=https://elsewhere.test/"><meta http-equiv="REFRESH" content="${DELAY_S}; url=/second">`, "/second");
+    expect(refresh).toEqual({ meta: { delaySeconds: DELAY_S, kind: "redirect", sameOrigin: true }, ignored: 1 });
+    expect(path).toBe("/second");
+  });
+
+  it("reads the last of two as soon, which is where Chromium goes", async () => {
+    const { refresh, path } = await factsThenPath(`<meta http-equiv="refresh" content="${DELAY_S}; url=https://elsewhere.test/"><meta http-equiv="refresh" content="${DELAY_S}; url=/second">`, "/second");
+    expect(refresh).toEqual({ meta: { delaySeconds: DELAY_S, kind: "redirect", sameOrigin: true }, ignored: 1 });
+    expect(path).toBe("/second");
   });
 });

@@ -45,7 +45,7 @@ Date: 2026-12-30 · Status: Agent-decided (tech lead on #76, "Card L3"; engineer
   - Otherwise, once metadata has loaded, `audioTracks` and `videoTracks` are read when the browser has them. A video's picture is its `videoWidth` above 0 when it doesn't. An `audio` element has no picture.
   - Decoded audio bytes (`webkitAudioDecodedByteCount` above 0) also show sound, without the flag. So a preloaded video with sound is known to have sound inside `audit(page)` too. This can only turn `unknown` into true, never into false. A video with no sound stays `unknown` without the flag.
 - **Text tracks** are read from `textTracks`, so a track a player adds by script counts. The kind is the browser's reading: a missing kind is `subtitles`, an unknown one is `metadata`. A language is kept only in a language tag's shape (letters, digits and hyphens, at most 35 characters); otherwise it is `null`. A `<track>` with no `src` is `empty`, and the checks don't count it.
-- **The section** is the nearest `figure`, `section`, `article`, `aside`, `nav`, `main`, `header`, `footer`, `details` or `dialog` around the element, or an element with the role of one of those landmarks. Without one, it is the body. Open shadow roots are searched, and the element's own fallback content is not. A link or button counts only when it is in the tree, so a hidden one doesn't. Past 10, the rest are counted as candidates without being keyed.
+- **The section** is the nearest `figure`, `section`, `article`, `aside`, `nav`, `main`, `header`, `footer`, `details` or `dialog` around the element, or an element with the role of one of those landmarks. Without one, it is the body. A sectioning element is named by its tag, and an element found by its role as `role=<role>`, so a tag the page chose (a custom element) never reaches a finding's text. Open shadow roots are searched, and the element's own fallback content is not. A link or button counts only when it is in the tree, so a hidden one doesn't. Past 10, the rest are counted as candidates without being keyed.
 - **An `aria-describedby` target that isn't in the tree still counts.** A hidden element still gives a description.
 - **Which content each rule judges.** Sound and picture are combined with three values (true, false, unknown):
   - 1.2.1 judges prerecorded audio-only and video-only content. A sound file in a `video` element is audio-only.
@@ -58,11 +58,12 @@ Date: 2026-12-30 · Status: Agent-decided (tech lead on #76, "Card L3"; engineer
 - **1.2.5 alone.** With nothing near the video, `rule.media.description-or-alternative` reports the one defect, and `rule.media.audio-description` gives no verdict. When the only candidates are `aria-describedby` or `aria-details` targets, that is text, and text isn't an audio description. So that check is Suspected while the 1.2.3 check is `inconclusive`. A link or button near the video may lead to a described version, so it makes the check `inconclusive`.
 - **Suspected findings state their assumptions.** Examples: captions burned into the picture, or an alternative on another page, aren't seen. A video whose sound says all it shows needs no description. 1.2.4 is about broadcasts, not two-way calls.
 - **Parsing the meta refresh.** The content is parsed in Node, as the HTML standard's declarative refresh steps parse it:
-  - the whole seconds come first, and a fraction is allowed and ignored;
+  - only a `meta` whose `http-equiv` is exactly `refresh`, in any ASCII case and untrimmed, is read, as Chromium matches it (it ignores `" refresh "`);
+  - the whole seconds come first, and a fraction is allowed and dropped from the delay;
   - then `;` or `,`, an optional `url=`, and quotes;
   - a content the browser can't parse, or a URL that doesn't resolve, is ignored.
 
-  The first one that parses is the one the browser acts on. A reload is a refresh with no URL, or one to the page's own URL with any fragment. A redirect's origin is compared with the page's. Neither the content nor the URL is stored.
+  Of those that parse, the browser acts on the soonest, and on a tie on the last in document order: that is what Chromium's refresh scheduler does (the reviewer's probe on PR #178: `86400; url=/first` then `1; url=/second` goes to `/second` after 1 s, and two of 1 s go to the second). So a long refresh before a short one can't hide the short one. The delays are compared with their fraction, as Chromium keeps it. A reload is a refresh with no URL, or one to the page's own URL with any fragment. A redirect's origin is compared with the page's. Neither the content nor the URL is stored.
 - **A page with no meta refresh gets no 2.2.1 verdict here.** The criterion's other time limits belong to `rule.timing.page-timer` (decision #103).
 - **Test clips.** Two clips of 1.9 KB and 0.6 KB, made here with ffmpeg from a test pattern and a sine tone, are in `packages/capture/test/media/`. The commands are in the test. One has sound and a picture, the other only a picture.
 
@@ -74,5 +75,6 @@ The probe reads all 35 pages (fx-30 to fx-35 are on main since card #93 was plan
 
 - Only the top document is read, like the rest of the view facts. Media in a frame (an embedded player) or in a shadow root isn't seen. An HTTP `Refresh` header isn't seen either.
 - A transcript written out as text next to the media, with no link, button or ARIA reference, isn't a candidate. So that media is Suspected. Card L8's rule says so in `limitations`.
+- Media with nothing to play gets no result at all, not even `inconclusive`. A lazy player that sets its `src` only on a click is then skipped with no trace. Card L8's rule should say so in `limitations`.
 - A meta refresh that fired before the read has already moved the page. The probe then reads the page it landed on.
 - Captions a player draws from its own data, captions burned into the picture, and a description mixed into the soundtrack aren't seen until waves 3 and 4.

@@ -117,7 +117,8 @@ function inPage(options: { maxMedia: number; maxTracks: number; maxNearby: numbe
       hasAudio,
       hasVideo,
       tracks,
-      section: section ? section.localName : "body",
+      // A sectioning tag, or the landmark role: never the tag of another element, which the page names.
+      section: !section ? "body" : SECTION_TAGS.has(section.localName) ? section.localName : `role=${firstRole(section)}`,
       nearby: actions.slice(0, options.maxNearby).map(numberOf),
       nearbyNotRead: Math.max(0, actions.length - options.maxNearby),
       describedBy: referenced(el, "aria-describedby").slice(0, options.maxReferences).map(numberOf),

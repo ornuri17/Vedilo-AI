@@ -90,9 +90,10 @@ export async function readViewFacts(page: Page, { resampleMs = AUDIO_RESAMPLE_MS
         skipLinks,
         linkCount: links.length,
         // In memory only: refreshFacts keeps the delay, the kind and whether the origin is the same.
+        // Chromium matches http-equiv to "refresh" in ASCII case only, untrimmed: it ignores " refresh ".
         refresh: {
           contents: Array.from(document.querySelectorAll("meta[http-equiv]"))
-            .filter((meta) => (meta.getAttribute("http-equiv") ?? "").trim().toLowerCase() === "refresh")
+            .filter((meta) => (meta.getAttribute("http-equiv") ?? "").replace(/[A-Z]/g, (letter) => letter.toLowerCase()) === "refresh")
             .map((meta) => meta.getAttribute("content") ?? ""),
           pageUrl: location.href,
           baseUrl: document.baseURI,
