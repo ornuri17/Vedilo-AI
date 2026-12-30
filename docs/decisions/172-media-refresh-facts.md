@@ -1,6 +1,6 @@
 # Media and refresh facts in the view facts, and checks for 1.2.1 to 1.2.5 and the meta refresh of 2.2.1
 
-Date: 2026-12-30 · Status: Agent-decided (tech lead on #76, "Card L3"; engineer, issue #172, the choices marked as the engineer's). Feature L (#76), wave 1. Nothing protected changes: the rule files, spec rows, `scope.ts`, `planner.ts`, the fixtures, the registration in `CHECKS` and the harness flag `--enable-blink-features=AudioVideoTracks` are cards L7 (2.2.1) and L8 (1.2.x), which Or merges.
+Date: 2026-12-30 · Status: Agent-decided (tech lead on #76, "Card L3"; engineer, issue #172 and PR #178, the choices marked as the engineer's). Feature L (#76), wave 1. Nothing protected changes: the rule files, spec rows, `scope.ts`, `planner.ts`, the fixtures, the registration in `CHECKS` and the harness flag `--enable-blink-features=AudioVideoTracks` are cards L7 (2.2.1) and L8 (1.2.x), which Or merges.
 
 **Decision.** Nothing read what may stand for a media element's content, or a page's `meta refresh`, so 1.2.1 to 1.2.5 and the refresh part of 2.2.1 couldn't be judged. The view-facts probe of decision #93 now reads two more groups, and six checks read them:
 
