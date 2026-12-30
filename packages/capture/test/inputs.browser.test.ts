@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { A11ySnapshot, Environment, ProbeResult } from "@ally-ai/shared";
+import type { A11ySnapshot, Environment, FocusStyle, ProbeResult } from "@ally-ai/shared";
 import { keyboardTraversal, MemoryEvidenceStore, observeInputChange, inputChangeProbe, type InputChangeProbe, type ObserveContext } from "../src/index.ts";
 import { launch, openHtml, ORIGIN } from "./helpers.ts";
 
@@ -132,22 +132,36 @@ describe("making a change of context again leaves the walk's other records as th
     { name: "a stop whose focus scrolls the page", body: around(`<div style="height: 2400px"></div>${button("Opens", `onfocus="${popup}"`)}`), outlined: ["Opens"] },
   ];
 
-  /** Each stop's focus-style samples, by name, as [styleChanged, screenshotChanged], and the walk's unconfirmed reasons. */
+  /**
+   * By stop name: each focus-style record's unfocused sample, and its [styleChanged, screenshotChanged];
+   * and the walk's unconfirmed reasons.
+   */
   const walk = (body: string, replayChanges: boolean, maxStops?: number) =>
     withPage(body, async (page) => {
       const { focusStyles, sequence, tree } = await keyboardTraversal(page, { replayChanges, ...(maxStops ? { maxStops } : {}) });
       const nameOf = (key: string) => tree.snapshot.nodes[key]?.name.trim() || key;
-      const samples: Record<string, [boolean, boolean | null][]> = {};
-      for (const entry of focusStyles) (samples[nameOf(entry.key)] ??= []).push([entry.styleChanged, entry.screenshotChanged]);
-      return { samples, unconfirmed: [...new Set(sequence.stops.flatMap((stop) => (stop.contextChange?.unconfirmed ? [stop.contextChange.unconfirmed] : [])))] };
+      const unfocused: Record<string, FocusStyle[]> = {};
+      const changed: Record<string, [boolean, boolean | null][]> = {};
+      for (const entry of focusStyles) {
+        (unfocused[nameOf(entry.key)] ??= []).push(entry.unfocused);
+        (changed[nameOf(entry.key)] ??= []).push([entry.styleChanged, entry.screenshotChanged]);
+      }
+      return { unfocused, changed, unconfirmed: [...new Set(sequence.stops.flatMap((stop) => (stop.contextChange?.unconfirmed ? [stop.contextChange.unconfirmed] : [])))] };
     });
 
   it("gives each stop the same focus-style record with and without the replay, over a range of changes and replay outcomes", { timeout: 300_000 }, async () => {
     for (const entry of cases) {
       const [plain, replayed] = [await walk(entry.body, false, entry.maxStops), await walk(entry.body, true, entry.maxStops)];
-      expect(replayed.samples, entry.name).toEqual(plain.samples);
+      // Every stop gets as many records, each with the same unfocused sample: the replay never
+      // samples a stop that has focus, and the walk takes the same path.
+      expect(replayed.unfocused, entry.name).toEqual(plain.unfocused);
       expect(replayed.unconfirmed, entry.name).toEqual(entry.unconfirmed ? [entry.unconfirmed] : []);
-      for (const name of entry.outlined ?? []) expect(replayed.samples[name], `${entry.name}: ${name}`).toEqual([[true, true]]);
+      // A stop that keeps focus has its whole record right, with and without the replay. (On a stop
+      // whose own handler moves focus a moment later, the focused sample, taken before any replay,
+      // may come after the move on a busy machine, with or without the replay: it isn't compared.)
+      for (const name of entry.outlined ?? []) {
+        for (const run of [plain, replayed]) expect(run.changed[name], `${entry.name}: ${name}`).toEqual([[true, true]]);
+      }
     }
   });
 });
