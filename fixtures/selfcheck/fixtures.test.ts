@@ -969,14 +969,20 @@ describe("run state and frame fixtures (issue #146)", () => {
         [box.right - 1, box.bottom - 1],
         [box.left + box.width / 2, box.top + box.height / 2],
       ];
-      return { id: element.id || element.textContent!.trim(), hidden: points.every(([x, y]) => covered(x!, y!)), inView: box.top >= 0 && box.bottom <= innerHeight };
+      const bar = document.querySelector(".app-bar")!.getBoundingClientRect();
+      return {
+        id: element.id || element.textContent!.trim(),
+        hidden: points.every(([x, y]) => covered(x!, y!)),
+        inView: box.top >= 0 && box.bottom <= innerHeight,
+        clearance: Math.round(box.top - bar.top),
+      };
     });
 
-  it("fx-33: at 320×568 the app bar entirely covers exactly the seven listed controls when Tab gives them focus", async () => {
+  it("fx-33: at 320×568 the app bar entirely covers every control, with room to spare, when Tab gives it focus", async () => {
     await withFixture(
       "fx-33",
       async (page) => {
-        const stops: { id: string; hidden: boolean; inView: boolean }[] = [];
+        const stops: { id: string; hidden: boolean; inView: boolean; clearance: number }[] = [];
         for (let press = 0; press < 9; press++) {
           await page.keyboard.press("Tab");
           stops.push(await barCover(page));
@@ -984,7 +990,10 @@ describe("run state and frame fixtures (issue #146)", () => {
         expect(stops.map((stop) => stop.id)).toEqual(["full-name", "email", "password", "tips", "open-terms", "Create account", "Privacy", "Help", "Contact"]);
         // Each one is inside the viewport, so Chromium has nothing to scroll: the bar, not the scroll position, hides it.
         expect(stops.every((stop) => stop.inView)).toBe(true);
-        expect(stops.filter((stop) => stop.hidden).map((stop) => stop.id)).toEqual(["email", "password", "open-terms", "Create account", "Privacy", "Help", "Contact"]);
+        expect(stops.filter((stop) => stop.hidden).map((stop) => stop.id)).toEqual(["full-name", "email", "password", "tips", "open-terms", "Create account", "Privacy", "Help", "Contact"]);
+        // Every control starts at least 100 px below the bar's top edge, so text that wraps differently
+        // with another font (CI's differs from a developer's) still leaves each one entirely under the bar.
+        expect(Math.min(...stops.map((stop) => stop.clearance))).toBeGreaterThanOrEqual(100);
       },
       SMALL,
     );
@@ -1026,6 +1035,9 @@ describe("run state and frame fixtures (issue #146)", () => {
             // The frame needs no scrolling of its own, even with every error shown.
             await submitEmptyInFrame(page);
             expect(await frame.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true);
+            // With room to spare: error texts that wrap onto more lines with a wider font (CI's differs from a developer's) still fit.
+            const spare = await frame.evaluate(() => innerHeight - Math.max(...Array.from(document.body.querySelectorAll("*")).map((element) => element.getBoundingClientRect().bottom)));
+            expect(spare).toBeGreaterThanOrEqual(160);
           },
           viewport,
         );

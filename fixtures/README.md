@@ -36,7 +36,7 @@ Synthetic sign-up pages for a fictional product, Brightlane. Each is seeded with
 | fx-30 | seeded | The footer's Privacy link has a tooltip that covers the links beside it, and Escape doesn't hide it | Suspected 1.4.13 |
 | fx-31 | seeded | The footer's Privacy link has a tooltip 12 px away that goes when the pointer moves onto it | Suspected 1.4.13 |
 | fx-32 | correct | The footer's Privacy link has a tooltip that stays, can be hovered and is hidden by Escape | No findings |
-| fx-33 | seeded | Below 600 px a fixed app bar covers the bottom 240 px, over seven controls as Tab reaches them; above it the bar isn't shown | Confirmed 2.4.11 at small-320 only; 2.4.11 passes at 1280 and 1440 |
+| fx-33 | seeded | Below 600 px a fixed app bar covers the bottom 400 px, over all nine controls as Tab reaches them; above it the bar isn't shown | Confirmed 2.4.11 at small-320 only; 2.4.11 passes at 1280 and 1440 |
 | fx-34 | seeded | The sign-up form is in a same-origin frame, and its full name field has only a placeholder | Confirmed 1.3.1, 3.3.2 |
 | fx-35 | correct | The sign-up form is in a same-origin frame, every field labelled | No findings |
 
