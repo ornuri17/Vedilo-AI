@@ -1,6 +1,6 @@
 // Helpers shared by the deterministic checks. Nothing here decides a verdict.
 
-import { TEAM_STEP, type A11yNode, type A11ySnapshot, type EvidenceStrength, type Observation, type ReadingStream, type Rule } from "@ally-ai/shared";
+import { TEAM_STEP, type A11yNode, type A11ySnapshot, type ControlsFacts, type EvidenceStrength, type Observation, type ReadingStream, type Rule } from "@ally-ai/shared";
 import { readingStream } from "@ally-ai/capture";
 import { probesOf } from "../judge.ts";
 import type { Check, CheckResult, ResultVerdict } from "../types.ts";
@@ -194,3 +194,17 @@ export function result(check: Check, rule: Rule, input: ResultInput): CheckResul
 }
 
 export const describe = (node: A11yNode) => `${node.role} "${node.name || node.text || ""}"`;
+
+/** The first observation with control facts for each page of the run, in run order. */
+export function controlPagesOf(observations: Observation[]): { observation: Observation; controls: ControlsFacts }[] {
+  const seen = new Set<string>();
+  const out: { observation: Observation; controls: ControlsFacts }[] = [];
+  for (const observation of observations) {
+    const controls = observation.browser.facts?.controls;
+    const url = observation.browser.after.url;
+    if (!controls || seen.has(url)) continue;
+    seen.add(url);
+    out.push({ observation, controls });
+  }
+  return out;
+}
