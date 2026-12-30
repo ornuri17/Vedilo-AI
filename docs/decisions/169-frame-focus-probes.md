@@ -1,0 +1,7 @@
+# Keyboard traversal records no focus probes for a frame element that holds focus
+
+Date: 2026-12-30 · Status: Agent-decided (engineer, issue #169, in the PR that closes it)
+
+**Decision.** In `keyboardTraversal` (`packages/capture/src/probes.ts`), when the top document's focused element is an `iframe` or `frame` whose document holds focus, the stop is recorded in the tab sequence but gets no focus-style probe and no obscured probe. The frame's document holds focus when it is readable and has focus or a focused element other than its body; a frame on another origin, whose document can't be read, is taken to hold focus. Each further Tab that stays inside the same frame adds no new stop, so the frame is one stop in the sequence. A frame element focused itself (with focus not inside it) is probed as before.
+
+**Why.** Those probes measure an element by its backend id in the top document. With focus inside a frame that element is the frame element, whose style never changes, and the screenshot comparison masks the whole frame box, so the probe read "no indicator" and `rule.focus.visible` gave a false suspected 2.4.7 on a correct page (fx-34, fx-35 on card #146). Probing the control inside the frame is later work (decision 0051), and decision 0051 already treats a probe that can't run as not tested, never as a pass or a failure. Keeping the frame as one stop also stops a page that starts with a frame from reading its second Tab as a cycle back to the first stop. Pages without frames take the same path as before.
