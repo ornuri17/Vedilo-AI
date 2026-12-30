@@ -267,16 +267,24 @@ function controlsInPage(options: { controls: InPageControl[]; maxText: number },
     });
 
   /**
-   * Whether an inline-level box is as high as a line of the sentence it sits in (within half a pixel).
-   * A set line-height is read from the block. `normal` has no number, so the line is measured: a
-   * text box of the sentence, and one of the control's own text, must both be its height. A box
-   * with no text of its own (an icon button) is then never sized by the line.
+   * Whether an inline-level box is as high as a line of the sentence it sits in.
+   * A set line-height is read from the block (within half a pixel). `normal` has no number, so the
+   * line is measured: a text box of the control's own text must match one of the sentence's (within
+   * half a pixel), and the control may be that high or up to 1 px more, because Chromium often makes
+   * an inline-block's line 1 px taller than its text under `normal` (16px sans-serif: 18 against 17).
+   * A padding or a border adds at least 2 px, so a padded or bordered button stays out, and a box with
+   * no text of its own (an icon button) is never sized by the line.
    */
-  const fillsLine = (element: Element, box: Box, block: Element) => {
+  const fillsLine = (element: Element, box: Box, block: Element, sentence: Text[]) => {
     const height = box.bottom - box.top;
-    const matches = (nodes: Text[]) => nodes.some((node) => textBoxes(node).some((text) => Math.abs(text.bottom - text.top - height) <= 0.5));
     const set = styleOf(block).lineHeight;
-    if (set === "normal") return matches(textNodesOf(element, 50)) && matches(sentenceTexts(element, block));
+    if (set === "normal") {
+      const heightsOf = (nodes: Text[]) => nodes.flatMap((node) => textBoxes(node).map((text) => text.bottom - text.top));
+      const lines = heightsOf(sentence);
+      return heightsOf(textNodesOf(element, 50)).some(
+        (own) => height >= own - 0.5 && height <= own + 1.5 && lines.some((line) => Math.abs(line - own) <= 0.5),
+      );
+    }
     const lineHeight = parseFloat(set);
     return Number.isFinite(lineHeight) && Math.abs(height - lineHeight) <= 0.5;
   };
@@ -297,7 +305,8 @@ function controlsInPage(options: { controls: InPageControl[]; maxText: number },
     let inline = false;
     const block = style.display === "inline" || style.display.startsWith("inline-") ? blockOf(element) : null;
     if (block) {
-      inline = (style.display === "inline" || fillsLine(element, box, block)) && sentenceTexts(element, block).length > 0;
+      const sentence = sentenceTexts(element, block);
+      inline = sentence.length > 0 && (style.display === "inline" || fillsLine(element, box, block, sentence));
     }
 
     const native =
