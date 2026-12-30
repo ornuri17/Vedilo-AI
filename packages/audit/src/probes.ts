@@ -68,6 +68,15 @@ export const PROBE_REASONS = {
   fieldHasValue: "a password or one-time-code field has a value, and the paste probe runs only on empty fields because it would delete the value",
   noHoverContent: "no content appeared when the hover probe moved the pointer onto up to 20 elements and Tabbed through up to 20 stops",
   noWidget: "no tab list, listbox, ARIA combobox or menu button in the view for the widget probe to try",
+  clockNeedsFreshLoad: "needs the page loaded again in a context of its own with a fake clock, and its timers fast-forwarded for up to 20 hours (the clock-advance probe of a planned run); audit works on the team's page as it is, so it doesn't offer that probe in v1",
+};
+
+/**
+ * Rules whose probe audit never offers, with the reason (decision #103). Each is listed as
+ * not_tested whenever it is loaded, whatever the call offers, and needs no entry in needs.ts.
+ */
+export const NOT_OFFERED: Readonly<Record<string, string>> = {
+  "rule.timing.page-timer": PROBE_REASONS.clockNeedsFreshLoad,
 };
 
 const NO_TRAP = "rule.keyboard.no-trap";

@@ -13,7 +13,7 @@ import type { A11ySnapshot, Environment, ObservedScenario, TestFailure } from "@
 import { knowledge } from "./knowledge.ts";
 import { checkModel, startPass, type AuditModel } from "./model.ts";
 import { NEED_REASONS, NEEDS, unmetNeed, type Need } from "./needs.ts";
-import { addViewFacts, checkProbes, needsOf, probeNotTested, runProbes, type Probed, type ViewProbe } from "./probes.ts";
+import { addViewFacts, checkProbes, NOT_OFFERED, needsOf, probeNotTested, runProbes, type Probed, type ViewProbe } from "./probes.ts";
 import { buildResult, type AuditResult, type NotTested } from "./result.ts";
 import { sessionForFolder, type AuditSession } from "./session.ts";
 import { reportFolder, type FolderOptions } from "./write.ts";
@@ -80,15 +80,22 @@ export function selectChecks(rules: RuleRegistry, met: ReadonlySet<Need>, checks
     if (!rule) throw new Error(`check for ${ruleId} v${ruleVersion}: the rule doesn't exist`);
     notTested.push({ ruleId, ruleVersion, criteria: [...rule.wcag], reason });
   };
+  /** Why the rule can't be tested by this call, or undefined when it can (with `check`, the model counts too). */
+  const reasonFor = (ruleId: string, check?: Check): string | undefined => {
+    // A probe audit never offers (decision #103): not tested, whatever this call offers.
+    const notOffered = NOT_OFFERED[ruleId];
+    if (notOffered) return notOffered;
+    const need = unmetNeed(ruleId, met) ?? (check?.usesModel && !met.has("model") ? "model" : undefined);
+    return need ? NEED_REASONS[need] : undefined;
+  };
   for (const check of checks) {
-    const need = unmetNeed(check.ruleId, met) ?? (check.usesModel && !met.has("model") ? "model" : undefined);
-    if (need) skip(check.ruleId, check.ruleVersion, NEED_REASONS[need]);
+    const reason = reasonFor(check.ruleId, check);
+    if (reason) skip(check.ruleId, check.ruleVersion, reason);
     else run.push(check);
   }
   for (const ruleId of rules.ids()) {
     if (checks.some((check) => check.ruleId === ruleId)) continue;
-    const need = unmetNeed(ruleId, met);
-    skip(ruleId, rules.latest(ruleId)!.version, need ? NEED_REASONS[need] : "no check covers this rule yet");
+    skip(ruleId, rules.latest(ruleId)!.version, reasonFor(ruleId) ?? "no check covers this rule yet");
   }
   return { run, notTested };
 }

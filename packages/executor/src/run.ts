@@ -9,8 +9,10 @@
 import type { Page } from "playwright";
 import {
   captureTree,
+  CLOCK_OTHER_PAGE,
   focusByKeyboard,
   captureStep,
+  observeClock,
   observeActivation,
   observeDialog,
   observeDialogFocus,
@@ -261,11 +263,12 @@ async function runFlow(plan: ValidPlan, flow: PlanFlow, planOrigin: string, deps
 
       // 6. Act, settle and observe, through capture's trusted-input builders.
       const before = tree;
-      const observed = await act(session.page, context, flow, step, resolved, tree, guards);
+      const observed = await act(session.page, context, flow, step, resolved, tree, guards, deps.open);
       executed += 1;
       if (!observed) {
         trace.outcome = "skipped";
-        trace.reasoning.push("the step produced nothing to observe (no dialog opened)");
+        const why = step.action.type === "probe" && step.action.probe === "clock-advance" ? CLOCK_OTHER_PAGE : "no dialog opened";
+        trace.reasoning.push(`the step produced nothing to observe (${why})`);
         await finishTrace();
         continue;
       }
@@ -398,7 +401,7 @@ function resolveStep(step: PlanStep, tree: CapturedTree): Resolved {
   }
 }
 
-async function act(page: Page, context: ObserveContext, flow: PlanFlow, step: PlanStep, resolved: Resolved, tree: CapturedTree, guards: Guards): Promise<Observed | null> {
+async function act(page: Page, context: ObserveContext, flow: PlanFlow, step: PlanStep, resolved: Resolved, tree: CapturedTree, guards: Guards, open: ExecutorDeps["open"]): Promise<Observed | null> {
   const settle = settleBudgets(guards, step);
   const action = step.action;
   switch (action.type) {
@@ -435,6 +438,10 @@ async function act(page: Page, context: ObserveContext, flow: PlanFlow, step: Pl
         case "orientation":
           // Puts the page in the other orientation and back, like reflow.
           return observeOrientation(page, context);
+        case "clock-advance":
+          // Loads the page again in a context of its own (the run's opener) with a fake clock; the page here is only read.
+          // Null when the opener's page isn't this one (the flow moved on): the step is then skipped with that reason.
+          return observeClock(page, context, open);
       }
       break;
     case "fill-view": {

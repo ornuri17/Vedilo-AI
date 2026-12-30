@@ -341,7 +341,44 @@ export type ProbeResult =
    * body or a child of the body, in the run's orientation (`from`) and in the other one (`to`): a
    * page that turns itself a quarter turn shows landscape on a portrait screen.
    */
-  | ({ kind: "orientation"; rotation: { from: number; to: number } } & LayoutComparison);
+  | ({ kind: "orientation"; rotation: { from: number; to: number } } & LayoutComparison)
+  /**
+   * The clock-advance probe (decision #103, 2.2.1): the page loaded again in a context of its own,
+   * with Playwright's fake clock, and its own timers fast-forwarded to 1, 5, 20, 60 and 120 minutes,
+   * then every 2 hours to 20 hours, stopping at the first checkpoint where something changed. Only
+   * the page's timers move; the server's don't. The page under test is never touched.
+   * - stopped: `change` at the first checkpoint with a change, `limit` when nothing changed by 20 h;
+   * - elapsedMs: the fake time from the end of the load to that checkpoint (or to 20 h, at the limit);
+   * - sinceMs: the checkpoint before it, where nothing had changed yet: the change came in between;
+   * - changes: what changed. No URL is kept, and every text in it is scrubbed;
+   * - diff: the scrubbed tree diff of the fresh page from the load to the change; absent for a
+   *   navigation (a new document) and at the limit.
+   */
+  | {
+      kind: "time-limit";
+      stopped: "change" | "limit";
+      elapsedMs: number;
+      sinceMs: number;
+      changes: TimeLimitChange[];
+      diff?: TreeDiff;
+      evidence: EvidenceRef[];
+    };
+
+/**
+ * One change the clock-advance probe saw (decision #103). Keys are the fresh page's, not the page
+ * under test's; texts are scrubbed and capped.
+ * - navigation: the top frame navigated or its URL changed (a reload, a redirect, a route change);
+ *   only whether it stayed on the page's origin is kept;
+ * - dialog: a dialog, alertdialog or alert appeared (an alert also when its text appeared), with its
+ *   name, text and the controls in it;
+ * - native-dialog: the page opened a browser alert, confirm or prompt (it is dismissed);
+ * - field-cleared: a field that had a value on load has none.
+ */
+export type TimeLimitChange =
+  | { kind: "navigation"; sameOrigin: boolean }
+  | { kind: "dialog"; role: "dialog" | "alertdialog" | "alert"; key: string; name: string; text: string; controls: { role: string; name: string }[] }
+  | { kind: "native-dialog"; type: "alert" | "confirm" | "prompt" | "beforeunload"; message: string }
+  | { kind: "field-cleared"; key: string; role: string; name: string };
 
 /**
  * What the reflow and orientation probes share (decision #143). The view of their observation is the

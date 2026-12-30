@@ -2,15 +2,18 @@
 // new rule forces a decision here instead of being run or skipped silently.
 
 import { describe, expect, it } from "vitest";
-import { CHECKS } from "@ally-ai/judgment";
-import { knowledge, NEED_REASONS, NEEDS, selectChecks, unmetNeed } from "../src/index.ts";
+import { CHECKS, TIMING_CHECKS } from "@ally-ai/judgment";
+import { createRegistry } from "@ally-ai/kb";
+import type { Rule } from "@ally-ai/shared";
+import { knowledge, NEED_REASONS, NEEDS, NOT_OFFERED, PROBE_REASONS, selectChecks, unmetNeed } from "../src/index.ts";
 
 const { rules } = knowledge();
 const VIEW = new Set(["view"] as const);
 
 describe("needs.ts", () => {
   it("has an entry for every rule in the loaded registry", () => {
-    const missing = rules.ids().filter((id) => !(id in NEEDS));
+    // A rule whose probe audit never offers (NOT_OFFERED) needs no entry.
+    const missing = rules.ids().filter((id) => !(id in NEEDS) && !(id in NOT_OFFERED));
     expect(missing, `add these rules to packages/audit/src/needs.ts: ${missing.join(", ")}`).toEqual([]);
   });
 
@@ -74,5 +77,33 @@ describe("selectChecks for one view", () => {
     for (const id of rules.ids().filter((ruleId) => !checked.has(ruleId))) {
       expect(result.notTested.find((entry) => entry.ruleId === id)?.reason).toBe("no check covers this rule yet");
     }
+  });
+});
+
+describe("a probe audit doesn't offer (decision #103)", () => {
+  // The 2.2.1 rule lands in its own card; this stand-in has only its id and criterion.
+  const PAGE_TIMER: Rule = {
+    id: "rule.timing.page-timer", version: 1, wcag: ["2.2.1"], appliesWhen: ["test"], preconditions: [],
+    requiredEvidence: { suspected_failure: ["test"], pass: ["test"] }, acceptedImplementations: [], notThisRule: [], inconclusiveWhen: [], limitations: ["test rule"], minEvidenceStrength: "browser_interaction",
+  };
+  const registry = createRegistry([...rules.all(), PAGE_TIMER]);
+  const everything = new Set(["view", "step", "keyboard", "keyboard-focus", "tab-reach", "paste", "hover", "widgets", "pointer", "model"] as const);
+
+  it("lists the clock-advance rule as not tested, with the reason, whatever the call offers and with or without its check", () => {
+    for (const checks of [CHECKS, [...CHECKS, ...TIMING_CHECKS]]) {
+      for (const met of [VIEW, everything]) {
+        const result = selectChecks(registry, met, checks);
+        expect(result.run.map((check) => check.ruleId)).not.toContain("rule.timing.page-timer");
+        expect(result.notTested.filter((entry) => entry.ruleId === "rule.timing.page-timer")).toEqual([
+          { ruleId: "rule.timing.page-timer", ruleVersion: 1, criteria: ["2.2.1"], reason: PROBE_REASONS.clockNeedsFreshLoad },
+        ]);
+      }
+    }
+    expect(PROBE_REASONS.clockNeedsFreshLoad).toMatch(/fake clock/);
+  });
+
+  it("changes nothing while the rule isn't loaded", () => {
+    expect(rules.has("rule.timing.page-timer")).toBe(false);
+    expect(selectChecks(rules, VIEW).notTested.some((entry) => entry.ruleId === "rule.timing.page-timer")).toBe(false);
   });
 });

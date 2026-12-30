@@ -23,3 +23,4 @@ export * from "./facts.ts";
 export * from "./flash-math.ts";
 export * from "./screencast.ts";
 export * from "./layout.ts";
+export * from "./clock.ts";
