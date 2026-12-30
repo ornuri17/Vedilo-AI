@@ -29,3 +29,5 @@ export * from "./layout.ts";
 export * from "./clock.ts";
 export * from "./popup.ts";
 export * from "./text.ts";
+export { CONTEXT_TIMING, contextChangeIn, needsReplay, recurred, watchContext, type ContextWatch, type RawContextChange, type WatchMark } from "./context.ts";
+export * from "./inputs.ts";

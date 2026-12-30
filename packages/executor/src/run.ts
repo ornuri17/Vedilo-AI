@@ -19,6 +19,7 @@ import {
   observeFill,
   observeFlashes,
   observeHover,
+  observeInputChange,
   observeOrientation,
   observePointer,
   observeReflow,
@@ -459,6 +460,10 @@ async function act(page: Page, context: ObserveContext, flow: PlanFlow, step: Pl
         case "text-spacing":
           // Puts the 1.4.12 text spacing on the page and takes it off, like text-resize.
           return observeTextSpacing(page, context);
+        case "input-change":
+          // Changes each select, radio group and checkbox by keyboard and puts it back (submit risk: a change may submit).
+          // Throws when the page isn't put back, like widget-keys; a change that loads a new document ends the probe.
+          return observeInputChange(page, context);
         case "clock-advance":
           // Loads the page again in a context of its own (the run's opener) with a fake clock; the page here is only read.
           // Null when the opener's page isn't this one (the flow moved on): the step is then skipped with that reason.

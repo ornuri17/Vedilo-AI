@@ -40,7 +40,7 @@ export function actionRiskFloor(action: PlanAction): RiskClass {
     case "pointer":
       return "submit";
     case "probe":
-      return activatesTarget(action.probe) ? "submit" : action.probe === "paste" ? "type" : "read";
+      return activatesTarget(action.probe) || action.probe === "input-change" ? "submit" : action.probe === "paste" ? "type" : "read";
   }
 }
 
@@ -59,9 +59,11 @@ export function actionRiskFloor(action: PlanAction): RiskClass {
  * (2.2.1, decision #103), with no input and without touching the page under test; and text-resize
  * and text-spacing, which put the page in the zoom-200 or text-spacing run state, find the text
  * clipped or overlapping there and not in the run's own layout, and put it back (1.4.4 and 1.4.12,
- * decision #144), also with no input.
+ * decision #144), also with no input; and input-change, which changes each select, radio group and
+ * checkbox with one key, records any change of context, and puts each value back by keyboard
+ * (3.2.2, decision #96). A change may submit a form, so it carries submit risk.
  */
-export const PROBES = ["tab-sequence", "trap", "paste", "pointer-activation", "browse-walk", "hover-content", "widget-keys", "dialog-focus", "view-facts", "flash-record", "reflow", "orientation", "clock-advance", "text-resize", "text-spacing"] as const;
+export const PROBES = ["tab-sequence", "trap", "paste", "pointer-activation", "browse-walk", "hover-content", "widget-keys", "dialog-focus", "view-facts", "flash-record", "reflow", "orientation", "clock-advance", "text-resize", "text-spacing", "input-change"] as const;
 export type ProbeName = (typeof PROBES)[number];
 
 /** Probes that activate the step's target (a click, or Enter on it): they need a target and carry submit risk. */
