@@ -102,6 +102,26 @@ async function withObjects<T>(page: Page, backendIds: number[], run: (objectIds:
   }
 }
 
+// Whether this element is a frame element whose document holds focus: the top document reports
+// the frame element as focused while the focused control is inside the frame. A frame whose
+// document can't be read (another origin) is taken to hold focus.
+const FOCUS_IN_FRAME_FN = `function () {
+  if (this.localName !== "iframe" && this.localName !== "frame") return false;
+  let inner = null;
+  try { inner = this.contentDocument; } catch { inner = null; }
+  if (!inner) return true;
+  return inner.hasFocus() || (inner.activeElement !== null && inner.activeElement !== inner.body);
+}`;
+
+async function focusIsInFrame(page: Page, backendId: number): Promise<boolean> {
+  const cdp = await cdpSession(page);
+  return withObjects(page, [backendId], async ([objectId]) => {
+    if (!objectId) return false;
+    const { result } = await cdp.send("Runtime.callFunctionOn", { functionDeclaration: FOCUS_IN_FRAME_FN, objectId, returnByValue: true });
+    return result.value === true;
+  });
+}
+
 async function styleSample(page: Page, backendId: number): Promise<StyleSample | null> {
   const cdp = await cdpSession(page);
   return withObjects(page, [backendId], async ([objectId]) => {
@@ -265,7 +285,6 @@ export async function keyboardTraversal(page: Page, { maxStops = 60, evidence: s
     presses++;
     const backendId = await focusedBackendId(page);
     await finishPending(backendId);
-    const focused = backendId === null ? null : await styleSample(page, backendId);
     if (backendId === null) {
       cycled = stops.length > 0;
       break; // focus left the page's sequence
@@ -276,6 +295,11 @@ export async function keyboardTraversal(page: Page, { maxStops = 60, evidence: s
       key = tree.keyForBackendId.get(backendId);
       if (key === undefined) break;
     }
+    // Focus inside a frame: the probes below measure the frame element in the top document, not
+    // the control that has focus, so it gets none (decision #169). Each Tab
+    // inside the frame reports the same frame element; it stays one stop.
+    const inFrame = await focusIsInFrame(page, backendId);
+    if (inFrame && stops.at(-1)?.key === key) continue;
     if (stops.length > 0 && key === stops[0]!.key) {
       cycled = true;
       break;
@@ -284,6 +308,8 @@ export async function keyboardTraversal(page: Page, { maxStops = 60, evidence: s
     const bounds = tree.snapshot.nodes[key]?.bounds;
     if (bounds) stop.bounds = bounds;
     stops.push(stop);
+    if (inFrame) continue;
+    const focused = await styleSample(page, backendId);
     if (focused) pending = { key, backendId, focused, shot: await clipShot(page, focused) };
     const cover = await obscured(page, tree, key, backendId);
     if (cover) obscuredProbes.push(cover);
