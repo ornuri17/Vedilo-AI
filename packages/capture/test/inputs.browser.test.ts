@@ -103,6 +103,55 @@ describe("the tab sequence's change-of-context record (3.2.1)", () => {
   });
 });
 
+describe("making a change of context again leaves the walk's other records as they were", () => {
+  // Every button shows a red outline on focus, so each stop that really had focus samples
+  // styleChanged and screenshotChanged true. The replay must not take a stop's unfocused sample
+  // while focus is still on it (review of PR #189, round 2).
+  const OUTLINE = "<style>button:focus { outline: 4px solid red; outline-offset: 2px; }</style>";
+  const popup = `window.open('${ORIGIN}/help', 'help')`;
+  const toLast = "document.getElementById('last').focus()";
+  const button = (name: string, extra = "") => `<button type="button" ${extra}>${name}</button>`;
+  const around = (middle: string) => `${OUTLINE}<main>${button("Before")}${middle}${button("Last", 'id="last"')}</main>`;
+  const guard = (target: string) => `<div tabindex="0" onfocus="document.getElementById('${target}').focus()"></div>`;
+  const cases: { name: string; body: string; unconfirmed?: string; outlined?: string[]; maxStops?: number }[] = [
+    { name: "a popup on focus", body: around(button("Opens", `onfocus="${popup}"`)), outlined: ["Opens"] },
+    { name: "a submit in place on focus", body: `${OUTLINE}<main><form onsubmit="event.preventDefault()">${button("Before")}${button("Sends", 'onfocus="this.form.requestSubmit()"')}${button("Last")}</form></main>`, outlined: ["Sends"] },
+    { name: "focus moved on at once", body: around(button("Moves", `onfocus="${toLast}"`)) },
+    ...[0, 100, 200].map((ms) => ({ name: `focus moved on after ${ms} ms`, body: around(button("Moves", `onfocus="setTimeout(() => ${toLast}, ${ms})"`)) })),
+    {
+      // The walk comes into the trap from the link behind it, so Tab can't get back there to make
+      // the first guard's move again; later guard moves start inside the trap and are made again.
+      name: "a guard dialog",
+      unconfirmed: "not-replayed",
+      body: `${OUTLINE}<a href="#behind">Behind</a><div role="dialog" aria-modal="true" aria-label="Cookies">${guard("accept")}${button("Settings", 'id="settings"')}${button("Accept", 'id="accept"')}${guard("settings")}</div>`,
+      maxStops: 16,
+    },
+    { name: "a change not made again", body: around(button("Opens once", `onfocus="if (!this.dataset.done) { this.dataset.done = '1'; ${popup}; }"`)), unconfirmed: "not-reproduced", outlined: ["Opens once"] },
+    { name: "a page that opens popups by itself", body: `${around(button("Opens", `onfocus="${popup}"`))}<script>setInterval(() => window.open('${ORIGIN}/ad', 'ad'), 1000)</script>`, unconfirmed: "page-acts-alone", outlined: ["Opens"] },
+    { name: "a press that can't be made again", body: around(button("Gone", 'onblur="this.remove()"') + button("Opens", `onfocus="${popup}"`)), unconfirmed: "not-replayed", outlined: ["Opens"] },
+    { name: "a stop whose focus scrolls the page", body: around(`<div style="height: 2400px"></div>${button("Opens", `onfocus="${popup}"`)}`), outlined: ["Opens"] },
+  ];
+
+  /** Each stop's focus-style samples, by name, as [styleChanged, screenshotChanged], and the walk's unconfirmed reasons. */
+  const walk = (body: string, replayChanges: boolean, maxStops?: number) =>
+    withPage(body, async (page) => {
+      const { focusStyles, sequence, tree } = await keyboardTraversal(page, { replayChanges, ...(maxStops ? { maxStops } : {}) });
+      const nameOf = (key: string) => tree.snapshot.nodes[key]?.name.trim() || key;
+      const samples: Record<string, [boolean, boolean | null][]> = {};
+      for (const entry of focusStyles) (samples[nameOf(entry.key)] ??= []).push([entry.styleChanged, entry.screenshotChanged]);
+      return { samples, unconfirmed: [...new Set(sequence.stops.flatMap((stop) => (stop.contextChange?.unconfirmed ? [stop.contextChange.unconfirmed] : [])))] };
+    });
+
+  it("gives each stop the same focus-style record with and without the replay, over a range of changes and replay outcomes", { timeout: 300_000 }, async () => {
+    for (const entry of cases) {
+      const [plain, replayed] = [await walk(entry.body, false, entry.maxStops), await walk(entry.body, true, entry.maxStops)];
+      expect(replayed.samples, entry.name).toEqual(plain.samples);
+      expect(replayed.unconfirmed, entry.name).toEqual(entry.unconfirmed ? [entry.unconfirmed] : []);
+      for (const name of entry.outlined ?? []) expect(replayed.samples[name], `${entry.name}: ${name}`).toEqual([[true, true]]);
+    }
+  });
+});
+
 const forms = {
   // Changing the select submits the form, which loads the next page.
   submits: `<main><form action="${ORIGIN}/results"><label>Sort by <select name="sort" onchange="this.form.submit()"><option>Price</option><option>Name</option></select></label></form></main>`,

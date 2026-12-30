@@ -44,6 +44,11 @@ Date: 2026-12-30 · Status: Agent-decided (tech lead on #70, "Card 5"; engineer,
     - A new document can't be made again, so it is kept as it is.
     - A URL changed in place isn't made again either: it is inconclusive anyway, and can't change to the URL it already has.
     - A walk that wraps makes each change again only once per element.
+  - **The walk's other records stay as they were** (review of PR #189, round 2).
+    - A stop's focus-style sample (2.4.7) is taken only once focus is on another element or on the document, never while the stop has it. In a replay, that is once Tab has put focus back where the press started.
+    - The replay always makes its press, also when the wait found the page acting alone, so the walk goes on from the same place.
+    - When Tab can't get back, as in a focus trap the walk came into from outside, the replay puts focus back where it found it.
+    - `packages/capture/test/inputs.browser.test.ts` checks that every stop gets the same focus-style records with and without the replay (`replayChanges: false`). Its cases: a popup and a submit in place on focus, focus moved at once and after 0 to 200 ms, a guard dialog, each of the three outcomes of a failed replay, and a stop whose focus scrolls the page.
   - **The range tested.** In `packages/judgment/test/context.browser.test.ts`, the timers were one-shot ones from 0.3 to 3 s after load and repeating ones every 0.3 to 2 s. Each moves focus to a banner's button or opens a popup. None of them gives a suspected result on either probe. An element's own handler that moves focus or opens a popup at once, or up to 200 ms later, is still suspected, on a text field, a button, a link and a checkbox.
   - **Not covered.** Two timers that each fire once, one during the first try and one during the replay, would still be blamed on the element. So would a page timer that only starts after the walk began.
   - **The other way.** A cheaper design would drop the 250 ms wait and make the stop before a change again when the change doesn't recur. It is more code, and its attribution is harder to follow.

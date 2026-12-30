@@ -239,7 +239,20 @@ export interface TraversalResult {
  */
 export async function keyboardTraversal(
   page: Page,
-  { maxStops = 60, evidence: store, dwellMs = CONTEXT_TIMING.dwellMs, idleMs = CONTEXT_TIMING.idleMs }: { maxStops?: number; evidence?: EvidenceStore; dwellMs?: number; idleMs?: number } = {},
+  {
+    maxStops = 60,
+    evidence: store,
+    dwellMs = CONTEXT_TIMING.dwellMs,
+    idleMs = CONTEXT_TIMING.idleMs,
+    replayChanges = true,
+  }: {
+    maxStops?: number;
+    evidence?: EvidenceStore;
+    dwellMs?: number;
+    idleMs?: number;
+    /** False: record each change of context as seen, without making it again. The probes' default is true. */
+    replayChanges?: boolean;
+  } = {},
 ): Promise<TraversalResult> {
   // Screenshots are still taken and compared in memory; they are stored only where the store keeps them.
   const evidence = store?.accepts?.("screenshot") === false ? undefined : store;
@@ -253,8 +266,9 @@ export async function keyboardTraversal(
   // Called after Tab has moved focus on: the pending stop is now unfocused. `nowFocusedId` is the
   // element that has focus at that moment, masked out of the comparison. When moving focus
   // scrolled the page, the scroll of the focused shot is restored for the unfocused one, then put back.
+  // While the stop itself still has focus, the sample waits for a later Tab.
   const finishPending = async (nowFocusedId: number | null) => {
-    if (!pending) return;
+    if (!pending || nowFocusedId === pending.backendId) return;
     let unfocused = await styleSample(page, pending.backendId);
     const moved = unfocused && pending.shot && !sameScroll(unfocused.scroll, pending.shot.scroll) ? unfocused.scroll : null;
     if (moved && pending.shot) {
@@ -297,21 +311,32 @@ export async function keyboardTraversal(
   const replay = async (raw: RawContextChange, before: number | null): Promise<ContextChange["unconfirmed"]> => {
     const start = await watch.mark();
     try {
-      const now = await focusedBackendId(page);
-      await finishPending(now);
       // With the document holding focus, Tab goes on from where focus last was (an element that
       // blurred itself), not from the start: go round to the document first.
-      if (before === null && now === null) await page.keyboard.press("Tab");
+      const found = await focusedBackendId(page);
+      if (before === null && found === null) await page.keyboard.press("Tab");
       const back = await returnFocus(page, before, 2 * focusable + 10);
       if (watch.navigatedSince(start)) navigated = true;
-      if (navigated || !back.returned) return "not-replayed";
-      if (await watch.actsAlone(idleMs)) return "page-acts-alone";
+      if (navigated) return "not-replayed";
+      if (!back.returned) {
+        // Tab can't get back (a focus trap the walk came into from outside): put focus back where
+        // the replay found it, so the walk goes on from there. The stop's sample waits for the walk's next Tab.
+        await returnFocus(page, found, 2 * focusable + 10);
+        if (watch.navigatedSince(start)) navigated = true;
+        return "not-replayed";
+      }
+      // Focus is on `before`, which isn't the stop: the stop's unfocused sample is taken now, at its
+      // own scroll, before the press below puts focus on it again.
+      await finishPending(before);
+      const alone = await watch.actsAlone(idleMs);
+      // The press is made whatever the wait found, so the walk goes on from the same place.
       const mark = await watch.mark();
       await page.keyboard.press("Tab");
       const landed = await focusedBackendId(page);
       await sleep(dwellMs);
       const again = await watch.since(mark, landed);
       if (watch.navigatedSince(mark)) navigated = true;
+      if (alone) return "page-acts-alone";
       return recurred(raw, again) ? undefined : "not-reproduced";
     } catch (error) {
       if (!watch.navigatedSince(start)) throw error;
@@ -326,7 +351,7 @@ export async function keyboardTraversal(
     const change = known ?? (await contextChangeIn(page, tree, raw));
     if (!change) return;
     if (change.url?.newDocument) navigated = true;
-    else if (needsReplay(raw)) {
+    else if (replayChanges && needsReplay(raw)) {
       const cacheKey = `${stop.key} ${raw.focus?.from ?? ""}`;
       if (!replayed.has(cacheKey)) replayed.set(cacheKey, (await replay(raw, before)) ?? null);
       const unconfirmed = replayed.get(cacheKey);
