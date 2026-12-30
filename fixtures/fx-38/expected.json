@@ -1,0 +1,89 @@
+{
+  "fixture": "fx-38",
+  "title": "The Download your data dialog doesn't return focus to its opener when it closes",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-38.d1",
+      "wcag": "2.4.3",
+      "verdict": "suspected_failure",
+      "rule": "rule.focus.dialog",
+      "severity": "moderate",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "button",
+          "name": "Download your data"
+        }
+      ],
+      "scenarios": [
+        "open-dialog"
+      ],
+      "note": "Opening the dialog moves focus to Cancel, but closing it (Escape, Cancel or Email me the link) hides it without moving focus, which falls to the document instead of going back to Download your data."
+    }
+  ],
+  "passes": [
+    {
+      "id": "fx-38.p1",
+      "wcag": "2.1.1",
+      "rule": "rule.keyboard.widget-keys",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "tablist",
+          "name": "Settings"
+        },
+        {
+          "role": "button",
+          "name": "Account options"
+        },
+        {
+          "role": "combobox",
+          "name": "Language"
+        }
+      ],
+      "scenarios": [
+        "keyboard-traversal"
+      ],
+      "note": "Every tab, menu item and option is reached: the selected tab is the one Tab stop and the arrows move between the tabs, Enter or ArrowDown opens the menu and the arrows move focus through it, and Alt+ArrowDown opens the language list, whose arrows move aria-activedescendant."
+    },
+    {
+      "id": "fx-38.p2",
+      "wcag": "4.1.2",
+      "rule": "rule.controls.state-exposed",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "button",
+          "name": "Account options"
+        },
+        {
+          "role": "combobox",
+          "name": "Language"
+        }
+      ],
+      "scenarios": [
+        "keyboard-traversal"
+      ],
+      "note": "The menu button and the combobox expose expanded true while their popup is open and false once Escape closes it. The menu's current item has focus, and the combobox names its current option with aria-activedescendant."
+    },
+    {
+      "id": "fx-38.p3",
+      "wcag": "1.3.1",
+      "rule": "rule.tables.structure",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "table",
+          "name": "Recent sign-ins"
+        }
+      ],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "An ARIA table whose rows hold only columnheader and cell children."
+    }
+  ],
+  "testFailures": []
+}

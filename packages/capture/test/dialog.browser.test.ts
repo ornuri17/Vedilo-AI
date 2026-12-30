@@ -120,8 +120,8 @@ async function openFixture(id: string): Promise<{ page: Page; close(): Promise<v
   return { page: tab, close: () => context.close() };
 }
 
-describe("dialog-focus probe over the 36 fixture pages", () => {
-  it("finds all 36", () => expect(FIXTURE_IDS).toHaveLength(36));
+describe("dialog-focus probe over the 39 fixture pages", () => {
+  it("finds all 39", () => expect(FIXTURE_IDS).toHaveLength(39));
 
   it("opens each page's dialog from its opener without a failure", { timeout: 300_000 }, async () => {
     const outcomes: { id: string; error?: string; skipped?: true; probe?: Partial<DialogFocusProbe> | null }[] = [];
@@ -133,7 +133,7 @@ describe("dialog-focus probe over the 36 fixture pages", () => {
         try {
           // A sign-up fixture's terms dialog opens from the button with id open-terms; on a two-step
           // sign-up it is only on a later step, which this test doesn't fill its way to. The
-          // account settings fixture (fx-36) opens its dialog from open-export.
+          // account settings fixtures (fx-36 to fx-39) open theirs from open-export.
           const tree = await captureTree(tab);
           const opener = tree.snapshot.order.find((key) => ["open-terms", "open-export"].includes(tree.snapshot.nodes[key]!.dom?.attributes.id ?? ""));
           if (!opener) {
@@ -155,11 +155,13 @@ describe("dialog-focus probe over the 36 fixture pages", () => {
     // Every page's dialog opened and was recorded; what each shows is for the rule's own card to compare with expected.json.
     expect(outcomes.filter((outcome) => outcome.skipped).map((outcome) => outcome.id)).toEqual(["fx-20", "fx-23", "fx-25", "fx-26"]);
     const probed = outcomes.filter((outcome) => !outcome.skipped);
-    // Each opened a modal and moved focus into it. Escape closes every one and returns focus to the
-    // opener, except fx-07's, which traps focus (its 2.1.2 defect), so the return is untested.
-    expect(probed.filter((outcome) => !outcome.probe?.modal || !outcome.probe.focusInside).map((outcome) => outcome.id)).toEqual([]);
+    // Each opened a modal and moved focus into it, except fx-37's (its 2.4.3 defect). Escape closes
+    // every one and returns focus to the opener, except fx-07's, which traps focus (its 2.1.2
+    // defect), so the return is untested, and fx-38's, which drops focus (its 2.4.3 defect).
+    expect(probed.filter((outcome) => !outcome.probe?.modal || !outcome.probe.focusInside).map((outcome) => outcome.id)).toEqual(["fx-37"]);
     expect(probed.filter((outcome) => outcome.probe?.focusReturned !== true).map((outcome) => [outcome.id, outcome.probe])).toEqual([
       ["fx-07", { modal: true, focusInside: true, closedByEscape: false, focusReturned: null }],
+      ["fx-38", { modal: true, focusInside: true, closedByEscape: true, focusReturned: false }],
     ]);
   });
 });
