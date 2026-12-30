@@ -306,7 +306,8 @@ export function addedControls(before: A11ySnapshot, other: A11ySnapshot, parked:
   return outermost(other, added.sort((a, b) => order.get(a)! - order.get(b)!));
 }
 
-function item(snapshot: A11ySnapshot, key: string): LayoutItem {
+/** A node as a layout or text probe names it: its key, role and scrubbed name, cut to 80 characters. */
+export function layoutItem(snapshot: A11ySnapshot, key: string): LayoutItem {
   const node = snapshot.nodes[key]!;
   return { key, role: node.role, name: scrubText(node.name || node.text || "").slice(0, MAX_NAME).trim() };
 }
@@ -340,7 +341,7 @@ export async function measureLayout(page: Page, captured: CapturedTree): Promise
     if (exceptionDetails) throw new Error(`reading the layout failed in the page: ${exceptionDetails.exception?.description ?? exceptionDetails.text}`);
     const raw = result.value as InPageLayout;
     const overflow = raw.items.map((entry) => ({
-      ...item(snapshot, keys[entry.index]!),
+      ...layoutItem(snapshot, keys[entry.index]!),
       where: entry.where,
       ...(entry.region >= 0 ? { regionKey: keys[entry.region]! } : {}),
       past: entry.past,
@@ -353,20 +354,36 @@ export async function measureLayout(page: Page, captured: CapturedTree): Promise
   }
 }
 
-interface Layout {
+/** The page's layout size in CSS px and its device pixel ratio, as the page reads them. */
+export interface PageLayout {
   width: number;
   height: number;
   devicePixelRatio: number;
 }
 
 /** The page's layout size, read in an isolated world the page's scripts can't reach. */
-async function layoutOf(page: Page): Promise<Layout> {
+export async function pageLayout(page: Page): Promise<PageLayout> {
   const cdp = await page.context().newCDPSession(page);
   try {
-    return (await evaluateIsolated(cdp, "({ width: innerWidth, height: innerHeight, devicePixelRatio })")) as Layout;
+    return (await evaluateIsolated(cdp, "({ width: innerWidth, height: innerHeight, devicePixelRatio })")) as PageLayout;
   } finally {
     await cdp.detach().catch(() => undefined);
   }
+}
+
+/**
+ * Why the page isn't back at the layout and window it had before a probe changed its state: its
+ * layout size, its device pixel ratio and the window size. Empty when it is back. The layout and
+ * text probes throw with these, and the executor records `environment_error`.
+ */
+export async function notBackProblems(page: Page, start: PageLayout, viewport: { width: number; height: number } | null): Promise<string[]> {
+  const end = await pageLayout(page);
+  const now = page.viewportSize();
+  const problems: string[] = [];
+  if (end.width !== start.width || end.height !== start.height) problems.push(`the page lays out at ${end.width} by ${end.height} pixels, not ${start.width} by ${start.height}`);
+  if (end.devicePixelRatio !== start.devicePixelRatio) problems.push(`the device pixel ratio is ${end.devicePixelRatio}, not ${start.devicePixelRatio}`);
+  if (viewport && (now?.width !== viewport.width || now?.height !== viewport.height)) problems.push(`the window is ${now?.width} by ${now?.height}, not ${viewport.width} by ${viewport.height}`);
+  return problems;
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -387,11 +404,11 @@ interface StateVisit {
  * Reads the page, puts it in `state`, reads it there when it got there, puts it back, and checks
  * it is back at its size. Throws when it isn't: nothing measured after that can be trusted.
  */
-async function visitState(page: Page, name: string, chooseState: (layout: Layout) => RunState, options: LayoutOptions): Promise<StateVisit & { state: RunState }> {
+async function visitState(page: Page, name: string, chooseState: (layout: PageLayout) => RunState, options: LayoutOptions): Promise<StateVisit & { state: RunState }> {
   const waitMs = options.waitMs ?? LAYOUT_DEFAULTS.waitMs;
   const apply = options.apply ?? applyState;
   const viewport = page.viewportSize();
-  const start = await layoutOf(page);
+  const start = await pageLayout(page);
   const state = chooseState(start);
   const before = await captureTree(page);
   const readBefore = await measureLayout(page, before);
@@ -410,12 +427,7 @@ async function visitState(page: Page, name: string, chooseState: (layout: Layout
     await applied.undo();
   }
   await sleep(waitMs);
-  const end = await layoutOf(page);
-  const now = page.viewportSize();
-  const problems: string[] = [];
-  if (end.width !== start.width || end.height !== start.height) problems.push(`the page lays out at ${end.width} by ${end.height} pixels, not ${start.width} by ${start.height}`);
-  if (end.devicePixelRatio !== start.devicePixelRatio) problems.push(`the device pixel ratio is ${end.devicePixelRatio}, not ${start.devicePixelRatio}`);
-  if (viewport && (now?.width !== viewport.width || now?.height !== viewport.height)) problems.push(`the window is ${now?.width} by ${now?.height}, not ${viewport.width} by ${viewport.height}`);
+  const problems = await notBackProblems(page, start, viewport);
   if (problems.length > 0) throw new Error(`the ${name} probe couldn't put the page back: ${problems.join("; ")}`);
   const back = await captureTree(page);
   return { state, before, back, check: { reached: check.reached, problems: check.problems }, runLayout: { width: start.width, height: start.height }, readBefore, ...(other ? { other } : {}), ...(readOther ? { readOther } : {}) };
@@ -426,7 +438,7 @@ function comparison(visit: StateVisit & { state: RunState }) {
   const other = visit.other?.snapshot;
   const parked: Parked = { before: new Set(visit.readBefore.offscreen), other: new Set(visit.readOther?.offscreen ?? []) };
   const lost = other ? lostContent(visit.before.snapshot, visit.back.snapshot, other, parked).slice(0, MAX_LAYOUT_ITEMS) : [];
-  const added = other ? addedControls(visit.before.snapshot, other, parked).slice(0, MAX_LAYOUT_ITEMS).map((key) => item(other, key)) : [];
+  const added = other ? addedControls(visit.before.snapshot, other, parked).slice(0, MAX_LAYOUT_ITEMS).map((key) => layoutItem(other, key)) : [];
   return { state: visit.state, runLayout: visit.runLayout, reached: visit.check.reached, problems: visit.check.problems, lost, addedControls: added };
 }
 
@@ -449,7 +461,7 @@ export function reflowResult(visit: StateVisit & { state: RunState }): Omit<Refl
   return { kind: "reflow", documentWidth: read.documentWidth, viewportWidth: read.viewportWidth, overflow, allowedOverflow: counted.filter((entry) => entry.allowed).length, offscreen, ...base };
 }
 
-async function observeLayout(page: Page, context: ObserveContext, name: "reflow" | "orientation", chooseState: (layout: Layout) => RunState, options: LayoutOptions): Promise<Observed> {
+async function observeLayout(page: Page, context: ObserveContext, name: "reflow" | "orientation", chooseState: (layout: PageLayout) => RunState, options: LayoutOptions): Promise<Observed> {
   const stepId = nextStepId(context);
   const visit = await visitState(page, name, chooseState, options);
   const prefix = `${context.flowId}-${stepId}`;

@@ -22,6 +22,8 @@ import {
   observeOrientation,
   observePointer,
   observeReflow,
+  observeTextResize,
+  observeTextSpacing,
   observeTraversal,
   observeView,
   observeViewFacts,
@@ -451,6 +453,12 @@ async function act(page: Page, context: ObserveContext, flow: PlanFlow, step: Pl
         case "orientation":
           // Puts the page in the other orientation and back, like reflow.
           return observeOrientation(page, context);
+        case "text-resize":
+          // Puts the page at 200% zoom and back; sends no input. Throws when it isn't back: environment_error.
+          return observeTextResize(page, context);
+        case "text-spacing":
+          // Puts the 1.4.12 text spacing on the page and takes it off, like text-resize.
+          return observeTextSpacing(page, context);
         case "clock-advance":
           // Loads the page again in a context of its own (the run's opener) with a fake clock; the page here is only read.
           // Null when the opener's page isn't this one (the flow moved on): the step is then skipped with that reason.

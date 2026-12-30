@@ -374,3 +374,21 @@ describe("the clock-advance probe", () => {
     expect(run.observations.flatMap((observation) => observation.browser.probes).filter((probe) => probe.kind === "time-limit")).toEqual([]);
   });
 });
+
+describe("the text-resize and text-spacing probes", () => {
+  const PAGE = `<main><h1>Plans</h1><div style="width: 40%; height: 44px; overflow: hidden">Your plan renews on the first day of each month unless you cancel it before then.</div></main>`;
+  const text = flow("text", [
+    step("s1", { action: { type: "probe", probe: "text-resize" }, risk: "read" }),
+    step("s2", { action: { type: "probe", probe: "text-spacing" }, risk: "read" }),
+  ], { scenario: "initial-state" });
+
+  it("run as read steps, each with the view at the run's size and its state on the probe", async () => {
+    const { run } = await execute(PAGE, [text]);
+    expect(status(run)).toEqual({ text: "completed" });
+    expect(run.observations.map((observation) => observation.browser.after.viewport)).toEqual([VIEWPORT, VIEWPORT]);
+    expect(run.observations.flatMap((observation) => observation.browser.probes.map((probe) => (probe.kind === "text-resize" || probe.kind === "text-spacing") && [probe.kind, probe.state.id, probe.reached, probe.clipped.length]))).toEqual([
+      ["text-resize", "zoom-200", true, 1],
+      ["text-spacing", "text-spacing", true, 0],
+    ]);
+  });
+});

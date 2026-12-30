@@ -343,6 +343,17 @@ export type ProbeResult =
    */
   | ({ kind: "orientation"; rotation: { from: number; to: number } } & LayoutComparison)
   /**
+   * The text-resize probe (decision #144, 1.4.4): the page put in the zoom-200 state (200% browser
+   * zoom at the desktop size), its text compared with the run's own layout, then put back.
+   */
+  | ({ kind: "text-resize" } & TextComparison)
+  /**
+   * The text-spacing probe (decision #144, 1.4.12): the page put in the text-spacing state (the
+   * 1.4.12 line, paragraph, letter and word spacing, `WCAG_TEXT_SPACING`), its text compared with
+   * the run's own layout, then put back.
+   */
+  | ({ kind: "text-spacing" } & TextComparison)
+  /**
    * The clock-advance probe (decision #103, 2.2.1): the page loaded again in a context of its own,
    * with Playwright's fake clock, and its own timers fast-forwarded to 1, 5, 20, 60 and 120 minutes,
    * then every 2 hours to 20 hours, stopping at the first checkpoint where something changed. Only
@@ -456,6 +467,55 @@ export interface LayoutOverflow extends LayoutItem {
   regionKey?: string;
   past: number;
   preformatted: boolean;
+}
+
+/**
+ * What the text-resize and text-spacing probes found (decision #144). The probe measures the same
+ * text nodes of the view three times: in the run's own layout, in `state`, and once it is put back.
+ * Only text shown in both run-layout reads counts, so text that changes on its own (a timer, a
+ * rotating banner) isn't tied to the state. Keys are the view's; the page's tree in the state is
+ * only in `evidence`, so no check that reads the view, and no model check, is fed it.
+ * - state, runLayout, reached and problems: as for the layout probes (`LayoutComparison`). A page
+ *   that didn't get into the state has no comparison: every count is 0 and every list is empty, and
+ *   judgment must call it inconclusive, never a pass;
+ * - compared: how many texts were measured in the state;
+ * - clipped: text that a box, or the view's edge, cuts off in the state and not in the run's layout;
+ * - overlaps: pairs of texts that overlap in the state and not in the run's layout;
+ * - hidden: how many texts shown in the run's layout aren't shown in the state (no box, or not visible);
+ * - unsteady: how many texts changed between the two run-layout reads, and so aren't counted;
+ * - notCompared: how many texts the probe couldn't compare: the page replaced them during the
+ *   probe, or they were past the probe's cap.
+ */
+export interface TextComparison {
+  state: RunState;
+  runLayout: { width: number; height: number };
+  reached: boolean;
+  problems: string[];
+  compared: number;
+  clipped: TextClip[];
+  overlaps: TextOverlap[];
+  hidden: number;
+  unsteady: number;
+  notCompared: number;
+  evidence: EvidenceRef[];
+}
+
+/**
+ * Text cut off in a text probe's state (decision #144), a key of the view. `hiddenShare` is the
+ * share of its area (0 to 1) not shown. `by` is what cuts it off: `box`, an element that hides its
+ * overflow; `view`, the edge of a page that hides its overflow, or of the view for text in a box
+ * fixed to it, which no scroll brings in.
+ */
+export interface TextClip extends LayoutItem {
+  hiddenShare: number;
+  by: "box" | "view";
+}
+
+/** Two texts that overlap in a text probe's state (decision #144), in document order; `area` is how much, in square CSS px. */
+export interface TextOverlap {
+  first: LayoutItem;
+  second: LayoutItem;
+  area: number;
 }
 
 /** The flashes of one kind (general or red) the flash-record probe counted. */
