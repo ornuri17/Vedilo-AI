@@ -63,6 +63,19 @@ describe("proposalFor", () => {
     expect(proposal.discovery.kind === "plan" && proposal.discovery.fingerprint.length).toBeGreaterThan(0);
   });
 
+  it("holds the matched entry's version and the signals of it that held, for the approval page", () => {
+    const proposal = proposalFor(SIGN_UP_VIEW, [], { patterns: PATTERNS, rules: RULES });
+    expect(proposal.discovery).toMatchObject({
+      patternVersion: 1,
+      held: [
+        { fact: "has-fields", weight: 0.2 },
+        { fact: "has-submit", weight: 0.2 },
+        { purpose: "new-password", weight: 0.4 },
+        { purpose: "email", weight: 0.2 },
+      ],
+    });
+  });
+
   it("holds the question, not a plan, for a view discovery can't classify", () => {
     const proposal = proposalFor(NOT_A_FORM_VIEW, [], { patterns: PATTERNS, rules: RULES });
     expect(proposal.discovery).toMatchObject({ kind: "question", reason: "not-a-form" });
