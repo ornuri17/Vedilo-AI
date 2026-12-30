@@ -1,0 +1,63 @@
+// The wave 2 probes (decision #190) before their cards build them: a plan step that runs one ends
+// its flow in a TestFailure environment_error, never a crash, an observation or a finding, and the
+// other flows still run. Each card replaces its own test below with its probe's executor test.
+
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium, type Browser } from "playwright";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { MemoryEvidenceStore } from "@ally-ai/capture";
+import { loadGuards, loadRules } from "@ally-ai/kb";
+import { planHash, validatePlan, type Plan, type PlanFlow, type ProbeName, type RiskClass, type TargetRef } from "@ally-ai/shared";
+import { runPlan } from "../src/index.ts";
+
+const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+const rules = loadRules(join(ROOT, "kb/rules")).registry;
+const loadedGuards = loadGuards(join(ROOT, "kb/guards"));
+if (!loadedGuards.ok) throw new Error(loadedGuards.issues.join("\n"));
+const guards = loadedGuards.guards;
+
+const APP = "https://app.test";
+const VIEWPORT = { width: 1000, height: 700 };
+const ENVIRONMENT = { browser: "chromium", userAgent: "test", viewport: VIEWPORT, locale: "en-US", timezone: "UTC", featureFlags: [] };
+const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Test page</title></head><body><main><p>Hello</p><button type="button">Save</button></main></body></html>`;
+const SAVE: TargetRef = { role: "button", name: "Save" };
+
+let browser: Browser;
+beforeAll(async () => (browser = await chromium.launch()));
+afterAll(async () => browser?.close());
+
+async function open() {
+  const context = await browser.newContext({ viewport: VIEWPORT });
+  const page = await context.newPage();
+  await page.route("**/*", (route) => route.fulfill({ status: 200, contentType: "text/html", body: PAGE }));
+  await page.goto(`${APP}/`);
+  return { page, close: () => context.close() };
+}
+
+/** Runs the probe in one flow, then a view-facts step in a second flow, which must still complete. */
+async function runProbe(probe: ProbeName, risk: RiskClass, target?: TargetRef) {
+  const flows: PlanFlow[] = [
+    { id: "wave2", scenario: "initial-state", goal: `run ${probe}`, dependsOn: [], allowedSensitiveActions: [], stop: { kind: "all-steps" }, steps: [{ id: "s1", intent: `run ${probe}`, action: { type: "probe", probe }, risk, pre: [], post: [], settleBudgetMs: 500, expect: [], ...(target ? { target } : {}) }] },
+    { id: "facts", scenario: "initial-state", goal: "read the view", dependsOn: [], allowedSensitiveActions: [], stop: { kind: "all-steps" }, steps: [{ id: "s1", intent: "read the view", action: { type: "probe", probe: "view-facts" }, risk: "read", pre: [], post: [], settleBudgetMs: 500, expect: [] }] },
+  ];
+  const candidate: Plan = { format: "ally-ai.plan/v1", planId: "plan_wave2_test", target: { url: `${APP}/`, classification: "form", confidence: 1 }, source: "reference-planner", createdAt: "2026-12-30T00:00:00Z", flows };
+  const validation = validatePlan(candidate, rules);
+  if (!validation.ok) throw new Error(JSON.stringify(validation.issues));
+  const approval = { planHash: planHash(candidate), kind: "fixture" as const, approvedBy: "test", approvedAt: "2026-12-30T00:00:00Z", fingerprint: [] };
+  const run = await runPlan(validation.value, approval, { runId: "run_wave2_test", open, evidence: new MemoryEvidenceStore("run_wave2_test"), environment: ENVIRONMENT, guards, allowFixtureApprovals: true });
+  expect(run.flows.map((flow) => [flow.flowId, flow.status])).toEqual([["wave2", "test_failure"], ["facts", "completed"]]);
+  expect(run.testFailures.map((failure) => [failure.flowId, failure.reason])).toEqual([["wave2", "environment_error"]]);
+  expect(run.testFailures[0]!.detail).toBe(`the initial-state flow stopped: the ${probe} probe is not built yet`);
+  expect(run.observations.map((observation) => observation.context.flowId)).toEqual(["facts"]);
+}
+
+describe("an unbuilt wave 2 probe", () => {
+  it("motion-watch (card 5) ends its flow in environment_error", () => runProbe("motion-watch", "read"));
+
+  it("character-keys (card 6) ends its flow in environment_error", () => runProbe("character-keys", "submit"));
+
+  it("pointer-cancel (card 7) ends its flow in environment_error once its target resolves", () => runProbe("pointer-cancel", "submit", SAVE));
+
+  it("device-motion (card 8) ends its flow in environment_error", () => runProbe("device-motion", "submit"));
+});
