@@ -2,7 +2,11 @@
 // step, shared by every capture provider. Phase 1 fills the browser evidence from Chrome's
 // accessibility tree; the assistive-technology part is defined now and stays empty until phase 2.
 
+import type { CharacterKeysProbe } from "./character-key-facts.ts";
 import type { ViewFacts } from "./facts.ts";
+import type { DeviceMotionProbe } from "./listener-facts.ts";
+import type { MotionWatchProbe } from "./motion-facts.ts";
+import type { PointerCancelProbe } from "./pointer-cancel-facts.ts";
 import type { RunState } from "./states.ts";
 import type { EvidenceRef } from "./types.ts";
 
@@ -404,7 +408,16 @@ export type ProbeResult =
    *   put back. Absent otherwise: every value was put back and checked (the probe throws when not);
    * - contextNotWatched: as on the tab sequence.
    */
-  | { kind: "input-change"; changes: InputChange[]; skipped: InputSkip[]; navigated?: true; contextNotWatched?: true; evidence: EvidenceRef[] };
+  | { kind: "input-change"; changes: InputChange[]; skipped: InputSkip[]; navigated?: true; contextNotWatched?: true; evidence: EvidenceRef[] }
+  /**
+   * The wave 2 probes (decision #190), each typed in its card's own file. Each probe throws until
+   * its card builds it, so no observation holds one yet: motion-watch (2.2.2, card 5),
+   * character-keys (2.1.4, card 6), pointer-cancel (2.5.2, card 7) and device-motion (2.5.4, card 8).
+   */
+  | MotionWatchProbe
+  | CharacterKeysProbe
+  | PointerCancelProbe
+  | DeviceMotionProbe;
 
 /**
  * A change of context that a key press, or focus landing on an element, caused (decision #96). It
