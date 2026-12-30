@@ -88,14 +88,20 @@ jobs:
       - name: Validate rules and fixtures
         if: steps.needs.outputs.tests == 'true'
         run: npm run bench -- validate
-      - name: Run the fixture suite at both viewports, side by side
+      # One run per state, side by side: the two desktop sizes, and small-320 (issue #146). Each runs
+      # only the fixtures whose expected.json declares its state, a list the benchmark prints, so the
+      # harness never reads expected data and a frozen fixture is never scored at a state it wasn't made for.
+      - name: Run the fixture suite in each state, side by side
         if: steps.needs.outputs.browser == 'true'
         run: |
-          npm run fixtures:run -- --viewport 1280x800 --out runs/ci-1280x800/results.json & small=$!
-          npm run fixtures:run -- --viewport 1440x900 --out runs/ci-1440x900/results.json & large=$!
+          pids=()
+          for state in desktop-1280 desktop-1440 small-320; do
+            only=$(npm run --silent bench -- states-for "$state")
+            if [ -z "$only" ]; then echo "::error title=States::no fixture declares $state"; exit 1; fi
+            npm run fixtures:run -- --state "$state" --only "$only" --out "runs/ci-$state/results.json" & pids+=($!)
+          done
           code=0
-          wait "$small" || code=1
-          wait "$large" || code=1
+          for pid in "${pids[@]}"; do wait "$pid" || code=1; done
           exit "$code"
       # A PR must not move the bar it is judged by: on a PR, the baseline and the targets
       # come from the base branch, not from the PR's own checkout. A base from before the
@@ -120,7 +126,7 @@ jobs:
           fi
       - name: Score against the baseline (fails on a missed target or any regression)
         if: steps.needs.outputs.browser == 'true'
-        run: npm run bench -- score runs/ci-1280x800/results.json runs/ci-1440x900/results.json --baseline "$RUNNER_TEMP/baseline.json" --targets "$RUNNER_TEMP/targets.json"
+        run: npm run bench -- score runs/ci-desktop-1280/results.json runs/ci-desktop-1440/results.json runs/ci-small-320/results.json --baseline "$RUNNER_TEMP/baseline.json" --targets "$RUNNER_TEMP/targets.json"
       - name: Note the tested content
         if: github.event_name == 'pull_request'
         run: echo "$GITHUB_SHA" > "$RUNNER_TEMP/tested.txt"
