@@ -56,9 +56,9 @@ Date: 2026-12-30 · Status: Agent-decided (tech lead on #74, "Card B"; engineer,
   - `small-320` is 320 by 568, so it is portrait too. A page that hides its content in portrait also shows it as lost at 320.
 - **A test can replace `applyState`.** The probe takes it as an option (`LayoutOptions.apply`). That is how the tests make a state the page doesn't reach and an undo that doesn't put the size back. No other caller passes one.
 
-## The 32 fixtures
+## The 35 fixtures
 
-The card says 29, but the suite has 32 since fx-30 to fx-32 (decision #145). Both probes run over all 32 pages at 1280 by 800, four pages at once.
+The card says 29, but the suite has 35: fx-30 to fx-32 (decision #145), and fx-33 to fx-35 (#171, the 320 px app bar and the frame pages). Both probes run over all 35 pages at 1280 by 800, four pages at once.
 
 - Every page reaches `small-320` and `portrait`, and is put back at its size.
 - No page has content past an edge, lost content, a new control or a turn.
