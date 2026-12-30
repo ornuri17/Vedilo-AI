@@ -13,7 +13,7 @@ import type { A11ySnapshot, Environment, ObservedScenario, TestFailure } from "@
 import { knowledge } from "./knowledge.ts";
 import { checkModel, startPass, type AuditModel } from "./model.ts";
 import { NEED_REASONS, NEEDS, unmetNeed, type Need } from "./needs.ts";
-import { addViewFacts, checkProbes, needsOf, probeNotTested, runProbes, type Probed, type ViewProbe } from "./probes.ts";
+import { addViewFacts, checkProbes, NOT_OFFERED, needsOf, probeNotTested, runProbes, type Probed, type ViewProbe } from "./probes.ts";
 import { buildResult, type AuditResult, type NotTested } from "./result.ts";
 import { sessionForFolder, type AuditSession } from "./session.ts";
 import { reportFolder, type FolderOptions } from "./write.ts";
@@ -81,14 +81,17 @@ export function selectChecks(rules: RuleRegistry, met: ReadonlySet<Need>, checks
     notTested.push({ ruleId, ruleVersion, criteria: [...rule.wcag], reason });
   };
   for (const check of checks) {
-    const need = unmetNeed(check.ruleId, met) ?? (check.usesModel && !met.has("model") ? "model" : undefined);
-    if (need) skip(check.ruleId, check.ruleVersion, NEED_REASONS[need]);
+    // A probe audit never offers (decision #103): not tested, whatever this call offers.
+    const notOffered = NOT_OFFERED[check.ruleId];
+    const need = notOffered ? undefined : (unmetNeed(check.ruleId, met) ?? (check.usesModel && !met.has("model") ? "model" : undefined));
+    if (notOffered ?? need) skip(check.ruleId, check.ruleVersion, notOffered ?? NEED_REASONS[need!]);
     else run.push(check);
   }
   for (const ruleId of rules.ids()) {
     if (checks.some((check) => check.ruleId === ruleId)) continue;
-    const need = unmetNeed(ruleId, met);
-    skip(ruleId, rules.latest(ruleId)!.version, need ? NEED_REASONS[need] : "no check covers this rule yet");
+    const notOffered = NOT_OFFERED[ruleId];
+    const need = notOffered ? undefined : unmetNeed(ruleId, met);
+    skip(ruleId, rules.latest(ruleId)!.version, notOffered ?? (need ? NEED_REASONS[need] : "no check covers this rule yet"));
   }
   return { run, notTested };
 }

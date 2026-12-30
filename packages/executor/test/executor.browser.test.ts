@@ -329,3 +329,28 @@ describe("the reflow and orientation probes", () => {
     ]);
   });
 });
+
+describe("the clock-advance probe", () => {
+  const clock = flow("clock", [step("s1", { action: { type: "probe", probe: "clock-advance" }, risk: "read" })], { scenario: "initial-state" });
+
+  it("runs as a read step in a page of its own from the run's opener, and leaves the flow's page as it was", { timeout: 60_000 }, async () => {
+    const PAGE = `<main><h1>Basket</h1><label>Notes <input id="notes" value="Typed"></label></main>
+      <script>setTimeout(() => { location.href = "/timed-out"; }, 120000);</script>`;
+    const value = plan([clock]);
+    const open = opener(PAGE);
+    let opened = 0;
+    const counted = async () => {
+      opened += 1;
+      return open();
+    };
+    const run = await runPlan(value, approve(value), { runId: "run_clock", open: counted, evidence: new MemoryEvidenceStore("run_clock"), environment: ENVIRONMENT, guards, allowFixtureApprovals: true });
+    expect(status(run)).toEqual({ clock: "completed" });
+    // One page for the flow, one for the probe.
+    expect(opened).toBe(2);
+    const [observation] = run.observations;
+    expect(observation!.browser.probes).toEqual([expect.objectContaining({ kind: "time-limit", stopped: "change", elapsedMs: 5 * 60_000, changes: [{ kind: "navigation", sameOrigin: true }] })]);
+    // The step's view is the flow's own page, which stayed where it was.
+    expect(observation!.browser.after.url).toBe(`${APP}/`);
+    expect(run.traces[0]!.risk.effective).toBe("read");
+  });
+});

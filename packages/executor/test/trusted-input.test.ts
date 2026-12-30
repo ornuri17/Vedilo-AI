@@ -24,9 +24,12 @@ function sources(dir: string): string[] {
     .map((entry) => join(entry.parentPath, entry.name));
 }
 
-/** `.press(`, `.type(` and friends are allowed only on page.keyboard. */
+/**
+ * `.press(`, `.type(` and friends are allowed only on page.keyboard. A `.type()` with no argument
+ * types nothing: it is a read, such as a browser dialog's type (decision #103).
+ */
 function lockedLocatorCalls(text: string): string[] {
-  return [...text.matchAll(/([\w.]+)\.(fill|press|type|check|setInputFiles)\(/g)].map((match) => match[1]!).filter((receiver) => !/(^|\.)keyboard$/.test(receiver));
+  return [...text.matchAll(/([\w.]+)\.(fill|press|type(?!\(\))|check|setInputFiles)\(/g)].map((match) => match[1]!).filter((receiver) => !/(^|\.)keyboard$/.test(receiver));
 }
 
 describe("trusted input", () => {
