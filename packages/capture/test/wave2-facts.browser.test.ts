@@ -37,8 +37,8 @@ describe("the view facts before the wave 2 readers are built", () => {
     expect(facts.page.linkCount).toBe(3);
   });
 
-  it("leave out images until card 1 builds readImages", () => {
-    expect("images" in facts).toBe(false);
+  it("hold images since card 1 built readImages (decision #191)", () => {
+    expect(facts.images).toEqual({ images: [expect.objectContaining({ kind: "img", alt: null, hidden: null, width: 40, height: 40 })], imagesNotRead: 0 });
   });
 
   it("leave out linkContext until card 2 builds readLinkContext", () => {
