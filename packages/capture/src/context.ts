@@ -1,0 +1,191 @@
+// The change-of-context watch (decision #96, 3.2.1 and 3.2.2): what a key press, or focus landing on
+// an element, changed besides the page's content. It records, from a mark taken before the press:
+// - the top page's URL changed, and whether a new document was requested (a navigation request of
+//   the main frame) or the page changed the URL itself (a fragment, the history API);
+// - a new page or popup opened (Playwright's popup event; the watch closes each one);
+// - focus moved without a key press: the element focus is to be on (for Tab or an arrow in a radio
+//   group, the first element focused after the mark; for a key that changes a control, the control)
+//   no longer has it, and the element that has it isn't inside that one;
+// - a form was submitted: a submit event, or a navigation of the main frame that posts.
+//
+// The in-page part is two listeners on window (focus and submit, in the capture phase, so they run
+// before the page's own) that only push to a log held by the probe through a remote object: no
+// global is set, nothing is dispatched, and the page's own handlers run as before. A page that loads
+// a new document loses the log; the Playwright-side part still records the navigation.
+
+import type { Page, Request } from "playwright";
+import type { ContextChange } from "@ally-ai/shared";
+import { cdpSession } from "./cdp.ts";
+import { captureTree, type CapturedTree } from "./snapshot.ts";
+
+const INSTALL = `(() => {
+  const log = { focus: [], submits: 0 };
+  const onFocus = (event) => { if (event.target && event.target.nodeType === 1) log.focus.push(event.target); };
+  const onSubmit = () => { log.submits += 1; };
+  window.addEventListener("focus", onFocus, true);
+  window.addEventListener("submit", onSubmit, true);
+  log.stop = () => { window.removeEventListener("focus", onFocus, true); window.removeEventListener("submit", onSubmit, true); };
+  return log;
+})()`;
+
+const COUNTS = "function () { return [this.focus.length, this.submits]; }";
+
+// arguments: the focus count at the mark, the element focus is to be on (or null), and whether the
+// key itself moves focus: then focus is to be where it first went after the mark. Returns null when
+// focus didn't move, else [from, to] (to is null when focus is on the document).
+const MOVED = `function (start, landed, keyMoves) {
+  const from = (keyMoves && this.focus[start]) || landed;
+  if (!from) return null;
+  let now = document.activeElement;
+  if (now === document.body || now === document.documentElement) now = null;
+  if (now === from || (now && from.contains(now))) return null;
+  return [from, now];
+}`;
+
+export interface WatchMark {
+  url: string;
+  navigations: number;
+  posts: number;
+  popups: number;
+  focus: number;
+  submits: number;
+}
+
+/** A change before its element ids are turned into keys: backend DOM node ids, null for the document. */
+export interface RawContextChange {
+  url?: { sameOrigin: boolean; newDocument: boolean };
+  newPages?: number;
+  focus?: { from: number; to: number | null };
+  submitted?: true;
+}
+
+export interface ContextWatch {
+  /** False when the in-page listeners couldn't be put on the page: focus moves inside a press and submits aren't seen. */
+  readonly inPage: boolean;
+  /** Call right before the key press. */
+  mark(): Promise<WatchMark>;
+  /** Whether a navigation of the main frame was requested since `mark`: a new document is on its way. */
+  navigatedSince(mark: WatchMark): boolean;
+  /**
+   * What changed since `mark`. `landed` is the element focus is to stay on: the one focused right
+   * after the press (null for the document), or the control a key changed. `keyMoves` says the key
+   * itself moves focus (Tab, an arrow in a radio group): then focus is to stay where it first went.
+   */
+  since(mark: WatchMark, landed: number | null, keyMoves?: boolean): Promise<RawContextChange | undefined>;
+  stop(): Promise<void>;
+}
+
+const originOf = (url: string) => {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return url;
+  }
+};
+
+/** Starts watching `page`. Stop it with `stop()`, also when the probe throws. */
+export async function watchContext(page: Page): Promise<ContextWatch> {
+  const cdp = await cdpSession(page);
+  const group = `ally-context-${Math.random().toString(36).slice(2)}`;
+  let log: string | undefined;
+  try {
+    const { result, exceptionDetails } = await cdp.send("Runtime.evaluate", { expression: INSTALL, objectGroup: group });
+    if (!exceptionDetails) log = result.objectId;
+  } catch {
+    log = undefined;
+  }
+  const navigations: { origin: string; post: boolean }[] = [];
+  let popups = 0;
+  const onRequest = (request: Request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) navigations.push({ origin: originOf(request.url()), post: request.method() === "POST" });
+  };
+  const onPopup = (popup: Page) => {
+    popups += 1;
+    popup.close().catch(() => undefined);
+  };
+  page.on("request", onRequest);
+  page.on("popup", onPopup);
+
+  const counts = async (): Promise<[number, number] | null> => {
+    if (!log) return null;
+    try {
+      const { result } = await cdp.send("Runtime.callFunctionOn", { functionDeclaration: COUNTS, objectId: log, returnByValue: true });
+      return result.value as [number, number];
+    } catch {
+      return null; // a new document: the log went with the old one
+    }
+  };
+  const backendIdOf = async (objectId: string | undefined): Promise<number | null> => {
+    if (!objectId) return null;
+    const { node } = await cdp.send("DOM.describeNode", { objectId });
+    return node.backendNodeId;
+  };
+  const focusMoved = async (start: number, landed: number | null, keyMoves: boolean): Promise<{ from: number; to: number | null } | undefined> => {
+    if (!log) return undefined;
+    const call = `ally-moved-${Math.random().toString(36).slice(2)}`;
+    try {
+      const landedArg = landed === null ? { value: null } : { objectId: (await cdp.send("DOM.resolveNode", { backendNodeId: landed, objectGroup: call })).object.objectId! };
+      const { result } = await cdp.send("Runtime.callFunctionOn", { functionDeclaration: MOVED, objectId: log, arguments: [{ value: start }, landedArg, { value: keyMoves }], objectGroup: call });
+      if (!result.objectId || result.subtype === "null") return undefined;
+      const { result: parts } = await cdp.send("Runtime.getProperties", { objectId: result.objectId, ownProperties: true });
+      const [from, to] = await Promise.all(["0", "1"].map((name) => backendIdOf(parts.find((part) => part.name === name)?.value?.objectId)));
+      return from === null || from === undefined ? undefined : { from, to: to ?? null };
+    } catch {
+      return undefined; // the document went away, or the landed element did
+    } finally {
+      await cdp.send("Runtime.releaseObjectGroup", { objectGroup: call }).catch(() => undefined);
+    }
+  };
+
+  return {
+    inPage: log !== undefined,
+    async mark() {
+      const [focus, submits] = (await counts()) ?? [0, 0];
+      return { url: page.url(), navigations: navigations.length, posts: navigations.filter((entry) => entry.post).length, popups, focus, submits };
+    },
+    navigatedSince(mark) {
+      return navigations.length > mark.navigations;
+    },
+    async since(mark, landed, keyMoves = true) {
+      const change: RawContextChange = {};
+      const requested = navigations.slice(mark.navigations);
+      const url = page.url();
+      if (requested.length > 0 || url !== mark.url) {
+        const origins = requested.length > 0 ? requested.map((entry) => entry.origin) : [originOf(url)];
+        change.url = { sameOrigin: origins.every((origin) => origin === originOf(mark.url)), newDocument: requested.length > 0 };
+      }
+      if (popups > mark.popups) change.newPages = popups - mark.popups;
+      const now = requested.length > 0 ? null : await counts();
+      if (requested.some((entry) => entry.post) || (now && now[1] > mark.submits)) change.submitted = true;
+      if (requested.length === 0) {
+        const moved = await focusMoved(mark.focus, landed, keyMoves);
+        if (moved) change.focus = moved;
+      }
+      return Object.keys(change).length > 0 ? change : undefined;
+    },
+    async stop() {
+      page.off("request", onRequest);
+      page.off("popup", onPopup);
+      if (log) await cdp.send("Runtime.callFunctionOn", { functionDeclaration: "function () { this.stop(); }", objectId: log }).catch(() => undefined);
+      await cdp.send("Runtime.releaseObjectGroup", { objectGroup: group }).catch(() => undefined);
+    },
+  };
+}
+
+/**
+ * Turns a raw change's element ids into keys of `tree`, capturing the tree again once when an
+ * element isn't in it (the page added it since). Undefined when nothing is left: a focus move from
+ * an element that isn't in the tree either.
+ */
+export async function contextChangeIn(page: Page, tree: CapturedTree, raw: RawContextChange): Promise<ContextChange | undefined> {
+  const { focus, ...rest } = raw;
+  const change: ContextChange = { ...rest };
+  if (focus) {
+    let current = tree;
+    const missing = (id: number | null) => id !== null && !current.keyForBackendId.has(id);
+    if (missing(focus.from) || missing(focus.to)) current = await captureTree(page);
+    const from = current.keyForBackendId.get(focus.from);
+    if (from !== undefined) change.focus = { from, to: focus.to === null ? current.snapshot.rootKey : (current.keyForBackendId.get(focus.to) ?? null) };
+  }
+  return Object.keys(change).length > 0 ? change : undefined;
+}

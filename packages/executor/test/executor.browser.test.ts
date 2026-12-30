@@ -392,3 +392,23 @@ describe("the text-resize and text-spacing probes", () => {
     ]);
   });
 });
+
+describe("the input-change probe (decision #96)", () => {
+  const PAGE = `<main><h1>Plans</h1><form action="/done"><label>Plan <select name="plan"><option>Basic</option><option>Team</option></select></label><button>Apply</button></form></main>`;
+  const inputs = flow("inputs", [step("s1", { action: { type: "probe", probe: "input-change" }, risk: "submit" })], { scenario: "fill-form" });
+
+  it("runs as a submit step: it changes the select by keyboard and puts it back", async () => {
+    const { run } = await execute(PAGE, [inputs]);
+    expect(status(run)).toEqual({ inputs: "completed" });
+    expect(run.traces[0]!.risk.effective).toBe("submit");
+    expect(run.observations[0]!.browser.probes).toEqual([expect.objectContaining({ kind: "input-change", skipped: [], changes: [expect.objectContaining({ control: "select", press: "ArrowDown", changed: true })] })]);
+    expect(run.observations[0]!.browser.probes[0]).not.toHaveProperty("changes.0.contextChange");
+  });
+
+  it("can't be declared as a read step", () => {
+    const declared = { ...inputs, steps: [{ ...inputs.steps[0]!, risk: "read" as const }] };
+    const checked = validatePlan({ ...plan([inputs]), flows: [declared] }, rules);
+    expect(checked.ok).toBe(false);
+    if (!checked.ok) expect(checked.issues.map((issue) => issue.code)).toContain("RISK_BELOW_ACTION");
+  });
+});
