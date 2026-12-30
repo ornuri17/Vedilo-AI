@@ -1,7 +1,14 @@
 // View facts (decision #93): what one read-only look at the page's DOM tells that the accessibility
 // snapshot doesn't hold. Read in the top document only, by capture's facts.ts. Never a media
 // source, a URL's query or a credential; the title and link texts are scrubbed. Decisions #94, #95 and
-// #172 add the groups for colours, controls, media alternatives and refresh.
+// #172 add the groups for colours, controls, media alternatives and refresh. Decision #190 adds the
+// wave 2 groups, each typed in a file of its own and absent until its card builds its reader.
+
+import type { ImagesFacts } from "./image-facts.ts";
+import type { LanguagesFacts } from "./language-facts.ts";
+import type { LinkContextFacts } from "./link-context-facts.ts";
+import type { LinkCuesFacts } from "./link-cue-facts.ts";
+import type { ListenersFacts } from "./listener-facts.ts";
 
 /** One audio or video element, as the browser reports it. */
 export interface MediaFacts {
@@ -328,4 +335,14 @@ export interface ViewFacts {
   media?: MediaAlternativesFacts;
   /** The page's meta refresh (decision #172). Absent in facts read before it. */
   refresh?: RefreshFacts;
+  /** The images (1.1.1, 1.4.5; decision #190, card 1). Absent until its reader is built, and in facts read before it. */
+  images?: ImagesFacts;
+  /** The language attributes below <html> (3.1.2; decision #190, card 4). Absent until its reader is built. */
+  languages?: LanguagesFacts;
+  /** The links' targets and context (2.4.4; decision #190, card 2). Absent until its reader is built. */
+  linkContext?: LinkContextFacts;
+  /** The cues of links inside a sentence (1.4.1; decision #190, card 3). Absent until its reader is built. */
+  linkCues?: LinkCuesFacts;
+  /** The gesture, drag and device-motion listeners (2.5.1, 2.5.4, 2.5.7; decision #190, card 8). Absent until its reader is built. */
+  listeners?: ListenersFacts;
 }

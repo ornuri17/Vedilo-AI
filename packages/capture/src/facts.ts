@@ -7,7 +7,8 @@
 // the interactive nodes (decision #95) by controls.ts. What may stand for each media element's content,
 // and the page's meta refresh (decision #172), are read by media.ts and refresh.ts: the media only on a
 // page that has some, and the refresh contents in the same evaluate as the title, parsed in Node so
-// no URL is kept.
+// no URL is kept. The wave 2 groups (decision #190) are read by images.ts, languages.ts,
+// link-context.ts, link-cues.ts and listeners.ts; a group whose reader gives nothing is left out.
 
 import type { Page } from "playwright";
 import type { MediaFacts, PageFacts, ViewFacts } from "@ally-ai/shared";
@@ -15,6 +16,11 @@ import { nextStepId, stepObservation, type ObserveContext, type Observed } from 
 import { scrubText } from "./scrub.ts";
 import { readColors } from "./colors.ts";
 import { readControls } from "./controls.ts";
+import { readImages } from "./images.ts";
+import { readLanguages } from "./languages.ts";
+import { readLinkContext } from "./link-context.ts";
+import { readLinkCues } from "./link-cues.ts";
+import { readListeners } from "./listeners.ts";
 import { readMediaAlternatives } from "./media.ts";
 import { refreshFacts } from "./refresh.ts";
 import { captureTree, type CapturedTree } from "./snapshot.ts";
@@ -126,7 +132,19 @@ export async function readViewFacts(page: Page, { resampleMs = AUDIO_RESAMPLE_MS
   };
   const mediaAlternatives = media.length > 0 ? await readMediaAlternatives(page, captured) : { elements: [], elementsNotRead: 0 };
   const refresh = refreshFacts(raw.refresh.contents, raw.refresh.pageUrl, raw.refresh.baseUrl);
-  return { page: pageFacts, colors, controls, media: mediaAlternatives, refresh };
+  const wave2 = {
+    images: await readImages(page, captured),
+    languages: await readLanguages(page, captured),
+    linkContext: await readLinkContext(page, captured),
+    linkCues: await readLinkCues(page, captured),
+    listeners: await readListeners(page, captured),
+  };
+  return { page: pageFacts, colors, controls, media: mediaAlternatives, refresh, ...presentOnly(wave2) };
+}
+
+/** The groups that were read: an absent key, never one set to undefined, so facts read before a reader was built stay the same. */
+function presentOnly<T extends object>(groups: T): { [K in keyof T]?: Exclude<T[K], undefined> } {
+  return Object.fromEntries(Object.entries(groups).filter(([, group]) => group !== undefined)) as { [K in keyof T]?: Exclude<T[K], undefined> };
 }
 
 /** The view-facts plan probe: the view as it is (snapshot and reading stream) with its facts. Sends no input. */
