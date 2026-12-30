@@ -1,0 +1,108 @@
+// The 2.5.3 check (decision #95) on hand-built control facts. The rule isn't in kb/rules yet, so the
+// test defines it here, and the check is kept out of CHECKS.
+
+import { describe, expect, it } from "vitest";
+import type { ControlFacts, Observation, Rule, VisibleLabelFacts } from "@ally-ai/shared";
+import { CHECKS, judge } from "../src/index.ts";
+import { LABEL_CHECKS, labelInName, labelWords, nameContains } from "../src/checks/label-in-name.ts";
+import { fakeObservation, fakeSnapshot, rules } from "./fakes.ts";
+
+const RULE: Rule = {
+  id: "rule.controls.label-in-name", version: 1, wcag: ["2.5.3"], appliesWhen: ["test rule"], preconditions: [],
+  requiredEvidence: { confirmed_failure: ["the name lacks the label's text"], pass: ["the name contains the label's text"] },
+  acceptedImplementations: [], notThisRule: [], inconclusiveWhen: ["the label can't be read in full"], limitations: ["test rule"], minEvidenceStrength: "dom",
+};
+
+const label = (text: string, overrides: Partial<VisibleLabelFacts> = {}): VisibleLabelFacts => ({ from: "contents", text, cut: false, hidden: false, clipped: false, image: false, generated: false, ...overrides });
+
+type Spec = { key: string; name: string; role?: string; label?: VisibleLabelFacts; shown?: boolean };
+function observe(specs: Spec[], controlsNotRead = 0): Observation {
+  const after = fakeSnapshot(specs.map(({ key, name, role = "button" }) => ({ key, role, name })));
+  const observation = fakeObservation({ scenario: "initial-state", after });
+  const controls = specs.map(({ key, role = "button", label: shownLabel, shown = true }): ControlFacts => ({ key, role, shown, inline: false, sizedBy: "author", pseudoHitArea: false, ...(shownLabel ? { label: shownLabel } : {}) }));
+  observation.browser.facts = { page: { title: "T", hasTitleElement: true, lang: "en", xmlLang: null, media: [], skipLinks: [], linkCount: 0 }, controls: { controls, controlsNotRead } };
+  return observation;
+}
+const run = (...observations: Observation[]) => labelInName.run(observations, RULE);
+const verdicts = (...observations: Observation[]) => run(...observations).map((entry) => entry.verdict);
+
+describe("2.5.3 text matching", () => {
+  it("folds case, punctuation, symbols and compatibility forms, and matches whole words in order", () => {
+    expect(labelWords("  Next…  ")).toBe("next");
+    expect(labelWords("Sign-up — now!")).toBe("sign up now");
+    expect(labelWords("ＳＵＢＭＩＴ")).toBe("submit");
+    expect(nameContains("Submit your order", "Submit")).toBe(true);
+    expect(nameContains("Search the site", "search")).toBe(true);
+    expect(nameContains("Next page", "Next…")).toBe(true);
+    expect(nameContains("Good", "Go")).toBe(false);
+    expect(nameContains("Order submit", "Submit order")).toBe(false);
+    expect(nameContains("Submit orders", "Submit order")).toBe(false);
+  });
+});
+
+describe("rule.controls.label-in-name (2.5.3)", () => {
+  it('reports a control named "Go" whose visible label is "Submit order", and passes one whose name contains it', () => {
+    const results = run(observe([{ key: "go", name: "Go", label: label("Submit order") }, { key: "ok", name: "Submit order now", label: label("Submit order") }]));
+    expect(results.map((entry) => [entry.verdict, entry.element?.key])).toEqual([["confirmed_failure", "go"], ["pass", undefined]]);
+    expect(results[0]!.observed).toBe('the button\'s name "Go" doesn\'t contain the text it shows, "Submit order"');
+    expect(results[1]!.observed).toBe("1 control(s) have a name that contains the text of their visible label");
+  });
+
+  it("reads a field's label element", () => {
+    const [result] = run(observe([{ key: "email", role: "textbox", name: "Mail", label: label("Email address", { from: "label" }) }]));
+    expect(result!.observed).toBe('the textbox\'s name "Mail" doesn\'t contain the text its label element shows, "Email address"');
+  });
+
+  it("gives one inconclusive per page for hidden, clipped, image, generated, cut or one-character labels, never a pass or a failure", () => {
+    const observation = observe([
+      { key: "hidden", name: "Go", label: label("", { hidden: true }) },
+      { key: "clipped", name: "Go", label: label("Submit your order now", { clipped: true }) },
+      { key: "image", name: "Go", label: label("", { image: true }) },
+      { key: "image-and-text", name: "Go", label: label("Order", { image: true }) },
+      { key: "generated", name: "Go", label: label("Order", { generated: true }) },
+      { key: "generated-only", name: "Go", label: label("", { generated: true }) },
+      { key: "cut", name: "Read the long label", label: label("Read the long label", { cut: true }) },
+      { key: "symbol", name: "Close", label: label("X") },
+    ]);
+    const results = run(observation);
+    expect(results.map((entry) => entry.verdict)).toEqual(["inconclusive"]);
+    expect(results[0]!.observed).toBe('8 control(s) have a label whose text can\'t be read in full; the first, button "Go": its label text is hidden');
+    expect(results[0]!.element).toBeUndefined();
+  });
+
+  it("judges the visible text when only part of the label is hidden", () => {
+    // "Docs" shows, " (opens in a new tab)" is for screen readers only.
+    expect(verdicts(observe([{ key: "a", name: "Documentation, opens in a new tab", label: label("Docs", { hidden: true }) }]))).toEqual(["confirmed_failure"]);
+    expect(verdicts(observe([{ key: "a", name: "Read more about pricing", label: label("Read more", { hidden: true }) }]))).toEqual(["pass"]);
+  });
+
+  it("passes a clipped, image or generated label whose shown text the name contains", () => {
+    expect(verdicts(observe([{ key: "a", name: "Submit", label: label("Submit", { clipped: true, image: true, generated: true }) }]))).toEqual(["pass"]);
+  });
+
+  it("gives no verdict where there is no text label, nothing shown, or a control not shown", () => {
+    expect(verdicts(observe([{ key: "icon", name: "Search", label: label("") }, { key: "arrow", name: "Next", label: label("→") }]))).toEqual([]);
+    expect(verdicts(observe([{ key: "none", name: "Menu" }, { key: "off", name: "Go", label: label("Submit order"), shown: false }]))).toEqual([]);
+  });
+
+  it("compares the name scrubbed, as the label is", () => {
+    expect(verdicts(observe([{ key: "mail", name: "Write to help@example.com", label: label("Write to [email]") }]))).toEqual(["pass"]);
+  });
+
+  it("judges each page once, and names the controls not read", () => {
+    const first = observe([{ key: "go", name: "Go", label: label("Submit order") }]);
+    const again = observe([{ key: "go", name: "Go", label: label("Submit order") }]);
+    expect(verdicts(first, again)).toEqual(["confirmed_failure"]);
+    expect(run(observe([], 3)).map((entry) => entry.observed)).toEqual(["3 control(s) past the probe's limit weren't read"]);
+  });
+});
+
+describe("LABEL_CHECKS", () => {
+  it("holds the check, not in CHECKS, and kb/rules has no rule for it", () => {
+    expect(LABEL_CHECKS).toEqual([labelInName]);
+    expect(CHECKS).not.toContain(labelInName);
+    expect(rules.has(labelInName.ruleId)).toBe(false);
+    expect(labelInName.usesModel).toBeUndefined();
+    expect(() => judge({ runId: "run_labels", observations: [], checks: LABEL_CHECKS, rules, severity: { version: 1, severityFor: () => "moderate" } })).toThrow(/the rule doesn't exist/);
+  });
+});
