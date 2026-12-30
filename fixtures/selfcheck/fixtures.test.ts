@@ -163,7 +163,7 @@ describe("every fixture", () => {
 
   it("has a valid expected.json", () => {
     expect(issues).toEqual([]);
-    expect(fixtures).toHaveLength(39);
+    expect(fixtures).toHaveLength(43);
   });
 
   it("is served page-only: expected.json and other files are refused", async () => {
@@ -1221,6 +1221,61 @@ describe("widget fixtures (issue #161)", () => {
       await page.keyboard.press("Escape");
       expect(await page.locator("#account-menu").isHidden()).toBe(true);
       expect(await attribute(page, "#account-button", "aria-expanded")).toBeNull();
+    });
+  });
+
+  it("fx-40: Tab stops on the selected tab only, and no arrow, Home or End moves off it", async () => {
+    await withFixture("fx-40", async (page) => {
+      expect(await tabStops(page)).toEqual(BASE_STOPS);
+    });
+    await withFixture("fx-40", async (page) => {
+      expect(await tabTo(page, "#tab-profile")).toBe(true);
+      for (const key of ["ArrowRight", "ArrowDown", "ArrowLeft", "End", "Home"]) {
+        await page.keyboard.press(key);
+        expect(await activeId(page)).toBe("tab-profile");
+        expect(await attribute(page, "#tab-profile", "aria-selected")).toBe("true");
+      }
+      expect(await attribute(page, "#tab-notifications", "tabindex")).toBe("-1");
+      expect(await attribute(page, "#tab-billing", "tabindex")).toBe("-1");
+    });
+  });
+
+  it("fx-41: Alt+ArrowDown opens the combobox's list and the arrows move aria-activedescendant, but it has no aria-expanded at any time", async () => {
+    await withFixture("fx-41", async (page) => {
+      expect(await attribute(page, "#language", "aria-expanded")).toBeNull();
+      expect(await tabTo(page, "#language")).toBe(true);
+      await page.keyboard.press("Alt+ArrowDown");
+      expect(await page.locator("#language-list").isVisible()).toBe(true);
+      expect(await attribute(page, "#language", "aria-expanded")).toBeNull();
+      await page.keyboard.press("ArrowDown");
+      expect(await attribute(page, "#language", "aria-activedescendant")).toBe("language-de");
+      await page.keyboard.press("Escape");
+      expect(await page.locator("#language-list").isHidden()).toBe(true);
+      expect(await attribute(page, "#language", "aria-expanded")).toBeNull();
+    });
+  });
+
+  it("fx-42: the sign-ins table's header row has columnheader cells, but its data rows' cells have no role", async () => {
+    await withFixture("fx-42", async (page) => {
+      expect(await cellRoles(page)).toEqual([["columnheader", "columnheader", "columnheader"], ...Array.from({ length: 3 }, () => [null, null, null])]);
+      expect(await text(page, '[role="table"] [role="row"]:nth-child(2) > div:first-child')).toBe("28 December 2026");
+    });
+  });
+
+  it("fx-43: every tab is in the Tab order, and no arrow, Home or End moves between them", async () => {
+    await withFixture("fx-43", async (page) => {
+      expect(await tabStops(page)).toEqual(["account-button", "tab-profile", "tab-notifications", "tab-billing", ...BASE_STOPS.slice(2)]);
+    });
+    await withFixture("fx-43", async (page) => {
+      expect(await tabTo(page, "#tab-profile")).toBe(true);
+      for (const key of ["ArrowRight", "ArrowDown", "End"]) {
+        await page.keyboard.press(key);
+        expect(await activeId(page)).toBe("tab-profile");
+      }
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Enter");
+      expect(await attribute(page, "#tab-notifications", "aria-selected")).toBe("true");
+      expect(await page.locator("#panel-notifications").isVisible()).toBe(true);
     });
   });
 });
