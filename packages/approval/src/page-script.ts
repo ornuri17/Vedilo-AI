@@ -185,15 +185,23 @@ function download(file) {
   doc.body.removeChild(link);
   setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
 }
+/** A command in a pre, with each option kept on one line: a browser may break after a hyphen. The text is unchanged. */
+function commandBlock(id, text) {
+  var pre = el("pre", { id: id }, []);
+  text.split(/(--(?:[a-z]+=?)?)/).forEach(function (part) {
+    if (part) pre.appendChild(/^--/.test(part) ? el("span", { "class": "nobreak" }, [part]) : doc.createTextNode(part));
+  });
+  return pre;
+}
 function exported(file, name) {
   var approveCommand = "npm run discover -- approve " + option("--dir", dir) + " " + option("--answers", dir + "/" + D.file) + " " + option("--by", name);
   var children = [
     el("p", { "class": "done-title" }, [el("span", { "aria-hidden": "true" }, ["✓ "]), M.downloaded]),
     el("p", {}, [M.moveIt]),
-    el("pre", { id: "approve-command" }, [approveCommand])
+    commandBlock("approve-command", approveCommand)
   ];
   if (file.match === "yes") {
-    children.push(el("p", {}, [M.thenRun]), el("pre", { id: "run-command" }, ["npm run discover -- run " + option("--dir", dir)]), el("p", {}, [M.nothingRuns]));
+    children.push(el("p", {}, [M.thenRun]), commandBlock("run-command", "npm run discover -- run " + option("--dir", dir)), el("p", {}, [M.nothingRuns]));
   } else {
     children.push(el("p", {}, [M.declined]));
   }

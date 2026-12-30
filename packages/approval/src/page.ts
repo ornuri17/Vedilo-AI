@@ -55,6 +55,8 @@ export function shellWord(word: string): string {
   return /^[A-Za-z0-9/._-]+$/.test(word) ? word : `'${word.replace(/'/g, "'\\''")}'`;
 }
 export const runCommand = (dir: string) => `npm run discover -- run --dir ${shellWord(dir)}`;
+/** A command as HTML, with each option kept on one line, as the page script does: a browser may break after a hyphen. */
+const commandHtml = (text: string) => text.split(/(--(?:[a-z]+=?)?)/).map((part) => (part.startsWith("--") ? `<span class="nobreak">${esc(part)}</span>` : esc(part))).join("");
 
 // ----- kinds ---------------------------------------------------------------------------------
 
@@ -451,7 +453,7 @@ ${issues.length > 0 ? `<details class="disclosure"><summary>Why (${issues.length
 <section aria-labelledby="now-title" class="narrow">
 <h2 id="now-title">What happens now</h2>
 <p>There is nothing to approve for this view. To record that it wasn't tested, run:</p>
-<pre id="run-command">${esc(runCommand(input.dir))}</pre>
+<pre id="run-command">${commandHtml(runCommand(input.dir))}</pre>
 <p>The report then lists every criterion Ally has a rule for as "not tested in this run", with the reason. It is not a pass: a person checks the view.</p>
 </section>
 <section aria-labelledby="view-title" class="narrow">
@@ -550,10 +552,11 @@ button { display: flex; align-items: center; justify-content: center; width: 100
 textarea[aria-invalid="true"], input[aria-invalid="true"] { border-color: var(--error); }
 .done-box { border: 2px solid var(--ok); background: var(--ok-bg); border-radius: 8px; padding: 1rem; }
 .done-box p { margin: 0 0 0.5rem; }
+.nobreak { white-space: nowrap; }
 .done-title { color: var(--ok); font-weight: 700; }
 .warn-box { border: 2px solid var(--warn); background: var(--warn-bg); border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
 .warn-box .disclosure { background: var(--bg); }
-pre { margin: 0 0 0.75rem; padding: 0.75rem; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; font: 0.9375rem/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+pre { margin: 0 0 0.75rem; padding: 0.75rem; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; font: 0.9375rem/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: break-word; }
 .export { border-top: 2px solid var(--text); padding-top: 0.25rem; margin-top: 2rem; }
 @media (min-width: 64rem) {
   .page { max-width: 64rem; }

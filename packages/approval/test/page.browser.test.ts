@@ -326,14 +326,20 @@ describe("the States table", () => {
     const { page, close } = await open({ html, width: 320 });
     await openDisclosures(page);
     expect(await page.locator("fieldset.flows").last().locator("legend").innerText()).toBe("Try single elements (22)");
-    const wide = await page.evaluate(() => {
-      const width = document.documentElement.clientWidth;
-      const over = Array.from(document.querySelectorAll("body *")).filter((element) => !element.closest(".table-scroll") && element.getBoundingClientRect().right > width + 0.5);
-      return { scrolls: document.documentElement.scrollWidth > width, over: over.map((element) => element.tagName + "." + element.className) };
-    });
-    expect(wide).toEqual({ scrolls: false, over: [] });
+    const sideways = () =>
+      page.evaluate(() => {
+        const width = document.documentElement.clientWidth;
+        const over = Array.from(document.querySelectorAll("body *")).filter((element) => !element.closest(".table-scroll") && element.getBoundingClientRect().right > width + 0.5);
+        return { scrolls: document.documentElement.scrollWidth > width, over: over.map((element) => element.tagName + "." + element.className) };
+      });
+    expect(await sideways()).toEqual({ scrolls: false, over: [] });
     expect(await page.locator(".table-scroll").evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
     expect(await page.locator(".flow label").allInnerTexts()).toContain(`Open "${"z".repeat(80)}…" and leave by keyboard`);
+    // The commands after an export wrap too, with a 200-character run folder.
+    await page.locator("#match-yes").check();
+    await page.locator("#approver-name").fill("Dana");
+    await clickExport(page);
+    expect(await sideways()).toEqual({ scrolls: false, over: [] });
     await close();
   });
 });

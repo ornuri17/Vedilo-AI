@@ -75,7 +75,7 @@ describe("a question or reason proposal's page", () => {
     expect(html).not.toMatch(/<input|<button|<textarea|<script/);
     expect(html).toContain(`<title>${TITLES.none}</title>`);
     expect(html).toContain("This view has no form fields, and Ally plans only form views so far.");
-    expect(html).toContain(`npm run discover -- run --dir ${DIR}`);
+    expect(html.replace(/<[^>]+>/g, "")).toContain(`npm run discover -- run --dir ${DIR}`);
     expect(policy(html)).not.toContain("script-src");
   });
 
