@@ -100,6 +100,10 @@ The per-criterion inconclusive rates are in `benchmarks/m2/README.md`. v2's cita
 
 All four are in `CHECKS` since their rules are in `kb/rules` (issue #161).
 
+| Rule | Judges | Verdicts |
+| --- | --- | --- |
+| `flash.three-flashes` (2.3.1) | Each `flash-record` probe result: the view recorded for 1 s, or 10 s when something changed, with its general and red flashes counted per second (capture's `screencast.ts` and `flash-math.ts`, decision #102). | **Confirmed** when more than three general or red flashes in one second flash together over more than a quarter of a 341 by 256 px field. **Inconclusive** when parts of the view flash that often over that much of a field but not together, as moving content does. **Pass** otherwise, which judge() turns into not tested with the window recorded, because 2.3.1 is a no-pass criterion (decision 0054). In `CHECKS` since its rule is in `kb/rules` (issue #173). |
+
 ## Tests
 
 - `test/*.browser.test.ts`: every check on small inline pages written from its rule, never from fixtures, driven through the real capture probes and observation builders. Every verdict a check can emit is covered, and every page's observations are also judged with all the checks, so `validateFinding` runs on every finding.

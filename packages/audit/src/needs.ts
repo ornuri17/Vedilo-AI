@@ -19,10 +19,12 @@
  *   rules need it.
  * - dialog: the dialog-focus probe, which presses Enter on a button to open a dialog. audit never runs
  *   it: it would have to press buttons on the team's page to find openers (decision 0059).
+ * - recording: the flash-record probe, which records the view for up to 10 s (decision #102). audit
+ *   doesn't run it: no probe option asks for it yet.
  * - pointer: a real pointer click, which audit never performs.
  * - model: a model pass, which sends the page's text, scrubbed, to Claude: only with model: "claude-code".
  */
-export type Need = "view" | "step" | "keyboard" | "keyboard-focus" | "tab-reach" | "paste" | "hover" | "widgets" | "dialog" | "pointer" | "model";
+export type Need = "view" | "step" | "keyboard" | "keyboard-focus" | "tab-reach" | "paste" | "hover" | "widgets" | "dialog" | "recording" | "pointer" | "model";
 
 export const NEEDS: Record<string, readonly Need[]> = {
   "rule.forms.label-present": ["view"],
@@ -53,6 +55,8 @@ export const NEEDS: Record<string, readonly Need[]> = {
   "rule.focus.dialog": ["dialog"],
   // Reads the view's tree alone.
   "rule.tables.structure": ["view"],
+  // Records the view's frames for up to 10 s.
+  "rule.flash.three-flashes": ["recording"],
 };
 
 /** Why a rule wasn't run, by its first unmet need. Plain words, for a CI log. */
@@ -66,6 +70,7 @@ export const NEED_REASONS: Record<Need, string> = {
   hover: "needs the opt-in hover probe (probes: [\"hover\"]), which moves the pointer onto elements, Tabs through the page and presses Escape on content that appears",
   widgets: "needs the opt-in widget probe (probes: [\"widgets\"]), which Tabs through the page and presses arrows, Home, End and Escape in tab lists, listboxes, comboboxes and menu buttons, and Alt+ArrowDown, ArrowDown or Enter on an opener",
   dialog: "needs the dialog-focus probe, which presses Enter on a button to open a dialog; audit doesn't run it, because it would press buttons on the page",
+  recording: "needs the flash-record probe, which records the view for up to 10 s and counts its flashes; audit doesn't run it",
   pointer: "needs a pointer click, which audit never performs",
   model: "needs a model pass, which is off by default because it sends the page's text, scrubbed, to Claude; turn it on with model: \"claude-code\" (it uses the claude CLI logged in on this machine)",
 };

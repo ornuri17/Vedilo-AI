@@ -1,0 +1,21 @@
+{
+  "fixture": "fx-48",
+  "title": "Correct alternative: a 100 by 75 px panel beside the form flashes black and white six times a second",
+  "kind": "correct",
+  "page": "index.html",
+  "defects": [],
+  "passes": [
+    {
+      "id": "fx-48.p1",
+      "wcag": "2.3.1",
+      "rule": "rule.flash.three-flashes",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "Six flashes a second, but the panel is 7,500 px², under a quarter of a 341 by 256 px field (21,824 px²), so it is under the threshold. It reads not_tested with the window recorded, never pass."
+    }
+  ],
+  "testFailures": []
+}
