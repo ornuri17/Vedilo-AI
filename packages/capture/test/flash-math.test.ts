@@ -2,6 +2,7 @@
 // WCAG's thresholds (the luminance change, the darker state, the count per second, the red ratio
 // and chromaticity change, and the area), with no browser.
 
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   chromaticity,
@@ -305,5 +306,32 @@ describe("the peak", () => {
 
   it("refuses a frame that doesn't fit the grid", () => {
     expect(() => measureFlashes(FIELD, [{ time: 0, cells: [0, 0, 0] }])).toThrow(/1 cells, the grid 256/);
+  });
+});
+
+describe("frames that come late or not at all", () => {
+  // Recorded from the screencast while seven other pages recorded at once, some with cores kept
+  // busy (#173): the frames of fx-46 (3 a second), fx-47 (4 red a second) and fx-45 (5 a second)
+  // as they came, irregular and with gaps up to 150 ms. Before the slack, the seven fx-46 ones each
+  // counted 4: the browser drew a state late and the next on time. They are the hardest of 47 such
+  // fx-46 recordings, and the fx-47 and fx-45 ones the closest to missing of 48 and 8.
+  const { recordings } = JSON.parse(readFileSync(new URL("./data/flash-timings.json", import.meta.url), "utf8")) as {
+    recordings: { page: string; perSecond: number; load: string; times: number[]; states: string }[];
+  };
+  const pictures: Record<string, [Rgb, Rgb]> = { "fx-45": [grey(0), grey(1)], "fx-46": [grey(0), grey(1)], "fx-47": [grey(0.212), [1, 0, 0]] };
+  const measured = recordings.map(({ page, perSecond, times, states }) => {
+    const sequence = times.map((time, index) => ({ time: time / 1000, cells: Array.from({ length: 256 }, () => pictures[page]![Number(states[index])]!).flat() }));
+    const measure = measureFlashes(FIELD, sequence);
+    const kind = page === "fx-47" ? measure.red : measure.general;
+    return { page, perSecond, counted: Math.max(kind.worstPerSecond, kind.together.perSecond), together: kind.together.perSecond };
+  });
+
+  it("has the recordings", () => expect(measured.map(({ page }) => page).sort()).toEqual([...Array(2).fill("fx-45"), ...Array(7).fill("fx-46"), ...Array(6).fill("fx-47")]));
+
+  it("never counts more flashes than the page made, and still finds 4 and 5 a second over the threshold", () => {
+    for (const { page, perSecond, counted, together } of measured) {
+      expect({ page, over: counted > perSecond }).toEqual({ page, over: false });
+      expect({ page, breach: together > 3 }).toEqual({ page, breach: perSecond > 3 });
+    }
   });
 });

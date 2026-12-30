@@ -2,13 +2,19 @@
 // view with Chromium's screencast (CDP Page.startScreencast), which sends a PNG frame each time the
 // screen changes, and measures each frame cell by cell in a blank page of its own browser context,
 // through a canvas: no image decoder is a dependency, and nothing runs in the page under test.
-// Only the cells' numbers are kept, and they are counted into flashes (flash-math.ts) before the
-// probe returns; a frame's picture is kept only for the peak, and only when screenshots are on.
+//
+// Frames are only kept while recording, and measured after it stops (decision 173-flash-rule):
+// decoding beside the screencast took the CPU it needs, and under load cut it from about 60 frames
+// a second to 8, so flashes were lost. Each distinct picture is kept and measured once: a flash
+// switches between a few pictures, so a page that flashes costs a few decodes, and one that moves
+// smoothly one per frame. The pictures are let go when the probe returns, with the cells' numbers
+// counted into flashes (flash-math.ts); only the peak's can go to evidence, when screenshots are on.
 //
 // It stops after 1 s when nothing changed on screen in that second (a frame comes only on a
 // change, so a still view sends one), and records for 10 s at most otherwise. Only the view is
 // recorded: what is scrolled away, and states the page wasn't put in, are not seen.
 
+import { createHash } from "node:crypto";
 import type { BrowserContext, CDPSession, Page } from "playwright";
 import type { EvidenceRef, FlashSummary, ProbeResult } from "@ally-ai/shared";
 import type { EvidenceStore } from "./evidence.ts";
@@ -38,6 +44,13 @@ interface ScreencastFrameEvent {
   data: string;
   sessionId: number;
   metadata: { deviceWidth: number; deviceHeight: number; timestamp?: number };
+}
+
+/** One distinct picture of the recording, as it came, and the view it shows, in CSS px. */
+interface Picture {
+  png: string;
+  viewWidth: number;
+  viewHeight: number;
 }
 
 interface DecodeInput {
@@ -128,51 +141,56 @@ export async function recordFlashes(page: Page, options: FlashRecordOptions = {}
   try {
     cdp = await page.context().newCDPSession(page);
     const session = cdp;
-    const frames: FlashFrame[] = [];
-    // The frames' pictures, by their index in `frames`, kept only to store the peak's.
-    const pictures: string[] = [];
+    const pictures: Picture[] = [];
+    // A picture's index by a hash of its view and bytes: V8 hashes a long string by its length only,
+    // so the frames themselves would make a slow key.
+    const pictureIndex = new Map<string, number>();
+    // Each frame received: its time, and the index of its picture.
+    const recorded: { time: number; picture: number }[] = [];
     let grid: FlashGrid | undefined;
     let view = { width: 0, height: 0 };
-    let received = 0;
     let recording = true;
-    let decoding: Promise<void> = Promise.resolve();
-    let decodeError: unknown;
     const onFrame = (event: ScreencastFrameEvent) => {
       // Every frame is acknowledged at once, or Chromium sends no more.
       session.send("Page.screencastFrameAck", { sessionId: event.sessionId }).catch(() => undefined);
       if (!recording) return;
-      received += 1;
       const time = event.metadata.timestamp ?? performance.now() / 1000;
+      const { deviceWidth, deviceHeight } = event.metadata;
       if (!grid) {
-        view = { width: Math.round(event.metadata.deviceWidth), height: Math.round(event.metadata.deviceHeight) };
-        grid = flashGrid(event.metadata.deviceWidth, event.metadata.deviceHeight);
+        view = { width: Math.round(deviceWidth), height: Math.round(deviceHeight) };
+        grid = flashGrid(deviceWidth, deviceHeight);
       }
-      const { columns, rows, cellWidth, cellHeight } = grid;
-      const input = { png: event.data, viewWidth: event.metadata.deviceWidth, viewHeight: event.metadata.deviceHeight, columns, rows, cellWidth, cellHeight };
-      // Decoded one at a time, in arrival order, while recording goes on.
-      decoding = decoding.then(async () => {
-        if (decodeError) return;
-        try {
-          frames.push({ time, cells: await decoder.decode(input) });
-          if (store) pictures.push(event.data);
-        } catch (error) {
-          decodeError = error;
-        }
-      });
+      const key = createHash("sha1").update(`${deviceWidth}x${deviceHeight}:`).update(event.data).digest("base64");
+      let picture = pictureIndex.get(key);
+      if (picture === undefined) {
+        picture = pictures.push({ png: event.data, viewWidth: deviceWidth, viewHeight: deviceHeight }) - 1;
+        pictureIndex.set(key, picture);
+      }
+      recorded.push({ time, picture });
     };
     session.on("Page.screencastFrame", onFrame);
     const started = Date.now();
     await session.send("Page.startScreencast", { format: "png", maxWidth: FLASH_FRAME_MAX_WIDTH, maxHeight: 8 * FLASH_FRAME_MAX_WIDTH, everyNthFrame: 1 });
     await sleep(stillMs);
     // One frame comes as recording starts; a second only when something on screen changed.
-    const still = received <= 1;
+    const still = recorded.length <= 1;
     if (!still) await sleep(maxMs - stillMs);
     recording = false;
     const windowMs = Date.now() - started;
     await session.send("Page.stopScreencast").catch(() => undefined);
     session.off("Page.screencastFrame", onFrame);
-    await decoding;
-    if (decodeError) throw new Error(`a recorded frame couldn't be decoded: ${(decodeError as Error).message}`);
+
+    // Measured one picture at a time, now that nothing records. A picture implies a grid.
+    const cellsOf: number[][] = [];
+    const { columns, rows, cellWidth, cellHeight } = grid ?? flashGrid(1, 1);
+    for (const { png, viewWidth, viewHeight } of pictures) {
+      try {
+        cellsOf.push(await decoder.decode({ png, viewWidth, viewHeight, columns, rows, cellWidth, cellHeight }));
+      } catch (error) {
+        throw new Error(`a recorded frame couldn't be decoded: ${(error as Error).message}`);
+      }
+    }
+    const frames: FlashFrame[] = recorded.map(({ time, picture }) => ({ time, cells: cellsOf[picture]! }));
 
     const order = frames.map((_, index) => index).sort((a, b) => frames[a]!.time - frames[b]!.time);
     const sorted = order.map((index) => frames[index]!);
@@ -184,8 +202,8 @@ export async function recordFlashes(page: Page, options: FlashRecordOptions = {}
       const peak = [measure.general, measure.red].sort((a, b) => b.together.area - a.together.area || b.area - a.area || b.worstPerSecond - a.worstPerSecond)[0]!;
       const prefix = options.prefix ? `${options.prefix}-` : "";
       for (const [side, index] of peak.peakFrames.entries()) {
-        const picture = pictures[order[index]!];
-        if (picture) evidence.push(await store.put("screenshot", `${prefix}flash-peak-${side + 1}.png`, Buffer.from(picture, "base64")));
+        const frame = recorded[order[index]!];
+        if (frame) evidence.push(await store.put("screenshot", `${prefix}flash-peak-${side + 1}.png`, Buffer.from(pictures[frame.picture]!.png, "base64")));
       }
     }
     const none: FlashSummary = { worstPerSecond: 0, area: 0, together: { perSecond: 0, area: 0 } };
