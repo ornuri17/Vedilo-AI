@@ -302,7 +302,44 @@ export type ProbeResult =
       focusAfterClose: string;
       focusReturned: boolean | null;
       evidence: EvidenceRef[];
+    }
+  /**
+   * The flash-record probe (decision #102, 2.3.1): the view recorded with Chromium's screencast,
+   * each frame measured cell by cell, and the flashes counted per second against WCAG's general and
+   * red flash definitions. Only numbers are kept. `evidence` holds the two frames either side of the
+   * peak's first change, and only when the evidence store keeps screenshots; otherwise it is empty.
+   * - windowMs: how long it recorded; frames: the frames the screencast sent, one per change on screen;
+   * - stopped: `static` when nothing changed on screen in the first second, `limit` at the 10 s cap;
+   * - viewport: the recorded view, in CSS px (only the view is recorded, not what is scrolled away).
+   */
+  | {
+      kind: "flashes";
+      windowMs: number;
+      frames: number;
+      stopped: "static" | "limit";
+      viewport: { width: number; height: number };
+      general: FlashSummary;
+      red: FlashSummary;
+      evidence: EvidenceRef[];
     };
+
+/** The flashes of one kind (general or red) the flash-record probe counted. */
+export interface FlashSummary {
+  /** The most flashes any one part of the view had in any one second. */
+  worstPerSecond: number;
+  /** The largest share (0 to 1) of any 341 by 256 CSS px field that parts with more than three flashes in one same second covered. */
+  area: number;
+  /**
+   * The largest share like `area` where those parts also flashed together: the mean brightness (or
+   * colour, for red) of the parts that changed had more than three flashes in that second,
+   * `perSecond` of them, scaled by how much of their change added up. Moving
+   * content (scrolling text, a pan) makes each part change out of step with the next, which gives
+   * `area` but not this. Both are 0 when no field over a quarter flashed together.
+   */
+  together: { perSecond: number; area: number };
+  /** Where the second that gave `together.area` (else `area`, else `worstPerSecond`) starts, in ms from the first frame. Absent when nothing flashed. */
+  peakAtMs?: number;
+}
 
 export type WidgetKind = "tablist" | "listbox" | "combobox" | "menu-button";
 

@@ -1,4 +1,4 @@
-// Phase 1 WCAG scope from docs/poc-spec.md ("WCAG scope"): the 16 criteria, and the strongest
+// Phase 1 WCAG scope from docs/poc-spec.md ("WCAG scope"): the criteria in scope, and the strongest
 // verdict that tree evidence can support for each. Anything above a cap needs a person or phase 2.
 
 import type { EvidenceStrength, FailureVerdict } from "./types.ts";
@@ -40,6 +40,7 @@ export const PHASE1_CRITERIA: readonly Phase1Criterion[] = [
   { id: "1.3.1", title: "Info and Relationships", level: "A", method: "Labels, groups and error associations exposed in the tree", cap: "confirmed_failure" },
   { id: "1.3.2", title: "Meaningful Sequence", level: "A", method: "Reading stream compared with visual order", cap: "suspected_failure" },
   { id: "1.3.5", title: "Identify Input Purpose", level: "AA", method: "autocomplete tokens on fields matching a listed purpose", cap: "confirmed_failure" },
+  { id: "1.4.13", title: "Content on Hover or Focus", level: "AA", method: "Pointer moved onto elements and Tab through the view; content that appears is tested for persistent, hoverable and dismissible by Escape", cap: "suspected_failure" },
   { id: "2.1.1", title: "Keyboard", level: "A", method: "Flow completed with keyboard only", cap: "confirmed_failure" },
   { id: "2.1.2", title: "No Keyboard Trap", level: "A", method: "Focus can leave every component by standard keys", cap: "confirmed_failure" },
   { id: "2.4.3", title: "Focus Order", level: "A", method: "Tab sequence and focus after actions, judged against the rule", cap: "suspected_failure" },

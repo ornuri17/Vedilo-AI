@@ -20,6 +20,7 @@ defaults:
   rule.auth.paste-allowed: serious
   rule.status.message-announced: moderate
   rule.labels.descriptive: moderate
+  rule.hover.content-on-hover: moderate
 # A finding whose defect stops a keyboard user completing the flow is raised to this severity.
 escalations:
   blocksKeyboardCompletion: critical

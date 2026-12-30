@@ -11,7 +11,11 @@ import { buildReport, readRun, runMetaSchema } from "@ally-ai/reporting";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
-it("writes run-meta.json beside results.json, and the report reads it", () => {
+// Each test runs the whole fx-01 plan through the CLI, hover step included (decision #145): about
+// 20 s a run alone, and past the 60 s default when the rest of the browser suite runs beside it.
+const CLI_RUN_TIMEOUT = 180_000;
+
+it("writes run-meta.json beside results.json, and the report reads it", { timeout: CLI_RUN_TIMEOUT }, () => {
   const dir = join(mkdtempSync(join(tmpdir(), "ally-harness-")), "run-cli-test");
   const results = join(dir, "results.json");
   const started = Date.now();
@@ -37,7 +41,7 @@ it("writes run-meta.json beside results.json, and the report reads it", () => {
   expect(report.run.environment.status).toBe("recorded");
 });
 
-it("takes --planner: reference and the default discovery write the same results on a sign-up page, and an unknown planner is refused", () => {
+it("takes --planner: reference and the default discovery write the same results on a sign-up page, and an unknown planner is refused", { timeout: CLI_RUN_TIMEOUT }, () => {
   const base = mkdtempSync(join(tmpdir(), "ally-harness-"));
   const runCli = (dir: string, ...args: string[]) =>
     execFileSync(process.execPath, ["--import", "tsx", join(ROOT, "fixtures", "harness", "src", "cli.ts"), "--only", "fx-01", "--out", join(base, dir, "results.json"), ...args], {

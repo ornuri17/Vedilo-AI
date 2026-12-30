@@ -57,7 +57,7 @@ describe("kb/criteria/wcag-2.2-a-aa.yaml", () => {
     expect(checkCriteria(realList(), rules.registry)).toEqual([]);
   });
 
-  it("lists rules exactly for the 16 phase 1 criteria", () => {
+  it("lists rules exactly for the phase 1 criteria", () => {
     const withRules = realList()
       .criteria.filter((criterion) => criterion.rules.length > 0)
       .map((criterion) => criterion.id);
@@ -78,7 +78,7 @@ describe("kb/criteria/wcag-2.2-a-aa.yaml", () => {
     const rows = criterionStatuses(realList(), rules.registry);
     expect(rows.map((row) => row.criterion.id)).toEqual([...LEVEL_A, ...LEVEL_AA].sort(byNumber));
     for (const row of rows) expect(CRITERION_STATUSES, row.criterion.id).toContain(row.status);
-    expect(countStatuses(rows)).toEqual({ settled: 16, "flagged only": 0, "needs a person": 8, "not built yet": 31 });
+    expect(countStatuses(rows)).toEqual({ settled: 17, "flagged only": 0, "needs a person": 8, "not built yet": 30 });
     expect(rows.filter((row) => row.status === "needs a person").map((row) => row.criterion.id)).toEqual(FLAG_ONLY);
   });
 });

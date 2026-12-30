@@ -1,0 +1,26 @@
+{
+  "fixture": "fx-32",
+  "title": "Correct alternative: a tooltip on the footer's Privacy link that stays, can be hovered and is dismissed by Escape",
+  "kind": "correct",
+  "page": "index.html",
+  "defects": [],
+  "passes": [
+    {
+      "id": "fx-32.p1",
+      "wcag": "1.4.13",
+      "rule": "rule.hover.content-on-hover",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "link",
+          "name": "Privacy"
+        }
+      ],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The link and its tooltip share one hover area, so the tooltip stays while the pointer is on either. It shows on focus too, stays until the pointer or focus leaves, and Escape hides it with the pointer and focus left in place."
+    }
+  ],
+  "testFailures": []
+}

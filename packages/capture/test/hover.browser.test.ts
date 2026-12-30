@@ -1,5 +1,5 @@
 // The hover and focus probe (1.4.13) on pages built in the test, one condition per page, and over
-// the 29 benchmark fixture pages, read only: nothing in fixtures/ is edited.
+// the benchmark fixture pages, read only: nothing in fixtures/ is edited.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -345,8 +345,8 @@ async function openFixture(id: string): Promise<{ page: Page; close(): Promise<v
   return { page: tab, close: () => context.close() };
 }
 
-describe("hover probe over the 29 fixture pages", () => {
-  it("finds all 29", () => expect(FIXTURE_IDS).toHaveLength(29));
+describe("hover probe over the fixture pages", () => {
+  it("finds all 32", () => expect(FIXTURE_IDS).toHaveLength(32));
 
   it("runs on every page at the default waits without a failure, and puts each page back", { timeout: 600_000 }, async () => {
     const outcomes: { id: string; error?: string; results: string[] }[] = [];
@@ -358,7 +358,7 @@ describe("hover probe over the 29 fixture pages", () => {
         const context: ObserveContext = { runId: `run_${id}`, flowId: "f", scenario: "initial-state", evidence: new MemoryEvidenceStore(`run_${id}`), environment: { ...ENVIRONMENT, viewport: { width: 1280, height: 800 } }, steps: 0 };
         try {
           const { observation } = await observeHover(tab, context);
-          outcomes.push({ id, results: observation.browser.probes.map((probe) => JSON.stringify(probe.kind === "hover-content" ? { key: probe.key, via: probe.via, persistent: probe.persistent, hoverable: probe.hoverable, dismissible: probe.dismissible } : probe.kind)) });
+          outcomes.push({ id, results: observation.browser.probes.map((probe) => JSON.stringify(probe.kind === "hover-content" ? { name: observation.browser.after.nodes[probe.key]?.name, via: probe.via, persistent: probe.persistent, hoverable: probe.hoverable, dismissible: probe.dismissible, coversOther: probe.coversOther } : probe.kind)) });
         } catch (error) {
           outcomes.push({ id, error: (error as Error).message, results: [] });
         } finally {
@@ -368,8 +368,17 @@ describe("hover probe over the 29 fixture pages", () => {
     }));
     outcomes.sort((a, b) => a.id.localeCompare(b.id));
     expect(outcomes.filter((outcome) => outcome.error)).toEqual([]);
-    // None of the 29 shows content on hover or focus today; a new result here needs a look before
-    // the 1.4.13 rule lands (decision 0007 if a frozen fixture turns out to fail it).
-    expect(outcomes.filter((outcome) => outcome.results.length > 0)).toEqual([]);
+    // Only the 1.4.13 fixtures (fx-30 to fx-32, decision #145) show content on hover or focus: the
+    // Privacy link's tooltip, by pointer and by focus. A new result on another page needs a look
+    // (decision 0007 if a frozen fixture turns out to fail the rule).
+    const tooltip = (hoverable: boolean, dismissible: boolean) => [
+      JSON.stringify({ name: "Privacy", via: "pointer", persistent: true, hoverable, dismissible, coversOther: true }),
+      JSON.stringify({ name: "Privacy", via: "focus", persistent: true, hoverable: null, dismissible, coversOther: true }),
+    ];
+    expect(outcomes.filter((outcome) => outcome.results.length > 0)).toEqual([
+      { id: "fx-30", results: tooltip(true, false) },
+      { id: "fx-31", results: tooltip(false, true) },
+      { id: "fx-32", results: tooltip(true, true) },
+    ]);
   });
 });

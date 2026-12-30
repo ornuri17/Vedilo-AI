@@ -39,7 +39,7 @@ npm run typecheck
 npm test                     # unit tests, no browser
 npm run test:browser         # capture, judgment, executor and harness tests on inline pages, and fixture self-checks, in Chromium
 npm run test:fixtures        # fixture self-checks only
-npm run fixtures:run -- --viewport 1280x800 --out runs/<id>/results.json [--only fx-01,fx-02]
+npm run fixtures:run -- --viewport 1280x800 --out runs/<id>/results.json [--only fx-01,fx-02] [--jobs 4]
 npm run bench -- validate    # rules, fixtures and the rule coverage index
 npm run bench -- coverage    # regenerate kb/rules/coverage.json after changing an expected.json
 npm run bench -- score <results.json>... [--baseline scorecard.json] [--out scorecard.json]
