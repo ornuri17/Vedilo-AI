@@ -25,7 +25,9 @@ jobs:
   # decides itself what the change needs.
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Main's full run took 23 minutes with 35 fixtures, and PR #176's run with 43 passed 30
+    # (decision 161-ci-time-limit). The limit only stops a stuck run; a green run takes no longer.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
         with:
