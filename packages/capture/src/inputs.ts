@@ -3,7 +3,10 @@
 // Space on a checkbox, ArrowDown (or ArrowUp, on a select's last option) on a select or a radio
 // group. The context-change watch (context.ts) records what the key did besides the value: a new URL
 // or document, a popup, focus moved without a key press, a form submitted. Then the opposite key
-// puts the value back, after reaching the control again by Tab when focus left it.
+// puts the value back, after reaching the control again by Tab when focus left it. A change of
+// context the document survived is then made again from the value put back, and counts as the
+// key's only when it happens again and the page doesn't change the context by itself in a wait with
+// no key pressed (context.ts); the value is put back again.
 //
 // A control whose value no key can put back is never changed: a radio group with nothing checked
 // (no key unchecks a radio), a select on a disabled option, on none, with more than one selected or
@@ -20,7 +23,7 @@
 import type { Page } from "playwright";
 import type { A11ySnapshot, ContextChange, EvidenceRef, InputChange, InputControl, InputSkip, ProbeResult } from "@ally-ai/shared";
 import { callWithObjects, cdpSession, release, resolveNodes } from "./cdp.ts";
-import { contextChangeIn, watchContext, type ContextWatch, type WatchMark } from "./context.ts";
+import { CONTEXT_TIMING, contextChangeIn, needsReplay, recurred, sleep, watchContext, type ContextWatch, type RawContextChange, type WatchMark } from "./context.ts";
 import type { EvidenceStore } from "./evidence.ts";
 import { focusByKeyboard, focusedBackendId, returnFocus } from "./focus.ts";
 import { layoutItem } from "./layout.ts";
@@ -36,13 +39,15 @@ export interface InputOptions {
   maxControls?: number;
   /** How long the page gets to respond to each key. */
   waitMs?: number;
+  /** The wait with no key pressed, once per probe, that tells a page changing the context by itself (context.ts). */
+  idleMs?: number;
   /** Where the snapshots after a change of context go; none are stored without it. */
   evidence?: EvidenceStore;
   /** Prefix of the evidence file names. */
   prefix?: string;
 }
 
-export const INPUT_DEFAULTS = { maxControls: 20, waitMs: 300 } as const;
+export const INPUT_DEFAULTS = { maxControls: 20, waitMs: 300, idleMs: CONTEXT_TIMING.idleMs } as const;
 
 /** What the probe did, and the trees it read. */
 export interface InputRun {
@@ -92,7 +97,6 @@ const FACTS_FN = `function () {
   });
 }`;
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** What one key changes: a checkbox, a select, or a radio group (its radios, the one checked first). */
 interface Target {
@@ -153,7 +157,7 @@ async function valueOf(page: Page, tree: CapturedTree, target: Target): Promise<
  * says what is left. Only an error of the browser itself is thrown.
  */
 export async function inputChangeProbe(page: Page, options: InputOptions = {}): Promise<InputRun> {
-  const { maxControls, waitMs } = { ...INPUT_DEFAULTS, ...options };
+  const { maxControls, waitMs, idleMs } = { ...INPUT_DEFAULTS, ...options };
   const baseline = await captureTree(page);
   const { snapshot } = baseline;
   const startFocus = await focusedBackendId(page);
@@ -259,35 +263,65 @@ export async function inputChangeProbe(page: Page, options: InputOptions = {}): 
           if (options.evidence) evidence.push(await options.evidence.putSnapshot(`${options.prefix ?? "input"}-input-change-${index + 1}.json`, tree.snapshot));
         }
         changes.push(change);
-        if (!change.changed) continue;
-
-        // Put the value back with the opposite key, on the control the key changed: for a radio
-        // group, the radio it checked.
         const label = `${target.control} ${change.name ? `"${change.name}"` : target.key}`;
-        const checkedNow = radio ? await readFacts(page, tree, target.members) : undefined;
-        const changedKey = radio ? target.members.find((key) => checkedNow!.get(key)?.value === "true") : target.key;
-        if (changedKey === undefined) {
-          notPutBack.push(label);
-          continue;
+
+        // Puts the value back with the opposite key, on the control the key changed: for a radio
+        // group, the radio it checked.
+        const putBack = async (now: CapturedTree): Promise<"back" | "not-back" | "navigated"> => {
+          const checkedNow = radio ? await readFacts(page, now, target.members) : undefined;
+          const changedKey = radio ? target.members.find((key) => checkedNow!.get(key)?.value === "true") : target.key;
+          if (changedKey === undefined) return "not-back";
+          const again = await focusByKeyboard(page, changedKey, now);
+          if (watch.navigatedSince(start)) return "navigated";
+          if (!again.reached) return "not-back";
+          const backMark = await watch.mark();
+          await page.keyboard.press(back);
+          await sleep(waitMs);
+          if (watch.navigatedSince(backMark)) return "navigated"; // putting it back loaded a new document too
+          // Read again: a page that replaced the control on the change has new elements.
+          return (await valueOf(page, await captureTree(page), target)) === before ? "back" : "not-back";
+        };
+        // Makes the change again, from the value put back: undefined when the same change of
+        // context happened again, else why it couldn't be tied to the key (a page timer can move
+        // focus or open a popup in the wait after any key). Puts the value back again.
+        const replay = async (first: RawContextChange): Promise<ContextChange["unconfirmed"] | "navigated"> => {
+          const reach = await focusByKeyboard(page, target.key, await captureTree(page));
+          if (watch.navigatedSince(start)) return "navigated";
+          if (!reach.reached) return "not-replayed";
+          if (await watch.actsAlone(idleMs)) return "page-acts-alone";
+          const replayMark = await watch.mark();
+          await page.keyboard.press(press);
+          const replayLanded = radio ? await focusedBackendId(page) : (reach.tree.backendIdForKey.get(target.key) ?? null);
+          await sleep(waitMs);
+          const again = await watch.since(replayMark, replayLanded, radio);
+          if (watch.navigatedSince(replayMark)) return "navigated";
+          const now = await captureTree(page);
+          if ((await valueOf(page, now, target)) !== before) {
+            const state = await putBack(now);
+            if (state === "navigated") return state;
+            if (state === "not-back") notPutBack.push(label);
+          }
+          return recurred(first, again) ? undefined : "not-reproduced";
+        };
+
+        if (change.changed) {
+          const state = await putBack(tree);
+          if (state === "navigated") {
+            navigated = true;
+            continue;
+          }
+          if (state === "not-back") {
+            notPutBack.push(label);
+            continue;
+          }
         }
-        const again = await focusByKeyboard(page, changedKey, tree);
-        if (watch.navigatedSince(start)) {
-          navigated = true;
-          continue;
+        if (raw && context && needsReplay(raw)) {
+          const unconfirmed = await replay(raw);
+          if (unconfirmed === "navigated") {
+            navigated = true; // the page, put back or not, is gone
+            context.unconfirmed = "not-replayed";
+          } else if (unconfirmed) context.unconfirmed = unconfirmed;
         }
-        if (!again.reached) {
-          notPutBack.push(label);
-          continue;
-        }
-        const backMark = await watch.mark();
-        await page.keyboard.press(back);
-        await sleep(waitMs);
-        if (watch.navigatedSince(backMark)) {
-          navigated = true; // putting it back loaded a new document too
-          continue;
-        }
-        // Read again: a page that replaced the control on the change has new elements.
-        if ((await valueOf(page, await captureTree(page), target)) !== before) notPutBack.push(label);
       } catch (error) {
         // A new document took the page's elements with it.
         if (!watch.navigatedSince(start)) throw error;

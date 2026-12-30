@@ -35,6 +35,8 @@ const VIEW = fakeSnapshot([
   { key: "sort", role: "combobox", name: "Sort by" },
   { key: "news", role: "checkbox", name: "News" },
   { key: "frame", role: "Iframe", name: "Map" },
+  { key: "guard", role: "generic" },
+  { key: "note", role: "generic", text: "Read more" },
 ]);
 const EVIDENCE = [{ kind: "tree_diff" as const, ref: "run/tree_diff/f-s1-input-change-1.json" }];
 const tabs = (over: Partial<TabSequence> = {}): TabSequence => ({ kind: "tab-sequence", stops: [{ key: "name" }, { key: "email" }], cycled: true, maxStopsReached: false, ...over });
@@ -105,6 +107,48 @@ describe("rule.context.on-focus check (3.2.1)", () => {
     for (const [over, reason] of cases) expect(verdicts(focusRun(tabs(over)))).toEqual([["inconclusive", null, `no stop of the Tab walk changed the context, but ${reason}`]]);
   });
 
+  it("leaves out a focus guard, which only passes focus on, and says so", () => {
+    const guarded = [{ key: "name", contextChange: { focus: { from: "guard", to: "name" } } }, { key: "email" }, { key: "name", contextChange: { focus: { from: "guard", to: "name" } } }];
+    expect(verdicts(focusRun(tabs({ stops: guarded })))).toEqual([
+      ["pass", null, "focus on each of the page's 3 stops changed no context: focus stayed, no page opened or loaded, no form was submitted; 1 focus guard (an element with no role, name or text that only passed focus on) was left out, since a guard isn't a control"],
+    ]);
+    expect(verdicts(focusRun(tabs({ stops: guarded, maxStopsReached: true, cycled: false })))).toEqual([
+      ["inconclusive", null, "no stop of the Tab walk changed the context, but the walk stopped at its cap of 3 stops, so later controls weren't focused; 1 focus guard (an element with no role, name or text that only passed focus on) was left out, since a guard isn't a control"],
+    ]);
+  });
+
+  it("still reports a plain element that does more than pass focus on, or that has text", () => {
+    const cases: [string, ContextChange, string][] = [
+      ["guard", { focus: { from: "guard", to: "name" }, newPages: 1 }, 'when Tab put focus on generic "", focus moved on to textbox "Name" without a key press, 1 new page opened'],
+      ["note", { focus: { from: "note", to: "name" } }, 'when Tab put focus on generic "Read more", focus moved on to textbox "Name" without a key press'],
+    ];
+    for (const [key, contextChange, observed] of cases) {
+      expect(verdicts(focusRun(tabs({ stops: [{ key: "name", contextChange }] })))).toEqual([["suspected_failure", key, observed]]);
+    }
+  });
+
+  it("gives one result per element, however often a walk that wraps visits it", () => {
+    const visit = { key: "email", contextChange: { focus: { from: "name", to: "email" } } };
+    const results = focusRun(tabs({ stops: [visit, { key: "email" }, visit, visit], maxStopsReached: true, cycled: false }));
+    expect(verdicts(results)).toEqual([["suspected_failure", "name", 'when Tab put focus on textbox "Name", focus moved on to textbox "Email" without a key press']]);
+  });
+
+  it("is inconclusive for a change the probe couldn't tie to the focus, such as a page timer's", () => {
+    const cases: [NonNullable<ContextChange["unconfirmed"]>, string][] = [
+      ["not-reproduced", "it didn't happen again when the probe made the same Tab press again, so something else, such as a page timer, may have done it"],
+      ["page-acts-alone", "the page also changed the context by itself while no key was pressed, so it can't be tied to this control"],
+      ["not-replayed", "the probe couldn't make the same Tab press again to tie it to this control"],
+    ];
+    for (const [unconfirmed, reason] of cases) {
+      for (const [contextChange, words] of [
+        [{ focus: { from: "name", to: "email" }, unconfirmed }, 'focus moved on to textbox "Email" without a key press'],
+        [{ newPages: 1, unconfirmed }, "1 new page opened"],
+      ] as [ContextChange, string][]) {
+        expect(verdicts(focusRun(tabs({ stops: [{ key: "name", contextChange }, { key: "email" }] })))).toEqual([["inconclusive", "name", `when Tab put focus on textbox "Name", ${words}; ${reason}`]]);
+      }
+    }
+  });
+
   it("cites the observation and its evidence strength", () => {
     const [entry] = focusRun(tabs({ stops: [{ key: "name", contextChange: { newPages: 1 } }] }));
     expect(entry).toMatchObject({ ruleId: "rule.context.on-focus", ruleVersion: 1, criteria: ["3.2.1"], strength: "browser_interaction" });
@@ -140,6 +184,19 @@ describe("rule.context.on-input check (3.2.2)", () => {
     expect(verdicts(inputRun(inputs({ changes: [change({ contextChange: { url: { sameOrigin: true, newDocument: false } } })] })))).toEqual([
       ["inconclusive", "sort", 'changing combobox "Sort by" with ArrowDown: the URL changed with no new page loaded; the probe can\'t tell whether the page\'s meaning changed with it'],
     ]);
+  });
+
+  it("is inconclusive for a change the probe couldn't tie to the key, such as a page timer's", () => {
+    const cases: [NonNullable<ContextChange["unconfirmed"]>, string][] = [
+      ["not-reproduced", "it didn't happen again when the probe made the same key again, so something else, such as a page timer, may have done it"],
+      ["page-acts-alone", "the page also changed the context by itself while no key was pressed, so it can't be tied to this control"],
+      ["not-replayed", "the probe couldn't make the same key again to tie it to this control"],
+    ];
+    for (const [unconfirmed, reason] of cases) {
+      expect(verdicts(inputRun(inputs({ changes: [change({ contextChange: { focus: { from: "sort", to: "email" }, unconfirmed } })] })))).toEqual([
+        ["inconclusive", "sort", `changing combobox "Sort by" with ArrowDown: focus moved on to textbox "Email" without a key press; ${reason}`],
+      ]);
+    }
   });
 
   it("is inconclusive, never a pass, when a control wasn't changed or the watch wasn't whole", () => {

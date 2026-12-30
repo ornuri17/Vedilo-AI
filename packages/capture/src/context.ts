@@ -8,6 +8,13 @@
 //   no longer has it, and the element that has it isn't inside that one;
 // - a form was submitted: a submit event, or a navigation of the main frame that posts.
 //
+// A change the document survives (anything but a new document) counts as the press's only when it
+// can be tied to it (decision #96, review of PR #189): a page timer can move focus or open a popup
+// while the probe is at a stop. The probe makes the same press again from where it started and
+// keeps the change only when it happens again (`recurred`), and once per probe it waits with no key
+// pressed to see whether the page changes the context by itself (`actsAlone`). A one-shot timer
+// doesn't fire twice, and a repeating one fires in the wait.
+//
 // The in-page part is two listeners on window (focus and submit, in the capture phase, so they run
 // before the page's own) that only push to a log held by the probe through a remote object: no
 // global is set, nothing is dispatched, and the page's own handlers run as before. A page that loads
@@ -15,7 +22,7 @@
 
 import type { Page, Request } from "playwright";
 import type { ContextChange } from "@ally-ai/shared";
-import { cdpSession } from "./cdp.ts";
+import { cdpSession, release, resolveNodes } from "./cdp.ts";
 import { captureTree, type CapturedTree } from "./snapshot.ts";
 
 const INSTALL = `(() => {
@@ -72,8 +79,42 @@ export interface ContextWatch {
    * itself moves focus (Tab, an arrow in a radio group): then focus is to stay where it first went.
    */
   since(mark: WatchMark, landed: number | null, keyMoves?: boolean): Promise<RawContextChange | undefined>;
+  /**
+   * Whether the page changed the context by itself in `ms` with no key pressed: a focus event, a
+   * popup, a submit, a navigation or a new URL. It waits on the first call only; later calls give
+   * the first answer. Call it with focus where the press to be made again starts.
+   */
+  actsAlone(ms: number): Promise<boolean>;
   stop(): Promise<void>;
 }
+
+/**
+ * Whether a change is made again before it counts: one that moved focus, opened a page or submitted
+ * a form, with no new document. A URL changed in place counts for nothing on its own (the checks
+ * are inconclusive on it), and can't change again to a URL it already has.
+ */
+export function needsReplay(change: RawContextChange): boolean {
+  return !change.url?.newDocument && Boolean(change.focus || change.newPages || change.submitted);
+}
+
+/** Whether `again` repeats `first`: focus moved again from the same element, a page opened again, a form was submitted again. */
+export function recurred(first: RawContextChange, again: RawContextChange | undefined): boolean {
+  if (!again) return false;
+  if (first.focus && again.focus?.from !== first.focus.from) return false;
+  if (first.newPages && !again.newPages) return false;
+  if (first.submitted && !again.submitted) return false;
+  return true;
+}
+
+/**
+ * dwellMs: how long, at least, a probe watches after focus lands or a key is pressed, so that a
+ * change a focus or change handler makes a moment later (a timeout of up to 200 ms) is seen on the
+ * element that made it. idleMs: the wait with no key pressed, longer than the period of a
+ * repeating timer (up to 2 s) so that it fires in it.
+ */
+export const CONTEXT_TIMING = { dwellMs: 250, idleMs: 2500 } as const;
+
+export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const originOf = (url: string) => {
   try {
@@ -124,25 +165,32 @@ export async function watchContext(page: Page): Promise<ContextWatch> {
     if (!log) return undefined;
     const call = `ally-moved-${Math.random().toString(36).slice(2)}`;
     try {
-      const landedArg = landed === null ? { value: null } : { objectId: (await cdp.send("DOM.resolveNode", { backendNodeId: landed, objectGroup: call })).object.objectId! };
+      let landedArg: { value: null } | { objectId: string } = { value: null };
+      if (landed !== null) {
+        const [objectId] = await resolveNodes(cdp, [landed], call);
+        if (!objectId) return undefined; // the landed element went away
+        landedArg = { objectId };
+      }
       const { result } = await cdp.send("Runtime.callFunctionOn", { functionDeclaration: MOVED, objectId: log, arguments: [{ value: start }, landedArg, { value: keyMoves }], objectGroup: call });
       if (!result.objectId || result.subtype === "null") return undefined;
       const { result: parts } = await cdp.send("Runtime.getProperties", { objectId: result.objectId, ownProperties: true });
       const [from, to] = await Promise.all(["0", "1"].map((name) => backendIdOf(parts.find((part) => part.name === name)?.value?.objectId)));
       return from === null || from === undefined ? undefined : { from, to: to ?? null };
     } catch {
-      return undefined; // the document went away, or the landed element did
+      return undefined; // the document went away
     } finally {
-      await cdp.send("Runtime.releaseObjectGroup", { objectGroup: call }).catch(() => undefined);
+      await release(cdp, call);
     }
   };
+  const mark = async (): Promise<WatchMark> => {
+    const [focus, submits] = (await counts()) ?? [0, 0];
+    return { url: page.url(), navigations: navigations.length, posts: navigations.filter((entry) => entry.post).length, popups, focus, submits };
+  };
+  let alone: Promise<boolean> | undefined;
 
   return {
     inPage: log !== undefined,
-    async mark() {
-      const [focus, submits] = (await counts()) ?? [0, 0];
-      return { url: page.url(), navigations: navigations.length, posts: navigations.filter((entry) => entry.post).length, popups, focus, submits };
-    },
+    mark,
     navigatedSince(mark) {
       return navigations.length > mark.navigations;
     },
@@ -163,11 +211,20 @@ export async function watchContext(page: Page): Promise<ContextWatch> {
       }
       return Object.keys(change).length > 0 ? change : undefined;
     },
+    actsAlone(ms) {
+      alone ??= (async () => {
+        const quiet = await mark();
+        await sleep(ms);
+        const [focus, submits] = (await counts()) ?? [quiet.focus, quiet.submits];
+        return navigations.length > quiet.navigations || popups > quiet.popups || focus > quiet.focus || submits > quiet.submits || page.url() !== quiet.url;
+      })();
+      return alone;
+    },
     async stop() {
       page.off("request", onRequest);
       page.off("popup", onPopup);
       if (log) await cdp.send("Runtime.callFunctionOn", { functionDeclaration: "function () { this.stop(); }", objectId: log }).catch(() => undefined);
-      await cdp.send("Runtime.releaseObjectGroup", { objectGroup: group }).catch(() => undefined);
+      await release(cdp, group);
     },
   };
 }

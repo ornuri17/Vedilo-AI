@@ -415,13 +415,21 @@ export type ProbeResult =
  * - focus: focus moved without a key press, from the element the key put it on to `to` (keys of the
  *   view; `to` is the root's key when focus went to the document, null when the element isn't in
  *   the view). Focus that moves into the element it landed on isn't a change;
- * - submitted: a form was submitted (a submit event, or a navigation that posts).
+ * - submitted: a form was submitted (a submit event, or a navigation that posts);
+ * - unconfirmed: set when a change the document survived couldn't be tied to the press, which the
+ *   probe made again from where it started (a page timer can change the context at any time):
+ *   - not-reproduced: the same press didn't change the context the same way again;
+ *   - page-acts-alone: in a wait with no key pressed, the page moved focus, opened a page, submitted
+ *     or changed its URL by itself;
+ *   - not-replayed: the probe couldn't make the press again (Tab didn't get back to where it started).
+ *   A change that loaded a new document can't be made again and never has it.
  */
 export interface ContextChange {
   url?: { sameOrigin: boolean; newDocument: boolean };
   newPages?: number;
   focus?: { from: string; to: string | null };
   submitted?: true;
+  unconfirmed?: "not-reproduced" | "page-acts-alone" | "not-replayed";
 }
 
 export type InputControl = "select" | "radio" | "checkbox";

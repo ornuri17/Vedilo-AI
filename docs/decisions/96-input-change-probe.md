@@ -35,7 +35,23 @@ Date: 2026-12-30 · Status: Agent-decided (tech lead on #70, "Card 5"; engineer,
   - after Space or a select's arrow, it is the control itself.
 
   Focus that went somewhere else afterwards is recorded, from that element to where it went: the root's key when it went to the document, null when the element isn't in the tree. It counts both when a handler moves focus inside the key press and when it moves focus a moment later. Focus that moves into the element it landed on isn't a change: a container that passes focus to its first child keeps it inside.
-- **Where the tab sequence checks.** It checks each stop right before the next Tab, after the stop's own reads. The tab sequence adds no wait, so its timing and results don't change. One cost: a page that moves focus later than those reads take is seen at the next stop. The cap at suspected covers that.
+- **Where the tab sequence checks.** It checks each stop right before the next Tab, after the stop's own reads, and at least 250 ms after focus landed there (`CONTEXT_TIMING.dwellMs`). That way a handler that moves focus up to 200 ms after focus lands is seen on its own element, not on the next stop. The stop's reads count toward the 250 ms. The cost is about 0.2 s per stop: a 9-stop fixture walk went from 0.8 s to 2.6 s, and a walk that runs to its 60-stop cap takes about 12 s more. The input-change probe already waited 300 ms after each key.
+- **A change tied to the press** (review of PR #189). A page timer can move focus or open a popup while the probe is at a stop, and nothing in one reading tells it apart from the element's own handler. So a change that moved focus, opened a page or submitted, and kept the document, counts only when the probe can make it happen again:
+  - **Made again.** The tab walk puts focus back by Tab where it was before the press, and presses Tab again. The input-change probe makes the change again from the value it put back, then puts it back again. The change has to recur: focus moves from the same element, a page opens, or a submit happens again. A one-shot timer doesn't fire twice.
+  - **A wait with no key.** Once per probe, before the first replay, the probe waits 2.5 s (`idleMs`) with no key pressed and focus where the replay starts. A page that moves focus, opens a page, submits or changes its URL in that wait acts by itself. A repeating timer of up to 2 s fires in it.
+  - **When it fails.** A change that fails either test, or that the probe couldn't make again, keeps its record with `unconfirmed` (`not-reproduced`, `page-acts-alone`, `not-replayed`). Both checks are then inconclusive on it, never suspected.
+  - **What isn't made again.**
+    - A new document can't be made again, so it is kept as it is.
+    - A URL changed in place isn't made again either: it is inconclusive anyway, and can't change to the URL it already has.
+    - A walk that wraps makes each change again only once per element.
+  - **The range tested.** In `packages/judgment/test/context.browser.test.ts`, the timers were one-shot ones from 0.3 to 3 s after load and repeating ones every 0.3 to 2 s. Each moves focus to a banner's button or opens a popup. None of them gives a suspected result on either probe. An element's own handler that moves focus or opens a popup at once, or up to 200 ms later, is still suspected, on a text field, a button, a link and a checkbox.
+  - **Not covered.** Two timers that each fire once, one during the first try and one during the replay, would still be blamed on the element. So would a page timer that only starts after the walk began.
+  - **The other way.** A cheaper design would drop the 250 ms wait and make the stop before a change again when the change doesn't recur. It is more code, and its attribution is harder to follow.
+- **Focus guards** (review of PR #189). Focus traps put an empty `tabindex="0"` element before and after a dialog's content, and it sends focus back in (MUI's Modal, react-focus-lock, Floating UI). A walk that starts outside such a dialog wraps inside it until its cap, and lands on a guard on every round.
+  - The 3.2.1 check gives no result for a focus move, and nothing else, from an element with a plain role (generic, none, presentation) and no name or text. Such an element isn't a user interface component.
+  - The walk's pass or inconclusive says how many guards were left out, so nothing is dropped in silence.
+  - A guard hidden with `aria-hidden` isn't in the tree, so its move is never recorded.
+  - One element gets at most one 3.2.1 result per walk, however often the walk visits it.
 - **Focus sent to the document on landing.** A field that blurs itself on focus leaves focus on the document. The walk used to read that as Tab leaving the page and stopped. When the log shows that a Tab put focus on an element, that element is now a stop with the change, and the walk goes on.
 - **A Tab that loads a new document.** Chromium holds the key press until the new document is in. By the time the probe can read focus, the old page and its log are gone, so the change can't be tied to the field that had focus. It goes on the sequence as `lastPressChange`, and the walk ends there. The 3.2.1 check reports it for the page and names the stop before it. If the probe did read focus first, the change goes on that stop. Either way it is recorded once, and the walk stops, since the rest would be on another page.
 - **The input-change probe.**
@@ -65,7 +81,8 @@ Date: 2026-12-30 · Status: Agent-decided (tech lead on #70, "Card 5"; engineer,
   - **A URL changed with no new document:** inconclusive, since nothing says whether the page's meaning changed with it.
   - **3.2.1 with nothing found:** inconclusive when the walk hit its cap, Tab reached nothing, the in-page watch couldn't be put on (`contextNotWatched`), or focus went into a frame, whose controls the watch doesn't see. Otherwise a pass for that walk.
   - **3.2.2 with nothing found:** inconclusive when any control was skipped, a key changed nothing, the watch wasn't whole, or a new document loaded before any change. A view with no select, radio group or checkbox gets no result, because the rule doesn't apply there. `audit` lists the rule as not tested, with why. Otherwise a pass.
-  - No result is stronger than suspected. A timer can move focus while the probe is at a stop, and the probe can't read a warning that the page gives in its own text.
+  - **A change the probe couldn't tie to the press** (`unconfirmed`): inconclusive on both checks.
+  - No result is stronger than suspected. The probe can't read a warning that the page gives in its own text, and a new document can't be made again to tie it to the press.
 - **Names and limits.**
   - The rule ids are `rule.context.on-focus` and `rule.context.on-input`, version 1. Card 9 writes their files under those ids.
   - Not recorded: a native `alert()` on focus or on change. Playwright dismisses it, and the card's list doesn't name it.

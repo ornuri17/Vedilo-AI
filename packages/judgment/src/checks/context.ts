@@ -6,6 +6,14 @@
 // 3.2.1, per tab sequence:
 // - A stop where focus landing changed the context (focus moved on without a key press, a popup
 //   opened, a new document loaded, a form was submitted): suspected, on the element focus landed on.
+//   One element gets one result per walk, however often a walk that wraps visits it.
+// - A change the probe couldn't tie to the focus (`unconfirmed`: it didn't happen again when the
+//   probe made the same Tab press again, or the page changed the context by itself with no key
+//   pressed, as a page timer does): inconclusive.
+// - A focus guard: focus moved on, and nothing else, from an element with no role a control has
+//   and no name or text (a focus trap puts one before and after a dialog's content to send focus
+//   back into it). It isn't a user interface component, so it gets no result; the walk's pass or
+//   inconclusive says how many were left out.
 // - A Tab that loaded a new document before the probe could read where focus went: suspected, for
 //   the page, naming the stop before it.
 // - A stop where only the URL changed, with no new document (a fragment, the history API):
@@ -16,14 +24,15 @@
 // 3.2.2, per input-change probe:
 // - A control whose change changed the context, as above: suspected, or inconclusive when the
 //   control has a description, which may warn of it (the check can't read what a warning says).
+//   Inconclusive too when the probe couldn't tie it to the key (`unconfirmed`), as above.
 // - A change that loaded a new document with no change recorded on it: inconclusive.
 // - Nothing found, but a control wasn't changed (skipped, or its key changed nothing), or the watch
 //   wasn't whole: inconclusive. Nothing is passed that wasn't changed.
 // - A view with no select, radio group or checkbox: no result, since the rule doesn't apply there
 //   (audit lists it as not tested, with why).
 // - Otherwise a pass.
-// No result is stronger than suspected: a timer can move focus while the probe is at a stop, and
-// the probe can't tell a warning the page gives in its text.
+// No result is stronger than suspected: the probe can't tell a warning the page gives in its text,
+// and a change that loaded a new document can't be made again to tie it to the press.
 
 import type { ContextChange, Observation, Rule } from "@ally-ai/shared";
 import { probesOf } from "../judge.ts";
@@ -58,6 +67,27 @@ function changeWords(observation: Observation, change: ContextChange): { words: 
   return { words, certain };
 }
 
+/** Why a change wasn't tied to the press, in words, for a press such as "Tab press" or "key". */
+const UNCONFIRMED_WORDS: Record<NonNullable<ContextChange["unconfirmed"]>, (press: string) => string> = {
+  "not-reproduced": (press) => `it didn't happen again when the probe made the same ${press} again, so something else, such as a page timer, may have done it`,
+  "page-acts-alone": () => "the page also changed the context by itself while no key was pressed, so it can't be tied to this control",
+  "not-replayed": (press) => `the probe couldn't make the same ${press} again to tie it to this control`,
+};
+
+/** Roles that say nothing about what an element is. */
+const PLAIN_ROLES = new Set(["generic", "none", "presentation"]);
+
+/**
+ * A focus guard: focus moved on, and nothing else changed, from an element with a plain role and
+ * no name or text. Focus traps (a modal dialog's) put one before and after the content to send
+ * focus back into it; it isn't a user interface component.
+ */
+function isFocusGuard(observation: Observation, change: ContextChange, key: string): boolean {
+  if (!change.focus || change.newPages || change.submitted || change.url) return false;
+  const node = observation.browser.after.nodes[key];
+  return node !== undefined && PLAIN_ROLES.has(node.role) && node.name.trim() === "" && !node.text?.trim();
+}
+
 function emitter(check: Check, rule: Rule, observation: Observation, evidence: Observation["browser"]["evidence"], out: CheckResult[]) {
   return (verdict: ResultVerdict, observed: string, key?: string) => {
     const element = key !== undefined && observation.browser.after.nodes[key] ? { element: { key } } : {};
@@ -77,14 +107,25 @@ export const onFocus: Check = {
       for (const probe of probesOf(observation, "tab-sequence")) {
         const emit = emitter(this, rule, observation, [], out);
         let found = false;
+        const judged = new Set<string>();
+        const guards = new Set<string>();
         for (const stop of probe.stops) {
           if (!stop.contextChange) continue;
-          found = true;
-          const { words, certain } = changeWords(observation, stop.contextChange);
           const at = stop.contextChange.focus?.from ?? stop.key;
+          if (isFocusGuard(observation, stop.contextChange, at)) {
+            guards.add(at);
+            continue;
+          }
+          found = true;
+          if (judged.has(at)) continue;
+          judged.add(at);
+          const { words, certain } = changeWords(observation, stop.contextChange);
           const what = view.nodes[at] ? describe(view.nodes[at]!) : "an element";
-          if (certain) emit("suspected_failure", `when Tab put focus on ${what}, ${words.join(", ")}`, at);
-          else emit("inconclusive", `when Tab put focus on ${what}, ${words.join(", ")}; the probe can't tell whether the page's meaning changed with it`, at);
+          const observed = `when Tab put focus on ${what}, ${words.join(", ")}`;
+          const { unconfirmed } = stop.contextChange;
+          if (unconfirmed) emit("inconclusive", `${observed}; ${UNCONFIRMED_WORDS[unconfirmed]("Tab press")}`, at);
+          else if (certain) emit("suspected_failure", observed, at);
+          else emit("inconclusive", `${observed}; the probe can't tell whether the page's meaning changed with it`, at);
         }
         if (probe.lastPressChange) {
           found = true;
@@ -100,8 +141,9 @@ export const onFocus: Check = {
         if (probe.contextNotWatched) untested.push("the watch couldn't listen in the page, so focus moved inside a key press and submits weren't seen");
         const frames = probe.stops.filter((stop) => view.nodes[stop.key]?.role === "Iframe").length;
         if (frames > 0) untested.push(`focus went into ${plural(frames, "frame")}, whose controls the watch doesn't see`);
-        if (untested.length > 0) emit("inconclusive", `no stop of the Tab walk changed the context, but ${untested.join("; ")}`);
-        else emit("pass", `focus on each of the page's ${plural(probe.stops.length, "stop")} changed no context: focus stayed, no page opened or loaded, no form was submitted`);
+        const left = guards.size > 0 ? `; ${plural(guards.size, "focus guard")} (an element with no role, name or text that only passed focus on) ${guards.size === 1 ? "was" : "were"} left out, since a guard isn't a control` : "";
+        if (untested.length > 0) emit("inconclusive", `no stop of the Tab walk changed the context, but ${untested.join("; ")}${left}`);
+        else emit("pass", `focus on each of the page's ${plural(probe.stops.length, "stop")} changed no context: focus stayed, no page opened or loaded, no form was submitted${left}`);
       }
     }
     return out;
@@ -125,7 +167,9 @@ export const onInput: Check = {
           const { words, certain } = changeWords(observation, change.contextChange);
           const what = `${change.role} "${change.name}"`;
           const observed = `changing ${what} with ${change.press}: ${words.join(", ")}`;
-          if (!certain) emit("inconclusive", `${observed}; the probe can't tell whether the page's meaning changed with it`, change.key);
+          const { unconfirmed } = change.contextChange;
+          if (unconfirmed) emit("inconclusive", `${observed}; ${UNCONFIRMED_WORDS[unconfirmed]("key")}`, change.key);
+          else if (!certain) emit("inconclusive", `${observed}; the probe can't tell whether the page's meaning changed with it`, change.key);
           else if (change.described) emit("inconclusive", `${observed}, and the control has a description, which may warn of it; the check can't read what it says`, change.key);
           else emit("suspected_failure", `${observed}, with no description on the control to warn of it`, change.key);
         }
