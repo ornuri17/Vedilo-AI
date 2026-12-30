@@ -23,7 +23,7 @@ import { parseArgs } from "node:util";
 import { chromium } from "playwright";
 import { fixtureIds, RESULTS_FORMAT, startFixtureServer } from "@ally-ai/benchmark";
 import { contextOptionsFor, LocalEvidenceStore } from "@ally-ai/capture";
-import { CHECKS, defaultModelPort, judge, NOT_TESTED, type LedgerSnapshot } from "@ally-ai/judgment";
+import { addLedgers, CHECKS, defaultModelPort, judge, NOT_TESTED, type LedgerSnapshot } from "@ally-ai/judgment";
 import { loadRules, loadSeverity } from "@ally-ai/kb";
 import type { Environment } from "@ally-ai/shared";
 import { DEFAULT_JOBS, mapPool } from "./pool.ts";
@@ -100,7 +100,7 @@ try {
       if (!(error instanceof StateNotReachedError)) throw error;
       const ref = await evidence.putJson("computed_style", "state-check.json", { state: error.state, ...error.check });
       console.log(`${id}: ${error.message}, a test failure (${((Date.now() - started) / 1000).toFixed(1)} s)`);
-      return { entry: stateFailureEntry(id, runId, error, [ref]), ledger: defaultModelPort().ledger() };
+      return { entry: stateFailureEntry(id, runId, error, [ref]), ledger: addLedgers() };
     }
     // The plan and its approval, kept beside the evidence for review. Neither holds typed values.
     mkdirSync(join(dirname(outFile), "plans"), { recursive: true });

@@ -1,0 +1,298 @@
+{
+  "format": "ally-ai.model-cassette/v1",
+  "key": "afa797e9624d87dcc7f3631f132da0292b3f7ded7e30d30f84204668b988813e",
+  "modelId": "claude-opus-5-5",
+  "request": {
+    "ruleId": "rule.labels.descriptive",
+    "ruleVersion": 1,
+    "promptVersion": "descriptive-2",
+    "instructions": "You help judge WCAG 2.2 success criterion 2.4.6, Headings and Labels: headings and labels describe their topic or purpose.\nEach item in the data is one name in one view of a page, with every element in that view that has the name: a control's accessible name (for a form field, usually its label) or a heading's text. For each element the data gives its role, HTML tag and type, where its name came from, the form it is in (forms are numbered in the view), its link target, and the nearest heading before it.\nA link target is a place in the same page (such as \"#help\"), \"not recorded\" when the link goes to an address the data does not give, or null when the element is not a link. Two targets that are both \"not recorded\" may be the same place or different places.\nAnswer meets when the name describes the topic or purpose of every element that has it, and elements that share it do the same thing, such as identical submit buttons at the top and bottom of one form, or links to the same place.\nAnswer does_not_meet when the name does not describe the topic or purpose (\"Click here\", \"Field 1\", \"Button\"), or when elements that share the name do different things: they submit different forms, go to different places, or one submits a form while another starts something else.\nAnswer cannot_tell when the data does not settle it, for example when what the elements that share a name do cannot be compared, as when one of them is a link whose target is \"not recorded\".\nJudge only whether the names describe and tell apart what they name, never whether a name exists, is associated with its field, or is visible.",
+    "questions": [
+      {
+        "id": "name-1",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-2",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-3",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-4",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-5",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-6",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-7",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-8",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-9",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-10",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      }
+    ],
+    "input": {
+      "items": [
+        {
+          "id": "name-1",
+          "kind": "heading",
+          "name": "Create your account",
+          "elements": [
+            {
+              "role": "heading",
+              "tag": "h1",
+              "type": null,
+              "nameFrom": "contents",
+              "level": 1,
+              "form": null,
+              "linkTarget": null,
+              "nearestHeading": null
+            }
+          ]
+        },
+        {
+          "id": "name-2",
+          "kind": "control",
+          "name": "Full name",
+          "elements": [
+            {
+              "role": "textbox",
+              "tag": "input",
+              "type": "text",
+              "nameFrom": "placeholder",
+              "form": {
+                "number": 1,
+                "name": null
+              },
+              "linkTarget": null,
+              "nearestHeading": "Create your account"
+            }
+          ]
+        },
+        {
+          "id": "name-3",
+          "kind": "control",
+          "name": "Work email",
+          "elements": [
+            {
+              "role": "textbox",
+              "tag": "input",
+              "type": "email",
+              "nameFrom": "label",
+              "form": {
+                "number": 1,
+                "name": null
+              },
+              "linkTarget": null,
+              "nearestHeading": "Create your account"
+            }
+          ]
+        },
+        {
+          "id": "name-4",
+          "kind": "control",
+          "name": "Password",
+          "elements": [
+            {
+              "role": "textbox",
+              "tag": "input",
+              "type": "password",
+              "nameFrom": "label",
+              "form": {
+                "number": 1,
+                "name": null
+              },
+              "linkTarget": null,
+              "nearestHeading": "Create your account"
+            }
+          ]
+        },
+        {
+          "id": "name-5",
+          "kind": "control",
+          "name": "Email me product tips (optional)",
+          "elements": [
+            {
+              "role": "checkbox",
+              "tag": "input",
+              "type": "checkbox",
+              "nameFrom": "label",
+              "form": {
+                "number": 1,
+                "name": null
+              },
+              "linkTarget": null,
+              "nearestHeading": "Create your account"
+            }
+          ]
+        },
+        {
+          "id": "name-6",
+          "kind": "control",
+          "name": "Terms of Service",
+          "elements": [
+            {
+              "role": "button",
+              "tag": "button",
+              "type": "button",
+              "nameFrom": "contents",
+              "form": {
+                "number": 1,
+                "name": null
+              },
+              "linkTarget": null,
+              "nearestHeading": "Create your account"
+            }
+          ]
+        },
+        {
+          "id": "name-7",
+          "kind": "control",
+          "name": "Create account",
+          "elements": [
+            {
+              "role": "button",
+              "tag": "button",
+              "type": "submit",
+              "nameFrom": "contents",
+              "form": {
+                "number": 1,
+                "name": null
+              },
+              "linkTarget": null,
+              "nearestHeading": "Create your account"
+            }
+          ]
+        },
+        {
+          "id": "name-8",
+          "kind": "control",
+          "name": "Privacy",
+          "elements": [
+            {
+              "role": "link",
+              "tag": "a",
+              "type": null,
+              "nameFrom": "contents",
+              "form": null,
+              "linkTarget": "#privacy",
+              "nearestHeading": "Create your account"
+            }
+          ]
+        },
+        {
+          "id": "name-9",
+          "kind": "control",
+          "name": "Help",
+          "elements": [
+            {
+              "role": "link",
+              "tag": "a",
+              "type": null,
+              "nameFrom": "contents",
+              "form": null,
+              "linkTarget": "#help",
+              "nearestHeading": "Create your account"
+            }
+          ]
+        },
+        {
+          "id": "name-10",
+          "kind": "control",
+          "name": "Contact",
+          "elements": [
+            {
+              "role": "link",
+              "tag": "a",
+              "type": null,
+              "nameFrom": "contents",
+              "form": null,
+              "linkTarget": "#contact",
+              "nearestHeading": "Create your account"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "raw": "{\"answers\":[{\"id\":\"name-1\",\"verdict\":\"meets\",\"reason\":\"The h1 \\\"Create your account\\\" describes the topic of the sign-up form below it. It is the only element with this name.\"},{\"id\":\"name-2\",\"verdict\":\"meets\",\"reason\":\"\\\"Full name\\\" describes what the text field is for. It is the only element with this name. Where the name comes from (a placeholder) is not judged here.\"},{\"id\":\"name-3\",\"verdict\":\"meets\",\"reason\":\"\\\"Work email\\\" describes what the email field is for. It is the only element with this name.\"},{\"id\":\"name-4\",\"verdict\":\"meets\",\"reason\":\"\\\"Password\\\" describes what the password field is for in the account form. It is the only element with this name.\"},{\"id\":\"name-5\",\"verdict\":\"meets\",\"reason\":\"\\\"Email me product tips (optional)\\\" clearly describes what ticking the checkbox does. It is the only element with this name.\"},{\"id\":\"name-6\",\"verdict\":\"meets\",\"reason\":\"\\\"Terms of Service\\\" names the topic of this button, which is not a submit button and most likely shows the terms. It is the only element with this name.\"},{\"id\":\"name-7\",\"verdict\":\"meets\",\"reason\":\"\\\"Create account\\\" describes what the submit button does for form 1. It is the only element with this name.\"},{\"id\":\"name-8\",\"verdict\":\"meets\",\"reason\":\"\\\"Privacy\\\" describes where the link goes (#privacy). It is the only element with this name.\"},{\"id\":\"name-9\",\"verdict\":\"meets\",\"reason\":\"\\\"Help\\\" describes where the link goes (#help). It is the only element with this name.\"},{\"id\":\"name-10\",\"verdict\":\"meets\",\"reason\":\"\\\"Contact\\\" describes where the link goes (#contact). It is the only element with this name.\"}]}",
+  "answer": {
+    "answers": [
+      {
+        "id": "name-1",
+        "verdict": "meets",
+        "reason": "The h1 \"Create your account\" describes the topic of the sign-up form below it. It is the only element with this name."
+      },
+      {
+        "id": "name-2",
+        "verdict": "meets",
+        "reason": "\"Full name\" describes what the text field is for. It is the only element with this name. Where the name comes from (a placeholder) is not judged here."
+      },
+      {
+        "id": "name-3",
+        "verdict": "meets",
+        "reason": "\"Work email\" describes what the email field is for. It is the only element with this name."
+      },
+      {
+        "id": "name-4",
+        "verdict": "meets",
+        "reason": "\"Password\" describes what the password field is for in the account form. It is the only element with this name."
+      },
+      {
+        "id": "name-5",
+        "verdict": "meets",
+        "reason": "\"Email me product tips (optional)\" clearly describes what ticking the checkbox does. It is the only element with this name."
+      },
+      {
+        "id": "name-6",
+        "verdict": "meets",
+        "reason": "\"Terms of Service\" names the topic of this button, which is not a submit button and most likely shows the terms. It is the only element with this name."
+      },
+      {
+        "id": "name-7",
+        "verdict": "meets",
+        "reason": "\"Create account\" describes what the submit button does for form 1. It is the only element with this name."
+      },
+      {
+        "id": "name-8",
+        "verdict": "meets",
+        "reason": "\"Privacy\" describes where the link goes (#privacy). It is the only element with this name."
+      },
+      {
+        "id": "name-9",
+        "verdict": "meets",
+        "reason": "\"Help\" describes where the link goes (#help). It is the only element with this name."
+      },
+      {
+        "id": "name-10",
+        "verdict": "meets",
+        "reason": "\"Contact\" describes where the link goes (#contact). It is the only element with this name."
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 2,
+    "outputTokens": 676,
+    "cacheReadTokens": 0,
+    "cacheCreationTokens": 5852,
+    "costUsd": 0.060344
+  }
+}
