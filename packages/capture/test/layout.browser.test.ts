@@ -1,5 +1,5 @@
 // The reflow and orientation probes (decision #143) on pages built in the test, one condition per
-// page, and over the 39 benchmark fixture pages, read only: nothing in fixtures/ is edited.
+// page, and over the 43 benchmark fixture pages, read only: nothing in fixtures/ is edited.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -235,8 +235,8 @@ function summary(result: ProbeResult): string {
   return result.kind;
 }
 
-describe("reflow and orientation probes over the 39 fixture pages", () => {
-  it("finds all 39", () => expect(FIXTURE_IDS).toHaveLength(39));
+describe("reflow and orientation probes over the 43 fixture pages", () => {
+  it("finds all 43", () => expect(FIXTURE_IDS).toHaveLength(43));
 
   it("run on every page without a failure, reach each state, and put each page back", { timeout: 300_000 }, async () => {
     const outcomes: { id: string; error?: string; results: string[] }[] = [];

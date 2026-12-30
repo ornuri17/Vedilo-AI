@@ -120,8 +120,8 @@ async function openFixture(id: string): Promise<{ page: Page; close(): Promise<v
   return { page: tab, close: () => context.close() };
 }
 
-describe("dialog-focus probe over the 39 fixture pages", () => {
-  it("finds all 39", () => expect(FIXTURE_IDS).toHaveLength(39));
+describe("dialog-focus probe over the 43 fixture pages", () => {
+  it("finds all 43", () => expect(FIXTURE_IDS).toHaveLength(43));
 
   it("opens each page's dialog from its opener without a failure", { timeout: 300_000 }, async () => {
     const outcomes: { id: string; error?: string; skipped?: true; probe?: Partial<DialogFocusProbe> | null }[] = [];
@@ -133,7 +133,7 @@ describe("dialog-focus probe over the 39 fixture pages", () => {
         try {
           // A sign-up fixture's terms dialog opens from the button with id open-terms; on a two-step
           // sign-up it is only on a later step, which this test doesn't fill its way to. The
-          // account settings fixtures (fx-36 to fx-39) open theirs from open-export.
+          // account settings fixtures (fx-36 to fx-43) open theirs from open-export.
           const tree = await captureTree(tab);
           const opener = tree.snapshot.order.find((key) => ["open-terms", "open-export"].includes(tree.snapshot.nodes[key]!.dom?.attributes.id ?? ""));
           if (!opener) {

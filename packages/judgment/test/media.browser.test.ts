@@ -1,5 +1,5 @@
 // The media and refresh checks (decision #172) end to end: pages built in the test from card #172's
-// conditions, read by the real view-facts probe. Then the 39 benchmark fixture pages, read only
+// conditions, read by the real view-facts probe. Then the 43 benchmark fixture pages, read only
 // (nothing in fixtures/ is edited): none has media or a meta refresh, no check gives a result, and
 // two runs give byte-identical facts. The rules aren't in kb/rules yet, so they are defined here.
 
@@ -132,8 +132,8 @@ async function fixtureResults(id: string): Promise<string> {
   }
 }
 
-describe("the media and refresh checks over the 39 fixture pages", () => {
-  it("finds all 39", () => expect(FIXTURE_IDS).toHaveLength(39));
+describe("the media and refresh checks over the 43 fixture pages", () => {
+  it("finds all 43", () => expect(FIXTURE_IDS).toHaveLength(43));
 
   it("finds no media or meta refresh, gives no result, and reads the same on a second run", { timeout: 180_000 }, async () => {
     const first = new Map<string, string>();
