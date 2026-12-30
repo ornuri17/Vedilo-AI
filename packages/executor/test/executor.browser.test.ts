@@ -311,3 +311,21 @@ describe("the view-facts probe", () => {
     expect(observation!.browser.reading).toBeDefined();
   });
 });
+
+describe("the reflow and orientation probes", () => {
+  const PAGE = `<style>@media (max-width: 600px) { nav { display: none; } }</style><nav><a href="#pricing">Pricing</a></nav><main><h1>Plans</h1><p>Choose a plan.</p></main>`;
+  const screen = flow("screen", [
+    step("s1", { action: { type: "probe", probe: "reflow" }, risk: "read" }),
+    step("s2", { action: { type: "probe", probe: "orientation" }, risk: "read" }),
+  ], { scenario: "initial-state" });
+
+  it("run as read steps, each with the view at the run's size and its state on the probe", async () => {
+    const { run } = await execute(PAGE, [screen]);
+    expect(status(run)).toEqual({ screen: "completed" });
+    expect(run.observations.map((observation) => observation.browser.after.viewport)).toEqual([VIEWPORT, VIEWPORT]);
+    expect(run.observations.flatMap((observation) => observation.browser.probes.map((probe) => (probe.kind === "reflow" || probe.kind === "orientation") && [probe.kind, probe.state.id, probe.reached, probe.lost.length]))).toEqual([
+      ["reflow", "small-320", true, 1],
+      ["orientation", "portrait", true, 0],
+    ]);
+  });
+});

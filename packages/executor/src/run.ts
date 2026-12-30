@@ -17,7 +17,9 @@ import {
   observeFill,
   observeFlashes,
   observeHover,
+  observeOrientation,
   observePointer,
+  observeReflow,
   observeTraversal,
   observeView,
   observeViewFacts,
@@ -427,6 +429,12 @@ async function act(page: Page, context: ObserveContext, flow: PlanFlow, step: Pl
         case "flash-record":
           // Records the view for up to 10 s; sends no input and runs nothing in the page.
           return observeFlashes(page, context);
+        case "reflow":
+          // Puts the page at 320 px and back; sends no input. Throws when it isn't back at its size: environment_error.
+          return observeReflow(page, context);
+        case "orientation":
+          // Puts the page in the other orientation and back, like reflow.
+          return observeOrientation(page, context);
       }
       break;
     case "fill-view": {
