@@ -2,7 +2,7 @@
 // kb/rules yet, so the tests define them here, and the checks are exported but kept out of CHECKS.
 
 import { describe, expect, it } from "vitest";
-import { createRegistry, type SeverityMap } from "@ally-ai/kb";
+import type { SeverityMap } from "@ally-ai/kb";
 import type { ProbeResult, Rule } from "@ally-ai/shared";
 import { CHECKS, judge } from "../src/index.ts";
 import { dialogFocus, stateExposed, tableStructure, WIDGET_CHECKS, widgetKeys } from "../src/checks/widgets.ts";
@@ -224,17 +224,16 @@ describe("rule.tables.structure check (1.3.1)", () => {
 describe("registration", () => {
   const RULES = [KEYS_RULE, DIALOG_RULE, STATE_RULE, TABLE_RULE];
 
-  it("WIDGET_CHECKS holds the four checks, none of them in CHECKS, and kb/rules has none of their rules", () => {
+  it("WIDGET_CHECKS holds the four checks, all in CHECKS, each with its rule in kb/rules (issue #161)", () => {
     expect(WIDGET_CHECKS.map((check) => check.ruleId)).toEqual(RULES.map((theRule) => theRule.id));
     for (const check of WIDGET_CHECKS) {
-      expect(CHECKS).not.toContain(check);
-      expect(rules.has(check.ruleId)).toBe(false);
+      expect(CHECKS).toContain(check);
+      expect(rules.get(check.ruleId, check.ruleVersion)?.wcag).toEqual(RULES.find((theRule) => theRule.id === check.ruleId)!.wcag);
     }
-    expect(() => judge({ runId: "run_widgets", observations: [], checks: WIDGET_CHECKS, rules, severity: { version: 1, severityFor: () => "moderate" } })).toThrow(/the rule doesn't exist/);
   });
 
-  it("keeps judge()'s contract with the rules loaded: every failure is a valid finding", () => {
-    const registry = createRegistry([...rules.all(), ...RULES]);
+  it("keeps judge()'s contract with the kb/rules files: every failure is a valid finding", () => {
+    const registry = rules;
     const severity: SeverityMap = { version: 1, severityFor: () => "moderate" };
     const broken = fakeSnapshot([
       { key: "tbl", role: "table", name: "Plans", dom: { tag: "div", attributes: { role: "table" }, pointerCursor: false, clickSignals: [], fixedOrSticky: false } },

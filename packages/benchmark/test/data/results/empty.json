@@ -1001,6 +1001,270 @@
       "findings": [],
       "testFailures": [],
       "coverage": []
+    },
+    {
+      "fixture": "fx-36",
+      "flows": [
+        {
+          "flowId": "fx-36-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-36-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-36-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-36-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-36-open-dialog",
+          "scenario": "open-dialog",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": []
+    },
+    {
+      "fixture": "fx-37",
+      "flows": [
+        {
+          "flowId": "fx-37-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-37-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-37-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-37-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-37-open-dialog",
+          "scenario": "open-dialog",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": []
+    },
+    {
+      "fixture": "fx-38",
+      "flows": [
+        {
+          "flowId": "fx-38-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-38-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-38-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-38-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-38-open-dialog",
+          "scenario": "open-dialog",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": []
+    },
+    {
+      "fixture": "fx-39",
+      "flows": [
+        {
+          "flowId": "fx-39-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-39-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-39-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-39-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-39-open-dialog",
+          "scenario": "open-dialog",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": []
+    },
+    {
+      "fixture": "fx-40",
+      "flows": [
+        {
+          "flowId": "fx-40-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-40-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-40-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-40-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-40-open-dialog",
+          "scenario": "open-dialog",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": []
+    },
+    {
+      "fixture": "fx-41",
+      "flows": [
+        {
+          "flowId": "fx-41-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-41-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-41-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-41-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-41-open-dialog",
+          "scenario": "open-dialog",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": []
+    },
+    {
+      "fixture": "fx-42",
+      "flows": [
+        {
+          "flowId": "fx-42-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-42-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-42-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-42-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-42-open-dialog",
+          "scenario": "open-dialog",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": []
+    },
+    {
+      "fixture": "fx-43",
+      "flows": [
+        {
+          "flowId": "fx-43-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-43-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-43-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-43-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-43-open-dialog",
+          "scenario": "open-dialog",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": []
     }
   ]
 }

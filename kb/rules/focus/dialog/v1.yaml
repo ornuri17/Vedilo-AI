@@ -1,0 +1,27 @@
+id: rule.focus.dialog
+version: 1
+wcag: ["2.4.3"]
+appliesWhen:
+  - a button opens a modal dialog when it is activated by keyboard
+preconditions:
+  - Tab reached the opener and Enter on it added a dialog to the view
+requiredEvidence:
+  suspected_failure:
+    - focus stayed outside the modal dialog once it opened
+    - or Escape closed the modal dialog and focus didn't go back to its opener
+  pass:
+    - focus moved into the modal dialog when it opened, and when Escape closed it focus went back to the opener
+acceptedImplementations:
+  - focus on the dialog's first control, its heading or the dialog itself when it opens
+  - a dialog opened with showModal(), or a dialog role with aria-modal true
+notThisRule:
+  - focus that can't leave the dialog with Tab, Shift+Tab or Escape (rule.keyboard.no-trap, 2.1.2)
+  - the order of the Tab stops through the page, or where focus goes after a submit (rule.focus.order, 2.4.3)
+  - a dialog whose opener can't be reached or activated by keyboard (rule.keyboard.operable, 2.1.1)
+inconclusiveWhen:
+  - the dialog isn't modal (no aria-modal and not opened with showModal()), so whether focus must move into it depends on its design
+  - focus moved into the modal dialog but Escape didn't close it, so where focus goes on close wasn't tested
+limitations:
+  - only Enter opens the dialog and only Escape closes it; a dialog closed only by a button inside it is not tested on close
+  - whether a place focus moves to keeps meaning and operability is a judgment, so phase 1 caps this rule at suspected
+minEvidenceStrength: browser_interaction

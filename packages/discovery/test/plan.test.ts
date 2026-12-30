@@ -65,9 +65,9 @@ function entry(id: string, signals: PatternEntry["signals"], intents: PatternInt
 
 /** The reference planner's scenario-to-rule map, written as entries: the flows every view gets, and sign-up's. */
 const ANY_VIEW = entry("pattern.views.any-view", [], [
-  intent("initial-state", ["rule.forms.label-present", "rule.controls.accessible-name", "rule.controls.role-exposed", "rule.reading.meaningful-sequence", "rule.forms.instructions-reachable", "rule.forms.input-purpose", "rule.labels.descriptive", "rule.hover.content-on-hover"]),
-  intent("keyboard-traversal", ["rule.keyboard.operable", "rule.focus.order", "rule.focus.visible", "rule.focus.not-obscured"]),
-  intent("open-dialog", ["rule.keyboard.no-trap", "rule.focus.order"], ["has-dialog-opener"]),
+  intent("initial-state", ["rule.forms.label-present", "rule.controls.accessible-name", "rule.controls.role-exposed", "rule.reading.meaningful-sequence", "rule.forms.instructions-reachable", "rule.forms.input-purpose", "rule.labels.descriptive", "rule.hover.content-on-hover", "rule.tables.structure"]),
+  intent("keyboard-traversal", ["rule.keyboard.operable", "rule.focus.order", "rule.focus.visible", "rule.focus.not-obscured", "rule.keyboard.widget-keys", "rule.controls.state-exposed"]),
+  intent("open-dialog", ["rule.keyboard.no-trap", "rule.focus.order", "rule.focus.dialog"], ["has-dialog-opener"]),
 ]);
 const ERROR_RULES = ["rule.forms.error-described-in-text", "rule.forms.error-associated", "rule.forms.error-suggestion", "rule.status.message-announced", "rule.focus.order"];
 const SIGNUP = entry(
@@ -129,6 +129,7 @@ describe("discoverPlan on a sign-up-like view", () => {
       "invalid-submit",
       "valid-submit",
       "open-dialog-1",
+      "dialog-focus-1",
     ]);
   });
 

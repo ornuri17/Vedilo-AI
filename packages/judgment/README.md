@@ -89,6 +89,17 @@ The per-criterion inconclusive rates are in `benchmarks/m2/README.md`. v2's cita
 | --- | --- | --- |
 | `hover.content-on-hover` (1.4.13) | Each `hover-content` probe result: content that appeared when the pointer moved onto an element or Tab focused it (capture's `hover.ts`, decision 0041). | **Suspected** when the content went by itself with the pointer or focus left in place, went when the pointer moved onto it, or wasn't hidden by Escape while it covers other content. **Inconclusive** when it stayed once the pointer left (nothing ties it to the element), when Escape didn't hide content that covers nothing, or when a condition couldn't be tested. **Pass** when it stayed, stayed with the pointer on it (pointer only) and Escape hid it. Never confirmed: the cap is suspected. Decision #145. |
 
+### widgets and tables
+
+| Rule (v1 unless noted) | Applies to | Verdicts |
+| --- | --- | --- |
+| `keyboard.widget-keys` (2.1.1) | Each `widget-keys` probe result: a tab list, listbox, ARIA combobox or menu button reached with Tab, its navigation keys pressed (capture's `widgets.ts`, decision 0059). | **Suspected** when Tab goes round the page without reaching the widget, or some of its items are neither Tab stops nor reached by its keys. **Inconclusive** when the Tab walk hit its cap, focus couldn't be put back on the widget, an opener opened nothing, or a combobox's arrows reached none of its options. **Pass** when every item is reached. Never confirmed: the probe presses the common keys only. |
+| `focus.dialog` (2.4.3) | Each `dialog-focus` probe result: a dialog Enter opened from its opener, then Escape (capture's `dialog.ts`). | **Suspected** when focus stayed outside the modal dialog, or Escape closed it and focus didn't go back to the opener. **Inconclusive** for a dialog that isn't modal, or one Escape doesn't close. **Pass** otherwise. The cap is suspected. |
+| `controls.state-exposed` (4.1.2) | Each `widget-keys` result for a listbox, or a combobox or menu button whose popup opened. | **Suspected** when the opener exposes no expanded true while open, still expanded true once Escape closed it, or the keys restyled items with none exposed as current. **Inconclusive** when the keys changed nothing. **Pass** otherwise. Never confirmed: the probe presses the common keys only. |
+| `tables.structure` (1.3.1) | Each element with an explicit role of table, grid or treegrid, once per run. | **Confirmed** when a row holds content outside cell, gridcell, columnheader and rowheader roles. **Inconclusive** with no rows. **Pass** otherwise. |
+
+All four are in `CHECKS` since their rules are in `kb/rules` (issue #161).
+
 ## Tests
 
 - `test/*.browser.test.ts`: every check on small inline pages written from its rule, never from fixtures, driven through the real capture probes and observation builders. Every verdict a check can emit is covered, and every page's observations are also judged with all the checks, so `validateFinding` runs on every finding.

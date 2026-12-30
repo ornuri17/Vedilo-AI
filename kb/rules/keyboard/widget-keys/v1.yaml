@@ -1,0 +1,36 @@
+id: rule.keyboard.widget-keys
+version: 1
+wcag: ["2.1.1"]
+appliesWhen:
+  - the view holds a tab list or listbox with items, an ARIA combobox, or a button whose aria-haspopup says it opens a menu
+preconditions:
+  - the widget-keys probe ran on the view and put the page back
+  - Tab reached the widget, or for a tab list or listbox one of its items, and focus could be put back on it to try its keys
+requiredEvidence:
+  suspected_failure:
+    - Tab goes all the way round the page without reaching the widget or any of its items
+    - or a tab or option of the widget is neither a Tab stop nor reached by the widget's arrows, Home or End, after a Tab walk that went all the way round the page
+    - or a combobox or menu button opened its popup, and some but not all of the popup's items are reached by its arrows, Home or End
+  pass:
+    - every item of the widget is a Tab stop, or is reached by its arrows, Home or End (focused, named by aria-activedescendant, made aria-selected, or highlighted)
+acceptedImplementations:
+  - tabs that are all in the Tab order with no arrow keys, which 2.1.1 allows; it asks that each tab is reachable, not that the widget follows the ARIA authoring pattern
+  - a roving tabindex, where one item is in the Tab order and the arrows move focus among the rest
+  - aria-activedescendant on the widget or its input, moved by the arrows
+  - a menu opened with Enter or ArrowDown, or a combobox popup opened with Alt+ArrowDown or ArrowDown
+notThisRule:
+  - a control that can't be reached or activated by keyboard at all, outside a composite widget (rule.keyboard.operable, 2.1.1)
+  - an item the keys reach and highlight without exposing it as the current one, or an opener that doesn't expose expanded (rule.controls.state-exposed, 4.1.2)
+  - focus that can't leave the widget (rule.keyboard.no-trap, 2.1.2)
+  - the order the Tab stops come in (rule.focus.order, 2.4.3)
+inconclusiveWhen:
+  - the Tab walk stopped at the probe's cap before going round the page, so a tab or option it didn't reach may lie past it
+  - Tab reached the widget, but focus couldn't be put back on it to try its keys
+  - an opener opened no popup with the keys the probe presses, so its items weren't tried
+  - the arrows of a combobox reached none of its options, which typing, which the probe never does, may reach
+limitations:
+  - only arrows, Home, End, Escape and the opening keys are pressed; an item reached only with PageDown, by typing or by another key is missed, so phase 1 caps this rule at suspected
+  - Enter and Space are never pressed on an item, so whether an item can be activated by keyboard is not tested
+  - at most 10 widgets in the top document, 60 Tab stops and 20 items a widget are tried; widgets inside frames are not
+  - a native select and an input with a list are left to the browser, which makes them keyboard-operable
+minEvidenceStrength: browser_interaction

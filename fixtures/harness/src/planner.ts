@@ -24,13 +24,14 @@ const SCENARIO_RULES: Record<Scenario, string[]> = {
     "rule.forms.input-purpose",
     "rule.labels.descriptive",
     "rule.hover.content-on-hover",
+    "rule.tables.structure",
   ],
-  "keyboard-traversal": ["rule.keyboard.operable", "rule.focus.order", "rule.focus.visible", "rule.focus.not-obscured"],
+  "keyboard-traversal": ["rule.keyboard.operable", "rule.focus.order", "rule.focus.visible", "rule.focus.not-obscured", "rule.keyboard.widget-keys", "rule.controls.state-exposed"],
   "fill-form": ["rule.keyboard.operable", "rule.auth.paste-allowed"],
   "empty-submit": ["rule.forms.error-described-in-text", "rule.forms.error-associated", "rule.forms.error-suggestion", "rule.status.message-announced", "rule.focus.order"],
   "invalid-submit": ["rule.forms.error-described-in-text", "rule.forms.error-associated", "rule.forms.error-suggestion", "rule.status.message-announced", "rule.focus.order"],
   "valid-submit": ["rule.status.message-announced", "rule.focus.order", "rule.keyboard.operable"],
-  "open-dialog": ["rule.keyboard.no-trap", "rule.focus.order"],
+  "open-dialog": ["rule.keyboard.no-trap", "rule.focus.order", "rule.focus.dialog"],
   "next-step": ["rule.forms.redundant-entry", "rule.focus.order"],
 };
 
@@ -107,8 +108,14 @@ export function planFor(snapshot: A11ySnapshot, options: PlannerOptions): Plan {
       );
     });
 
-  // 2. keyboard-traversal: the tab sequence, focus styles and obscured focus.
-  flows.push(flow("keyboard-traversal", "keyboard-traversal", "Move through the view with Tab and Shift+Tab", [step("s1", "keyboard-traversal", { intent: "Tab through every focusable element until focus cycles", action: { type: "probe", probe: "tab-sequence" }, risk: "read" })]));
+  // 2. keyboard-traversal: the tab sequence, focus styles and obscured focus, then the keys of each
+  //    tab list, listbox, combobox and menu button (the probe finds them itself, decision 0059).
+  flows.push(
+    flow("keyboard-traversal", "keyboard-traversal", "Move through the view with Tab and Shift+Tab", [
+      step("s1", "keyboard-traversal", { intent: "Tab through every focusable element until focus cycles", action: { type: "probe", probe: "tab-sequence" }, risk: "read" }),
+      step("s2", "keyboard-traversal", { intent: "Reach each widget with Tab and press only navigation keys in it", action: { type: "probe", probe: "widget-keys" }, risk: "read" }),
+    ]),
+  );
 
   if (hasFields) {
     // 3. fill-form: every field reached with Tab and given a value by purpose; paste is probed on
@@ -151,23 +158,39 @@ export function planFor(snapshot: A11ySnapshot, options: PlannerOptions): Plan {
   }
 
   // 5. open-dialog: each other button that resolves uniquely is activated by keyboard on a fresh
-  //    page; when it opens a dialog, the trap probe runs inside it.
-  dialogOpeners(snapshot, submitKey)
+  //    page; when it opens a dialog, the trap probe runs inside it. Then each one again, on a fresh
+  //    page of its own, with the dialog-focus probe: does focus move into the dialog, and back to the
+  //    button on Escape? A flow of its own, because the trap probe can leave the dialog open, and a
+  //    dialog that is already open can't be opened again (decision #161).
+  const openers = dialogOpeners(snapshot, submitKey)
     .filter((target) => resolveTarget(snapshot, target).ok)
-    .slice(0, maxDialogOpeners)
-    .forEach((target, index) => {
-      flows.push(
-        flow(`open-dialog-${index + 1}`, "open-dialog", "Open a dialog and try to leave it by keyboard", [
-          step("s1", "open-dialog", {
-            intent: "Activate the button by keyboard and, if a dialog opens, try to leave it",
-            target,
-            action: { type: "probe", probe: "trap" },
-            risk: "submit",
-            pre: [{ kind: "target-resolves", target }],
-          }),
-        ]),
-      );
-    });
+    .slice(0, maxDialogOpeners);
+  openers.forEach((target, index) => {
+    flows.push(
+      flow(`open-dialog-${index + 1}`, "open-dialog", "Open a dialog and try to leave it by keyboard", [
+        step("s1", "open-dialog", {
+          intent: "Activate the button by keyboard and, if a dialog opens, try to leave it",
+          target,
+          action: { type: "probe", probe: "trap" },
+          risk: "submit",
+          pre: [{ kind: "target-resolves", target }],
+        }),
+      ]),
+    );
+  });
+  openers.forEach((target, index) => {
+    flows.push(
+      flow(`dialog-focus-${index + 1}`, "open-dialog", "Open a dialog by keyboard and close it with Escape", [
+        step("s1", "open-dialog", {
+          intent: "Open the dialog by keyboard and check where focus goes, then close it with Escape",
+          target,
+          action: { type: "probe", probe: "dialog-focus" },
+          risk: "submit",
+          pre: [{ kind: "target-resolves", target }],
+        }),
+      ]),
+    );
+  });
 
   return {
     format: "ally-ai.plan/v1",

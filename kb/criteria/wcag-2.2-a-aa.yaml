@@ -8,7 +8,7 @@
 #   allyCan: flag    Ally can at most flag it; a person must check it (personReason, lookAt).
 # A new rule also edits this list and bumps `version`; so does any other change to it.
 format: ally-ai.criteria/v1
-version: 2
+version: 3
 criteria:
   - id: "1.1.1"
     title: Non-text Content
@@ -61,7 +61,7 @@ criteria:
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships
     allyCan: settle
-    rules: [rule.forms.error-associated, rule.forms.instructions-reachable, rule.forms.label-present]
+    rules: [rule.forms.error-associated, rule.forms.instructions-reachable, rule.forms.label-present, rule.tables.structure]
   - id: "1.3.2"
     title: Meaningful Sequence
     level: A
@@ -145,7 +145,7 @@ criteria:
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/keyboard # scrub:allow public W3C page; "key" is in the criterion's name
     allyCan: settle
-    rules: [rule.keyboard.operable]
+    rules: [rule.keyboard.operable, rule.keyboard.widget-keys]
   - id: "2.1.2"
     title: No Keyboard Trap
     level: A
@@ -197,7 +197,7 @@ criteria:
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/focus-order
     allyCan: settle
-    rules: [rule.focus.order]
+    rules: [rule.focus.dialog, rule.focus.order]
   - id: "2.4.4"
     title: Link Purpose (In Context)
     level: A
@@ -349,7 +349,7 @@ criteria:
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/name-role-value
     allyCan: settle
-    rules: [rule.controls.accessible-name, rule.controls.role-exposed]
+    rules: [rule.controls.accessible-name, rule.controls.role-exposed, rule.controls.state-exposed]
   - id: "4.1.3"
     title: Status Messages
     level: AA

@@ -1,5 +1,5 @@
 // The contrast checks (decision #94) end to end: pages built in the test from card #94's acceptance
-// criteria, read by the real view-facts probe. Then the 35 benchmark fixture pages, read only (nothing
+// criteria, read by the real view-facts probe. Then the 43 benchmark fixture pages, read only (nothing
 // in fixtures/ is edited): neither check fires on any, and two runs give byte-identical results. The
 // rules aren't in kb/rules yet, so they are defined here.
 
@@ -108,8 +108,8 @@ async function contrastResults(id: string): Promise<string> {
   }
 }
 
-describe("the contrast checks over the 35 fixture pages", () => {
-  it("finds all 35", () => expect(FIXTURE_IDS).toHaveLength(35));
+describe("the contrast checks over the 43 fixture pages", () => {
+  it("finds all 43", () => expect(FIXTURE_IDS).toHaveLength(43));
 
   it("fails none of them, is inconclusive only where the view can't show the colours, and gives byte-identical results on a second run", { timeout: 120_000 }, async () => {
     const first = new Map<string, string>();

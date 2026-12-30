@@ -31,13 +31,14 @@ describe("needs.ts", () => {
 describe("selectChecks for one view", () => {
   const { run, notTested } = selectChecks(rules, VIEW);
 
-  it("runs the five one-view rules and nothing that asks a model", () => {
+  it("runs the six one-view rules and nothing that asks a model", () => {
     expect(run.map((check) => check.ruleId).sort()).toEqual([
       "rule.controls.accessible-name",
       "rule.forms.input-purpose",
       "rule.forms.instructions-reachable",
       "rule.forms.label-present",
       "rule.reading.meaningful-sequence",
+      "rule.tables.structure",
     ]);
     expect(run.some((check) => check.usesModel)).toBe(false);
   });
@@ -58,6 +59,9 @@ describe("selectChecks for one view", () => {
     expect(reason("rule.focus.visible")).toBe(NEED_REASONS.keyboard);
     expect(reason("rule.focus.order")).toBe(NEED_REASONS["keyboard-focus"]);
     expect(reason("rule.keyboard.operable")).toBe(NEED_REASONS["tab-reach"]);
+    expect(reason("rule.keyboard.widget-keys")).toBe(NEED_REASONS.widgets);
+    expect(reason("rule.controls.state-exposed")).toBe(NEED_REASONS.widgets);
+    expect(reason("rule.focus.dialog")).toBe(NEED_REASONS.dialog);
   });
 
   it("reports a check that asks a model as not tested even when its table entry is met", () => {

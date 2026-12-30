@@ -21,6 +21,10 @@ defaults:
   rule.status.message-announced: moderate
   rule.labels.descriptive: moderate
   rule.hover.content-on-hover: moderate
+  rule.keyboard.widget-keys: serious
+  rule.focus.dialog: moderate
+  rule.controls.state-exposed: serious
+  rule.tables.structure: moderate
 # A finding whose defect stops a keyboard user completing the flow is raised to this severity.
 escalations:
   blocksKeyboardCompletion: critical

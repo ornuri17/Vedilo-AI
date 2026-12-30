@@ -1,8 +1,8 @@
 // Checks over the widget probes and ARIA tables (decision 0059): the widget-keys probe for 2.1.1 and
 // 4.1.2, the dialog-focus probe for 2.4.3, and the view's tree for 1.3.1. They are exported as
-// WIDGET_CHECKS but are not in CHECKS: judge() throws for a check whose rule isn't loaded, and the
-// rule files land in their own card. A widget verdict is at most suspected: the probe presses the
-// common keys only, and a widget may answer others. The table verdict reads the tree alone.
+// WIDGET_CHECKS, which CHECKS holds since their rules are in kb/rules (issue #161). A widget verdict
+// is at most suspected: the probe presses the common keys only, and a widget may answer others. The
+// table verdict reads the tree alone.
 
 import type { A11yNode, A11ySnapshot, ProbeResult } from "@ally-ai/shared";
 import { probesOf } from "../judge.ts";
@@ -197,5 +197,5 @@ export const tableStructure: Check = {
   },
 };
 
-/** Exported, not in CHECKS: their rules aren't in kb/rules yet. */
+/** The four widget checks, in CHECKS (issue #161). */
 export const WIDGET_CHECKS: Check[] = [widgetKeys, dialogFocus, stateExposed, tableStructure];

@@ -131,10 +131,18 @@ describe("runPage", () => {
         $("close").addEventListener("click", () => { $("d").hidden = true; $("open").focus(); });
       </script>`));
     const dialogs = pageRun.observations.filter((observation) => observation.context.scenario === "open-dialog");
-    expect(dialogs).toHaveLength(1);
+    // One trap observation and one dialog-focus observation, each from the button that opens the dialog.
+    expect(dialogs).toHaveLength(2);
     expect(dialogs[0]!.browser.probes).toContainEqual(expect.objectContaining({ kind: "trap", escaped: true }));
-    // Each other button is its own flow on a fresh page; the one that opens nothing ends with no observation.
-    expect(pageRun.flows.filter((flow) => flow.scenario === "open-dialog").map((flow) => flow.status)).toEqual(["completed", "completed"]);
+    expect(dialogs[1]!.browser.probes).toContainEqual(expect.objectContaining({ kind: "dialog-focus", focusInside: true, closedByEscape: false, focusReturned: null }));
+    // Each other button is its own flow on a fresh page, once for the trap probe and once for the
+    // dialog-focus probe; the one that opens nothing ends with no observation.
+    expect(pageRun.flows.filter((flow) => flow.scenario === "open-dialog").map((flow) => [flow.flowId, flow.status])).toEqual([
+      ["open-dialog-1", "completed"],
+      ["open-dialog-2", "completed"],
+      ["dialog-focus-1", "completed"],
+      ["dialog-focus-2", "completed"],
+    ]);
   });
 
   it("records a valid submit that replaces the fields as next-step, then fills and submits the next view", async () => {

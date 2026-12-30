@@ -1,0 +1,31 @@
+id: rule.controls.state-exposed
+version: 1
+wcag: ["4.1.2"]
+appliesWhen:
+  - the view holds a listbox, an ARIA combobox or a button whose aria-haspopup says it opens a menu, and the widget-keys probe reached it
+preconditions:
+  - the widget-keys probe ran on the view and put the page back
+  - for a combobox or menu button, a key the probe pressed opened its popup
+requiredEvidence:
+  suspected_failure:
+    - a key opened the combobox's or menu button's popup, and the opener exposes expanded false or no expanded state while it is open
+    - or Escape closed the popup, and the opener still exposes expanded true
+    - or the keys changed how the widget's items look, and no item became focused, named by aria-activedescendant or aria-selected
+  pass:
+    - the opener exposes expanded true while its popup is open, and the keys expose the current item by focus, aria-activedescendant or aria-selected
+acceptedImplementations:
+  - focus moved onto each item in turn (a roving tabindex or a menu that takes focus)
+  - aria-activedescendant on the opener or its input, naming the current option
+  - aria-selected on the current option or tab
+notThisRule:
+  - an item no key reaches (rule.keyboard.widget-keys, 2.1.1)
+  - an element that acts as a control without a control's role (rule.controls.role-exposed, 4.1.2)
+  - a control with no accessible name (rule.controls.accessible-name, 4.1.2)
+  - a tab list, which exposes its current tab by focus and is judged for reach only
+inconclusiveWhen:
+  - the keys changed nothing visible or exposed among the items, so whether the widget exposes its current item can't be told
+limitations:
+  - states are read after the probe's keys only; a state that changes on the pointer or on another key is not tested
+  - the look of an item is its classes, inline style, colours, outline, border, weight and underline; a highlight drawn another way is not seen
+  - the probe presses the common keys only, and a widget may expose its state on others, so phase 1 caps this rule at suspected
+minEvidenceStrength: browser_interaction
