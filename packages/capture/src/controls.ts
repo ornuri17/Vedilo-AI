@@ -268,24 +268,31 @@ function controlsInPage(options: { controls: InPageControl[]; maxText: number },
 
   /**
    * Whether an inline-level box is as high as a line of the sentence it sits in.
-   * A set line-height is read from the block (within half a pixel). `normal` has no number, so the
-   * line is measured: a text box of the control's own text must match one of the sentence's (within
-   * half a pixel), and the control may be that high or up to 1 px more, because Chromium often makes
-   * an inline-block's line 1 px taller than its text under `normal` (16px sans-serif: 18 against 17).
-   * A padding or a border adds at least 2 px, so a padded or bordered button stays out, and a box with
-   * no text of its own (an icon button) is never sized by the line.
+   * A set line-height is read from the block (within half a pixel). `normal` has no number, and its
+   * line box holds the font's line gap, which no text box shows, so no pixel tolerance fits every font
+   * (FreeSans 16 px: an inline-block 18 px high on 16 px text). So under `normal` the styles are
+   * compared: the control takes its height from the same line when its line-height is `normal` too, its
+   * font size and family are the block's, and it has no top or bottom padding or border. Its height must
+   * then be at least its own text's and at most a line gap more (0.3 em, and 1 px for rounding), so a set
+   * height doesn't pass; a box with no text of its own (an icon button) is never sized by the line.
    */
   const fillsLine = (element: Element, box: Box, block: Element, sentence: Text[]) => {
     const height = box.bottom - box.top;
-    const set = styleOf(block).lineHeight;
-    if (set === "normal") {
+    const blockStyle = styleOf(block);
+    if (blockStyle.lineHeight === "normal") {
+      const own = styleOf(element);
+      const sameLine =
+        own.lineHeight === "normal" && own.fontSize === blockStyle.fontSize && own.fontFamily === blockStyle.fontFamily &&
+        [own.paddingTop, own.paddingBottom, own.borderTopWidth, own.borderBottomWidth].every((width) => parseFloat(width) === 0);
+      if (!sameLine) return false;
       const heightsOf = (nodes: Text[]) => nodes.flatMap((node) => textBoxes(node).map((text) => text.bottom - text.top));
       const lines = heightsOf(sentence);
+      const lineGap = 0.3 * parseFloat(own.fontSize) + 1;
       return heightsOf(textNodesOf(element, 50)).some(
-        (own) => height >= own - 0.5 && height <= own + 1.5 && lines.some((line) => Math.abs(line - own) <= 0.5),
+        (text) => height >= text - 0.5 && height <= text + lineGap && lines.some((line) => Math.abs(line - text) <= 0.5),
       );
     }
-    const lineHeight = parseFloat(set);
+    const lineHeight = parseFloat(blockStyle.lineHeight);
     return Number.isFinite(lineHeight) && Math.abs(height - lineHeight) <= 0.5;
   };
 

@@ -68,8 +68,9 @@ describe("2.5.8 on built pages", () => {
   it("passes a link-styled button in a sentence that wraps onto the line next to a target as exempt, and reports an icon button there", async () => {
     // fx-13's terms button: with a wider font it starts its own line, right above a cookie banner's button.
     // The same in the browser's default line-height, `normal`, which has no number to compare with, where the
-    // button is often 1 px taller than its text (16px sans-serif, the default with no CSS: 18 against 17).
-    for (const font of ["14px/1.5 sans-serif", "14px/normal sans-serif", "16px/normal sans-serif", "16px/normal serif", "13px/normal FreeSans"]) {
+    // line box holds the font's line gap, so the button is taller than its text (16px sans-serif, the default with
+    // no CSS: 18 against 17; FreeSans 16 px: 18 against 16).
+    for (const font of ["14px/1.5 sans-serif", "14px/normal sans-serif", "16px/normal sans-serif", "16px/normal serif", "13px/normal FreeSans", "16px/normal FreeSans", "18px/normal 'WenQuanYi Zen Hei'"]) {
       const near = (control: string) => `<main style="font:${font}"><p style="margin:0">You agree to the ${control} first.</p><button style="width:120px;height:40px">Next</button></main>`;
       expect(judged(targetSize, await factsOn(near(`<button style="padding:0;border:0;font:inherit;background:none">Terms</button>`))), font).toEqual(["pass"]);
       // A 16 px icon button there is never in the sentence. In a 14 px font it is near enough to the 40 px button to fail.

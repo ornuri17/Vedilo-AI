@@ -157,6 +157,10 @@ describe("view-facts controls: inline, size and reach", () => {
       <p style="font:16px/normal sans-serif">Read the <button style="padding:0;border:0;font:inherit;background:none">Privacy notice</button>.</p>
       <p style="font:16px/normal serif">Read the <button style="padding:0;border:0;font:inherit;background:none">House rules</button>.</p>
       <p style="font:13px/normal FreeSans">Read the <button style="padding:0;border:0;font:inherit;background:none">Cookie policy</button>.</p>
+      <p style="font:16px/normal FreeSans">Read the <button style="padding:0;border:0;font:inherit;background:none">Data policy</button>.</p>
+      <p style="font:18px/normal 'WenQuanYi Zen Hei'">Read the <button style="padding:0;border:0;font:inherit;background:none">Site rules</button>.</p>
+      <p style="font:16px/normal FreeSans">Read the <button style="height:40px;padding:0;border:0;font:inherit;background:none">Tall</button>.</p>
+      <p style="font:16px/normal FreeSans">Read the <button style="padding:0;border:0;font:13px FreeSans;background:none">Smaller</button>.</p>
       <p style="font:16px/normal sans-serif">Read the <button style="padding:0;border:1px solid;font:inherit;background:none">Framed</button>.</p>
       <p style="font:16px/normal sans-serif">Read the <button style="padding:1px 0;border:0;font:inherit;background:none">Spaced</button>.</p>
       <div>Intro text<div><a href="/nested">Nested</a></div></div>
@@ -167,10 +171,11 @@ describe("view-facts controls: inline, size and reach", () => {
     expect(of("button", "Terms of Service").inline).toBe(true);
     // Under line-height: normal the line is measured: a text line of the sentence and of the button.
     expect(of("button", "Conditions").inline).toBe(true);
-    // There the button is often 1 px taller than its text (16px sans-serif: 18 against 17), and still in the sentence.
-    for (const name of ["Privacy notice", "House rules", "Cookie policy"]) expect(of("button", name).inline, name).toBe(true);
-    // A border or a padding adds 2 px or more, so those buttons set their own size.
-    for (const name of ["Inline block", "Bold", "Alone", "Italic", "Padded", "Framed", "Spaced"]) expect(of("button", name).inline, name).toBe(false);
+    // There the line holds the font's line gap, so the button is taller than its text (16px sans-serif: 18 against 17;
+    // FreeSans 16 px: 18 against 16; WenQuanYi Zen Hei 18 px: 24 against 22), and still in the sentence.
+    for (const name of ["Privacy notice", "House rules", "Cookie policy", "Data policy", "Site rules"]) expect(of("button", name).inline, name).toBe(true);
+    // A border, a padding, a set height or a font of its own: those buttons set their own size.
+    for (const name of ["Inline block", "Bold", "Alone", "Italic", "Padded", "Framed", "Spaced", "Tall", "Smaller"]) expect(of("button", name).inline, name).toBe(false);
   });
 
   it("tells a size the browser sets from one an author rule sets", async () => {
