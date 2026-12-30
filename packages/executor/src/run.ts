@@ -9,8 +9,10 @@
 import type { Page } from "playwright";
 import {
   captureTree,
+  CLOCK_OTHER_PAGE,
   focusByKeyboard,
   captureStep,
+  observeClock,
   observeActivation,
   observeDialog,
   observeDialogFocus,
@@ -50,6 +52,7 @@ import {
   type ValidPlan,
 } from "@ally-ai/shared";
 import { evaluate, noFields } from "./conditions.ts";
+import { tagConsequences } from "./consequence.ts";
 import { authWall, budget, LoopGuard, originOf, riskFor, settleBudgets, stateFingerprint, type Stop } from "./guards.ts";
 
 export interface PageSession {
@@ -108,6 +111,8 @@ export async function runPlan(plan: ValidPlan, approval: PlanApproval, deps: Exe
   }
 
   const ended = new Map<string, ExecutedFlow["status"]>();
+  // The view states already tagged for consequences in this run, so each is tagged (and asked about) once.
+  const taggedViews = new Set<string>();
   for (const flow of plan.flows) {
     const blockedBy = flow.dependsOn.find((id) => ended.get(id) !== "completed");
     if (blockedBy) {
@@ -116,7 +121,7 @@ export async function runPlan(plan: ValidPlan, approval: PlanApproval, deps: Exe
       ended.set(flow.id, "parked");
       continue;
     }
-    const status = await runFlow(plan, flow, planOrigin, deps, run);
+    const status = await runFlow(plan, flow, planOrigin, deps, run, taggedViews);
     ended.set(flow.id, status);
   }
   return run;
@@ -154,7 +159,7 @@ interface StepResult {
   newView?: boolean;
 }
 
-async function runFlow(plan: ValidPlan, flow: PlanFlow, planOrigin: string, deps: ExecutorDeps, run: PlanRun): Promise<ExecutedFlow["status"]> {
+async function runFlow(plan: ValidPlan, flow: PlanFlow, planOrigin: string, deps: ExecutorDeps, run: PlanRun, taggedViews: Set<string>): Promise<ExecutedFlow["status"]> {
   const { runId, evidence, environment, guards } = deps;
   const context: ObserveContext = { runId, flowId: flow.id, scenario: flow.scenario, evidence, environment, steps: 0 };
   // A follow-up flow (the next step of a multi-step form) has its own id under this flow's,
@@ -261,11 +266,12 @@ async function runFlow(plan: ValidPlan, flow: PlanFlow, planOrigin: string, deps
 
       // 6. Act, settle and observe, through capture's trusted-input builders.
       const before = tree;
-      const observed = await act(session.page, context, flow, step, resolved, tree, guards);
+      const observed = await act(session.page, context, flow, step, resolved, tree, guards, deps.open);
       executed += 1;
       if (!observed) {
         trace.outcome = "skipped";
-        trace.reasoning.push("the step produced nothing to observe (no dialog opened)");
+        const why = step.action.type === "probe" && step.action.probe === "clock-advance" ? CLOCK_OTHER_PAGE : "no dialog opened";
+        trace.reasoning.push(`the step produced nothing to observe (${why})`);
         await finishTrace();
         continue;
       }
@@ -290,7 +296,17 @@ async function runFlow(plan: ValidPlan, flow: PlanFlow, planOrigin: string, deps
         record(followUp, "next-step", "completed");
         trace.reasoning.push("the submit replaced the view's fields: recorded as next-step, and the flow's onNewView steps follow");
       }
-      // 8. Loop detection, after every step that activated something. The step's own
+      // 8. Consequence tags (decision #104): the controls on the step's view that would pay or
+      //    delete, and the forms that take card details, once per view state in the run. It only
+      //    reads: nothing is pressed or focused, and the risk guard in step 5 is what stops those steps.
+      const view = observation.browser.after;
+      const viewState = stateFingerprint(view.url, view);
+      if (!taggedViews.has(viewState)) {
+        taggedViews.add(viewState);
+        const consequence = await tagConsequences(session.page, tree, guards.risk, view);
+        if (consequence) observation.browser.probes.push(consequence);
+      }
+      // 9. Loop detection, after every step that activated something. The step's own
       //    observation is kept; the flow stops after it, cited by the same trace.
       if (ACTIVATES(step)) {
         const loopCheck = loop.record(stateFingerprint(session.page.url(), tree.snapshot));
@@ -308,7 +324,7 @@ async function runFlow(plan: ValidPlan, flow: PlanFlow, planOrigin: string, deps
       run.observations.push(observation);
       await finishTrace(observation);
 
-      // 9. Stop condition, then the next view's steps.
+      // 10. Stop condition, then the next view's steps.
       if (flow.stop.kind === "after-step" && flow.stop.step === step.id) break;
       if (flow.stop.kind === "no-fields" && noFields(tree.snapshot)) break;
       if (flow.stop.kind === "dialog-open" && evaluate([{ kind: "dialog-open" }], { view: tree.snapshot, url: session.page.url(), planOrigin })[0]!.held) break;
@@ -398,7 +414,7 @@ function resolveStep(step: PlanStep, tree: CapturedTree): Resolved {
   }
 }
 
-async function act(page: Page, context: ObserveContext, flow: PlanFlow, step: PlanStep, resolved: Resolved, tree: CapturedTree, guards: Guards): Promise<Observed | null> {
+async function act(page: Page, context: ObserveContext, flow: PlanFlow, step: PlanStep, resolved: Resolved, tree: CapturedTree, guards: Guards, open: ExecutorDeps["open"]): Promise<Observed | null> {
   const settle = settleBudgets(guards, step);
   const action = step.action;
   switch (action.type) {
@@ -435,6 +451,10 @@ async function act(page: Page, context: ObserveContext, flow: PlanFlow, step: Pl
         case "orientation":
           // Puts the page in the other orientation and back, like reflow.
           return observeOrientation(page, context);
+        case "clock-advance":
+          // Loads the page again in a context of its own (the run's opener) with a fake clock; the page here is only read.
+          // Null when the opener's page isn't this one (the flow moved on): the step is then skipped with that reason.
+          return observeClock(page, context, open);
       }
       break;
     case "fill-view": {

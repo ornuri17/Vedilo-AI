@@ -54,9 +54,11 @@ export function actionRiskFloor(action: PlanAction): RiskClass {
  * flash-record, which records the view's frames for up to 10 s and counts its flashes (2.3.1,
  * decision #102), also with no input; and reflow and orientation, which put the page in the
  * small-320 run state or in the other orientation, compare it with the run's own layout, and put it
- * back (1.4.10 and 1.3.4, decision #143), also with no input.
+ * back (1.4.10 and 1.3.4, decision #143), also with no input; and clock-advance, which loads the
+ * page again in a context of its own with a fake clock and fast-forwards its timers, to 20 h at most
+ * (2.2.1, decision #103), with no input and without touching the page under test.
  */
-export const PROBES = ["tab-sequence", "trap", "paste", "pointer-activation", "browse-walk", "hover-content", "widget-keys", "dialog-focus", "view-facts", "flash-record", "reflow", "orientation"] as const;
+export const PROBES = ["tab-sequence", "trap", "paste", "pointer-activation", "browse-walk", "hover-content", "widget-keys", "dialog-focus", "view-facts", "flash-record", "reflow", "orientation", "clock-advance"] as const;
 export type ProbeName = (typeof PROBES)[number];
 
 /** Probes that activate the step's target (a click, or Enter on it): they need a target and carry submit risk. */

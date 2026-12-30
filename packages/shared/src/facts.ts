@@ -1,6 +1,7 @@
 // View facts (decision #93): what one read-only look at the page's DOM tells that the accessibility
 // snapshot doesn't hold. Read in the top document only, by capture's facts.ts. Never a media
-// source, a URL's query or a credential; the title and link texts are scrubbed.
+// source, a URL's query or a credential; the title and link texts are scrubbed. Decisions #94, #95 and
+// #172 add the groups for colours, controls, media alternatives and refresh.
 
 /** One audio or video element, as the browser reports it. */
 export interface MediaFacts {
@@ -55,6 +56,7 @@ export interface PageFacts {
   lang: string | null;
   /** The `xml:lang` attribute on <html>, scrubbed and cut to 80 characters; null when absent. */
   xmlLang: string | null;
+  /** Their playback state (1.4.2). What may stand for their content is in `ViewFacts.media` (decision #172). */
   media: MediaFacts[];
   /** In-page links, in document order, at most 20. */
   skipLinks: SkipLinkFacts[];
@@ -159,9 +161,171 @@ export interface ColorFacts {
   boundariesNotRead: number;
 }
 
-/** Facts about the view; a later card adds a group (controls). */
+/**
+ * The label a control shows (decision #95), read from the accessible-name sources Chromium returns,
+ * superseded ones too: the control's own contents, or the `label` elements tied to it.
+ */
+export interface VisibleLabelFacts {
+  /** contents: the control's own text (an input button's value); label: its `label` elements. */
+  from: "contents" | "label";
+  /**
+   * The part of it that is shown: its visible text nodes in document order (an input button: its
+   * value), whitespace collapsed, scrubbed and cut to 200 characters.
+   */
+  text: string;
+  /** The shown text was longer than 200 characters and is cut. */
+  cut: boolean;
+  /** Part of its text no one can see: no box, clipped to 1 px, invisible, transparent or off the page. */
+  hidden: boolean;
+  /** Part of its shown text is cut off, by an ancestor that clips its overflow or by an ellipsis. */
+  clipped: boolean;
+  /** It holds an image with a text alternative (an `img` with alt, an SVG with a title, an image input): maybe an image of text. */
+  image: boolean;
+  /** A ::before or ::after in it adds text with a letter or digit, which isn't a text node. */
+  generated: boolean;
+}
+
+/** One interactive node of the tree, and what 2.5.3 and 2.5.8 ask about it (decision #95). */
+export interface ControlFacts {
+  key: string;
+  role: string;
+  /** Absent when neither its contents nor a `label` element give it a label. */
+  label?: VisibleLabelFacts;
+  /**
+   * A pointer can reach it: a box over 1 px each way, visible, not inert, not clipped away by an
+   * ancestor, on the page and without `pointer-events: none`.
+   */
+  shown: boolean;
+  /** It is laid out inline (`display: inline`) in a block that also holds text with a letter or digit outside any control: in a sentence. */
+  inline: boolean;
+  /**
+   * browser: a native form control (an input, a select, a textarea, or a button with only text in
+   * it) whose width, height and padding no author rule sets, so the browser sets its size;
+   * author: anything else.
+   */
+  sizedBy: "browser" | "author";
+  /** A ::before or ::after on it that is positioned absolutely or fixed, which can take clicks outside its box. */
+  pseudoHitArea: boolean;
+}
+
+/** The view's interactive nodes (decision #95). */
+export interface ControlsFacts {
+  /** In tree order, at most 500. */
+  controls: ControlFacts[];
+  /** How many interactive nodes were past the limit and not read. */
+  controlsNotRead: number;
+}
+
+/**
+ * A text track of an audio or video element (decision #172): its kind, language and whether it has a
+ * label. Never its `src`, and never the label's or the cues' text.
+ */
+export interface MediaTrackFacts {
+  /** TextTrack.kind as the browser reads it: a missing kind reads "subtitles", an unknown one "metadata". */
+  kind: "subtitles" | "captions" | "descriptions" | "chapters" | "metadata";
+  /** Its language (`srclang`) when it has a language tag's shape (letters, digits and hyphens, at most 35); null when absent or not one. */
+  srclang: string | null;
+  /** It has a label that isn't blank. */
+  labelled: boolean;
+  /** A `<track>` element with no `src`, which gives no text. A track a script added (addTextTrack) is never empty by this reading. */
+  empty: boolean;
+}
+
+/** A link or button near a media element, or the target of its ARIA reference: its node in the tree, absent when it isn't in the tree. */
+export interface MediaNeighbourFacts {
+  key?: string;
+}
+
+/**
+ * One audio or video element and what may stand for its content (1.2.1 to 1.2.5, decision #172):
+ * its tracks, its sound, and the links, buttons and ARIA references near it that may lead to a
+ * transcript, captions or a described version. Never a source, a URL or the page's text.
+ */
+export interface MediaElementFacts {
+  tag: "audio" | "video";
+  /** Its place among the page's audio and video elements in document order, from 0: the same element as `page.media[index]`. */
+  index: number;
+  /** Its node in the tree; absent when it isn't in the tree (an audio element without controls). */
+  key?: string;
+  /** The browser's own controls (the `controls` attribute). */
+  controls: boolean;
+  autoplay: boolean;
+  /** Muted when the facts were read. */
+  muted: boolean;
+  loop: boolean;
+  /** It, or an ancestor, is `aria-hidden="true"`, or its role is none or presentation: the author hides it from assistive technology. */
+  hidden: boolean;
+  /** It has nothing to play: no source was chosen or found (networkState empty or no source) and no stream is attached. */
+  noSource: boolean;
+  /** Its source is a MediaStream (a camera, a canvas or a peer connection). */
+  stream: boolean;
+  /** Live: its duration is infinite, or its source is a MediaStream. */
+  live: boolean;
+  /**
+   * It has an audio track. unknown when the browser can't tell: Chromium lists a file's tracks only with
+   * the AudioVideoTracks feature (a launch flag, which `audit(page)` can't set) and once metadata has
+   * loaded. A stream's tracks are always listed, and decoded audio bytes show sound without the flag.
+   */
+  hasAudio: boolean | "unknown";
+  /** It has a picture: a video's width once metadata has loaded, or a stream's video tracks. Always false for audio. */
+  hasVideo: boolean | "unknown";
+  /** Its text tracks (the `<track>` elements and the ones a script added), at most 20. */
+  tracks: MediaTrackFacts[];
+  /**
+   * The container that counts as its section: the nearest sectioning element or landmark around it
+   * (`figure`, `section`, `article`, `aside`, `nav`, `main`, `header`, `footer`, `details`, `dialog`,
+   * named by its tag, or an element with a landmark role, named `role=<role>` such as `role=region`),
+   * or `body` when there is none. A page-chosen tag name is never kept.
+   */
+  section: string;
+  /** The links and buttons in its section (not inside the media element), in document order, at most 10. One not in the tree has no key. */
+  nearby: MediaNeighbourFacts[];
+  /** How many links and buttons in its section were past the limit and not read. */
+  nearbyNotRead: number;
+  /** The elements its `aria-describedby` points to that exist, at most 10. A hidden target still describes it, so it is kept, with no key. */
+  describedBy: MediaNeighbourFacts[];
+  /** The elements its `aria-details` points to that exist, at most 10. */
+  details: MediaNeighbourFacts[];
+}
+
+/** The page's audio and video elements and what may stand for their content (decision #172). */
+export interface MediaAlternativesFacts {
+  /** In document order (top document only), at most 20. */
+  elements: MediaElementFacts[];
+  /** How many audio and video elements were past the limit and not read. */
+  elementsNotRead: number;
+}
+
+/** The `meta http-equiv="refresh"` the browser acts on (decision #172). No URL is kept. */
+export interface MetaRefreshFacts {
+  /** Seconds before it refreshes: the whole number its content starts with. */
+  delaySeconds: number;
+  /** redirect: to another page; reload: no URL, or the page's own URL (its fragment aside). */
+  kind: "redirect" | "reload";
+  /** The page it goes to has the page's origin. Always true for a reload. */
+  sameOrigin: boolean;
+}
+
+/** Refresh declared in the page (decision #172), which 2.2.1's failures F40 and F41 are about. */
+export interface RefreshFacts {
+  /**
+   * The `meta http-equiv="refresh"` the browser acts on: of those whose content it can parse, the one
+   * with the shortest delay, and on a tie the last in document order. Absent when none parses.
+   */
+  meta?: MetaRefreshFacts;
+  /** How many other `meta http-equiv="refresh"` elements the page has, which the browser ignores: unparseable, or not the one it acts on. */
+  ignored: number;
+}
+
+/** Facts about the view. */
 export interface ViewFacts {
   page: PageFacts;
   /** The colours of text and controls (decision #94). Absent in facts read before it. */
   colors?: ColorFacts;
+  /** The interactive nodes' labels and sizing (decision #95). Absent in facts read before it. */
+  controls?: ControlsFacts;
+  /** The audio and video elements and what may stand for their content (decision #172). Absent in facts read before it. */
+  media?: MediaAlternativesFacts;
+  /** The page's meta refresh (decision #172). Absent in facts read before it. */
+  refresh?: RefreshFacts;
 }
