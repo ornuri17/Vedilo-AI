@@ -120,10 +120,10 @@ async function openFixture(id: string): Promise<{ page: Page; close(): Promise<v
   return { page: tab, close: () => context.close() };
 }
 
-describe("dialog-focus probe over the 35 fixture pages", () => {
-  it("finds all 35", () => expect(FIXTURE_IDS).toHaveLength(35));
+describe("dialog-focus probe over the 36 fixture pages", () => {
+  it("finds all 36", () => expect(FIXTURE_IDS).toHaveLength(36));
 
-  it("opens each page's terms dialog from its opener without a failure", { timeout: 300_000 }, async () => {
+  it("opens each page's dialog from its opener without a failure", { timeout: 300_000 }, async () => {
     const outcomes: { id: string; error?: string; skipped?: true; probe?: Partial<DialogFocusProbe> | null }[] = [];
     const queue = [...FIXTURE_IDS];
     await Promise.all(Array.from({ length: 4 }, async () => {
@@ -131,10 +131,11 @@ describe("dialog-focus probe over the 35 fixture pages", () => {
         const { page: tab, close } = await openFixture(id);
         const context: ObserveContext = { runId: `run_${id}`, flowId: "f", scenario: "open-dialog", evidence: new MemoryEvidenceStore(`run_${id}`), environment: { ...ENVIRONMENT, viewport: { width: 1280, height: 800 } }, steps: 0 };
         try {
-          // Every fixture's terms dialog opens from the button with id open-terms. On a two-step
-          // sign-up it is only on a later step, which this test doesn't fill its way to.
+          // A sign-up fixture's terms dialog opens from the button with id open-terms; on a two-step
+          // sign-up it is only on a later step, which this test doesn't fill its way to. The
+          // account settings fixture (fx-36) opens its dialog from open-export.
           const tree = await captureTree(tab);
-          const opener = tree.snapshot.order.find((key) => tree.snapshot.nodes[key]!.dom?.attributes.id === "open-terms");
+          const opener = tree.snapshot.order.find((key) => ["open-terms", "open-export"].includes(tree.snapshot.nodes[key]!.dom?.attributes.id ?? ""));
           if (!opener) {
             outcomes.push({ id, skipped: true });
             continue;
@@ -155,8 +156,8 @@ describe("dialog-focus probe over the 35 fixture pages", () => {
     expect(outcomes.filter((outcome) => outcome.skipped).map((outcome) => outcome.id)).toEqual(["fx-20", "fx-23", "fx-25", "fx-26"]);
     const probed = outcomes.filter((outcome) => !outcome.skipped);
     // Each opened a modal and moved focus into it. Escape closes every one and returns focus to the
-    // opener, except fx-07's, which traps focus (its 2.1.2 defect): the return is then untested.
-    expect(probed.filter((outcome) => !outcome.probe?.modal || !outcome.probe.focusInside)).toEqual([]);
+    // opener, except fx-07's, which traps focus (its 2.1.2 defect), so the return is untested.
+    expect(probed.filter((outcome) => !outcome.probe?.modal || !outcome.probe.focusInside).map((outcome) => outcome.id)).toEqual([]);
     expect(probed.filter((outcome) => outcome.probe?.focusReturned !== true).map((outcome) => [outcome.id, outcome.probe])).toEqual([
       ["fx-07", { modal: true, focusInside: true, closedByEscape: false, focusReturned: null }],
     ]);

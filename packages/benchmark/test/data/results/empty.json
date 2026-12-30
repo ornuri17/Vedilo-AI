@@ -1001,6 +1001,39 @@
       "findings": [],
       "testFailures": [],
       "coverage": []
+    },
+    {
+      "fixture": "fx-36",
+      "flows": [
+        {
+          "flowId": "fx-36-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-36-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-36-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-36-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-36-open-dialog",
+          "scenario": "open-dialog",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": []
     }
   ]
 }

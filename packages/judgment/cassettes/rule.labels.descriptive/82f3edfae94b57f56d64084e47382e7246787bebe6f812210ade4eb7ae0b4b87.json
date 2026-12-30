@@ -1,0 +1,470 @@
+{
+  "format": "ally-ai.model-cassette/v1",
+  "key": "82f3edfae94b57f56d64084e47382e7246787bebe6f812210ade4eb7ae0b4b87",
+  "modelId": "claude-opus-5-5",
+  "request": {
+    "ruleId": "rule.labels.descriptive",
+    "ruleVersion": 1,
+    "promptVersion": "descriptive-2",
+    "instructions": "You help judge WCAG 2.2 success criterion 2.4.6, Headings and Labels: headings and labels describe their topic or purpose.\nEach item in the data is one name in one view of a page, with every element in that view that has the name: a control's accessible name (for a form field, usually its label) or a heading's text. For each element the data gives its role, HTML tag and type, where its name came from, the form it is in (forms are numbered in the view), its link target, and the nearest heading before it.\nA link target is a place in the same page (such as \"#help\"), \"not recorded\" when the link goes to an address the data does not give, or null when the element is not a link. Two targets that are both \"not recorded\" may be the same place or different places.\nAnswer meets when the name describes the topic or purpose of every element that has it, and elements that share it do the same thing, such as identical submit buttons at the top and bottom of one form, or links to the same place.\nAnswer does_not_meet when the name does not describe the topic or purpose (\"Click here\", \"Field 1\", \"Button\"), or when elements that share the name do different things: they submit different forms, go to different places, or one submits a form while another starts something else.\nAnswer cannot_tell when the data does not settle it, for example when what the elements that share a name do cannot be compared, as when one of them is a link whose target is \"not recorded\".\nJudge only whether the names describe and tell apart what they name, never whether a name exists, is associated with its field, or is visible.",
+    "questions": [
+      {
+        "id": "name-1",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-2",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-3",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-4",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-5",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-6",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-7",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-8",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-9",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-10",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-11",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-12",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-13",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-14",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-15",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-16",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-17",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      }
+    ],
+    "input": {
+      "items": [
+        {
+          "id": "name-1",
+          "kind": "control",
+          "name": "Account options",
+          "elements": [
+            {
+              "role": "button",
+              "tag": "button",
+              "type": "button",
+              "nameFrom": "contents",
+              "form": null,
+              "linkTarget": null,
+              "nearestHeading": null
+            }
+          ]
+        },
+        {
+          "id": "name-2",
+          "kind": "heading",
+          "name": "Account settings",
+          "elements": [
+            {
+              "role": "heading",
+              "tag": "h1",
+              "type": null,
+              "nameFrom": "contents",
+              "level": 1,
+              "form": null,
+              "linkTarget": null,
+              "nearestHeading": null
+            }
+          ]
+        },
+        {
+          "id": "name-3",
+          "kind": "control",
+          "name": "Profile",
+          "elements": [
+            {
+              "role": "tab",
+              "tag": "button",
+              "type": "button",
+              "nameFrom": "contents",
+              "form": null,
+              "linkTarget": null,
+              "nearestHeading": "Account settings"
+            }
+          ]
+        },
+        {
+          "id": "name-4",
+          "kind": "control",
+          "name": "Notifications",
+          "elements": [
+            {
+              "role": "tab",
+              "tag": "button",
+              "type": "button",
+              "nameFrom": "contents",
+              "form": null,
+              "linkTarget": null,
+              "nearestHeading": "Account settings"
+            }
+          ]
+        },
+        {
+          "id": "name-5",
+          "kind": "control",
+          "name": "Billing",
+          "elements": [
+            {
+              "role": "tab",
+              "tag": "button",
+              "type": "button",
+              "nameFrom": "contents",
+              "form": null,
+              "linkTarget": null,
+              "nearestHeading": "Account settings"
+            }
+          ]
+        },
+        {
+          "id": "name-6",
+          "kind": "control",
+          "name": "Full name",
+          "elements": [
+            {
+              "role": "textbox",
+              "tag": "input",
+              "type": "text",
+              "nameFrom": "label",
+              "form": {
+                "number": 1,
+                "name": null
+              },
+              "linkTarget": null,
+              "nearestHeading": "Account settings"
+            }
+          ]
+        },
+        {
+          "id": "name-7",
+          "kind": "control",
+          "name": "Work email",
+          "elements": [
+            {
+              "role": "textbox",
+              "tag": "input",
+              "type": "email",
+              "nameFrom": "label",
+              "form": {
+                "number": 1,
+                "name": null
+              },
+              "linkTarget": null,
+              "nearestHeading": "Account settings"
+            }
+          ]
+        },
+        {
+          "id": "name-8",
+          "kind": "control",
+          "name": "New password",
+          "elements": [
+            {
+              "role": "textbox",
+              "tag": "input",
+              "type": "password",
+              "nameFrom": "label",
+              "form": {
+                "number": 1,
+                "name": null
+              },
+              "linkTarget": null,
+              "nearestHeading": "Account settings"
+            }
+          ]
+        },
+        {
+          "id": "name-9",
+          "kind": "control",
+          "name": "Save changes",
+          "elements": [
+            {
+              "role": "button",
+              "tag": "button",
+              "type": "submit",
+              "nameFrom": "contents",
+              "form": {
+                "number": 1,
+                "name": null
+              },
+              "linkTarget": null,
+              "nearestHeading": "Account settings"
+            }
+          ]
+        },
+        {
+          "id": "name-10",
+          "kind": "heading",
+          "name": "Preferences",
+          "elements": [
+            {
+              "role": "heading",
+              "tag": "h2",
+              "type": null,
+              "nameFrom": "contents",
+              "level": 2,
+              "form": null,
+              "linkTarget": null,
+              "nearestHeading": "Account settings"
+            }
+          ]
+        },
+        {
+          "id": "name-11",
+          "kind": "control",
+          "name": "Language",
+          "elements": [
+            {
+              "role": "combobox",
+              "tag": "div",
+              "type": null,
+              "nameFrom": "labelledby",
+              "form": null,
+              "linkTarget": null,
+              "nearestHeading": "Preferences"
+            }
+          ]
+        },
+        {
+          "id": "name-12",
+          "kind": "heading",
+          "name": "Recent sign-ins",
+          "elements": [
+            {
+              "role": "heading",
+              "tag": "h2",
+              "type": null,
+              "nameFrom": "contents",
+              "level": 2,
+              "form": null,
+              "linkTarget": null,
+              "nearestHeading": "Preferences"
+            }
+          ]
+        },
+        {
+          "id": "name-13",
+          "kind": "heading",
+          "name": "Your data",
+          "elements": [
+            {
+              "role": "heading",
+              "tag": "h2",
+              "type": null,
+              "nameFrom": "contents",
+              "level": 2,
+              "form": null,
+              "linkTarget": null,
+              "nearestHeading": "Recent sign-ins"
+            }
+          ]
+        },
+        {
+          "id": "name-14",
+          "kind": "control",
+          "name": "Download your data",
+          "elements": [
+            {
+              "role": "button",
+              "tag": "button",
+              "type": "button",
+              "nameFrom": "contents",
+              "form": null,
+              "linkTarget": null,
+              "nearestHeading": "Your data"
+            }
+          ]
+        },
+        {
+          "id": "name-15",
+          "kind": "control",
+          "name": "Privacy",
+          "elements": [
+            {
+              "role": "link",
+              "tag": "a",
+              "type": null,
+              "nameFrom": "contents",
+              "form": null,
+              "linkTarget": "#privacy",
+              "nearestHeading": "Your data"
+            }
+          ]
+        },
+        {
+          "id": "name-16",
+          "kind": "control",
+          "name": "Help",
+          "elements": [
+            {
+              "role": "link",
+              "tag": "a",
+              "type": null,
+              "nameFrom": "contents",
+              "form": null,
+              "linkTarget": "#help",
+              "nearestHeading": "Your data"
+            }
+          ]
+        },
+        {
+          "id": "name-17",
+          "kind": "control",
+          "name": "Contact",
+          "elements": [
+            {
+              "role": "link",
+              "tag": "a",
+              "type": null,
+              "nameFrom": "contents",
+              "form": null,
+              "linkTarget": "#contact",
+              "nearestHeading": "Your data"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "raw": "{\"answers\":[{\"id\":\"name-1\",\"verdict\":\"meets\",\"reason\":\"One button named \\\"Account options\\\". The name says what it does: it opens account options.\"},{\"id\":\"name-2\",\"verdict\":\"meets\",\"reason\":\"One h1, \\\"Account settings\\\". It describes the page topic.\"},{\"id\":\"name-3\",\"verdict\":\"meets\",\"reason\":\"One tab, \\\"Profile\\\". It names the profile section of the account settings.\"},{\"id\":\"name-4\",\"verdict\":\"meets\",\"reason\":\"One tab, \\\"Notifications\\\". It names the notifications section.\"},{\"id\":\"name-5\",\"verdict\":\"meets\",\"reason\":\"One tab, \\\"Billing\\\". It names the billing section.\"},{\"id\":\"name-6\",\"verdict\":\"meets\",\"reason\":\"One text field in form 1, \\\"Full name\\\". It says what to enter.\"},{\"id\":\"name-7\",\"verdict\":\"meets\",\"reason\":\"One email field in form 1, \\\"Work email\\\". It says what to enter.\"},{\"id\":\"name-8\",\"verdict\":\"meets\",\"reason\":\"One password field in form 1, \\\"New password\\\". It says what to enter.\"},{\"id\":\"name-9\",\"verdict\":\"meets\",\"reason\":\"One submit button in form 1, \\\"Save changes\\\". It describes saving that form.\"},{\"id\":\"name-10\",\"verdict\":\"meets\",\"reason\":\"One h2, \\\"Preferences\\\". It describes the section it heads, which holds the language setting.\"},{\"id\":\"name-11\",\"verdict\":\"meets\",\"reason\":\"One combobox, \\\"Language\\\". It says what is being chosen.\"},{\"id\":\"name-12\",\"verdict\":\"meets\",\"reason\":\"One h2, \\\"Recent sign-ins\\\". It describes the section topic.\"},{\"id\":\"name-13\",\"verdict\":\"meets\",\"reason\":\"One h2, \\\"Your data\\\". It describes the section, which holds the data download button.\"},{\"id\":\"name-14\",\"verdict\":\"meets\",\"reason\":\"One button, \\\"Download your data\\\". It says exactly what it does.\"},{\"id\":\"name-15\",\"verdict\":\"meets\",\"reason\":\"One link to #privacy, \\\"Privacy\\\". The name matches where it goes.\"},{\"id\":\"name-16\",\"verdict\":\"meets\",\"reason\":\"One link to #help, \\\"Help\\\". The name matches where it goes.\"},{\"id\":\"name-17\",\"verdict\":\"meets\",\"reason\":\"One link to #contact, \\\"Contact\\\". The name matches where it goes.\"}]}",
+  "answer": {
+    "answers": [
+      {
+        "id": "name-1",
+        "verdict": "meets",
+        "reason": "One button named \"Account options\". The name says what it does: it opens account options."
+      },
+      {
+        "id": "name-2",
+        "verdict": "meets",
+        "reason": "One h1, \"Account settings\". It describes the page topic."
+      },
+      {
+        "id": "name-3",
+        "verdict": "meets",
+        "reason": "One tab, \"Profile\". It names the profile section of the account settings."
+      },
+      {
+        "id": "name-4",
+        "verdict": "meets",
+        "reason": "One tab, \"Notifications\". It names the notifications section."
+      },
+      {
+        "id": "name-5",
+        "verdict": "meets",
+        "reason": "One tab, \"Billing\". It names the billing section."
+      },
+      {
+        "id": "name-6",
+        "verdict": "meets",
+        "reason": "One text field in form 1, \"Full name\". It says what to enter."
+      },
+      {
+        "id": "name-7",
+        "verdict": "meets",
+        "reason": "One email field in form 1, \"Work email\". It says what to enter."
+      },
+      {
+        "id": "name-8",
+        "verdict": "meets",
+        "reason": "One password field in form 1, \"New password\". It says what to enter."
+      },
+      {
+        "id": "name-9",
+        "verdict": "meets",
+        "reason": "One submit button in form 1, \"Save changes\". It describes saving that form."
+      },
+      {
+        "id": "name-10",
+        "verdict": "meets",
+        "reason": "One h2, \"Preferences\". It describes the section it heads, which holds the language setting."
+      },
+      {
+        "id": "name-11",
+        "verdict": "meets",
+        "reason": "One combobox, \"Language\". It says what is being chosen."
+      },
+      {
+        "id": "name-12",
+        "verdict": "meets",
+        "reason": "One h2, \"Recent sign-ins\". It describes the section topic."
+      },
+      {
+        "id": "name-13",
+        "verdict": "meets",
+        "reason": "One h2, \"Your data\". It describes the section, which holds the data download button."
+      },
+      {
+        "id": "name-14",
+        "verdict": "meets",
+        "reason": "One button, \"Download your data\". It says exactly what it does."
+      },
+      {
+        "id": "name-15",
+        "verdict": "meets",
+        "reason": "One link to #privacy, \"Privacy\". The name matches where it goes."
+      },
+      {
+        "id": "name-16",
+        "verdict": "meets",
+        "reason": "One link to #help, \"Help\". The name matches where it goes."
+      },
+      {
+        "id": "name-17",
+        "verdict": "meets",
+        "reason": "One link to #contact, \"Contact\". The name matches where it goes."
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 2,
+    "outputTokens": 851,
+    "cacheReadTokens": 0,
+    "cacheCreationTokens": 7150,
+    "costUsd": 0.074228
+  }
+}

@@ -297,8 +297,8 @@ async function openFixture(id: string): Promise<{ page: Page; close(): Promise<v
   return { page: tab, close: () => context.close() };
 }
 
-describe("widget-keys probe over the 35 fixture pages", () => {
-  it("finds all 35", () => expect(FIXTURE_IDS).toHaveLength(35));
+describe("widget-keys probe over the 36 fixture pages", () => {
+  it("finds all 36", () => expect(FIXTURE_IDS).toHaveLength(36));
 
   it("runs on every page at the default waits without a failure, and puts each page back", { timeout: 300_000 }, async () => {
     const outcomes: { id: string; error?: string; results: string[] }[] = [];
@@ -317,8 +317,11 @@ describe("widget-keys probe over the 35 fixture pages", () => {
       }
     }));
     expect(outcomes.filter((outcome) => outcome.error)).toEqual([]);
-    // None of the 35 fixture pages has a tab list, listbox, ARIA combobox or menu button today; a
-    // new result here needs a look before the rules land (decision 0007 if a frozen fixture fails one).
-    expect(outcomes.filter((outcome) => outcome.results.length > 0)).toEqual([]);
+    // The sign-up pages (fx-01 to fx-35) have no tab list, listbox, ARIA combobox or menu button; a
+    // new result on one of them needs a look (decision 0007 if a frozen fixture fails a rule). The
+    // account settings page (fx-36, issue #161) has a menu button, a tab list and a combobox.
+    const kinds = (outcome: (typeof outcomes)[number]) => outcome.results.map((result) => result.split(":")[0]);
+    expect(outcomes.filter((outcome) => outcome.results.length > 0).map((outcome) => outcome.id).sort()).toEqual(["fx-36"]);
+    for (const outcome of outcomes.filter((entry) => entry.results.length > 0)) expect(kinds(outcome)).toEqual(["menu-button", "tablist", "combobox"]);
   });
 });

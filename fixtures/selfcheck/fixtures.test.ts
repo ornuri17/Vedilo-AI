@@ -163,7 +163,7 @@ describe("every fixture", () => {
 
   it("has a valid expected.json", () => {
     expect(issues).toEqual([]);
-    expect(fixtures).toHaveLength(35);
+    expect(fixtures).toHaveLength(36);
   });
 
   it("is served page-only: expected.json and other files are refused", async () => {
@@ -1078,4 +1078,109 @@ describe("run state and frame fixtures (issue #146)", () => {
       expect(await frame.evaluate(() => Array.from(document.querySelectorAll("label")).every((label) => label.getClientRects().length > 0))).toBe(true);
     });
   });
+});
+
+describe("widget fixtures (issue #161)", () => {
+  const activeId = (page: Page) => page.evaluate(() => document.activeElement?.id ?? "");
+  /** The ids of every element Tab stops on, once round the page from the top. */
+  async function tabStops(page: Page): Promise<string[]> {
+    const stops: string[] = [];
+    for (let press = 0; press < 40; press++) {
+      await page.keyboard.press("Tab");
+      const id = await page.evaluate(() => (document.activeElement === document.body ? "" : document.activeElement?.id || document.activeElement?.textContent?.trim() || ""));
+      if (id === "" || stops.includes(id)) break;
+      stops.push(id);
+    }
+    return stops;
+  }
+  const BASE_STOPS = ["account-button", "tab-profile", "full-name", "email", "password", "Save changes", "language", "open-export", "Privacy", "Help", "Contact"];
+
+  it("fx-36: the menu button opens its menu with Enter, exposes expanded, moves focus with the arrows, and Escape closes it back onto the button", async () => {
+    await withFixture("fx-36", async (page) => {
+      expect(await attribute(page, "#account-button", "aria-haspopup")).toBe("menu");
+      expect(await attribute(page, "#account-button", "aria-expanded")).toBe("false");
+      expect(await tabTo(page, "#account-button")).toBe(true);
+      await page.keyboard.press("Enter");
+      expect(await attribute(page, "#account-button", "aria-expanded")).toBe("true");
+      expect(await page.locator("#account-menu").isVisible()).toBe(true);
+      expect(await text(page, "#account-menu [role=menuitem]:focus")).toBe("Switch workspace");
+      await page.keyboard.press("ArrowDown");
+      expect(await text(page, "#account-menu [role=menuitem]:focus")).toBe("Keyboard shortcuts");
+      await page.keyboard.press("End");
+      expect(await text(page, "#account-menu [role=menuitem]:focus")).toBe("Sign out");
+      await page.keyboard.press("Escape");
+      expect(await page.locator("#account-menu").isHidden()).toBe(true);
+      expect(await attribute(page, "#account-button", "aria-expanded")).toBe("false");
+      expect(await activeId(page)).toBe("account-button");
+    });
+  });
+
+  it("fx-36: one tab is in the Tab order and the arrows move focus and selection between the tabs", async () => {
+    await withFixture("fx-36", async (page) => {
+      expect(await tabStops(page)).toEqual(BASE_STOPS);
+    });
+    await withFixture("fx-36", async (page) => {
+      expect(await tabTo(page, "#tab-profile")).toBe(true);
+      await page.keyboard.press("ArrowRight");
+      expect(await activeId(page)).toBe("tab-notifications");
+      expect(await attribute(page, "#tab-notifications", "aria-selected")).toBe("true");
+      expect(await page.locator("#panel-notifications").isVisible()).toBe(true);
+      expect(await page.locator("#panel-profile").isHidden()).toBe(true);
+      await page.keyboard.press("End");
+      expect(await activeId(page)).toBe("tab-billing");
+      await page.keyboard.press("Home");
+      expect(await activeId(page)).toBe("tab-profile");
+      expect(await attribute(page, "#tab-profile", "aria-selected")).toBe("true");
+    });
+  });
+
+  it("fx-36: the combobox opens with Alt+ArrowDown, exposes expanded, moves aria-activedescendant with the arrows, and Escape closes it with its value kept", async () => {
+    await withFixture("fx-36", async (page) => {
+      expect(await attribute(page, "#language", "role")).toBe("combobox");
+      expect(await attribute(page, "#language", "aria-expanded")).toBe("false");
+      expect(await tabTo(page, "#language")).toBe(true);
+      await page.keyboard.press("Alt+ArrowDown");
+      expect(await page.locator("#language-list").isVisible()).toBe(true);
+      expect(await attribute(page, "#language", "aria-expanded")).toBe("true");
+      expect(await attribute(page, "#language", "aria-activedescendant")).toBe("language-en");
+      await page.keyboard.press("ArrowDown");
+      expect(await attribute(page, "#language", "aria-activedescendant")).toBe("language-de");
+      await page.keyboard.press("End");
+      expect(await attribute(page, "#language", "aria-activedescendant")).toBe("language-fr");
+      await page.keyboard.press("Escape");
+      expect(await page.locator("#language-list").isHidden()).toBe(true);
+      expect(await attribute(page, "#language", "aria-expanded")).toBe("false");
+      expect(await text(page, "#language")).toBe("English");
+      expect(await activeId(page)).toBe("language");
+    });
+  });
+
+  /** The role attribute of every child of every row of the sign-ins table, row by row. */
+  const cellRoles = (page: Page) => page.locator('[role="table"]').evaluate((table) => Array.from(table.querySelectorAll('[role="row"]'), (row) => Array.from(row.children, (cell) => cell.getAttribute("role"))));
+
+  it("fx-36: every row of the sign-ins table holds only columnheader or cell children", async () => {
+    await withFixture("fx-36", async (page) => {
+      expect(await cellRoles(page)).toEqual([["columnheader", "columnheader", "columnheader"], ...Array.from({ length: 3 }, () => ["cell", "cell", "cell"])]);
+    });
+  });
+
+  for (const viewport of VIEWPORTS) {
+    it(`fx-36: at ${viewport.width}×${viewport.height} the modal dialog takes focus when Enter opens it, and Escape closes it with focus back on its opener`, async () => {
+      await withFixture(
+        "fx-36",
+        async (page) => {
+          expect(await attribute(page, '[role="dialog"]', "aria-modal")).toBe("true");
+          expect(await tabTo(page, "#open-export")).toBe(true);
+          await page.keyboard.press("Enter");
+          expect(await page.locator('[role="dialog"]').isVisible()).toBe(true);
+          expect(await activeId(page)).toBe("cancel-export");
+          expect(await page.locator("main").evaluate((main) => (main as HTMLElement).inert)).toBe(true);
+          await page.keyboard.press("Escape");
+          expect(await page.locator('[role="dialog"]').isHidden()).toBe(true);
+          expect(await activeId(page)).toBe("open-export");
+        },
+        viewport,
+      );
+    });
+  }
 });

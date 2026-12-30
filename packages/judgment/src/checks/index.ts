@@ -11,10 +11,11 @@ import { contentOnHover } from "./hover.ts";
 import { KEYBOARD_CHECKS } from "./keyboard.ts";
 import { READING_CHECKS } from "./reading.ts";
 import { STATUS_CHECKS } from "./status.ts";
+import { WIDGET_CHECKS } from "./widgets.ts";
 
 export const CHECKS: Check[] = [
   ...FORMS_CHECKS, ...CONTROLS_CHECKS, ...KEYBOARD_CHECKS, ...FOCUS_CHECKS, ...READING_CHECKS, ...AUTH_CHECKS, ...STATUS_CHECKS,
-  ...ERROR_SUGGESTION_CHECKS, ...DESCRIPTIVE_CHECKS, contentOnHover,
+  ...ERROR_SUGGESTION_CHECKS, ...DESCRIPTIVE_CHECKS, contentOnHover, ...WIDGET_CHECKS,
 ];
 
 /** The checks that never ask a model: for tests on inline pages, which have no recorded answers. */

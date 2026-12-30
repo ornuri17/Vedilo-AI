@@ -257,8 +257,12 @@ function buildFlows(snapshot: A11ySnapshot, facts: ViewFacts, held: readonly Sou
     });
   }
 
+  // keyboard-traversal: the tab sequence, then the keys of each widget the widget-keys probe finds.
   if (planned("keyboard-traversal")) {
-    add("keyboard-traversal", "keyboard-traversal", [step("s1", "keyboard-traversal", { intent: "Tab through every focusable element until focus cycles", action: { type: "probe", probe: "tab-sequence" }, risk: "read" })]);
+    add("keyboard-traversal", "keyboard-traversal", [
+      step("s1", "keyboard-traversal", { intent: "Tab through every focusable element until focus cycles", action: { type: "probe", probe: "tab-sequence" }, risk: "read" }),
+      step("s2", "keyboard-traversal", { intent: "Reach each widget with Tab and press only navigation keys in it", action: { type: "probe", probe: "widget-keys" }, risk: "read" }),
+    ]);
   }
 
   if (planned("fill-form") && hasFields) {
@@ -301,22 +305,32 @@ function buildFlows(snapshot: A11ySnapshot, facts: ViewFacts, held: readonly Sou
   }
 
   // open-dialog: each other button that resolves uniquely, activated by keyboard on a fresh page;
-  // when it opens a dialog, the trap probe runs inside it.
+  // when it opens a dialog, the trap probe runs inside it. Then each one again, on a fresh page of
+  // its own, with the dialog-focus probe (decision #161).
   if (planned("open-dialog")) {
-    facts.dialogOpeners
-      .filter((target) => resolveTarget(snapshot, target).ok)
-      .slice(0, maxDialogOpeners)
-      .forEach((target, index) => {
-        add(`open-dialog-${index + 1}`, "open-dialog", [
-          step("s1", "open-dialog", {
-            intent: "Activate the button by keyboard and, if a dialog opens, try to leave it",
-            target,
-            action: { type: "probe", probe: "trap" },
-            risk: "submit",
-            pre: [{ kind: "target-resolves", target }],
-          }),
-        ]);
-      });
+    const openers = facts.dialogOpeners.filter((target) => resolveTarget(snapshot, target).ok).slice(0, maxDialogOpeners);
+    openers.forEach((target, index) => {
+      add(`open-dialog-${index + 1}`, "open-dialog", [
+        step("s1", "open-dialog", {
+          intent: "Activate the button by keyboard and, if a dialog opens, try to leave it",
+          target,
+          action: { type: "probe", probe: "trap" },
+          risk: "submit",
+          pre: [{ kind: "target-resolves", target }],
+        }),
+      ]);
+    });
+    openers.forEach((target, index) => {
+      add(`dialog-focus-${index + 1}`, "open-dialog", [
+        step("s1", "open-dialog", {
+          intent: "Open the dialog by keyboard and check where focus goes, then close it with Escape",
+          target,
+          action: { type: "probe", probe: "dialog-focus" },
+          risk: "submit",
+          pre: [{ kind: "target-resolves", target }],
+        }),
+      ]);
+    });
   }
 
   return { flows, requires, flowsBy };

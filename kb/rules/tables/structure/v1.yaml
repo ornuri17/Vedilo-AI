@@ -1,0 +1,27 @@
+id: rule.tables.structure
+version: 1
+wcag: ["1.3.1"]
+appliesWhen:
+  - the view holds an element with an explicit role of table, grid or treegrid
+preconditions:
+  - the table is in the view's tree, and its rows are found within it, not within a table nested in it
+requiredEvidence:
+  confirmed_failure:
+    - a row of the table has a child in the tree other than a cell, gridcell, columnheader or rowheader, which carries text or another node, so its content is outside any cell
+  pass:
+    - every row of the table holds its content in cell, gridcell, columnheader or rowheader roles
+acceptedImplementations:
+  - a native table, whose rows the browser always gives cell roles
+  - an ARIA table or grid whose rows hold only cell, gridcell, columnheader and rowheader children
+  - whitespace between cells, which carries no content
+notThisRule:
+  - a field's label, group or error association (rule.forms.label-present, rule.forms.error-associated, 1.3.1)
+  - a layout table or a list of rows with no table role, which this rule doesn't judge
+  - the order the table is read in (rule.reading.meaningful-sequence, 1.3.2)
+inconclusiveWhen:
+  - the table has no row role inside it, so there are no rows to check
+limitations:
+  - only the roles in the tree are read; whether headers are marked as headers, or each cell is tied to the right header, is not judged
+  - a native table is left to the browser and isn't checked
+  - each table is judged once a run, in the first view it appears in
+minEvidenceStrength: dom

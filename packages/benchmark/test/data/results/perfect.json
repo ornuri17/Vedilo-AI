@@ -3073,6 +3073,68 @@
       "findings": [],
       "testFailures": [],
       "coverage": []
+    },
+    {
+      "fixture": "fx-36",
+      "flows": [
+        {
+          "flowId": "fx-36-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-36-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-36-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-36-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-36-open-dialog",
+          "scenario": "open-dialog",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "2.1.1",
+          "ruleId": "rule.keyboard.widget-keys",
+          "scenario": "keyboard-traversal",
+          "outcome": "pass",
+          "findingIds": []
+        },
+        {
+          "wcag": "4.1.2",
+          "ruleId": "rule.controls.state-exposed",
+          "scenario": "keyboard-traversal",
+          "outcome": "pass",
+          "findingIds": []
+        },
+        {
+          "wcag": "2.4.3",
+          "ruleId": "rule.focus.dialog",
+          "scenario": "open-dialog",
+          "outcome": "pass",
+          "findingIds": []
+        },
+        {
+          "wcag": "1.3.1",
+          "ruleId": "rule.tables.structure",
+          "scenario": "initial-state",
+          "outcome": "pass",
+          "findingIds": []
+        }
+      ]
     }
   ]
 }

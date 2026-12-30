@@ -286,7 +286,7 @@ describe("the fixtures, none of which has a frame", () => {
   const withoutTime = (snapshot: A11ySnapshot) => JSON.stringify({ ...snapshot, takenAt: "" });
 
   it("give snapshots byte-identical to capture before frames, at both benchmark sizes", async () => {
-    expect(ids).toHaveLength(33);
+    expect(ids).toHaveLength(34);
     for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900 }]) {
       const context = await browser.newContext({ viewport });
       try {

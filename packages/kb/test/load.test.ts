@@ -51,7 +51,7 @@ describe("the knowledge base rules", () => {
 
   it("all load without issues", () => {
     expect(result.issues).toEqual([]);
-    expect(result.registry.all()).toHaveLength(20);
+    expect(result.registry.all()).toHaveLength(24);
   });
 
   it("include the worked rule from the spec", () => {

@@ -35,6 +35,24 @@
       ],
       "passes": []
     },
+    "rule.controls.state-exposed": {
+      "fixtures": [
+        "fx-36"
+      ],
+      "defects": [],
+      "passes": [
+        "fx-36.p2"
+      ]
+    },
+    "rule.focus.dialog": {
+      "fixtures": [
+        "fx-36"
+      ],
+      "defects": [],
+      "passes": [
+        "fx-36.p3"
+      ]
+    },
     "rule.focus.not-obscured": {
       "fixtures": [
         "fx-13",
@@ -211,6 +229,15 @@
       ],
       "passes": []
     },
+    "rule.keyboard.widget-keys": {
+      "fixtures": [
+        "fx-36"
+      ],
+      "defects": [],
+      "passes": [
+        "fx-36.p1"
+      ]
+    },
     "rule.labels.descriptive": {
       "fixtures": [
         "fx-17",
@@ -250,6 +277,15 @@
         "fx-09.p1",
         "fx-15.p1",
         "fx-21.p3"
+      ]
+    },
+    "rule.tables.structure": {
+      "fixtures": [
+        "fx-36"
+      ],
+      "defects": [],
+      "passes": [
+        "fx-36.p4"
       ]
     }
   }

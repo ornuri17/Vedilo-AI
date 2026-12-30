@@ -15,12 +15,14 @@
  * - hover: the opt-in hover probe, which moves the pointer onto elements, Tabs through the page and
  *   presses Escape on content that appears.
  * - widgets: the opt-in widget probe, which Tabs through the page and presses navigation keys in tab
- *   lists, listboxes, comboboxes and menu buttons. No rule needs it until the widget rules are in
- *   kb/rules (decision 0059).
+ *   lists, listboxes, comboboxes and menu buttons (decision 0059). The widget-keys and state-exposed
+ *   rules need it.
+ * - dialog: the dialog-focus probe, which presses Enter on a button to open a dialog. audit never runs
+ *   it: it would have to press buttons on the team's page to find openers (decision 0059).
  * - pointer: a real pointer click, which audit never performs.
  * - model: a model pass, which sends the page's text, scrubbed, to Claude: only with model: "claude-code".
  */
-export type Need = "view" | "step" | "keyboard" | "keyboard-focus" | "tab-reach" | "paste" | "hover" | "widgets" | "pointer" | "model";
+export type Need = "view" | "step" | "keyboard" | "keyboard-focus" | "tab-reach" | "paste" | "hover" | "widgets" | "dialog" | "pointer" | "model";
 
 export const NEEDS: Record<string, readonly Need[]> = {
   "rule.forms.label-present": ["view"],
@@ -45,6 +47,12 @@ export const NEEDS: Record<string, readonly Need[]> = {
   "rule.keyboard.operable": ["tab-reach"],
   "rule.auth.paste-allowed": ["paste"],
   "rule.hover.content-on-hover": ["hover"],
+  "rule.keyboard.widget-keys": ["widgets"],
+  "rule.controls.state-exposed": ["widgets"],
+  // Opening a dialog means pressing Enter on a button of the team's page.
+  "rule.focus.dialog": ["dialog"],
+  // Reads the view's tree alone.
+  "rule.tables.structure": ["view"],
 };
 
 /** Why a rule wasn't run, by its first unmet need. Plain words, for a CI log. */
@@ -57,6 +65,7 @@ export const NEED_REASONS: Record<Need, string> = {
   paste: "needs the opt-in paste probe (probes: [\"paste\"]), which pastes into empty fields and overwrites the clipboard",
   hover: "needs the opt-in hover probe (probes: [\"hover\"]), which moves the pointer onto elements, Tabs through the page and presses Escape on content that appears",
   widgets: "needs the opt-in widget probe (probes: [\"widgets\"]), which Tabs through the page and presses arrows, Home, End and Escape in tab lists, listboxes, comboboxes and menu buttons, and Alt+ArrowDown, ArrowDown or Enter on an opener",
+  dialog: "needs the dialog-focus probe, which presses Enter on a button to open a dialog; audit doesn't run it, because it would press buttons on the page",
   pointer: "needs a pointer click, which audit never performs",
   model: "needs a model pass, which is off by default because it sends the page's text, scrubbed, to Claude; turn it on with model: \"claude-code\" (it uses the claude CLI logged in on this machine)",
 };
