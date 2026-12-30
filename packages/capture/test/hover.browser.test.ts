@@ -346,7 +346,7 @@ async function openFixture(id: string): Promise<{ page: Page; close(): Promise<v
 }
 
 describe("hover probe over the fixture pages", () => {
-  it("finds all 36", () => expect(FIXTURE_IDS).toHaveLength(36));
+  it("finds all 39", () => expect(FIXTURE_IDS).toHaveLength(39));
 
   it("runs on every page at the default waits without a failure, and puts each page back", { timeout: 600_000 }, async () => {
     const outcomes: { id: string; error?: string; results: string[] }[] = [];

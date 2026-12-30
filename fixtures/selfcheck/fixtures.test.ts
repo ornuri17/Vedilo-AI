@@ -163,7 +163,7 @@ describe("every fixture", () => {
 
   it("has a valid expected.json", () => {
     expect(issues).toEqual([]);
-    expect(fixtures).toHaveLength(36);
+    expect(fixtures).toHaveLength(39);
   });
 
   it("is served page-only: expected.json and other files are refused", async () => {
@@ -1082,6 +1082,7 @@ describe("run state and frame fixtures (issue #146)", () => {
 
 describe("widget fixtures (issue #161)", () => {
   const activeId = (page: Page) => page.evaluate(() => document.activeElement?.id ?? "");
+  const focusInDialog = (page: Page) => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]')));
   /** The ids of every element Tab stops on, once round the page from the top. */
   async function tabStops(page: Page): Promise<string[]> {
     const stops: string[] = [];
@@ -1183,4 +1184,43 @@ describe("widget fixtures (issue #161)", () => {
       );
     });
   }
+
+  it("fx-37: Enter opens the modal dialog but focus stays on its opener, outside it; Escape closes it", async () => {
+    await withFixture("fx-37", async (page) => {
+      expect(await tabTo(page, "#open-export")).toBe(true);
+      await page.keyboard.press("Enter");
+      expect(await page.locator('[role="dialog"]').isVisible()).toBe(true);
+      expect(await attribute(page, '[role="dialog"]', "aria-modal")).toBe("true");
+      expect(await activeId(page)).toBe("open-export");
+      expect(await focusInDialog(page)).toBe(false);
+      await page.keyboard.press("Escape");
+      expect(await page.locator('[role="dialog"]').isHidden()).toBe(true);
+    });
+  });
+
+  it("fx-38: the modal dialog takes focus, but when Escape closes it focus falls to the document, not back to its opener", async () => {
+    await withFixture("fx-38", async (page) => {
+      expect(await tabTo(page, "#open-export")).toBe(true);
+      await page.keyboard.press("Enter");
+      expect(await activeId(page)).toBe("cancel-export");
+      await page.keyboard.press("Escape");
+      expect(await page.locator('[role="dialog"]').isHidden()).toBe(true);
+      expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+    });
+  });
+
+  it("fx-39: Enter opens the menu, but the menu button has no aria-expanded before, while or after it is open", async () => {
+    await withFixture("fx-39", async (page) => {
+      expect(await attribute(page, "#account-button", "aria-haspopup")).toBe("menu");
+      expect(await attribute(page, "#account-button", "aria-expanded")).toBeNull();
+      expect(await tabTo(page, "#account-button")).toBe(true);
+      await page.keyboard.press("Enter");
+      expect(await page.locator("#account-menu").isVisible()).toBe(true);
+      expect(await text(page, "#account-menu [role=menuitem]:focus")).toBe("Switch workspace");
+      expect(await attribute(page, "#account-button", "aria-expanded")).toBeNull();
+      await page.keyboard.press("Escape");
+      expect(await page.locator("#account-menu").isHidden()).toBe(true);
+      expect(await attribute(page, "#account-button", "aria-expanded")).toBeNull();
+    });
+  });
 });

@@ -160,8 +160,8 @@ async function pageResults(id: string): Promise<string> {
   }
 }
 
-describe("the page checks over the 36 fixture pages", () => {
-  it("finds all 36", () => expect(FIXTURE_IDS).toHaveLength(36));
+describe("the page checks over the 39 fixture pages", () => {
+  it("finds all 39", () => expect(FIXTURE_IDS).toHaveLength(39));
 
   it("fires on none of them, and gives byte-identical results on a second run", { timeout: 120_000 }, async () => {
     const first = new Map<string, string>();
