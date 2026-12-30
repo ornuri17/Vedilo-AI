@@ -8,8 +8,11 @@
 // The page under test is never touched: the fresh page comes from the run's own opener, so it has
 // the run's viewport, locale, timezone, permissions and network guard, and it is closed afterwards.
 // The opener loads the page; the probe then installs the clock and loads it once more, so the load it
-// measures runs under the fake clock from its first script. It sends no input. Only the elapsed time,
-// what changed (scrubbed, no URL) and the scrubbed tree diff are kept.
+// measures runs under the fake clock from its first script. The opener loads the flow's start page,
+// so when the step's view is another page (the flow followed a link or submitted a form), the fresh
+// page isn't the one under test: the probe then measures nothing, and the step is skipped with that
+// reason. It sends no input. Only the elapsed time, what changed (scrubbed, no URL) and the scrubbed
+// tree diff are kept.
 
 import type { Dialog, Page, Request } from "playwright";
 import type { A11ySnapshot, ProbeResult, TimeLimitChange, TreeDiff } from "@ally-ai/shared";
@@ -60,6 +63,9 @@ export interface ClockOptions {
   /** Checkpoints in ms after the load, ascending. Any past CLOCK_LIMIT_MS is dropped. */
   checkpointsMs?: readonly number[];
 }
+
+/** Why a clock-advance step measured nothing; the executor skips the step with this reason. */
+export const CLOCK_OTHER_PAGE = "the run's opener loads the flow's start page and the step's view is another page, so that page's clock wasn't measured";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** Whitespace collapsed, cut at `cap` characters, then scrubbed. */
@@ -117,9 +123,13 @@ function clearedFields(before: A11ySnapshot, after: A11ySnapshot): TimeLimitChan
 
 /**
  * Loads the page again with a fake clock and fast-forwards its timers, checkpoint by checkpoint, to
- * the first change or 20 h. Sends no input; the fresh context is closed whatever happens.
+ * the first change or 20 h. Sends no input; the fresh context is closed whatever happens. Given
+ * `pageUrl` (the page under test's), it returns null when the fresh page, once loaded, is at another
+ * URL (other than in its fragment): what it would measure is another page's.
  */
-export async function advanceClock(open: OpenFreshPage, options: ClockOptions = {}): Promise<TimeLimitProbe> {
+export async function advanceClock(open: OpenFreshPage, options?: ClockOptions & { pageUrl?: undefined }): Promise<TimeLimitProbe>;
+export async function advanceClock(open: OpenFreshPage, options: ClockOptions & { pageUrl: string }): Promise<TimeLimitProbe | null>;
+export async function advanceClock(open: OpenFreshPage, options: ClockOptions & { pageUrl?: string } = {}): Promise<TimeLimitProbe | null> {
   const checkpoints = (options.checkpointsMs ?? CLOCK_CHECKPOINTS_MS).filter((at) => at > 0 && at <= CLOCK_LIMIT_MS);
   const fresh = await open();
   try {
@@ -132,6 +142,7 @@ export async function advanceClock(open: OpenFreshPage, options: ClockOptions = 
     await clock.pauseAt(Date.now() + PAUSE_MARGIN_MS);
 
     const loadedUrl = page.url();
+    if (options.pageUrl !== undefined && withoutFragment(loadedUrl) !== withoutFragment(options.pageUrl)) return null;
     const loadedOrigin = originOf(loadedUrl);
     const before = (await captureTree(page)).snapshot;
     const navigations: { sameOrigin: boolean }[] = [];
@@ -191,11 +202,13 @@ export async function advanceClock(open: OpenFreshPage, options: ClockOptions = 
 /**
  * The clock-advance plan probe. The page under test is only read (its tree, for the step's view);
  * the clock runs in a fresh page from `open`. The probe's result, scrubbed, is the step's evidence.
+ * Null, with nothing kept, when the fresh page isn't at the page under test's URL (CLOCK_OTHER_PAGE).
  */
-export async function observeClock(page: Page, context: ObserveContext, open: OpenFreshPage, options: ClockOptions = {}): Promise<Observed> {
+export async function observeClock(page: Page, context: ObserveContext, open: OpenFreshPage, options: ClockOptions = {}): Promise<Observed | null> {
+  const probe = await advanceClock(open, { ...options, pageUrl: page.url() });
+  if (!probe) return null;
   const stepId = nextStepId(context);
   const prefix = `${context.flowId}-${stepId}`;
-  const probe = await advanceClock(open, options);
   const { stopped, elapsedMs, sinceMs, changes, diff } = probe;
   probe.evidence = [await context.evidence.putJson("tree_diff", `${prefix}-clock.json`, { stopped, elapsedMs, sinceMs, changes, diff })];
   const tree = await captureTree(page);

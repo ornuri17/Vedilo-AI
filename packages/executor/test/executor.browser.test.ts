@@ -353,4 +353,24 @@ describe("the clock-advance probe", () => {
     expect(observation!.browser.after.url).toBe(`${APP}/`);
     expect(run.traces[0]!.risk.effective).toBe("read");
   });
+
+  it("skips the step with the reason after the flow moved to another page, so no page's limit is cited on another", { timeout: 60_000 }, async () => {
+    // The start page has a time limit. Its button moves the flow to /next as a client-side router
+    // does (a URL change with no load), where the step's view is taken.
+    const PAGE = `<main><h1 id="title">Start</h1><button onclick="history.pushState({}, '', '/next'); title.textContent = 'Next';">Continue</button></main>
+      <script>setTimeout(() => { location.href = "/timed-out"; }, 120000);</script>`;
+    const moved = flow("moved", [
+      step("s1", { action: { type: "keyboard", keys: ["Enter"] }, risk: "submit", target: { role: "button", name: "Continue" } }),
+      step("s2", { action: { type: "probe", probe: "clock-advance" }, risk: "read" }),
+    ], { scenario: "initial-state" });
+    const value = plan([moved]);
+    const run = await runPlan(value, approve(value), { runId: "run_clock_moved", open: opener(PAGE), evidence: new MemoryEvidenceStore("run_clock_moved"), environment: ENVIRONMENT, guards, allowFixtureApprovals: true });
+    expect(status(run)).toEqual({ moved: "completed" });
+    expect(run.testFailures).toEqual([]);
+    expect(run.observations.at(-1)!.browser.after.url).toBe(`${APP}/next`);
+    const clockTrace = run.traces.find((trace) => trace.planStepId === "s2")!;
+    expect(clockTrace.outcome).toBe("skipped");
+    expect(clockTrace.reasoning.at(-1)).toContain("the step's view is another page");
+    expect(run.observations.flatMap((observation) => observation.browser.probes).filter((probe) => probe.kind === "time-limit")).toEqual([]);
+  });
 });

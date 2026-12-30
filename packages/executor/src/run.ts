@@ -9,6 +9,7 @@
 import type { Page } from "playwright";
 import {
   captureTree,
+  CLOCK_OTHER_PAGE,
   focusByKeyboard,
   captureStep,
   observeClock,
@@ -266,7 +267,8 @@ async function runFlow(plan: ValidPlan, flow: PlanFlow, planOrigin: string, deps
       executed += 1;
       if (!observed) {
         trace.outcome = "skipped";
-        trace.reasoning.push("the step produced nothing to observe (no dialog opened)");
+        const why = step.action.type === "probe" && step.action.probe === "clock-advance" ? CLOCK_OTHER_PAGE : "no dialog opened";
+        trace.reasoning.push(`the step produced nothing to observe (${why})`);
         await finishTrace();
         continue;
       }
@@ -438,6 +440,7 @@ async function act(page: Page, context: ObserveContext, flow: PlanFlow, step: Pl
           return observeOrientation(page, context);
         case "clock-advance":
           // Loads the page again in a context of its own (the run's opener) with a fake clock; the page here is only read.
+          // Null when the opener's page isn't this one (the flow moved on): the step is then skipped with that reason.
           return observeClock(page, context, open);
       }
       break;

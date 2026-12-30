@@ -11,7 +11,7 @@ import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Environment } from "@ally-ai/shared";
 import { advanceClock, CLOCK_CHECKPOINTS_MS, CLOCK_LIMIT_MS, MemoryEvidenceStore, observeClock, type FreshPage, type ObserveContext } from "../src/index.ts";
-import { launch, openHtml } from "./helpers.ts";
+import { launch, openHtml, ORIGIN } from "./helpers.ts";
 
 const ENVIRONMENT: Environment = { browser: "chromium", userAgent: "clock-test", viewport: { width: 1000, height: 700 }, locale: "en-US", timezone: "UTC", featureFlags: [] };
 const MINUTE = 60_000;
@@ -98,7 +98,7 @@ describe("clock-advance on pages built in the test", () => {
     try {
       const pagesBefore = original.page.context().pages().length;
       const context: ObserveContext = { runId: "run_clock", flowId: "f1", scenario: "initial-state", evidence: new MemoryEvidenceStore("run_clock"), environment: ENVIRONMENT, steps: 0 };
-      const observed = await observeClock(original.page, context, opener(body));
+      const observed = (await observeClock(original.page, context, opener(body)))!;
       const [probe] = observed.observation.browser.probes;
       expect(probe).toMatchObject({ kind: "time-limit", stopped: "change", elapsedMs: 5 * MINUTE, changes: [{ kind: "field-cleared", name: "Notes" }] });
       expect(probe!.kind === "time-limit" && probe!.evidence.map((ref) => ref.ref)).toEqual(["run_clock/tree_diff/f1-s1-clock.json"]);
@@ -135,6 +135,34 @@ describe("clock-advance on pages built in the test", () => {
     // A page closed under the probe: it throws, and still closes the context.
     await expect(advanceClock(failing, { checkpointsMs: [MINUTE] })).rejects.toThrow();
     expect(closed).toBe(2);
+  });
+
+  it("measures nothing when the page under test isn't the one the opener loads, and keeps nothing", { timeout: 60_000 }, async () => {
+    const body = `<h1>Step</h1>${later(2 * MINUTE, 'location.href = "/timed-out";')}`;
+    let closed = 0;
+    const open = async (): Promise<FreshPage> => {
+      const fresh = await openHtml(browser, body);
+      return { page: fresh.page, close: async () => { closed += 1; await fresh.close(); } };
+    };
+    const original = await openHtml(browser, body);
+    try {
+      // The flow moved on to another page: the opener's page (the start page) isn't this one.
+      await original.page.goto(`${ORIGIN}/next`);
+      const evidence = new MemoryEvidenceStore("run_clock");
+      const context: ObserveContext = { runId: "run_clock", flowId: "f1", scenario: "initial-state", evidence, environment: ENVIRONMENT, steps: 0 };
+      expect(await observeClock(original.page, context, open)).toBeNull();
+      expect(context.steps).toBe(0);
+      expect(evidence.items.size).toBe(0);
+      expect(closed).toBe(1);
+
+      // Only the fragment differs: the same page, so it is measured.
+      await original.page.goto(`${ORIGIN}/#top`);
+      const observed = await observeClock(original.page, context, open);
+      expect(observed?.observation.browser.probes).toEqual([expect.objectContaining({ kind: "time-limit", stopped: "change", elapsedMs: 5 * MINUTE })]);
+      expect(closed).toBe(2);
+    } finally {
+      await original.close();
+    }
   });
 });
 

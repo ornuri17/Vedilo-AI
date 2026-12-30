@@ -80,18 +80,22 @@ export function selectChecks(rules: RuleRegistry, met: ReadonlySet<Need>, checks
     if (!rule) throw new Error(`check for ${ruleId} v${ruleVersion}: the rule doesn't exist`);
     notTested.push({ ruleId, ruleVersion, criteria: [...rule.wcag], reason });
   };
-  for (const check of checks) {
+  /** Why the rule can't be tested by this call, or undefined when it can (with `check`, the model counts too). */
+  const reasonFor = (ruleId: string, check?: Check): string | undefined => {
     // A probe audit never offers (decision #103): not tested, whatever this call offers.
-    const notOffered = NOT_OFFERED[check.ruleId];
-    const need = notOffered ? undefined : (unmetNeed(check.ruleId, met) ?? (check.usesModel && !met.has("model") ? "model" : undefined));
-    if (notOffered ?? need) skip(check.ruleId, check.ruleVersion, notOffered ?? NEED_REASONS[need!]);
+    const notOffered = NOT_OFFERED[ruleId];
+    if (notOffered) return notOffered;
+    const need = unmetNeed(ruleId, met) ?? (check?.usesModel && !met.has("model") ? "model" : undefined);
+    return need ? NEED_REASONS[need] : undefined;
+  };
+  for (const check of checks) {
+    const reason = reasonFor(check.ruleId, check);
+    if (reason) skip(check.ruleId, check.ruleVersion, reason);
     else run.push(check);
   }
   for (const ruleId of rules.ids()) {
     if (checks.some((check) => check.ruleId === ruleId)) continue;
-    const notOffered = NOT_OFFERED[ruleId];
-    const need = notOffered ? undefined : unmetNeed(ruleId, met);
-    skip(ruleId, rules.latest(ruleId)!.version, notOffered ?? (need ? NEED_REASONS[need] : "no check covers this rule yet"));
+    skip(ruleId, rules.latest(ruleId)!.version, reasonFor(ruleId) ?? "no check covers this rule yet");
   }
   return { run, notTested };
 }
