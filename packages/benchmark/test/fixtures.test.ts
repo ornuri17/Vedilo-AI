@@ -40,11 +40,11 @@ describe("the fixture suite", () => {
     expect(validateSuite(FIXTURES_DIR, loadFixtures(FIXTURES_DIR), rules, COVERAGE_FILE)).toEqual([]);
   });
 
-  it("has 36 fixtures, 10 of them correct, and 29 seeded defects", () => {
+  it("has 39 fixtures, 10 of them correct, and 32 seeded defects", () => {
     const { fixtures } = loadFixtures(FIXTURES_DIR);
-    expect(fixtures.map((fixture) => fixture.fixture)).toEqual(Array.from({ length: 36 }, (_, index) => `fx-${String(index + 1).padStart(2, "0")}`));
+    expect(fixtures.map((fixture) => fixture.fixture)).toEqual(Array.from({ length: 39 }, (_, index) => `fx-${String(index + 1).padStart(2, "0")}`));
     expect(fixtures.filter((fixture) => fixture.kind === "correct").map((fixture) => fixture.fixture)).toEqual(["fx-01", "fx-05", "fx-09", "fx-12", "fx-15", "fx-21", "fx-28", "fx-32", "fx-35", "fx-36"]);
-    expect(fixtures.flatMap((fixture) => fixture.defects)).toHaveLength(29);
+    expect(fixtures.flatMap((fixture) => fixture.defects)).toHaveLength(32);
   });
 });
 
