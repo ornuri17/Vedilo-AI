@@ -39,3 +39,5 @@ export { TIMING_CHECKS, pageTimer, PAGE_TIMER_PROMPT_VERSION } from "./timing.ts
 // Exported but not in CHECKS until their rules are in kb/rules (decision #172: cards L8 and L7).
 export { MEDIA_CHECKS, alternativePresent, captionsPresent, descriptionOrAlternative, audioDescription, liveCaptions } from "./media.ts";
 export { REFRESH_CHECKS, metaRefresh, TWENTY_HOURS_S } from "./refresh.ts";
+// Exported but not in CHECKS until its rule is in kb/rules (decision #104).
+export { ERROR_PREVENTION_CHECKS, errorPrevention, ERROR_PREVENTION_PROMPT_VERSION } from "./error-prevention.ts";

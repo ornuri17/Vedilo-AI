@@ -362,7 +362,35 @@ export type ProbeResult =
       changes: TimeLimitChange[];
       diff?: TreeDiff;
       evidence: EvidenceRef[];
-    };
+    }
+  /**
+   * The view's consequence tags (decision #104, 3.3.4): the controls that would pay or delete, and
+   * the forms that take card details, read from the view as it is. Nothing is pressed or focused:
+   * the risk guard stops every step that would activate one. The executor adds it to the first
+   * observation of each view state in a run that has a tag, and to no other.
+   * - controls: the visible buttons, links and menu items whose name gets a `pay` or `delete` floor
+   *   from the risk guard (`via: "name"`), and the control that submits a form with a card field
+   *   (`via: "card-form"`, risk `pay`); one entry per control;
+   * - forms: every form that holds a tagged control or a card field, with its card fields and its
+   *   checkboxes (a confirmation checkbox is one way to meet 3.3.4).
+   * Only keys of the view, roles and scrubbed names are kept, never a value.
+   */
+  | { kind: "consequence"; controls: ConsequenceControl[]; forms: ConsequenceForm[] };
+
+/** A control the consequence tagging found (decision #104). `formKey` is the form it is in, a key of `forms`. */
+export interface ConsequenceControl extends LayoutItem {
+  risk: "pay" | "delete";
+  via: "name" | "card-form";
+  formKey?: string;
+  /** aria-haspopup on the element, other than "false": it opens a menu or dialog first. Null when it couldn't be read. */
+  hasPopup: boolean | null;
+}
+
+/** A form the consequence tagging found (decision #104): its fields with a `cc-*` autocomplete token, and its checkboxes. */
+export interface ConsequenceForm extends LayoutItem {
+  cardFields: LayoutItem[];
+  checkboxes: LayoutItem[];
+}
 
 /**
  * One change the clock-advance probe saw (decision #103). Keys are the fresh page's, not the page
