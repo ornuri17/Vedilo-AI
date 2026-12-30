@@ -36,7 +36,7 @@ const VIEW = fakeSnapshot([
   { key: "text", role: "StaticText", name: "A line of text" },
 ]);
 const common = { runLayout: { width: 1280, height: 800 }, reached: true, problems: [], lost: [], addedControls: [], evidence: EVIDENCE };
-const reflowProbe = (over: Partial<ReflowProbe> = {}): ReflowProbe => ({ kind: "reflow", state: RUN_STATES["small-320"], documentWidth: 320, viewportWidth: 320, overflow: [], allowedOverflow: 0, ...common, ...over });
+const reflowProbe = (over: Partial<ReflowProbe> = {}): ReflowProbe => ({ kind: "reflow", state: RUN_STATES["small-320"], documentWidth: 320, viewportWidth: 320, overflow: [], allowedOverflow: 0, offscreen: 0, ...common, ...over });
 const orientationProbe = (over: Partial<OrientationProbe> = {}): OrientationProbe => ({ kind: "orientation", state: RUN_STATES.portrait, rotation: { from: 0, to: 0 }, ...common, ...over });
 const past = (key: string, role: string, name: string, where: LayoutOverflow["where"], extra: Partial<LayoutOverflow> = {}): LayoutOverflow => ({ key, role, name, where, past: 580, preformatted: false, ...extra });
 const observe = (...probes: ProbeResult[]) => fakeObservation({ scenario: "initial-state", after: VIEW, probes });
@@ -70,17 +70,29 @@ describe("rule.layout.reflow check", () => {
     expect(result!.observed).toMatch(/only controls or preformatted text/);
   });
 
-  it("suspects content the page hides past its edge, and content scrolling in a box of its own", () => {
-    const results = runReflow(reflowProbe({ overflow: [past("text", "StaticText", "A line of text", "clipped"), past("t2", "StaticText", "Wide", "region", { regionKey: "box" })] }));
-    expect(results.map((entry) => entry.verdict)).toEqual(["suspected_failure", "suspected_failure"]);
-    expect(results[0]!.observed).toMatch(/hides what overflows, so it can't be scrolled to/);
-    expect(results[1]!.observed).toMatch(/in a box of its own that isn't a table, image, map or toolbar/);
+  it("suspects content the page hides past its edge, content past the edge of a fixed box, and content scrolling in a box of its own", () => {
+    const results = runReflow(reflowProbe({ overflow: [past("text", "StaticText", "A line of text", "clipped"), past("bar", "link", "Help", "fixed"), past("t2", "StaticText", "Wide", "region", { regionKey: "box" })] }));
+    expect(results.map((entry) => entry.verdict)).toEqual(["suspected_failure", "suspected_failure", "suspected_failure"]);
+    expect(results[0]!.observed).toBe(`at 320 pixels wide content is past the page's edge, where the page hides what overflows sideways, so it can't be scrolled to: StaticText "A line of text" by 580 px; no new control appeared that could show it`);
+    expect(results[1]!.observed).toMatch(/^at 320 pixels wide content is past the view's edge in a box fixed to the view, so it can't be scrolled to: link "Help" by 580 px; no new control/);
+    expect(results[2]!.observed).toMatch(/in a box of its own that isn't a table, image, map or toolbar/);
+  });
+
+  it("is inconclusive, as for lost content, about content past an edge it can't be scrolled to when a new control may show it", () => {
+    const menu = { addedControls: [{ key: "menu", role: "button", name: "Menu" }] };
+    const results = runReflow(reflowProbe({ ...menu, overflow: [past("pricing", "link", "Pricing", "clipped"), past("about", "link", "About", "fixed")] }));
+    expect(results.map((entry) => entry.verdict)).toEqual(["inconclusive", "inconclusive"]);
+    for (const entry of results) expect(entry.observed).toMatch(/; 1 new control appeared \(button "Menu"\), which may show it, and the probe doesn't open it$/);
+    // The same content lost from the tree gets the same verdict.
+    expect(runReflow(reflowProbe({ ...menu, lost: ["pricing"] })).map((entry) => entry.verdict)).toEqual(["inconclusive"]);
+    // Content the page scrolls sideways to is past the edge whatever a new control does.
+    expect(runReflow(reflowProbe({ ...menu, documentWidth: 900, overflow: [past("text", "StaticText", "A line of text", "page")] }))[0]!.verdict).toBe("confirmed_failure");
   });
 
   it("suspects lost content when no new control appeared, naming it from the view", () => {
     const [result] = runReflow(reflowProbe({ lost: ["nav", "text"] }));
     expect(result).toMatchObject({ verdict: "suspected_failure", element: { key: "nav" }, state: RUN_STATES["small-320"] });
-    expect(result!.observed).toBe(`2 pieces of content shown at 1280 by 800 pixels are gone from the page at 320 pixels wide: navigation "", StaticText "A line of text"; no new control appeared that could show them`);
+    expect(result!.observed).toBe(`2 pieces of content shown at 1280 by 800 pixels are gone from the page or out of view at 320 pixels wide: navigation "", StaticText "A line of text"; no new control appeared that could show them`);
   });
 
   it("is inconclusive about lost content when a new control may show it", () => {
@@ -103,6 +115,9 @@ describe("rule.layout.reflow check", () => {
     const [table] = runReflow(reflowProbe({ allowedOverflow: 3 }));
     expect(table!.verdict).toBe("pass");
     expect(table!.observed).toMatch(/; 3 pieces of content past an edge are in a table, image, map or toolbar$/);
+    const [drawer] = runReflow(reflowProbe({ offscreen: 2 }));
+    expect(drawer!.verdict).toBe("pass");
+    expect(drawer!.observed).toMatch(/; 2 pieces of content are parked outside the view, as a closed drawer is, which is no overflow$/);
   });
 
   it("gives every failure its own result, and no pass beside them", () => {
@@ -126,7 +141,7 @@ describe("rule.layout.orientation check", () => {
   it("suspects content gone in portrait, and is inconclusive when a new control may show it", () => {
     const [locked] = runOrientation(orientationProbe({ lost: ["text"] }));
     expect(locked).toMatchObject({ verdict: "suspected_failure", element: { key: "text" }, state: RUN_STATES.portrait });
-    expect(locked!.observed).toMatch(/^1 piece of content shown at 1280 by 800 pixels is gone from the page in portrait \(800 by 1280 pixels\): StaticText "A line of text"/);
+    expect(locked!.observed).toMatch(/^1 piece of content shown at 1280 by 800 pixels is gone from the page or out of view in portrait \(800 by 1280 pixels\): StaticText "A line of text"/);
     expect(runOrientation(orientationProbe({ lost: ["text"], addedControls: [{ key: "more", role: "button", name: "More" }] }))[0]!.verdict).toBe("inconclusive");
   });
 

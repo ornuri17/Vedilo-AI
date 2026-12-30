@@ -21,6 +21,10 @@ const contextFor = (id: string): ObserveContext => ({ runId: `run_${id}`, flowId
 const STYLE = `<style>body { margin: 8px; font: 16px sans-serif; }</style>`;
 const LONG = "This sentence is set in a box far wider than a phone, so at 320 pixels it runs past the edge.";
 const page = (body: string) => `${STYLE}<main><h1>Plans</h1>${body}<button type="button">Start</button></main>`;
+const DRAWER = `.drawer, .menu { display: none; } .drawer { position: fixed; top: 0; right: 0; width: 260px; height: 100%; transform: translateX(100%); }
+  @media (max-width: 600px) { header nav { display: none; } .menu, .drawer { display: block; } }`;
+const DRAWER_HTML = `<header><nav><a href="#pricing">Pricing</a> <a href="#about">About us</a></nav><button type="button" class="menu" aria-expanded="false">Menu</button></header>
+  <div class="drawer"><a href="#pricing">Pricing</a> <a href="#about">About us</a></div>`;
 const PAGES = {
   overflow: page(`<p style="width: 900px">${LONG}</p>`),
   stacked: page(`<style>.row { display: flex; flex-wrap: wrap; gap: 12px; } .row > div { flex: 1 1 260px; }</style>
@@ -33,6 +37,13 @@ const PAGES = {
     <button type="button" class="menu" aria-expanded="false">Menu</button><nav><a href="#pricing">Pricing</a> <a href="#about">About us</a></nav>${page("<p>Choose a plan.</p>")}`,
   locked: `<style>.turn { display: none; } @media (orientation: portrait) { main { display: none; } .turn { display: block; } }</style>${page("<p>Choose a plan.</p>")}<p class="turn">Turn your device to landscape.</p>`,
   turned: `<style>@media (orientation: portrait) { body { transform: rotate(90deg); transform-origin: top left; } }</style>${page("<p>Choose a plan.</p>")}`,
+  // A closed off-canvas drawer behind a Menu button at 600 px and below: fixed to the view's end and moved out of it.
+  drawer: `<style>${DRAWER}</style>${DRAWER_HTML}${page("<p>Choose a plan.</p>")}`,
+  drawerClipped: `<style>${DRAWER} body { overflow-x: hidden; }</style>${DRAWER_HTML}${page("<p>Choose a plan.</p>")}`,
+  // The same drawer, closed at every size, on a page that scrolls sideways for another reason.
+  drawerOnWidePage: `<style>${DRAWER} .drawer { display: block; }</style>${DRAWER_HTML}${page(`<p style="width: 900px">${LONG}</p>`)}`,
+  // A bar fixed to the view that doesn't fit at 320: no scroll can bring in its end.
+  fixedBar: `<style>.bar { position: fixed; bottom: 0; left: 0; white-space: nowrap; }</style>${page("<p>Choose a plan.</p>")}<div class="bar">We use cookies to remember your plan and the language you chose. <a href="#ok">Accept all cookies</a></div>`,
   email: page(`<p style="width: 900px">Write to someone@example.com for help with any of the plans on this page today.</p><label>Password <input type="password" value="hunter2-secret"></label>`),
 };
 
@@ -93,6 +104,30 @@ describe("reflow probe", () => {
   it("reports text past the edge of a page that hides its sideways overflow as clipped", async () => {
     const { probe: result } = await reflow(PAGES.clipped);
     expect(result.overflow).toEqual([expect.objectContaining({ role: "StaticText", where: "clipped" })]);
+  });
+
+  it("reports a closed fixed drawer as content out of view behind a new control, not as overflow", async () => {
+    for (const body of [PAGES.drawer, PAGES.drawerClipped]) {
+      const { probe: result, observation } = await reflow(body);
+      expect(result).toMatchObject({ reached: true, documentWidth: 320, overflow: [], offscreen: 2 });
+      // As a drawer that is display: none at 320 would be: its links are lost, and a Menu button appeared.
+      expect(named(observation, result.lost)).toEqual(["link Pricing", "link About us"]);
+      expect(result.addedControls).toEqual([expect.objectContaining({ role: "button", name: "Menu" })]);
+    }
+  });
+
+  it("doesn't count a closed fixed drawer as overflow when the page scrolls sideways for another reason", async () => {
+    const { probe: result } = await reflow(PAGES.drawerOnWidePage);
+    expect(result.documentWidth).toBeGreaterThan(900);
+    expect(result.overflow).toEqual([expect.objectContaining({ role: "StaticText", name: LONG.slice(0, 80), where: "page" })]);
+    expect(result.offscreen).toBe(2);
+  });
+
+  it("reports content past the view's edge in a box fixed to the view as fixed", async () => {
+    const { probe: result } = await reflow(PAGES.fixedBar);
+    expect(result.documentWidth).toBe(320);
+    expect(result.overflow).toEqual(expect.arrayContaining([expect.objectContaining({ role: "link", name: "Accept all cookies", where: "fixed" })]));
+    expect(result.overflow.every((entry) => entry.where === "fixed")).toBe(true);
   });
 
   it("reports content gone at 320 with no new control", async () => {

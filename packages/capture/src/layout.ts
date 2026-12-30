@@ -6,7 +6,8 @@
 //
 // - Reflow, at small-320: the content past an edge (the page's, or a box's of its own that scrolls
 //   sideways), outside the regions that may scroll in two dimensions; and the content shown in the
-//   run's layout and gone from the tree at 320, with the new controls that might reveal it.
+//   run's layout and gone at 320 (from the tree, or parked outside the view, as a closed drawer is),
+//   with the new controls that might reveal it.
 // - Orientation, in portrait (or in a desktop landscape when the run is in portrait): the content
 //   gone in the other orientation, the new controls, and a quarter turn the page gives itself.
 //
@@ -50,7 +51,7 @@ interface InPageOptions {
 
 interface InPageItem {
   index: number;
-  where: "page" | "clipped" | "region";
+  where: "page" | "clipped" | "fixed" | "region";
   /** Index of the nearest node argument at or around the scroll box, for region; -1 otherwise. */
   region: number;
   past: number;
@@ -62,6 +63,8 @@ interface InPageLayout {
   documentWidth: number;
   viewportWidth: number;
   items: InPageItem[];
+  /** Indexes of the content past the view's end edge that is parked outside it, not overflowing (see below). */
+  offscreen: number[];
   rotation: number;
 }
 
@@ -69,9 +72,16 @@ interface InPageLayout {
  * Runs in the page, with the snapshot's nodes (null where one couldn't be resolved) after the
  * options. Self-contained: it is sent as source. Reads only. For each content node, it clips the
  * node's box to every ancestor that clips sideways, and reports it when it reaches past the edge of
- * a box that scrolls sideways (region) or past the page's edge (page, or clipped when the page hides
- * its sideways overflow). Overflow toward the page's start (left, in a left-to-right page) can't be
- * scrolled to and is where pages park content they hide, so only the end side counts for the page.
+ * a box that scrolls sideways (region) or past the page's edge. Past the page's end edge, it is:
+ * - fixed: in a box fixed to the view that reaches past its edge, so scrolling can't bring it in;
+ * - page: elsewhere, with the page scrolling sideways to it;
+ * - clipped: elsewhere, with the root or the body hiding sideways overflow, so it can't be scrolled to;
+ * - offscreen: in a box (fixed, absolute or moved by a transform) wholly past the view's edge, as a
+ *   closed drawer is, where the page doesn't scroll to it; or past the edge of a page that neither
+ *   scrolls nor clips sideways. That is content parked out of view, not content that didn't reflow,
+ *   so it is no overflow, and the probe treats it as not shown.
+ * Overflow toward the page's start (left, in a left-to-right page) can't be scrolled to and is where
+ * pages park content they hide, so only the end side counts for the page.
  */
 function layoutInPage(options: InPageOptions, ...nodes: (Node | null)[]): InPageLayout {
   const indexOf = new Map<Node, number>();
@@ -107,7 +117,29 @@ function layoutInPage(options: InPageOptions, ...nodes: (Node | null)[]): InPage
     }
     return -1;
   };
+  const fixedIn = (element: Element) => {
+    for (let current: Element | null = element; current && current !== html; current = current.parentElement) {
+      if (getComputedStyle(current).position === "fixed") return true;
+    }
+    return false;
+  };
+  // Whether a box around the content, out of the flow or moved by a transform, is wholly past the
+  // view's end edge. A fixed box and what is in it are measured against the view, not the page.
+  const parkedIn = (element: Element, fixed: boolean) => {
+    let inFixed = fixed;
+    for (let current: Element | null = element; current && current !== html && current !== body; current = current.parentElement) {
+      const style = getComputedStyle(current);
+      if (style.position === "fixed" || style.position === "absolute" || style.transform !== "none" || style.translate !== "none") {
+        const box = current.getBoundingClientRect();
+        const shift = inFixed ? 0 : scrollX;
+        if (rtl ? box.right + shift <= 1 : box.left + shift >= viewportWidth - 1) return true;
+      }
+      if (style.position === "fixed") inFixed = false;
+    }
+    return false;
+  };
   const items: InPageItem[] = [];
+  const offscreen: number[] = [];
   for (const index of options.items) {
     const node = nodes[index];
     if (!node) continue;
@@ -150,9 +182,18 @@ function layoutInPage(options: InPageOptions, ...nodes: (Node | null)[]): InPage
       items.push({ index, where: "region", region: keyed(region), past: Math.round(past), allowed: allowed(element), preformatted });
       continue;
     }
-    const over = rtl ? -(left + scrollX) : right + scrollX - viewportWidth;
+    const fixed = fixedIn(element);
+    // Scrolling the page doesn't move content fixed to the view.
+    const shift = fixed ? 0 : scrollX;
+    const over = rtl ? -(left + shift) : right + shift - viewportWidth;
     if (over <= 1) continue;
-    items.push({ index, where: pageScrolls ? "page" : "clipped", region: -1, past: Math.round(over), allowed: allowed(element), preformatted });
+    let where: InPageItem["where"] | "offscreen";
+    if (fixed) where = parkedIn(element, true) ? "offscreen" : "fixed";
+    else if (pageScrolls) where = "page";
+    else if (clipsX(viewportX)) where = parkedIn(element, false) ? "offscreen" : "clipped";
+    else where = "offscreen";
+    if (where === "offscreen") offscreen.push(index);
+    else items.push({ index, where, region: -1, past: Math.round(over), allowed: allowed(element), preformatted });
   }
   // The largest turn a transform gives the root, the body or a child of the body, from 0 to 90 degrees.
   const turnOf = (element: Element) => {
@@ -172,7 +213,7 @@ function layoutInPage(options: InPageOptions, ...nodes: (Node | null)[]): InPage
   };
   const turned = [html, ...(body ? [body, ...Array.from(body.children)] : [])];
   const rotation = Math.round(Math.max(0, ...turned.map(turnOf)));
-  return { documentWidth, viewportWidth, items, rotation };
+  return { documentWidth, viewportWidth, items, offscreen, rotation };
 }
 
 /** The in-page function as sent; see colors.ts for why it is wrapped. */
@@ -196,12 +237,15 @@ function shown(snapshot: A11ySnapshot, key: string): boolean {
 
 const signature = (node: A11yNode) => `${node.role}|${normalize(node.name || node.text || "")}`;
 
-/** The shown content of a snapshot, by role and name, each with its keys in document order. */
-function shownContent(snapshot: A11ySnapshot, only: (node: A11yNode) => boolean = isContent): Map<string, string[]> {
+/**
+ * The shown content of a snapshot, by role and name, each with its keys in document order. Keys in
+ * `parked` (content the layout read found parked outside the view) aren't shown.
+ */
+function shownContent(snapshot: A11ySnapshot, only: (node: A11yNode) => boolean, parked: ReadonlySet<string>): Map<string, string[]> {
   const out = new Map<string, string[]>();
   for (const key of snapshot.order) {
     const node = snapshot.nodes[key]!;
-    if (!only(node) || !shown(snapshot, key)) continue;
+    if (!only(node) || parked.has(key) || !shown(snapshot, key)) continue;
     const entry = out.get(signature(node)) ?? [];
     entry.push(key);
     out.set(signature(node), entry);
@@ -224,16 +268,25 @@ function pick(keys: string[], count: number, other: A11ySnapshot): string[] {
   return [...absent, ...keys.filter((key) => other.nodes[key])].slice(0, count);
 }
 
+/** The keys of each snapshot whose content the layout read found parked outside the view. */
+export interface Parked {
+  before: ReadonlySet<string>;
+  other: ReadonlySet<string>;
+}
+const NONE_PARKED: Parked = { before: new Set(), other: new Set() };
+
 /**
  * Content shown in the run's layout, before and after the probe, and not in `other`, by role and
  * name: a repeat counts. Content that changed between the two run-layout reads (a timer, a rotating
- * banner) is not counted, because nothing ties its going to the state.
+ * banner) is not counted, because nothing ties its going to the state. Content parked outside the
+ * view (a closed drawer) isn't shown, so a drawer moved off screen is lost as one that is
+ * `display: none` is. The read after the probe isn't measured, so the read before it limits the count.
  */
-export function lostContent(before: A11ySnapshot, back: A11ySnapshot, other: A11ySnapshot): string[] {
-  const inBack = shownContent(back);
-  const inOther = shownContent(other);
+export function lostContent(before: A11ySnapshot, back: A11ySnapshot, other: A11ySnapshot, parked: Parked = NONE_PARKED): string[] {
+  const inBack = shownContent(back, isContent, new Set());
+  const inOther = shownContent(other, isContent, parked.other);
   const lost: string[] = [];
-  for (const [sig, keys] of shownContent(before)) {
+  for (const [sig, keys] of shownContent(before, isContent, parked.before)) {
     const count = Math.min(keys.length, inBack.get(sig)?.length ?? 0) - (inOther.get(sig)?.length ?? 0);
     if (count > 0) lost.push(...pick(keys, count, other));
   }
@@ -241,11 +294,11 @@ export function lostContent(before: A11ySnapshot, back: A11ySnapshot, other: A11
   return outermost(before, lost.sort((a, b) => order.get(a)! - order.get(b)!));
 }
 
-/** Controls shown in `other` and not in the run's layout, by role and name. */
-export function addedControls(before: A11ySnapshot, other: A11ySnapshot): string[] {
-  const inBefore = shownContent(before, isControl);
+/** Controls shown in `other` and not in the run's layout, by role and name; parked ones aren't shown. */
+export function addedControls(before: A11ySnapshot, other: A11ySnapshot, parked: Parked = NONE_PARKED): string[] {
+  const inBefore = shownContent(before, isControl, parked.before);
   const added: string[] = [];
-  for (const [sig, keys] of shownContent(other, isControl)) {
+  for (const [sig, keys] of shownContent(other, isControl, parked.other)) {
     const count = keys.length - (inBefore.get(sig)?.length ?? 0);
     if (count > 0) added.push(...pick(keys, count, before));
   }
@@ -262,6 +315,8 @@ interface Measured {
   documentWidth: number;
   viewportWidth: number;
   overflow: (LayoutOverflow & { allowed: boolean })[];
+  /** Keys of the content parked outside the view: no overflow, and not shown. */
+  offscreen: string[];
   rotation: number;
 }
 
@@ -292,7 +347,7 @@ export async function measureLayout(page: Page, captured: CapturedTree): Promise
       preformatted: entry.preformatted,
       allowed: entry.allowed,
     }));
-    return { documentWidth: raw.documentWidth, viewportWidth: raw.viewportWidth, overflow, rotation: raw.rotation };
+    return { documentWidth: raw.documentWidth, viewportWidth: raw.viewportWidth, overflow, offscreen: raw.offscreen.map((index) => keys[index]!), rotation: raw.rotation };
   } finally {
     await release(cdp, group);
   }
@@ -369,24 +424,29 @@ async function visitState(page: Page, name: string, chooseState: (layout: Layout
 /** What both probes compare: the content lost in the other state, and the controls it added. */
 function comparison(visit: StateVisit & { state: RunState }) {
   const other = visit.other?.snapshot;
-  const lost = other ? lostContent(visit.before.snapshot, visit.back.snapshot, other).slice(0, MAX_LAYOUT_ITEMS) : [];
-  const added = other ? addedControls(visit.before.snapshot, other).slice(0, MAX_LAYOUT_ITEMS).map((key) => item(other, key)) : [];
+  const parked: Parked = { before: new Set(visit.readBefore.offscreen), other: new Set(visit.readOther?.offscreen ?? []) };
+  const lost = other ? lostContent(visit.before.snapshot, visit.back.snapshot, other, parked).slice(0, MAX_LAYOUT_ITEMS) : [];
+  const added = other ? addedControls(visit.before.snapshot, other, parked).slice(0, MAX_LAYOUT_ITEMS).map((key) => item(other, key)) : [];
   return { state: visit.state, runLayout: visit.runLayout, reached: visit.check.reached, problems: visit.check.problems, lost, addedControls: added };
 }
 
 /**
- * The reflow probe's result. Content clipped out of view at 320 that was clipped out of view in the
- * run's layout too (a slide parked past the edge) isn't counted: 320 didn't hide it.
+ * The reflow probe's result. Content out of view past the edge at 320 (clipped, or in a box fixed
+ * to the view) that was out of view the same way in the run's layout too (a slide parked past the
+ * edge) isn't counted: 320 didn't hide it.
  */
 export function reflowResult(visit: StateVisit & { state: RunState }): Omit<ReflowProbe, "evidence"> {
   const base = comparison(visit);
   const read = visit.readOther;
-  if (!read || !visit.other) return { kind: "reflow", documentWidth: 0, viewportWidth: 0, overflow: [], allowedOverflow: 0, ...base };
-  const hiddenBefore = new Set(visit.readBefore.overflow.filter((entry) => entry.where === "clipped").map((entry) => signature(visit.before.snapshot.nodes[entry.key]!)));
-  const counted = read.overflow.filter((entry) => !(entry.where === "clipped" && hiddenBefore.has(signature(visit.other!.snapshot.nodes[entry.key]!))));
+  if (!read || !visit.other) return { kind: "reflow", documentWidth: 0, viewportWidth: 0, overflow: [], allowedOverflow: 0, offscreen: 0, ...base };
+  const outOfView = (entry: LayoutOverflow) => entry.where === "clipped" || entry.where === "fixed";
+  const outOfViewKey = (entry: LayoutOverflow, snapshot: A11ySnapshot) => `${entry.where}|${signature(snapshot.nodes[entry.key]!)}`;
+  const hiddenBefore = new Set(visit.readBefore.overflow.filter(outOfView).map((entry) => outOfViewKey(entry, visit.before.snapshot)));
+  const counted = read.overflow.filter((entry) => !(outOfView(entry) && hiddenBefore.has(outOfViewKey(entry, visit.other!.snapshot))));
   const outer = new Set(outermost(visit.other.snapshot, counted.filter((entry) => !entry.allowed).map((entry) => entry.key)));
   const overflow = counted.filter((entry) => !entry.allowed && outer.has(entry.key)).slice(0, MAX_LAYOUT_ITEMS).map(({ allowed: _allowed, ...entry }) => entry);
-  return { kind: "reflow", documentWidth: read.documentWidth, viewportWidth: read.viewportWidth, overflow, allowedOverflow: counted.filter((entry) => entry.allowed).length, ...base };
+  const offscreen = outermost(visit.other.snapshot, read.offscreen).length;
+  return { kind: "reflow", documentWidth: read.documentWidth, viewportWidth: read.viewportWidth, overflow, allowedOverflow: counted.filter((entry) => entry.allowed).length, offscreen, ...base };
 }
 
 async function observeLayout(page: Page, context: ObserveContext, name: "reflow" | "orientation", chooseState: (layout: Layout) => RunState, options: LayoutOptions): Promise<Observed> {

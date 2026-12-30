@@ -7,11 +7,13 @@
 // Reflow:
 // - Text past the page's edge at 320, with the page scrolling sideways to it, outside the regions
 //   that may scroll in two dimensions: confirmed. It is measured on the page's own boxes.
-// - Only controls or preformatted text past the page's edge, content in a box of its own that
-//   scrolls sideways, or content the page hides past its edge: suspected. A person decides whether
-//   that content needs two dimensions (code, a layout that is a diagram) or is reached another way.
-// - Content shown in the run's layout and gone from the tree at 320: suspected when no new control
-//   appeared, inconclusive when one did, because the probe doesn't open it to see what it reveals.
+// - Only controls or preformatted text past the page's edge, or content in a box of its own that
+//   scrolls sideways: suspected. A person decides whether that content needs two dimensions (code, a
+//   layout that is a diagram).
+// - Content past the edge that can't be scrolled to (the root or the body clips it, or it is in a
+//   box fixed to the view), and content shown in the run's layout and not shown at 320 (gone from
+//   the tree, or parked outside the view): suspected when no new control appeared, inconclusive when
+//   one did, because the probe doesn't open it to see what it reveals.
 // Orientation:
 // - The page turns itself a quarter turn in the other orientation only: confirmed. It shows the
 //   run's orientation on a screen in the other one.
@@ -58,17 +60,26 @@ function emitter(check: Check, rule: Rule, observation: Observation, probe: Layo
   };
 }
 
+/**
+ * Content the user can't get to in the state: suspected when no new control appeared, inconclusive
+ * when one did, since the probe doesn't open it to see what it shows.
+ */
+function emitUnreached(probe: LayoutComparison, observed: string, count: number, emit: Emit, key: string | undefined): void {
+  const them = count === 1 ? "it" : "them";
+  if (probe.addedControls.length === 0) {
+    emit("suspected_failure", `${observed}; no new control appeared that could show ${them}`, key);
+  } else {
+    const added = listed(probe.addedControls, (entry) => quoted(entry.role, entry.name));
+    emit("inconclusive", `${observed}; ${plural(probe.addedControls.length, "new control")} appeared (${added}), which may show ${them}, and the probe doesn't open ${probe.addedControls.length === 1 ? "it" : "them"}`, key);
+  }
+}
+
 /** The content the probe saw go, and what it can say about it, or nothing when none went. */
 function judgeLost(observation: Observation, probe: LayoutComparison, where: string, emit: Emit): boolean {
   if (probe.lost.length === 0) return false;
   const view = observation.browser.after;
-  const lost = `${plural(probe.lost.length, "piece")} of content shown at ${probe.runLayout.width} by ${probe.runLayout.height} pixels ${probe.lost.length === 1 ? "is" : "are"} gone from the page ${where}: ${listed(probe.lost, (key) => nodeName(view.nodes[key], key))}`;
-  if (probe.addedControls.length === 0) {
-    emit("suspected_failure", `${lost}; no new control appeared that could show ${probe.lost.length === 1 ? "it" : "them"}`, probe.lost[0]);
-  } else {
-    const added = listed(probe.addedControls, (entry) => quoted(entry.role, entry.name));
-    emit("inconclusive", `${lost}; ${plural(probe.addedControls.length, "new control")} appeared (${added}), which may show ${probe.lost.length === 1 ? "it" : "them"}, and the probe doesn't open ${probe.addedControls.length === 1 ? "it" : "them"}`, probe.lost[0]);
-  }
+  const lost = `${plural(probe.lost.length, "piece")} of content shown at ${probe.runLayout.width} by ${probe.runLayout.height} pixels ${probe.lost.length === 1 ? "is" : "are"} gone from the page or out of view ${where}: ${listed(probe.lost, (key) => nodeName(view.nodes[key], key))}`;
+  emitUnreached(probe, lost, probe.lost.length, emit, probe.lost[0]);
   return true;
 }
 
@@ -104,7 +115,12 @@ export const reflow: Check = {
         const clipped = probe.overflow.filter((entry) => entry.where === "clipped");
         if (clipped.length > 0) {
           found = true;
-          emit("suspected_failure", `${at} content is past the page's edge, where the page hides what overflows, so it can't be scrolled to: ${listed(clipped, overflowWords)}`, clipped[0]!.key);
+          emitUnreached(probe, `${at} content is past the page's edge, where the page hides what overflows sideways, so it can't be scrolled to: ${listed(clipped, overflowWords)}`, clipped.length, emit, clipped[0]!.key);
+        }
+        const fixed = probe.overflow.filter((entry) => entry.where === "fixed");
+        if (fixed.length > 0) {
+          found = true;
+          emitUnreached(probe, `${at} content is past the view's edge in a box fixed to the view, so it can't be scrolled to: ${listed(fixed, overflowWords)}`, fixed.length, emit, fixed[0]!.key);
         }
         const region = probe.overflow.filter((entry) => entry.where === "region");
         if (region.length > 0) {
@@ -114,9 +130,11 @@ export const reflow: Check = {
         if (judgeLost(observation, probe, at, emit)) found = true;
         if (!found) {
           const allowed = probe.allowedOverflow > 0 ? `; ${plural(probe.allowedOverflow, "piece")} of content past an edge ${probe.allowedOverflow === 1 ? "is" : "are"} in a table, image, map or toolbar` : "";
+          // Content parked outside the view at 320 (a closed drawer) is no overflow.
+          const parked = probe.offscreen > 0 ? `; ${plural(probe.offscreen, "piece")} of content ${probe.offscreen === 1 ? "is" : "are"} parked outside the view, as a closed drawer is, which is no overflow` : "";
           // A page wider than the view with no content past its edge scrolls sideways onto empty space only.
           const wider = probe.documentWidth > probe.viewportWidth + 1 ? `; the page is ${probe.documentWidth} px wide, but none of its text, controls or images is past the edge` : "";
-          emit("pass", `${at} nothing is past the page's edge or lost from the page${allowed}${wider}`);
+          emit("pass", `${at} nothing is past the page's edge or lost from the page${allowed}${parked}${wider}`);
         }
       }
     }

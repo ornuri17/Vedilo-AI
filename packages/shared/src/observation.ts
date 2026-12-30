@@ -326,10 +326,14 @@ export type ProbeResult =
    * The reflow probe (decision #143, 1.4.10): the page put in the small-320 state, 320 CSS px wide,
    * and compared with the run's own layout, then put back. `overflow` is the content past an edge
    * at 320 outside the regions allowed to scroll in two dimensions (tables, images, maps, video,
-   * toolbars); `allowedOverflow` counts the content past an edge inside them.
+   * toolbars); `allowedOverflow` counts the content past an edge inside them. `offscreen` counts the
+   * content (the outermost) parked outside the view at 320, as a closed drawer is: in a fixed,
+   * absolute or transformed box wholly past the view's edge that the page doesn't scroll to, or past
+   * the edge of a page that neither scrolls nor clips sideways. It is no overflow, and it counts as
+   * not shown, so `lost` holds it when the run's layout showed it.
    * `documentWidth` is the page's scroll width at 320, `viewportWidth` its width without a scrollbar.
    */
-  | ({ kind: "reflow"; documentWidth: number; viewportWidth: number; overflow: LayoutOverflow[]; allowedOverflow: number } & LayoutComparison)
+  | ({ kind: "reflow"; documentWidth: number; viewportWidth: number; overflow: LayoutOverflow[]; allowedOverflow: number; offscreen: number } & LayoutComparison)
   /**
    * The orientation probe (decision #143, 1.3.4): the page put in the other orientation (portrait,
    * or a desktop landscape when the run is in portrait), compared with the run's own, then put back.
@@ -349,7 +353,8 @@ export type ProbeResult =
  *   that didn't get there has no comparison: `overflow`, `lost` and `addedControls` are empty, and
  *   judgment must call it inconclusive, never a pass;
  * - lost: text, controls and images shown in the run's layout, both before and after the probe,
- *   and gone from the tree in `state` (keys of the view; the outermost only);
+ *   and not shown in `state`: gone from the tree, or parked outside the view (keys of the view; the
+ *   outermost only);
  * - addedControls: controls shown in `state` and not in the run's layout, which may reveal what
  *   was lost (keys of the snapshot in `evidence`).
  */
@@ -373,12 +378,16 @@ export interface LayoutItem {
 /**
  * Content past an edge at 320 px (decision #143), a key of the snapshot in the probe's `evidence`.
  * - page: past the page's edge, and the page scrolls sideways to it;
- * - clipped: past the page's edge where the page hides what overflows, so it can't be scrolled to;
+ * - clipped: past the page's edge where the page hides what overflows (`overflow-x: hidden` or
+ *   `clip` on the root, or on the body when the root's is visible), so it can't be scrolled to;
+ * - fixed: past the view's edge in a box fixed to the view that starts inside it, so scrolling can't bring it in;
  * - region: past the edge of a box of its own that scrolls sideways (`regionKey`, when the box is in the tree).
+ * Content in a box wholly past the view's edge that the page doesn't scroll to (a closed drawer) is
+ * none of these: the reflow probe counts it in `offscreen`.
  * `past` is how far past the edge, in CSS px. `preformatted` is text inside `pre` or `code`.
  */
 export interface LayoutOverflow extends LayoutItem {
-  where: "page" | "clipped" | "region";
+  where: "page" | "clipped" | "fixed" | "region";
   regionKey?: string;
   past: number;
   preformatted: boolean;
