@@ -163,6 +163,11 @@ Twenty sign-up pages, each seeded with known issues or deliberately correct. Eve
 | fx-18 | Positive tabindex sends focus to the footer before the form | Suspected: 2.4.3 |
 | fx-19 | Every error just says "Invalid input" | Suspected: 3.3.3 |
 | fx-20 | Two-step sign-up asks for the email again on step 2 | Suspected: 3.3.7 |
+| fx-33 | An app bar shown only below 600 px covers the focused controls (run states, issue #146) | Confirmed: 2.4.11 at small-320; 2.4.11 passes at the desktop sizes |
+| fx-34 | Sign-up form in a same-origin frame; its full name field has only a placeholder | Confirmed: 1.3.1, 3.3.2 |
+| fx-35 | Correct alternative: the same frame with every field labelled | All pass |
+
+Fixtures after fx-20 are listed in `fixtures/README.md`. A fixture is scored in the run states its `expected.json` declares (`states`, by default `desktop-1280` and `desktop-1440`), and an entry in its fixture's states unless it lists its own.
 
 Each fixture is a static page under `fixtures/` with an `expected.json` listing every expected verdict by rule and element. Fixtures are frozen once the benchmark baseline is recorded; new ones are added, never edited.
 
@@ -182,6 +187,7 @@ interface FlowRecord {
 interface BenchmarkResults {
   format: "ally-ai.benchmark-results/v1";
   runId: string;
+  state?: RunStateId;               // the harness's --state; absent: a desktop run from before states
   fixtures: {
     fixture: string;                // fx-NN
     flows: FlowRecord[];
@@ -268,6 +274,7 @@ The live monday.com run is gated on two consecutive nightly runs that pass every
 
 - **On every PR** to rules, judgment or discovery: the full fixture suite, once. Any regression blocks the merge.
 - **Every fixture's initial state** runs the `hover-content` probe step after reading the view: the pointer onto up to 20 elements and Tab through up to 20 stops, testing content that appears for 1.4.13. It adds about 10 seconds a page, and a page it can't put back ends that flow in `environment_error`, never in a finding.
+- **Run states:** CI runs the suite once per state, side by side: `desktop-1280`, `desktop-1440` and `small-320` (320 by 568 px, as 1280 px at 400% zoom). Each run takes only the fixtures that declare its state (`npm run bench -- states-for <state>`), so a frozen fixture is never scored at a state it wasn't made for. A page the harness can't put into its state is an `environment_error` test failure, never a finding. Stability and reproducibility compare only runs that repeat each other: the two desktop sizes, or two runs of one other state.
 - **Nightly:** the suite five times under varied conditions: no added latency, 200 ms added latency and a slow-3G profile; viewports of 1280×800 and 1440×900; random timing jitter on page scripts.
 - **Report:** a per-criterion table of precision, recall, inconclusive rate and stability, compared with the previous night.
 - **Baseline:** recorded from the first full nightly run, and every later report is compared with it.
