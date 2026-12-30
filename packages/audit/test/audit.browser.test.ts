@@ -108,7 +108,7 @@ describe("what audit reports", () => {
     const page = await openPage(FORM);
     const result = await audit(page, at("case-3"));
     await page.context().close();
-    const run = new Set(["rule.forms.label-present", "rule.controls.accessible-name", "rule.forms.input-purpose", "rule.reading.meaningful-sequence", "rule.forms.instructions-reachable"]);
+    const run = new Set(["rule.forms.label-present", "rule.controls.accessible-name", "rule.forms.input-purpose", "rule.reading.meaningful-sequence", "rule.forms.instructions-reachable", "rule.tables.structure"]);
     // Only rules that ran have an outcome other than not_tested.
     for (const entry of result.coverage) {
       if (entry.outcome !== "not_tested") expect(run.has(entry.ruleId), `${entry.ruleId} has outcome ${entry.outcome}`).toBe(true);
