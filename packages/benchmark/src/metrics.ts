@@ -3,8 +3,8 @@
 
 import { readFileSync } from "node:fs";
 import { z } from "zod";
-import { CRITERION_STATUSES, PHASE1_CRITERIA, type CriterionStatus, type FailureVerdict } from "@ally-ai/shared";
-import type { ExpectedFixture } from "./expected.ts";
+import { CRITERION_STATUSES, DESKTOP_STATE_IDS, PHASE1_CRITERIA, type CriterionStatus, type FailureVerdict } from "@ally-ai/shared";
+import { fixtureInState, type ExpectedFixture } from "./expected.ts";
 import { matchRun, type FailurePair, type RunMatch } from "./match.ts";
 import type { LoadedRun } from "./results.ts";
 
@@ -207,6 +207,26 @@ function coverageOutcomes(match: RunMatch, criterion?: string): Map<string, stri
   return new Map([...outcomes].map(([key, list]) => [key, [...list].sort().join("+")]));
 }
 
+/** A run matched against the fixtures its state scores, and the runs it is a repeat of. */
+interface StateMatch {
+  match: RunMatch;
+  /** The desktop sizes, and a run that recorded no state, are one group: the same page, repeated. Every other state is its own. */
+  group: string;
+}
+
+/**
+ * Sums a two-run metric over the groups of runs that are repeats of each other. Runs in different
+ * states aren't repeats: a field a sticky bar covers only at 320 px is meant to differ there.
+ * Null when no group has two runs, or the metric has nothing to count in any.
+ */
+function perGroup(matches: StateMatch[], metric: (group: RunMatch[]) => Ratio | null): Ratio | null {
+  const groups = new Map<string, RunMatch[]>();
+  for (const { match, group } of matches) groups.set(group, [...(groups.get(group) ?? []), match]);
+  const ratios = [...groups.values()].map(metric).filter((ratio) => ratio !== null);
+  if (ratios.length === 0) return null;
+  return { num: ratios.reduce((sum, ratio) => sum + ratio.num, 0), den: ratios.reduce((sum, ratio) => sum + ratio.den, 0) };
+}
+
 /** Share of checks with the same outcome in every run; null with fewer than two runs or no checks. */
 function stability(matches: RunMatch[], criterion?: string): Ratio | null {
   if (matches.length < 2) return null;
@@ -320,7 +340,12 @@ function compareWithBaseline(defects: DefectSummary[], falsePositives: FalsePosi
  * sets no target.
  */
 export function score(runs: LoadedRun[], suite: ExpectedFixture[], targets: Targets, baseline?: Baseline, ledger?: LedgerCounts): Scorecard {
-  const matches = runs.map((run) => matchRun(run, suite));
+  // Each run scores only the fixtures, and the entries, that declare its state (issue #146).
+  const stateMatches: StateMatch[] = runs.map((run) => ({
+    match: matchRun(run, suite.flatMap((fixture) => fixtureInState(fixture, run.state) ?? [])),
+    group: run.state === undefined || DESKTOP_STATE_IDS.includes(run.state) ? "desktop" : run.state,
+  }));
+  const matches = stateMatches.map(({ match }) => match);
   const allPairs = matches.flatMap((match) => match.fixtures.flatMap((fixture) => fixture.pairs));
   const allFixtures = matches.flatMap((match) => match.fixtures);
   const allDefects = allFixtures.flatMap((fixture) => fixture.defects);
@@ -339,7 +364,7 @@ export function score(runs: LoadedRun[], suite: ExpectedFixture[], targets: Targ
       confirmedPrecision: precision(pairs, "confirmed_failure"),
       suspectedPrecision: precision(pairs, "suspected_failure"),
       inconclusive: { num: executed.filter((entry) => entry.outcome === "inconclusive").length, den: executed.length },
-      stability: stability(matches, criterion.id),
+      stability: perGroup(stateMatches, (group) => stability(group, criterion.id)),
     };
   });
 
@@ -419,8 +444,8 @@ export function score(runs: LoadedRun[], suite: ExpectedFixture[], targets: Targ
     correctFixtureFalsePositives: correctFalsePositives,
     inconclusiveRate: { num: executed.filter((entry) => entry.outcome === "inconclusive").length, den: executed.length },
     flowCompletion: { num: flows.filter((flow) => flow.counted).length, den: flows.length },
-    verdictStability: stability(matches),
-    reproducibility: reproducibility(matches),
+    verdictStability: perGroup(stateMatches, (group) => stability(group)),
+    reproducibility: perGroup(stateMatches, reproducibility),
     expectedTestFailures: { num: expectedTestFailures.filter((entry) => entry.observed).length, den: expectedTestFailures.length },
     unexpectedTestFailures: allFixtures.reduce((count, fixture) => count + fixture.unexpectedTestFailures.length, 0),
     verdictAgreement: {

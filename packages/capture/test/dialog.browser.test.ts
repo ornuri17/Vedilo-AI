@@ -120,8 +120,8 @@ async function openFixture(id: string): Promise<{ page: Page; close(): Promise<v
   return { page: tab, close: () => context.close() };
 }
 
-describe("dialog-focus probe over the 32 fixture pages", () => {
-  it("finds all 32", () => expect(FIXTURE_IDS).toHaveLength(32));
+describe("dialog-focus probe over the 35 fixture pages", () => {
+  it("finds all 35", () => expect(FIXTURE_IDS).toHaveLength(35));
 
   it("opens each page's terms dialog from its opener without a failure", { timeout: 300_000 }, async () => {
     const outcomes: { id: string; error?: string; skipped?: true; probe?: Partial<DialogFocusProbe> | null }[] = [];

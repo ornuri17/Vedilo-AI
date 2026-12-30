@@ -4,6 +4,8 @@
 //   score <results.json>...      score one or more runs against the fixtures
 //       --baseline <scorecard>   report regressions against an earlier scorecard (target: 0)
 //       --out <scorecard.json>   write the scorecard as JSON, for use as a later baseline
+//   states-for <state>           print the fixtures a run in that state scores, comma-separated, for
+//                                the harness's --only (CI's runs; the harness never reads expected.json)
 //   coverage                     regenerate kb/rules/coverage.json, the rule-to-fixture index, from expected.json
 //   lock                         freeze the fixtures by hashing every file (run when the baseline is recorded)
 //
@@ -16,6 +18,8 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { COVERAGE_FILE, CRITERIA_FILE, checkCriteria, countStatuses, criterionStatuses, loadCriteria, loadRules } from "@ally-ai/kb";
+import { runState, RUN_STATE_IDS } from "@ally-ai/shared";
+import { fixturesForState } from "./expected.ts";
 import { LOCK_FILE, loadFixtures, validateSuite, writeCoverage, writeLock } from "./fixtures.ts";
 import { readBaseline, readTargets, score } from "./metrics.ts";
 import { formatLedgerCounts, formatScorecard } from "./print.ts";
@@ -25,7 +29,7 @@ const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 // npm runs scripts from the repository root; resolve user paths against where the command was typed.
 const userPath = (path: string) => resolve(process.env.INIT_CWD ?? process.cwd(), path);
 
-const USAGE = `Usage: npm run bench -- <validate | score <results.json>... [--baseline file] [--out file] | coverage | lock>
+const USAGE = `Usage: npm run bench -- <validate | score <results.json>... [--baseline file] [--out file] | states-for <state> | coverage | lock>
 Options: --rules <dir> --criteria <dir> --fixtures <dir> --targets <file>`;
 
 export function main(argv: string[]): number {
@@ -67,6 +71,20 @@ export function main(argv: string[]): number {
   const rules = loadRules(rulesDir);
   const suite = loadFixtures(fixturesDir);
   const coverageFile = resolve(rulesDir, COVERAGE_FILE);
+
+  if (command === "states-for") {
+    const state = files.length === 1 ? runState(files[0]!) : undefined;
+    if (!state) {
+      console.error(`states-for needs one state: ${RUN_STATE_IDS.join(", ")}.`);
+      return 2;
+    }
+    if (suite.issues.length > 0) {
+      console.error("Fix the fixtures first; run `npm run bench -- validate`.");
+      return 1;
+    }
+    console.log(fixturesForState(suite.fixtures, state.id as (typeof RUN_STATE_IDS)[number]).join(","));
+    return 0;
+  }
 
   if (command === "coverage") {
     if (suite.issues.length > 0) {

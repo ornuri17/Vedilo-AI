@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PHASE1_CRITERIA, getPhase1Criterion, ruleDefinesVerdict, type RuleVerdict } from "@ally-ai/shared";
 import type { RuleRegistry } from "@ally-ai/kb";
-import { expectedFixtureSchema, type ExpectedFixture } from "./expected.ts";
+import { expectedFixtureSchema, fixtureStates, type ExpectedFixture } from "./expected.ts";
 
 export const MIN_FIXTURES = 20;
 export const MIN_CORRECT_FIXTURES = 5;
@@ -75,6 +75,11 @@ function checkFixture(fixture: ExpectedFixture, rules: RuleRegistry): string[] {
     ...fixture.defects.map((entry) => ({ id: entry.id, entry, verdict: entry.verdict as RuleVerdict })),
     ...fixture.passes.map((entry) => ({ id: entry.id, entry, verdict: "pass" as RuleVerdict })),
   ];
+  // An entry is scored only in its fixture's states, so a state the fixture doesn't declare would never be scored (issue #146).
+  const declared = fixtureStates(fixture);
+  for (const [where, states] of [...entries.map(({ id, entry }) => [id, entry.states] as const), ...fixture.testFailures.map((entry) => [`test failure ${entry.reason}`, entry.states] as const)]) {
+    for (const state of states ?? []) if (!declared.includes(state)) issues.push(`${at(where)}: ${state} is not one of the fixture's states (${declared.join(", ")})`);
+  }
   for (const { id, entry, verdict } of entries) {
     if (ids.has(id)) issues.push(`${at(id)}: id is used twice`);
     ids.add(id);

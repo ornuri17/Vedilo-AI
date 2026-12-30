@@ -1,10 +1,11 @@
 // The results file a benchmark harness writes: one entry per fixture it ran, holding that run's
-// flows, findings, test failures and coverage. Every item is validated against the shared contract.
+// flows, findings, test failures and coverage, and the run state it ran in, when it recorded one.
+// Every item is validated against the shared contract.
 
 import { readFileSync } from "node:fs";
 import { z } from "zod";
-import { validateRunOutput, type CoverageEntry, type RuleLookup, type TestFailure, type ValidFinding } from "@ally-ai/shared";
-import type { ExpectedFixture } from "./expected.ts";
+import { RUN_STATE_IDS, validateRunOutput, type CoverageEntry, type RuleLookup, type RunStateId, type TestFailure, type ValidFinding } from "@ally-ai/shared";
+import { scoredIn, type ExpectedFixture } from "./expected.ts";
 import { SCENARIOS, type Scenario } from "./scenarios.ts";
 
 export const RESULTS_FORMAT = "ally-ai.benchmark-results/v1";
@@ -21,6 +22,8 @@ export const flowSchema = z.strictObject({
 export const resultsFileSchema = z.strictObject({
   format: z.literal(RESULTS_FORMAT),
   runId: nonEmptyString,
+  // The harness's --state. Absent: a run from before states, at one of the desktop sizes.
+  state: z.enum(RUN_STATE_IDS as [RunStateId, ...RunStateId[]]).optional(),
   fixtures: z.array(
     z.strictObject({
       fixture: z.string().regex(/^fx-\d{2}$/),
@@ -47,6 +50,9 @@ export interface FixtureRun {
 export interface LoadedRun {
   runId: string;
   source: string;
+  /** The run state the run recorded; undefined for a desktop run that recorded none. */
+  state?: RunStateId;
+  /** Only the fixtures the run's state scores (expected.ts, scoredIn). */
   fixtures: Map<string, FixtureRun>;
   /** Invalid input: the run is scored without the offending items and the CLI exits with 2. */
   invalid: string[];
@@ -63,12 +69,19 @@ export function parseResults(data: unknown, source: string, rules: RuleLookup, s
     return run;
   }
   run.runId = parsed.data.runId;
-  const known = new Set(suite.map((fixture) => fixture.fixture));
+  if (parsed.data.state) run.state = parsed.data.state;
+  const known = new Map(suite.map((fixture) => [fixture.fixture, fixture]));
+  const stateName = run.state ?? "a desktop size";
 
   for (const entry of parsed.data.fixtures) {
     const where = `${source} ${entry.fixture}`;
-    if (!known.has(entry.fixture)) {
+    const expected = known.get(entry.fixture);
+    if (!expected) {
       run.invalid.push(`${where}: not a fixture in the suite`);
+      continue;
+    }
+    if (!scoredIn(expected, run.state)) {
+      run.warnings.push(`${where}: not scored, because its expected.json doesn't declare ${stateName}`);
       continue;
     }
     if (run.fixtures.has(entry.fixture)) {
@@ -104,7 +117,7 @@ export function parseResults(data: unknown, source: string, rules: RuleLookup, s
   }
 
   for (const fixture of suite) {
-    if (!run.fixtures.has(fixture.fixture)) run.warnings.push(`${source}: ${fixture.fixture} was not run; its defects count as missed`);
+    if (scoredIn(fixture, run.state) && !run.fixtures.has(fixture.fixture)) run.warnings.push(`${source}: ${fixture.fixture} was not run; its defects count as missed`);
   }
   return run;
 }
