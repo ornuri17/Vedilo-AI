@@ -30,6 +30,8 @@ const PAGES = {
   spacingOverlap: page(`<div style="height: 80px; line-height: 20px">Basic plan<br>Ten dollars<br>One seat<br>Monthly</div><div style="margin: 0">Team plan for a small group</div>`),
   // A list fixed to the view that fits in 800 px and not in 400.
   fixedList: `${STYLE}<nav style="position: fixed; top: 0; right: 0; width: 200px"><ul style="margin: 0">${Array.from({ length: 20 }, (_, index) => `<li style="height: 24px"><a href="#s${index}">Section ${index + 1}</a></li>`).join("")}</ul></nav>${page("<p>Choose a plan.</p>")}`,
+  // A fixed side menu of 30 links that scrolls, with `bottom: 0` and with `height: 100vh`: at 200% a reader scrolls it.
+  fixedScrolls: ["bottom: 0", "height: 100vh"].map((height) => `${STYLE}<nav style="position: fixed; top: 0; left: 0; ${height}; width: 200px; overflow-y: auto"><ul style="margin: 0">${Array.from({ length: 30 }, (_, index) => `<li style="height: 24px"><a href="#s${index}">Section ${index + 1}</a></li>`).join("")}</ul></nav>${page("<p>Choose a plan.</p>")}`),
   // Text that wraps and grows, text already cut off by an ellipsis, and text hidden for screen readers: clean in both.
   reflows: page(`<style>.row { display: flex; flex-wrap: wrap; gap: 12px; } .row > div { flex: 1 1 260px; }</style>
     <div class="row"><div>${RENEWS}</div><div>Team plan for a small group.</div><div>Business plan for a whole company.</div></div>
@@ -80,6 +82,14 @@ describe("text-resize probe", () => {
     const { probe: result } = await resize(PAGES.fixedList);
     expect(result.clipped.length).toBeGreaterThan(0);
     expect(result.clipped.every((entry) => entry.by === "view" && entry.name.startsWith("Section"))).toBe(true);
+  });
+
+  it("reports text in a fixed side menu that scrolls clean at 200%, since a reader scrolls it", async () => {
+    for (const body of PAGES.fixedScrolls) {
+      const { probe: result } = await resize(body);
+      expect(result).toMatchObject(CLEAN);
+      expect(result.compared).toBeGreaterThan(30);
+    }
   });
 
   it("reports text that wraps and grows clean, and doesn't count text cut off at 100% already", async () => {

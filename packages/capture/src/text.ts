@@ -69,7 +69,8 @@ interface InPageText {
  *   that scrolls on that axis, since scrolling brings in what is past that one's edge. An element
  *   taken out of the flow is clipped only from its containing block out, as CSS does;
  * - the view, on an axis where the page hides its overflow (the root's overflow, or the body's when
- *   the root's is visible), or on both axes for text in a box fixed to the view.
+ *   the root's is visible), or on both axes for text in a box fixed to the view; either way only on
+ *   an axis no element around the text scrolls on.
  */
 function textInPage(options: { clippedShare: number }, ...nodes: (Node | null)[]): InPageText[] {
   const html = document.documentElement;
@@ -117,14 +118,13 @@ function textInPage(options: { clippedShare: number }, ...nodes: (Node | null)[]
       }
     }
     const fixed = mode === "fixed";
-    if (fixed) cuts.push({ x: [0, viewWidth], y: [0, viewHeight], by: "view" });
-    else {
-      // What the page hides past the view's edge can't be scrolled to; the view starts at the page's start.
-      const view: Cut = { by: "view" };
-      if (openX && viewClipsX) view.x = [-scrollX, viewWidth - scrollX];
-      if (openY && viewClipsY) view.y = [-scrollY, viewHeight - scrollY];
-      if (view.x || view.y) cuts.push(view);
-    }
+    // A box fixed to the view can't be scrolled past the view's edge, and what the page hides past
+    // that edge can't be scrolled to (that view starts at the page's start). Either way, only on an
+    // axis no box on the way up scrolls on: scrolling that box brings the text in.
+    const view: Cut = { by: "view" };
+    if (openX && (fixed || viewClipsX)) view.x = fixed ? [0, viewWidth] : [-scrollX, viewWidth - scrollX];
+    if (openY && (fixed || viewClipsY)) view.y = fixed ? [0, viewHeight] : [-scrollY, viewHeight - scrollY];
+    if (view.x || view.y) cuts.push(view);
     const out = { cuts, fixed };
     cache.set(element, out);
     return out;
