@@ -21,6 +21,8 @@ export * from "./dialog.ts";
 export * from "./colors.ts";
 export * from "./facts.ts";
 export * from "./controls.ts";
+export * from "./media.ts";
+export * from "./refresh.ts";
 export * from "./flash-math.ts";
 export * from "./screencast.ts";
 export * from "./layout.ts";

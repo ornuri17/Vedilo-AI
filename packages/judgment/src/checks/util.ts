@@ -1,6 +1,6 @@
 // Helpers shared by the deterministic checks. Nothing here decides a verdict.
 
-import { TEAM_STEP, type A11yNode, type A11ySnapshot, type ControlsFacts, type EvidenceStrength, type Observation, type ReadingStream, type Rule } from "@ally-ai/shared";
+import { TEAM_STEP, type A11yNode, type A11ySnapshot, type ControlsFacts, type EvidenceStrength, type Observation, type ReadingStream, type Rule, type ViewFacts } from "@ally-ai/shared";
 import { readingStream } from "@ally-ai/capture";
 import { probesOf } from "../judge.ts";
 import type { Check, CheckResult, ResultVerdict } from "../types.ts";
@@ -195,16 +195,27 @@ export function result(check: Check, rule: Rule, input: ResultInput): CheckResul
 
 export const describe = (node: A11yNode) => `${node.role} "${node.name || node.text || ""}"`;
 
-/** The first observation with control facts for each page of the run, in run order. */
-export function controlPagesOf(observations: Observation[]): { observation: Observation; controls: ControlsFacts }[] {
+/**
+ * The first observation with the view-facts group `group` for each page (its URL) of the run, in run
+ * order, with that group: a check over the view facts judges each page once per run.
+ */
+export function factsPagesOf<G extends keyof ViewFacts>(observations: Observation[], group: G): { observation: Observation; facts: NonNullable<ViewFacts[G]> }[] {
   const seen = new Set<string>();
-  const out: { observation: Observation; controls: ControlsFacts }[] = [];
+  const out: { observation: Observation; facts: NonNullable<ViewFacts[G]> }[] = [];
   for (const observation of observations) {
-    const controls = observation.browser.facts?.controls;
+    const facts = observation.browser.facts?.[group];
     const url = observation.browser.after.url;
-    if (!controls || seen.has(url)) continue;
+    if (!facts || seen.has(url)) continue;
     seen.add(url);
-    out.push({ observation, controls });
+    out.push({ observation, facts });
   }
   return out;
 }
+
+/** The first observation with control facts for each page of the run, in run order. */
+export function controlPagesOf(observations: Observation[]): { observation: Observation; controls: ControlsFacts }[] {
+  return factsPagesOf(observations, "controls").map(({ observation, facts }) => ({ observation, controls: facts }));
+}
+
+/** 1st, 2nd, 3rd, 11th, 22nd: an element's place among its kind in a finding's text. */
+export const ordinal = (n: number) => `${n}${n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th"}`;
