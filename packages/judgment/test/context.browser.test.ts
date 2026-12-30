@@ -96,9 +96,18 @@ describe("rule.context.on-focus on a real page (3.2.1)", () => {
   it("never suspects the stop the walk is at when a page timer moves focus or opens a popup", { timeout: 180_000 }, async () => {
     const results = await overCases(TIMERS, (timer) => onFocusVerdicts(withTimer(fields(8), timer.script)));
     for (const [name, byElement] of Object.entries(results)) expect(suspected(byElement), name).toEqual([]);
-    // The timers did change the context during the walks: most cases end inconclusive on a field.
-    const tied = Object.values(results).filter((byElement) => Object.keys(byElement).some((label) => /^F\d$/.test(label))).length;
-    expect(tied).toBeGreaterThan(TIMERS.length / 2);
+  });
+
+  it("is inconclusive, not suspected, on the field the walk is at when a timer lands there, whatever the machine's speed", { timeout: 60_000 }, async () => {
+    // Which load timers above fire during a walk depends on how fast the machine is: one can fire
+    // before the first Tab, or after a popup took focus from the page. This timer is started by the
+    // first focus on F3 and moves focus 600 ms later, while the walk is on a field (each stop takes
+    // at least 250 ms, so not past F5), and it never fires again for the replay.
+    const script = `document.querySelector('[aria-label="F3"]').addEventListener("focus", () => setTimeout(() => { ${moveFocus} }, 600), { once: true });`;
+    const byElement = await onFocusVerdicts(withTimer(fields(8), script));
+    expect(suspected(byElement)).toEqual([]);
+    const onFields = Object.entries(byElement).filter(([label]) => /^F\d$/.test(label));
+    expect(onFields.map(([, list]) => list)).toEqual([["inconclusive"]]);
   });
 
   it("still suspects a field, button or link whose own focus moves focus on or opens a popup, at once or up to 200 ms later", { timeout: 180_000 }, async () => {

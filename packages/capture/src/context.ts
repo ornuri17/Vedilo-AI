@@ -23,6 +23,7 @@
 import type { Page, Request } from "playwright";
 import type { ContextChange } from "@ally-ai/shared";
 import { cdpSession, release, resolveNodes } from "./cdp.ts";
+import { focusedBackendId } from "./focus.ts";
 import { captureTree, type CapturedTree } from "./snapshot.ts";
 
 const INSTALL = `(() => {
@@ -82,9 +83,12 @@ export interface ContextWatch {
   /**
    * Whether the page changed the context by itself in `ms` with no key pressed: a focus event, a
    * popup, a submit, a navigation or a new URL. It waits on the first call only; later calls give
-   * the first answer. Call it with focus where the press to be made again starts.
+   * the first answer. `expected` is the element focus was put on for the press to be made again
+   * (null for the document): focus that isn't on it when the wait starts or ends moved by itself
+   * too, also when the page only focused again an element that already had focus, which fires no
+   * focus event.
    */
-  actsAlone(ms: number): Promise<boolean>;
+  actsAlone(ms: number, expected: number | null): Promise<boolean>;
   stop(): Promise<void>;
 }
 
@@ -136,7 +140,13 @@ export async function watchContext(page: Page): Promise<ContextWatch> {
     log = undefined;
   }
   const navigations: { origin: string; post: boolean }[] = [];
+  // Pages opened, counted two ways. Playwright's popup event closes each one, but it can come
+  // hundreds of milliseconds after window.open on a busy machine. The page's own Page.windowOpen
+  // event comes on this session before the reply to any call made after window.open ran, so a
+  // count read after a call to the page (`counts`) includes every page opened before it.
   let popups = 0;
+  let windowOpens = 0;
+  const opened = () => Math.max(popups, windowOpens);
   const onRequest = (request: Request) => {
     if (request.isNavigationRequest() && request.frame() === page.mainFrame()) navigations.push({ origin: originOf(request.url()), post: request.method() === "POST" });
   };
@@ -144,11 +154,20 @@ export async function watchContext(page: Page): Promise<ContextWatch> {
     popups += 1;
     popup.close().catch(() => undefined);
   };
+  const onWindowOpen = () => {
+    windowOpens += 1;
+  };
   page.on("request", onRequest);
   page.on("popup", onPopup);
+  cdp.on("Page.windowOpen", onWindowOpen);
+  await cdp.send("Page.enable").catch(() => undefined);
 
+  // The log's counts, after a call to the page that also brings in every event sent before it.
   const counts = async (): Promise<[number, number] | null> => {
-    if (!log) return null;
+    if (!log) {
+      await cdp.send("Runtime.evaluate", { expression: "0" }).catch(() => undefined);
+      return null;
+    }
     try {
       const { result } = await cdp.send("Runtime.callFunctionOn", { functionDeclaration: COUNTS, objectId: log, returnByValue: true });
       return result.value as [number, number];
@@ -184,7 +203,7 @@ export async function watchContext(page: Page): Promise<ContextWatch> {
   };
   const mark = async (): Promise<WatchMark> => {
     const [focus, submits] = (await counts()) ?? [0, 0];
-    return { url: page.url(), navigations: navigations.length, posts: navigations.filter((entry) => entry.post).length, popups, focus, submits };
+    return { url: page.url(), navigations: navigations.length, posts: navigations.filter((entry) => entry.post).length, popups: opened(), focus, submits };
   };
   let alone: Promise<boolean> | undefined;
 
@@ -202,8 +221,8 @@ export async function watchContext(page: Page): Promise<ContextWatch> {
         const origins = requested.length > 0 ? requested.map((entry) => entry.origin) : [originOf(url)];
         change.url = { sameOrigin: origins.every((origin) => origin === originOf(mark.url)), newDocument: requested.length > 0 };
       }
-      if (popups > mark.popups) change.newPages = popups - mark.popups;
       const now = requested.length > 0 ? null : await counts();
+      if (opened() > mark.popups) change.newPages = opened() - mark.popups;
       if (requested.some((entry) => entry.post) || (now && now[1] > mark.submits)) change.submitted = true;
       if (requested.length === 0) {
         const moved = await focusMoved(mark.focus, landed, keyMoves);
@@ -211,18 +230,22 @@ export async function watchContext(page: Page): Promise<ContextWatch> {
       }
       return Object.keys(change).length > 0 ? change : undefined;
     },
-    actsAlone(ms) {
+    actsAlone(ms, expected) {
       alone ??= (async () => {
         const quiet = await mark();
+        const focusedFirst = await focusedBackendId(page);
         await sleep(ms);
         const [focus, submits] = (await counts()) ?? [quiet.focus, quiet.submits];
-        return navigations.length > quiet.navigations || popups > quiet.popups || focus > quiet.focus || submits > quiet.submits || page.url() !== quiet.url;
+        const focusedLast = await focusedBackendId(page);
+        if (focusedFirst !== expected || focusedLast !== expected) return true;
+        return navigations.length > quiet.navigations || opened() > quiet.popups || focus > quiet.focus || submits > quiet.submits || page.url() !== quiet.url;
       })();
       return alone;
     },
     async stop() {
       page.off("request", onRequest);
       page.off("popup", onPopup);
+      cdp.off("Page.windowOpen", onWindowOpen);
       if (log) await cdp.send("Runtime.callFunctionOn", { functionDeclaration: "function () { this.stop(); }", objectId: log }).catch(() => undefined);
       await release(cdp, group);
     },

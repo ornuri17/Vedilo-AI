@@ -288,7 +288,7 @@ export async function inputChangeProbe(page: Page, options: InputOptions = {}): 
           const reach = await focusByKeyboard(page, target.key, await captureTree(page));
           if (watch.navigatedSince(start)) return "navigated";
           if (!reach.reached) return "not-replayed";
-          if (await watch.actsAlone(idleMs)) return "page-acts-alone";
+          if (await watch.actsAlone(idleMs, reach.tree.backendIdForKey.get(target.key) ?? null)) return "page-acts-alone";
           const replayMark = await watch.mark();
           await page.keyboard.press(press);
           const replayLanded = radio ? await focusedBackendId(page) : (reach.tree.backendIdForKey.get(target.key) ?? null);

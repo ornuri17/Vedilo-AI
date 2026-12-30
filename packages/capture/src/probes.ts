@@ -328,7 +328,7 @@ export async function keyboardTraversal(
       // Focus is on `before`, which isn't the stop: the stop's unfocused sample is taken now, at its
       // own scroll, before the press below puts focus on it again.
       await finishPending(before);
-      const alone = await watch.actsAlone(idleMs);
+      const alone = await watch.actsAlone(idleMs, before);
       // The press is made whatever the wait found, so the walk goes on from the same place.
       const mark = await watch.mark();
       await page.keyboard.press("Tab");
