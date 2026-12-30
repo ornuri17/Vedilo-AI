@@ -50,9 +50,11 @@ export function actionRiskFloor(action: PlanAction): RiskClass {
  * widget-keys, which reaches tab lists, menu buttons, comboboxes and listboxes with Tab and presses
  * only navigation keys in them; and dialog-focus, which opens a dialog from its target by keyboard,
  * then presses Escape, and records where focus went each time (decision 0059); and view-facts, which
- * reads the page's title, language, media and in-page links and sends no input (decision #93).
+ * reads the page's title, language, media and in-page links and sends no input (decision #93); and
+ * flash-record, which records the view's frames for up to 10 s and counts its flashes (2.3.1,
+ * decision #102), also with no input.
  */
-export const PROBES = ["tab-sequence", "trap", "paste", "pointer-activation", "browse-walk", "hover-content", "widget-keys", "dialog-focus", "view-facts"] as const;
+export const PROBES = ["tab-sequence", "trap", "paste", "pointer-activation", "browse-walk", "hover-content", "widget-keys", "dialog-focus", "view-facts", "flash-record"] as const;
 export type ProbeName = (typeof PROBES)[number];
 
 /** Probes that activate the step's target (a click, or Enter on it): they need a target and carry submit risk. */

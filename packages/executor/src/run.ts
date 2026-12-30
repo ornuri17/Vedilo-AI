@@ -15,6 +15,7 @@ import {
   observeDialog,
   observeDialogFocus,
   observeFill,
+  observeFlashes,
   observeHover,
   observePointer,
   observeTraversal,
@@ -423,6 +424,9 @@ async function act(page: Page, context: ObserveContext, flow: PlanFlow, step: Pl
         case "view-facts":
           // Reads only: no input is sent.
           return observeViewFacts(page, context);
+        case "flash-record":
+          // Records the view for up to 10 s; sends no input and runs nothing in the page.
+          return observeFlashes(page, context);
       }
       break;
     case "fill-view": {
