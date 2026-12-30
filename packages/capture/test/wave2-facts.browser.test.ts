@@ -41,8 +41,8 @@ describe("the view facts before the wave 2 readers are built", () => {
     expect("images" in facts).toBe(false);
   });
 
-  it("leave out linkContext until card 2 builds readLinkContext", () => {
-    expect("linkContext" in facts).toBe(false);
+  it("hold linkContext since card 2 built readLinkContext (its tests: link-context.browser.test.ts)", () => {
+    expect(facts.linkContext?.links.map((link) => link.name)).toEqual(["the terms", "More", "More"]);
   });
 
   it("leave out linkCues until card 3 builds readLinkCues", () => {
