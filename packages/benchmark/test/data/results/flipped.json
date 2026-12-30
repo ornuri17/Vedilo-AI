@@ -2884,6 +2884,161 @@
           "findingIds": []
         }
       ]
+    },
+    {
+      "fixture": "fx-33",
+      "flows": [
+        {
+          "flowId": "fx-33-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-33-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-33-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-33-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "2.4.11",
+          "ruleId": "rule.focus.not-obscured",
+          "scenario": "keyboard-traversal",
+          "outcome": "pass",
+          "findingIds": []
+        }
+      ]
+    },
+    {
+      "fixture": "fx-34",
+      "flows": [
+        {
+          "flowId": "fx-34-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-34-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-34-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-34-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-34-f1",
+          "runId": "run_flipped",
+          "flowId": "fx-34-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.forms.label-present",
+            "version": 1
+          },
+          "wcag": [
+            "1.3.1",
+            "3.3.2"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "textbox",
+            "name": "Full name",
+            "semanticKey": "fx-34:textbox:Full name",
+            "treePath": "main/textbox"
+          },
+          "expected": "the input has a programmatic label whose text stays visible next to it while the input holds a value",
+          "observed": "The form is inside a same-origin frame. Its full name field has no label, only a placeholder, so the relationship between the field and its visible prompt is not in the markup.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-34/fx-34-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "judges labels in the tree and DOM; does not show what NVDA announced on focus"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "1.3.1",
+          "ruleId": "rule.forms.label-present",
+          "scenario": "initial-state",
+          "outcome": "confirmed_failure",
+          "findingIds": [
+            "fx-34-f1"
+          ]
+        },
+        {
+          "wcag": "3.3.2",
+          "ruleId": "rule.forms.label-present",
+          "scenario": "initial-state",
+          "outcome": "confirmed_failure",
+          "findingIds": [
+            "fx-34-f1"
+          ]
+        },
+        {
+          "wcag": "4.1.2",
+          "ruleId": "rule.controls.accessible-name",
+          "scenario": "initial-state",
+          "outcome": "pass",
+          "findingIds": []
+        }
+      ]
+    },
+    {
+      "fixture": "fx-35",
+      "flows": [
+        {
+          "flowId": "fx-35-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-35-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-35-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-35-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": []
     }
   ]
 }

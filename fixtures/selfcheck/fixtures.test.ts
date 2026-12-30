@@ -67,11 +67,19 @@ interface AxElement {
   text?: string;
 }
 
+/** Every frame's ids, the top one first: a same-process frame's tree is read through the page's session too (fx-34, fx-35). */
+function frameIds(tree: { frame: { id: string }; childFrames?: unknown[] }): string[] {
+  return [tree.frame.id, ...((tree.childFrames ?? []) as (typeof tree)[]).flatMap(frameIds)];
+}
+
 async function axNodes(page: Page): Promise<AxElement[]> {
   const cdp = await page.context().newCDPSession(page);
-  const { nodes } = (await cdp.send("Accessibility.getFullAXTree")) as {
-    nodes: { ignored: boolean; role?: { value: string }; name?: { value: string }; backendDOMNodeId?: number }[];
-  };
+  const { frameTree } = (await cdp.send("Page.getFrameTree")) as { frameTree: { frame: { id: string }; childFrames?: unknown[] } };
+  const nodes: { ignored: boolean; role?: { value: string }; name?: { value: string }; backendDOMNodeId?: number }[] = [];
+  for (const frameId of frameIds(frameTree)) {
+    const tree = (await cdp.send("Accessibility.getFullAXTree", { frameId })) as { nodes: typeof nodes };
+    nodes.push(...tree.nodes);
+  }
   const elements: AxElement[] = [];
   for (const node of nodes.filter((entry) => !entry.ignored)) {
     const element: AxElement = { role: node.role?.value ?? "", name: node.name?.value ?? "" };
@@ -155,7 +163,7 @@ describe("every fixture", () => {
 
   it("has a valid expected.json", () => {
     expect(issues).toEqual([]);
-    expect(fixtures).toHaveLength(32);
+    expect(fixtures).toHaveLength(35);
   });
 
   it("is served page-only: expected.json and other files are refused", async () => {
@@ -944,4 +952,130 @@ describe("hover and focus fixtures (1.4.13)", () => {
       );
     });
   }
+});
+
+describe("run state and frame fixtures (issue #146)", () => {
+  const SMALL = { width: 320, height: 568 };
+  /** How much of the focused element the app bar covers: the four corners and the centre, by hit testing. */
+  const barCover = (page: Page) =>
+    page.evaluate(() => {
+      const element = document.activeElement!;
+      const box = element.getBoundingClientRect();
+      const covered = (x: number, y: number) => Boolean(document.elementFromPoint(x, y)?.closest(".app-bar"));
+      const points = [
+        [box.left + 1, box.top + 1],
+        [box.right - 1, box.top + 1],
+        [box.left + 1, box.bottom - 1],
+        [box.right - 1, box.bottom - 1],
+        [box.left + box.width / 2, box.top + box.height / 2],
+      ];
+      const bar = document.querySelector(".app-bar")!.getBoundingClientRect();
+      return {
+        id: element.id || element.textContent!.trim(),
+        hidden: points.every(([x, y]) => covered(x!, y!)),
+        inView: box.top >= 0 && box.bottom <= innerHeight,
+        clearance: Math.round(box.top - bar.top),
+      };
+    });
+
+  it("fx-33: at 320×568 the app bar entirely covers every control, with room to spare, when Tab gives it focus", async () => {
+    await withFixture(
+      "fx-33",
+      async (page) => {
+        const stops: { id: string; hidden: boolean; inView: boolean; clearance: number }[] = [];
+        for (let press = 0; press < 9; press++) {
+          await page.keyboard.press("Tab");
+          stops.push(await barCover(page));
+        }
+        expect(stops.map((stop) => stop.id)).toEqual(["full-name", "email", "password", "tips", "open-terms", "Create account", "Privacy", "Help", "Contact"]);
+        // Each one is inside the viewport, so Chromium has nothing to scroll: the bar, not the scroll position, hides it.
+        expect(stops.every((stop) => stop.inView)).toBe(true);
+        expect(stops.filter((stop) => stop.hidden).map((stop) => stop.id)).toEqual(["full-name", "email", "password", "tips", "open-terms", "Create account", "Privacy", "Help", "Contact"]);
+        // Every control starts at least 100 px below the bar's top edge, so text that wraps differently
+        // with another font (CI's differs from a developer's) still leaves each one entirely under the bar.
+        expect(Math.min(...stops.map((stop) => stop.clearance))).toBeGreaterThanOrEqual(100);
+      },
+      SMALL,
+    );
+  });
+
+  for (const viewport of VIEWPORTS) {
+    it(`fx-33: at ${viewport.width}×${viewport.height} the app bar isn't shown, so nothing covers a focused control`, async () => {
+      await withFixture(
+        "fx-33",
+        async (page) => {
+          expect(await page.locator(".app-bar").evaluate((bar) => getComputedStyle(bar).display)).toBe("none");
+          for (let press = 0; press < 9; press++) {
+            await page.keyboard.press("Tab");
+            expect((await barCover(page)).hidden).toBe(false);
+          }
+        },
+        viewport,
+      );
+    });
+  }
+
+  /** The sign-up frame, after it has loaded its form. */
+  async function signupFrame(page: Page) {
+    await expect.poll(() => page.frames().length).toBe(2);
+    const frame = page.frames()[1]!;
+    await frame.waitForSelector("#signup");
+    return frame;
+  }
+
+  for (const viewport of VIEWPORTS) {
+    for (const id of ["fx-34", "fx-35"]) {
+      it(`${id}: at ${viewport.width}×${viewport.height} the form is in a same-origin frame that shows all of it, and Tab reaches its fields`, async () => {
+        await withFixture(
+          id,
+          async (page) => {
+            const frame = await signupFrame(page);
+            expect(await page.evaluate(() => document.querySelector("iframe")!.contentDocument?.getElementById("signup") !== null)).toBe(true);
+            expect(await page.locator("form").count()).toBe(0);
+            // The frame needs no scrolling of its own, even with every error shown.
+            await submitEmptyInFrame(page);
+            expect(await frame.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true);
+            // With room to spare: error texts that wrap onto more lines with a wider font (CI's differs from a developer's) still fit.
+            const spare = await frame.evaluate(() => innerHeight - Math.max(...Array.from(document.body.querySelectorAll("*")).map((element) => element.getBoundingClientRect().bottom)));
+            expect(spare).toBeGreaterThanOrEqual(160);
+          },
+          viewport,
+        );
+      });
+    }
+  }
+
+  async function submitEmptyInFrame(page: Page) {
+    const frame = await signupFrame(page);
+    for (let press = 0; press < 10; press++) {
+      await page.keyboard.press("Tab");
+      if (await frame.evaluate(() => document.activeElement?.matches("button[type=submit]") ?? false)) break;
+    }
+    expect(await frame.evaluate(() => document.activeElement?.matches("button[type=submit]") ?? false)).toBe(true);
+    await page.keyboard.press("Enter");
+    expect(await frame.locator("#full-name-error").isVisible()).toBe(true);
+  }
+
+  it("fx-34: in the frame the full name field has no label, only a placeholder that goes once it holds a value; the other fields keep theirs", async () => {
+    await withFixture("fx-34", async (page) => {
+      const frame = await signupFrame(page);
+      const labels = await frame.evaluate(() => Object.fromEntries(Array.from(document.querySelectorAll("input")).map((input) => [input.id, input.labels?.length ?? 0])));
+      expect(labels).toEqual({ "full-name": 0, email: 1, password: 1, tips: 1 });
+      expect(await frame.locator("#full-name").evaluate((input) => [input.getAttribute("aria-label"), input.getAttribute("aria-labelledby"), input.getAttribute("title")])).toEqual([null, null, null]);
+      expect(await frame.locator("#full-name").getAttribute("placeholder")).toBe("Full name");
+      await page.keyboard.press("Tab");
+      expect(await frame.evaluate(() => document.activeElement?.id)).toBe("full-name");
+      await page.keyboard.type("Ada Lovelace");
+      expect(await frame.locator("#full-name").evaluate((input) => input.matches(":placeholder-shown"))).toBe(false);
+    });
+  });
+
+  it("fx-35: in the frame every field has its own visible label", async () => {
+    await withFixture("fx-35", async (page) => {
+      const frame = await signupFrame(page);
+      const labels = await frame.evaluate(() => Object.fromEntries(Array.from(document.querySelectorAll("input")).map((input) => [input.id, Array.from(input.labels ?? []).map((label) => label.textContent!.trim())])));
+      expect(labels).toEqual({ "full-name": ["Full name"], email: ["Work email"], password: ["Password"], tips: ["Email me product tips (optional)"] });
+      expect(await frame.evaluate(() => Array.from(document.querySelectorAll("label")).every((label) => label.getClientRects().length > 0))).toBe(true);
+    });
+  });
 });

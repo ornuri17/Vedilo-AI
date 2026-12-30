@@ -1,0 +1,9 @@
+{
+  "fixture": "fx-35",
+  "title": "Accessible sign-up form in a same-origin frame",
+  "kind": "correct",
+  "page": "index.html",
+  "defects": [],
+  "passes": [],
+  "testFailures": []
+}

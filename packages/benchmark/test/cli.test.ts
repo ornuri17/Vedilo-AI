@@ -30,8 +30,16 @@ const results = (name: string) => join(RESULTS_DIR, name);
 describe("npm run bench", () => {
   it("validate succeeds on the repository's rules and fixtures", () => {
     expect(main(["validate"])).toBe(0);
-    expect(output).toContain("Valid: 20 rules, 32 fixtures (8 correct), 26 seeded defects");
+    expect(output).toContain("Valid: 20 rules, 35 fixtures (9 correct), 29 seeded defects");
     expect(output).toContain("Criteria list: 55 criteria, 17 settled, 0 flagged only, 8 need a person, 30 not built yet.");
+  });
+
+  it("states-for prints the fixtures a state scores, and refuses an unknown state", () => {
+    expect(main(["states-for", "small-320"])).toBe(0);
+    expect(output).toBe("fx-33\n");
+    output = "";
+    expect(main(["states-for", "phone"])).toBe(2);
+    expect(output).toContain("states-for needs one state");
   });
 
   it("validate fails when a rule the criteria list names is removed", () => {
@@ -89,7 +97,7 @@ describe("npm run bench", () => {
     const out = join(scratch, "scorecard.json");
     expect(main(["score", results("perfect.json"), "--out", out])).toBe(0);
     expect(output).toContain("Per criterion");
-    expect(output).toMatch(/Recall of seeded defects +26\/26 100\.0% +≥ 90\.0% +PASS/);
+    expect(output).toMatch(/Recall of seeded defects +28\/28 100\.0% +≥ 90\.0% +PASS/);
     expect(JSON.parse(readFileSync(out, "utf8")).format).toBe("ally-ai.benchmark-scorecard/v1");
   });
 

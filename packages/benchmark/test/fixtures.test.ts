@@ -40,11 +40,11 @@ describe("the fixture suite", () => {
     expect(validateSuite(FIXTURES_DIR, loadFixtures(FIXTURES_DIR), rules, COVERAGE_FILE)).toEqual([]);
   });
 
-  it("has 32 fixtures, 8 of them correct, and 26 seeded defects", () => {
+  it("has 35 fixtures, 9 of them correct, and 29 seeded defects", () => {
     const { fixtures } = loadFixtures(FIXTURES_DIR);
-    expect(fixtures.map((fixture) => fixture.fixture)).toEqual(Array.from({ length: 32 }, (_, index) => `fx-${String(index + 1).padStart(2, "0")}`));
-    expect(fixtures.filter((fixture) => fixture.kind === "correct").map((fixture) => fixture.fixture)).toEqual(["fx-01", "fx-05", "fx-09", "fx-12", "fx-15", "fx-21", "fx-28", "fx-32"]);
-    expect(fixtures.flatMap((fixture) => fixture.defects)).toHaveLength(26);
+    expect(fixtures.map((fixture) => fixture.fixture)).toEqual(Array.from({ length: 35 }, (_, index) => `fx-${String(index + 1).padStart(2, "0")}`));
+    expect(fixtures.filter((fixture) => fixture.kind === "correct").map((fixture) => fixture.fixture)).toEqual(["fx-01", "fx-05", "fx-09", "fx-12", "fx-15", "fx-21", "fx-28", "fx-32", "fx-35"]);
+    expect(fixtures.flatMap((fixture) => fixture.defects)).toHaveLength(29);
   });
 });
 
@@ -56,6 +56,19 @@ describe("validateSuite", () => {
     expect(
       brokenSuite((dir) => editPage(dir, "fx-01", (html) => html.replace("</head>", '<link rel="stylesheet" href="https://cdn.example.com/a.css">\n</head>'))),
     ).toEqual(["fx-01: the page refers to an external URL; fixtures must be self-contained"]);
+  });
+
+  it("rejects an entry state its fixture doesn't declare, an unknown state and a state listed twice", () => {
+    expect(brokenSuite((dir) => editExpected(dir, "fx-13", (expected) => (expected.defects[0].states = ["small-320"])))).toEqual([
+      "fx-13 fx-13.d1: small-320 is not one of the fixture's states (desktop-1280, desktop-1440)",
+    ]);
+    expect(brokenSuite((dir) => editExpected(dir, "fx-16", (expected) => (expected.testFailures[0].states = ["portrait"])))).toEqual([
+      "fx-16 test failure captcha: portrait is not one of the fixture's states (desktop-1280, desktop-1440)",
+    ]);
+    const unknown = brokenSuite((dir) => editExpected(dir, "fx-01", (expected) => (expected.states = ["desktop-1280", "phone"])));
+    expect(unknown.some((issue) => issue.startsWith("fx-01") && issue.includes("states"))).toBe(true);
+    const twice = brokenSuite((dir) => editExpected(dir, "fx-01", (expected) => (expected.states = ["small-320", "small-320"])));
+    expect(twice.some((issue) => issue.includes("lists a state twice"))).toBe(true);
   });
 
   it("rejects a confirmed verdict above the criterion's cap", () => {

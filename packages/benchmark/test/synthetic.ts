@@ -2,9 +2,9 @@
 // an agent that agrees with every expected.json would write; the other builders break it in known
 // ways. test/data/generate.ts writes them to test/data/results for the CLI.
 
-import type { CoverageEntry, Finding, TestFailure } from "@ally-ai/shared";
+import type { CoverageEntry, Finding, RunStateId, TestFailure } from "@ally-ai/shared";
 import type { RuleRegistry } from "@ally-ai/kb";
-import type { ExpectedDefect, ExpectedElement, ExpectedFixture } from "../src/expected.ts";
+import { fixtureInState, type ExpectedDefect, type ExpectedElement, type ExpectedFixture } from "../src/expected.ts";
 import { RESULTS_FORMAT, type Flow } from "../src/results.ts";
 import type { Scenario } from "../src/scenarios.ts";
 
@@ -19,6 +19,7 @@ export interface ResultsFixture {
 export interface ResultsFile {
   format: typeof RESULTS_FORMAT;
   runId: string;
+  state?: RunStateId;
   fixtures: ResultsFixture[];
 }
 
@@ -110,8 +111,10 @@ function perfectFixture(fixture: ExpectedFixture, rules: RuleRegistry, runId: st
   return { fixture: fixture.fixture, flows, findings, testFailures, coverage };
 }
 
-export function perfectResults(suite: ExpectedFixture[], rules: RuleRegistry, runId = "run_perfect"): ResultsFile {
-  return { format: RESULTS_FORMAT, runId, fixtures: suite.map((fixture) => perfectFixture(fixture, rules, runId)) };
+/** A run in `state` (undefined: a desktop run that records none) runs, and gets right, only what its state scores. */
+export function perfectResults(suite: ExpectedFixture[], rules: RuleRegistry, runId = "run_perfect", state?: RunStateId): ResultsFile {
+  const fixtures = suite.flatMap((fixture) => fixtureInState(fixture, state) ?? []).map((fixture) => perfectFixture(fixture, rules, runId));
+  return { format: RESULTS_FORMAT, runId, ...(state ? { state } : {}), fixtures };
 }
 
 function withRunId(results: ResultsFile, runId: string): ResultsFile {

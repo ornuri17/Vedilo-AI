@@ -278,11 +278,15 @@ describe("frames in the snapshot", () => {
 
 describe("the fixtures, none of which has a frame", () => {
   const fixturesDir = fileURLToPath(new URL("../../../fixtures/", import.meta.url));
-  const ids = readdirSync(fixturesDir).filter((name) => /^fx-\d+$/.test(name)).sort();
+  // The pages with no frame, which capture must read as it did before frames. fx-34 and fx-35 put
+  // their form in a frame (issue #146), so their snapshots are meant to differ.
+  const ids = readdirSync(fixturesDir)
+    .filter((name) => /^fx-\d+$/.test(name) && !readFileSync(`${fixturesDir}${name}/index.html`, "utf8").includes("<iframe"))
+    .sort();
   const withoutTime = (snapshot: A11ySnapshot) => JSON.stringify({ ...snapshot, takenAt: "" });
 
   it("give snapshots byte-identical to capture before frames, at both benchmark sizes", async () => {
-    expect(ids).toHaveLength(32);
+    expect(ids).toHaveLength(33);
     for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900 }]) {
       const context = await browser.newContext({ viewport });
       try {
