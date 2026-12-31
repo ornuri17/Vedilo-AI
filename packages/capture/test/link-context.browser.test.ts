@@ -238,7 +238,7 @@ async function fixtureRun(id: string): Promise<{ json: string; ms: number }> {
 }
 
 describe(`the 2.4.4 check over the ${FIXTURE_IDS.length} fixture pages`, () => {
-  it("finds all 43", () => expect(FIXTURE_IDS).toHaveLength(43));
+  it("finds all 52", () => expect(FIXTURE_IDS).toHaveLength(52));
 
   it("reports no failure on any, keeps no URL, and reads the same on a second run", { timeout: 300_000 }, async () => {
     const first = new Map<string, { json: string; ms: number }>();
