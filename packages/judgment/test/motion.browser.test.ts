@@ -149,7 +149,8 @@ async function openFixture(id: string): Promise<{ page: Page; close(): Promise<v
 }
 
 describe("the check over the fixture pages", () => {
-  it("finds all 43", () => expect(FIXTURE_IDS).toHaveLength(43));
+  // At least the 43 locked when this test was written; no exact count, so a page added on main is checked, not a failure.
+  it("finds the fixtures", () => expect(FIXTURE_IDS).toEqual(expect.arrayContaining(Array.from({ length: 43 }, (_, index) => `fx-${String(index + 1).padStart(2, "0")}`))));
 
   it("gives nothing on any, and leaves each page as it was", { timeout: 300_000 }, async () => {
     const outcomes: { id: string; verdicts: string[]; unchanged: boolean; ms: number }[] = [];
@@ -175,6 +176,7 @@ describe("the check over the fixture pages", () => {
     // A result here needs a look before the rule lands (decision 0007: a new fixture, never an edit).
     expect(outcomes.flatMap((outcome) => outcome.verdicts.map((verdict) => `${outcome.id} ${verdict}`))).toEqual([]);
     expect(outcomes.filter((outcome) => !outcome.unchanged).map((outcome) => outcome.id)).toEqual([]);
-    expect(outcomes).toHaveLength(43);
+    // Every page in the folder was watched, whatever their number.
+    expect(outcomes.map((outcome) => outcome.id).sort()).toEqual(FIXTURE_IDS);
   });
 });
