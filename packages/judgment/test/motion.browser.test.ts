@@ -32,6 +32,9 @@ afterAll(async () => {
   await browser?.close();
 });
 
+/** Runs the page's `startTimers`, when it has one: the timers then count from the watch, not from the page load. */
+const startTimers = (page: Page) => page.evaluate(() => (window as unknown as { startTimers?: () => void }).startTimers?.());
+
 /** The view facts and the motion watch of `body`, as the plan probes read them, once its media plays. */
 async function watched(body: string): Promise<Observation[]> {
   const context = await browser.newContext({ viewport: ENVIRONMENT.viewport });
@@ -42,7 +45,11 @@ async function watched(body: string): Promise<Observation[]> {
   try {
     await page.waitForFunction(() => Array.from(document.querySelectorAll("video")).every((video) => !video.paused && video.readyState >= 2), undefined, { timeout: 15_000 });
     const run = contextFor("motion");
-    return [(await observeViewFacts(page, run, { resampleMs: 10 })).observation, (await observeMotion(page, run)).observation];
+    const facts = (await observeViewFacts(page, run, { resampleMs: 10 })).observation;
+    // A page's own `startTimers` (the round-1 pages') runs once the watch has begun, so its changes fall inside the watch however long the view facts took.
+    const motion = observeMotion(page, run);
+    await startTimers(page);
+    return [facts, (await motion).observation];
   } finally {
     await context.close();
   }
@@ -87,8 +94,8 @@ describe("2.2.2 on built pages, with the real 5.5 s watch", () => {
 
   // Review round 1 on PR #214: pages where nothing a user sees moves or keeps updating, and the motion around them that must still count.
   it("doesn't suspect text that changed once in one of several identical texts, text that stopped early, or animations nothing draws; still suspects a blink and slow rotations", { timeout: 60_000 }, async () => {
-    const at = (steps: [string, string, number][]) => `<script>${steps.map(([id, text, ms]) => `setTimeout(() => { document.getElementById("${id}").textContent = "${text}"; }, ${ms});`).join(" ")}</script>`;
-    const every = (ms: number) => `<section aria-label="Offers"><p id="r">Offer 1</p></section><script>let n = 1; setInterval(() => { n += 1; document.getElementById("r").textContent = "Offer " + n; }, ${ms});</script>`;
+    const at = (steps: [string, string, number][]) => `<script>window.startTimers = () => { ${steps.map(([id, text, ms]) => `setTimeout(() => { document.getElementById("${id}").textContent = "${text}"; }, ${ms});`).join(" ")} };</script>`;
+    const every = (ms: number) => `<section aria-label="Offers"><p id="r">Offer 1</p></section><script>let n = 1; window.startTimers = () => setInterval(() => { n += 1; document.getElementById("r").textContent = "Offer " + n; }, ${ms});</script>`;
     const spinning = `animation: spin 1s linear infinite`;
     const cases: Record<string, string> = {
       dashes: `<main><p id="a">—</p><p>—</p><p>—</p></main>${at([["a", "$12", 900]])}`,

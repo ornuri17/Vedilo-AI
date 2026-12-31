@@ -24,7 +24,10 @@ afterAll(async () => {
 async function watch(body: string, options = SHORT): Promise<MotionWatchProbe> {
   const { page, close } = await openHtml(browser, body);
   try {
-    return (await watchMotion(page, options)).probe;
+    const watching = watchMotion(page, options);
+    // A page's own `startTimers` runs once the watch has begun, so its timers count from the watch, not from the page load.
+    await page.evaluate(() => (window as unknown as { startTimers?: () => void }).startTimers?.());
+    return (await watching).probe;
   } finally {
     await close();
   }
@@ -88,7 +91,7 @@ describe("motion-watch: animations", () => {
     expect(probe.animations.map(({ section, controls }) => [section, controls])).toEqual([["section", 1]]);
   });
 
-  it("marks an animation nothing draws, by why: transparent, clipped away or under a clip-path it can't measure", async () => {
+  it("marks an animation nothing draws, by why: transparent, clipped away or under a clip-path it can't measure", { timeout: 30_000 }, async () => {
     const pulse = `<style>@keyframes pulse { 50% { transform: scale(1.1) } } @keyframes fade { 50% { opacity: .2 } } .p { display: block; width: 40px; height: 40px; animation: pulse 1s infinite }</style>`;
     const cases = [
       ["own opacity 0", `<div class="p" style="opacity:0"></div>`, { visible: false, hiddenBy: "opacity" }],
@@ -104,7 +107,9 @@ describe("motion-watch: animations", () => {
       ["a parent's clip-path: inset(10px)", `<div style="clip-path: inset(10px)"><div class="p"></div></div>`, { visible: true }],
       ["clip-path: circle()", `<div class="p" style="clip-path: circle(40%)"></div>`, { visible: true, clipUnread: true }],
     ] as const;
-    const probes = await Promise.all(cases.map(([, body]) => watch(`${pulse}<main>${body}</main>`)));
+    // Four pages at a time: twelve animated pages at once can stall a page load on a busy runner.
+    const probes: MotionWatchProbe[] = [];
+    for (let index = 0; index < cases.length; index += 4) probes.push(...(await Promise.all(cases.slice(index, index + 4).map(([, body]) => watch(`${pulse}<main>${body}</main>`)))));
     const drawn = probes.map((probe) => {
       const animation = probe.animations.find((entry) => entry.name === "pulse")!;
       return { visible: animation.visible, ...(animation.hiddenBy ? { hiddenBy: animation.hiddenBy } : {}), ...(animation.clipUnread ? { clipUnread: true } : {}) };
@@ -158,14 +163,14 @@ describe("motion-watch: text that updates by itself", () => {
   });
 
   it("counts only the node whose own text changed, among identical texts, and lists the reads it changed in", async () => {
-    const at = (steps: [string, string, number][]) => `<script>${steps.map(([id, text, ms]) => `setTimeout(() => { document.getElementById("${id}").textContent = "${text}"; }, ${ms});`).join(" ")}</script>`;
+    const at = (steps: [string, string, number][]) => `<script>window.startTimers = () => { ${steps.map(([id, text, ms]) => `setTimeout(() => { document.getElementById("${id}").textContent = "${text}"; }, ${ms});`).join(" ")} };</script>`;
     const texts = (probe: MotionWatchProbe) => probe.regions.map(({ changes, changedInReads, texts: shown }) => ({ changes, reads: changedInReads.length, shown }));
     const options = { windowMs: 2_000 };
     const [first, last, both, reversed] = await Promise.all([
-      watch(`<main><p id="a">—</p><p>—</p><p>—</p></main>${at([["a", "$12", 300]])}`, options),
-      watch(`<main><p>—</p><p>—</p><p id="c">—</p></main>${at([["c", "$12", 300]])}`, options),
-      watch(`<main><p id="a">Loading…</p><p id="b">Loading…</p></main>${at([["a", "Done", 300], ["b", "Done", 1_300]])}`, options),
-      watch(`<main><p id="a">Loading…</p><p id="b">Loading…</p></main>${at([["b", "Done", 300], ["a", "Done", 1_300]])}`, options),
+      watch(`<main><p id="a">—</p><p>—</p><p>—</p></main>${at([["a", "$12", 500]])}`, options),
+      watch(`<main><p>—</p><p>—</p><p id="c">—</p></main>${at([["c", "$12", 500]])}`, options),
+      watch(`<main><p id="a">Loading…</p><p id="b">Loading…</p></main>${at([["a", "Done", 500], ["b", "Done", 1_300]])}`, options),
+      watch(`<main><p id="a">Loading…</p><p id="b">Loading…</p></main>${at([["b", "Done", 500], ["a", "Done", 1_300]])}`, options),
     ]);
     expect(texts(first)).toEqual([{ changes: 1, reads: 1, shown: ["—", "$12"] }]);
     expect(texts(last)).toEqual([{ changes: 1, reads: 1, shown: ["—", "$12"] }]);
