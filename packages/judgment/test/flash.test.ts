@@ -80,6 +80,16 @@ describe("rule.flash.three-flashes check", () => {
     expect(result!.observed).toMatch(/at most 6 general and 0 red flashes in any one second; general flashes covered at most 25% of a 341 by 256 px field$/);
   });
 
+  it("is inconclusive when the frames came too late or too far apart to count, whatever the counts under the threshold (#222)", () => {
+    for (const counts of [{}, { red: together(3, 1, 0) }, { general: together(6, 0.25, 0) }]) {
+      const [result] = run(probe({ stopped: "unclear", frames: 21, ...counts }));
+      expect(result!.verdict).toBe("inconclusive");
+      expect(result!.observed).toMatch(/^recorded the view for 10 s: counted at most \d general and \d red flashes in any one second, but the browser sent its frames too late or too far apart to tell whether any one second had more than three flashes, so the counts may be below the page's; a person needs to watch the page/);
+    }
+    // A breach counted from late frames stands: they only lower a count.
+    expect(run(probe({ stopped: "unclear", red: together(4, 1, 0) }))[0]!.verdict).toBe("confirmed_failure");
+  });
+
   it("says a still view stopped half a second after its first frame, and a view that sent no frame", () => {
     const [still] = run(probe({ stopped: "static", windowMs: 530, frames: 1 }));
     expect(still).toMatchObject({ verdict: "pass", observed: "nothing on screen changed in the 0.5 s after the first frame of recording the view: at most 0 general and 0 red flashes in any one second" });
@@ -95,6 +105,8 @@ describe("rule.flash.three-flashes check", () => {
       { name: "still view, two frames of one picture", over: { stopped: "static", frames: 2 } },
       { name: "no frame", over: { stopped: "static", frames: 0 } },
       { name: "clean recording", over: { general: together(3, 1, 0) } },
+      { name: "frames too late to count (#222)", over: { stopped: "unclear" } },
+      { name: "no frame by the limit (#222)", over: { stopped: "unclear", frames: 0 } },
       { name: "flashes apart", over: { general: apart(6, 1, 300) } },
       { name: "flashes together", over: { general: together(5, 1, 200) } },
     ];

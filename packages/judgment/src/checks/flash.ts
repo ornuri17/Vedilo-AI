@@ -7,9 +7,11 @@
 // the screen's own pixels, so it is confirmed. When the parts flash that often over that much of a
 // field but out of step, it is what moving content does (scrolling text, a pan, a marquee), and it
 // may still be a flash the measure can't tell apart from the motion around it: inconclusive, for a
-// person to watch, never a guess either way. A recording under the threshold is a pass for what was
-// recorded only: the result says how long and how many flashes, and the criterion's no-pass row
-// in PHASE1_CRITERIA shows it as not tested with that reason, never as a pass.
+// person to watch, never a guess either way. So is a recording whose frames came too late or too far
+// apart to count (stopped `unclear`, decision #222). A recording under the
+// threshold is a pass for what was recorded only: the result says how long and how many flashes, and
+// the criterion's no-pass row in PHASE1_CRITERIA shows it as not tested with that reason, never as
+// a pass.
 
 import { FLASH_RECORD_MAX_MS, FLASH_RECORD_STILL_MS, MAX_FLASH_AREA, MAX_FLASHES_PER_SECOND } from "@ally-ai/capture";
 import type { FlashSummary, ProbeResult } from "@ally-ai/shared";
@@ -44,13 +46,13 @@ export function breachesApart(summary: FlashSummary): boolean {
  * What was recorded, in the probe's own lengths, not the measured window or frame count: those
  * depend on how busy the machine was, and two runs of one page must give the same text (decision
  * 241-flash-reason-text). A still view stops STILL_MS after its first frame, anything else records
- * for MAX_MS. The measured window and frames stay on the probe.
+ * for MAX_MS, `unclear` included. The measured window and frames stay on the probe.
  */
 function recordedFor(probe: FlashesProbe): string {
-  if (probe.stopped === "limit") return `recorded the view for ${wholeSeconds(FLASH_RECORD_MAX_MS)}`;
-  return probe.frames === 0
-    ? `no frame of the view came in ${wholeSeconds(FLASH_RECORD_MAX_MS)} of recording`
-    : `nothing on screen changed in the ${seconds(FLASH_RECORD_STILL_MS)} after the first frame of recording the view`;
+  if (probe.frames === 0) return `no frame of the view came in ${wholeSeconds(FLASH_RECORD_MAX_MS)} of recording`;
+  // A recording that stopped `unclear` (decision #222) wasn't still: it ran to the limit.
+  if (probe.stopped === "static") return `nothing on screen changed in the ${seconds(FLASH_RECORD_STILL_MS)} after the first frame of recording the view`;
+  return `recorded the view for ${wholeSeconds(FLASH_RECORD_MAX_MS)}`;
 }
 
 /** rule.flash.three-flashes v1 (2.3.1). */
@@ -74,6 +76,13 @@ export const threeFlashes: Check = {
           const said = apart.map((kind) => `parts of the view had up to ${flashes(probe[kind].worstPerSecond, kind)} in one second, over ${percent(probe[kind].area)} of a 341 by 256 px field${at(probe[kind])}, but not together`);
           const reason = "the screen's brightness over that area didn't flash with them, which is what moving content such as scrolling text or a pan does; whether a flash hides in it needs a person to watch the page";
           out.push(result(this, rule, { ...base, verdict: "inconclusive", observed: `${recordedFor(probe)}: ${said.join("; ")}; ${reason}` }));
+          continue;
+        }
+        // Frames too late or too far apart to count (decision #222): the counts
+        // may be below the page's, so they pass nothing.
+        if (probe.stopped === "unclear") {
+          const reason = "the browser sent its frames too late or too far apart to tell whether any one second had more than three flashes, so the counts may be below the page's; a person needs to watch the page, or it can be recorded again on a less busy machine";
+          out.push(result(this, rule, { ...base, verdict: "inconclusive", observed: `${recordedFor(probe)}: counted at most ${probe.general.worstPerSecond} general and ${probe.red.worstPerSecond} red flashes in any one second, but ${reason}` }));
           continue;
         }
         // Under the threshold, for the recorded window only. A count over three is said with its
