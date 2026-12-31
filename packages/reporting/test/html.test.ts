@@ -197,10 +197,11 @@ describe("the criteria ledger", () => {
   it("shows No failures found, then the ledger numbers, in the summary", () => {
     const report = cleanReport();
     expect(report.state).toBe("no_failures");
-    expect(report.stateMessage).toMatch(/^No failures found\. This is not a pass: 0 checks were inconclusive and 21 criteria were not tested; of the 55 criteria, 2 are settled by Vedilo, 2 need a person, 30 are not built yet and 21 were not tested in this run\.$/);
+    expect(report.stateMessage).toMatch(/^No failures found\. This is not a pass: 0 checks were inconclusive; of the 55 criteria, 2 are settled by Vedilo, 2 need a person, 30 are not built yet and 21 were not tested in this run\.$/);
     const html = renderHtml(report);
     expect(html).toContain(`<p class="state">${report.stateMessage}</p>`);
     expect(html).toContain('<dt>Criteria ledger</dt><dd>2 of 55 settled by Vedilo, 0 flagged only, 2 need a person, 30 not built yet, 21 not tested in this run. <a href="#ledger">See the criteria ledger</a>.</dd>');
+    expect(html).toContain("<dt>Criteria tested</dt><dd>2 of 55 tested, 21 not tested in this run</dd>");
   });
 
   it("is a section after the test failures: heading, summary line, then a captioned table in a labelled, focusable region", () => {

@@ -257,6 +257,25 @@ describe("runSite", () => {
     expect(byId(results, "/").test!.flows.map((flow) => flow.id)).toContain("open-dialog-1");
   }, 120_000);
 
+  it("tests every page of a small site with no run id given, as `npm run site` documents it", async () => {
+    const ids = ["/", "/p2", "/p3", "/p4"];
+    const pages: Site = {};
+    ids.forEach((id, n) => (pages[id] = article(n + 1, n + 1 < ids.length ? { next: [ids[n + 1]!] } : {})));
+    const server = await site(pages);
+    // Every page runs only its read of the view as loaded: the plans are what this is about.
+    cut = () => (flow) => flow.steps.filter((step) => step.action.type === "probe" && step.action.probe === "browse-walk");
+    const { results } = await runSite(`${server.origin}/`, { browser, knowledge, checks: MODEL_FREE_CHECKS });
+
+    // Each page's plan passed validatePlan and reached the executor.
+    expect(executed.cut).toEqual(ids);
+    expect(results.coverage).toEqual({ pagesFound: 4, pagesTested: 4, templates: 1 });
+    const failures = results.pages.flatMap((page) => page.test?.testFailures ?? []);
+    expect(failures).toEqual([]);
+    const [finding] = unnamedLink(results.findings);
+    expect(finding!.pages).toEqual(ids);
+    expect(finding!.runId).toMatch(/^site-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}$/);
+  }, 60_000);
+
   it("gives a test failure, never a finding, for a page whose flows can't complete", async () => {
     const server = await site({
       "/": article(1, { next: ["/changing"] }),
