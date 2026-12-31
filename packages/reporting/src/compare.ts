@@ -1,6 +1,6 @@
 // Compares two runs' reports: which findings are new, fixed, unchanged, not checked or no longer run.
 // A pure function on report objects, no I/O, so a caller without a browser (the pull-request check)
-// can use it. Reading the folders is the caller's job (`ally-ai compare` in packages/audit).
+// can use it. Reading the folders is the caller's job (`vedilo compare` in packages/audit).
 //
 // A finding is matched on its report folder, rule id, sorted criterion ids and element tree path
 // ("(page)" without an element), and counts are compared, so two identical findings stay two. The
@@ -12,7 +12,7 @@
 
 import type { Report, ReportFinding } from "./schema.ts";
 
-/** One report and the name of the folder it came from, such as a test's folder in ally-ai-report/. */
+/** One report and the name of the folder it came from, such as a test's folder in vedilo-report/. */
 export interface NamedReport {
   folder: string;
   report: Report;

@@ -3,7 +3,7 @@
 
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { Environment } from "@ally-ai/shared";
+import type { Environment } from "@vedilo/shared";
 import { MemoryEvidenceStore, observeViewFacts, readViewFacts, type ObserveContext } from "../src/index.ts";
 import { launch, toneWav } from "./helpers.ts";
 

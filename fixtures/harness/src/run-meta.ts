@@ -4,9 +4,9 @@
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { addLedgers, type LedgerSnapshot } from "@ally-ai/judgment";
-import { RUN_META_FORMAT, runMetaSchema, scrubReport, type RunMeta } from "@ally-ai/reporting";
-import type { Environment } from "@ally-ai/shared";
+import { addLedgers, type LedgerSnapshot } from "@vedilo/judgment";
+import { RUN_META_FORMAT, runMetaSchema, scrubReport, type RunMeta } from "@vedilo/reporting";
+import type { Environment } from "@vedilo/shared";
 
 export const RUN_META_FILE = "run-meta.json";
 

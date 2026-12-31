@@ -3,7 +3,7 @@
 // other text.
 
 import { describe, expect, it } from "vitest";
-import { validateSiteResults, type A11yNode, type A11ySnapshot, type RuleLookup, type SitePage } from "@ally-ai/shared";
+import { validateSiteResults, type A11yNode, type A11ySnapshot, type RuleLookup, type SitePage } from "@vedilo/shared";
 import { fingerprintOf, groupTemplates, HEADING_SIMILARITY_THRESHOLD, pageStructure, templateSimilarity, type PageStructure } from "../src/index.ts";
 
 interface El {

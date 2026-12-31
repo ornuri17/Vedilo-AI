@@ -19,7 +19,7 @@
 // A link with no name is left to rule.controls.accessible-name, and a link whose name is the only one
 // of its kind gets no verdict: whether a name says the link's purpose is the later model pass's question.
 
-import type { CutText, LinkContext, LinkContextEntry, Observation, Rule } from "@ally-ai/shared";
+import type { CutText, LinkContext, LinkContextEntry, Observation, Rule } from "@vedilo/shared";
 import type { Check, CheckResult, ResultVerdict } from "../types.ts";
 import { factsPagesOf, normalize, ordinal, result } from "./util.ts";
 

@@ -1,4 +1,4 @@
-# @ally-ai/executor
+# @vedilo/executor
 
 The constrained executor (milestone 3; decision 0009). `runPlan(plan, approval, deps)` runs every flow of an approved, validated plan. It returns observations, test failures, flow records and a trace per step, and judges nothing.
 

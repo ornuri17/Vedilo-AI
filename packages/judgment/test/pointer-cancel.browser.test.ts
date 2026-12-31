@@ -5,8 +5,8 @@
 import { readFileSync } from "node:fs";
 import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { captureTree, MemoryEvidenceStore, observePointerCancel, type ObserveContext } from "@ally-ai/capture";
-import type { Environment, Rule } from "@ally-ai/shared";
+import { captureTree, MemoryEvidenceStore, observePointerCancel, type ObserveContext } from "@vedilo/capture";
+import type { Environment, Rule } from "@vedilo/shared";
 import { fixturePageIds, FIXTURES_DIR, lockedPageIds } from "../../shared/test/fixture-pages.ts";
 import { pointerCancellation } from "../src/checks/pointer-cancel.ts";
 

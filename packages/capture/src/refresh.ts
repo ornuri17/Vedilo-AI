@@ -3,7 +3,7 @@
 // only its delay, whether it redirects or reloads, and whether it stays on the page's origin are kept.
 // The content and the URL in it are never stored.
 
-import type { MetaRefreshFacts, RefreshFacts } from "@ally-ai/shared";
+import type { MetaRefreshFacts, RefreshFacts } from "@vedilo/shared";
 
 /** What the browser reads in one meta refresh's content, or null when it can't parse it and so ignores it. */
 export interface ParsedRefresh {

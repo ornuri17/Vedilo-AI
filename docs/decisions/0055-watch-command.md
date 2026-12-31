@@ -1,8 +1,8 @@
-# 0055 — `ally-ai watch`: the output and exit codes
+# 0055 — `vedilo watch`: the output and exit codes
 
 Date: 2026-12-29 · Status: Agent-decided (engineer, issue #137, feature #27 card 2; technical plan on #27, choices 6-8 and "Card 2"). Builds on decision 0052 (`watchRuns`), decision 0025 (`compare`'s exit codes) and decision 0026 (page text kept inert in the PR text). Nothing protected changes: no fixture, rule, spec, workflow or benchmark file, and no new dependency.
 
-**Decision.** `npm run ally-ai -- watch <runs-folder> [--last <n>]` reads each folder directly inside `<runs-folder>` as one run, a copy of one night's `ally-ai-report/`. It reads the last `n` of them by name (7 by default) with the existing `readReports`, calls `watchRuns`, and prints Markdown on stdout (`packages/audit/src/watch-text.ts`). It writes nothing, and has no `--out` and no `--json`. As with `compare`, a format is added when a reader needs one.
+**Decision.** `npm run vedilo -- watch <runs-folder> [--last <n>]` reads each folder directly inside `<runs-folder>` as one run, a copy of one night's `vedilo-report/`. It reads the last `n` of them by name (7 by default) with the existing `readReports`, calls `watchRuns`, and prints Markdown on stdout (`packages/audit/src/watch-text.ts`). It writes nothing, and has no `--out` and no `--json`. As with `compare`, a format is added when a reader needs one.
 
 ## Exit codes (as `compare`)
 
@@ -16,7 +16,7 @@ Date: 2026-12-29 · Status: Agent-decided (engineer, issue #137, feature #27 car
   - `<run>` is the last run before the latest that held a report, the one tonight is measured against. A gap in between isn't named there, since it says nothing.
   - The run name is set in inline code like every other value (below), so the line has backticks around the name.
 - **Any other night:**
-  - a heading (`### Ally AI watch: <n new confirmed findings | no new confirmed finding> in <latest>`);
+  - a heading (`### Vedilo watch: <n new confirmed findings | no new confirmed finding> in <latest>`);
   - `Since <run>, over the last <n> runs.`, or the no-baseline line `No baseline yet; all findings are shown as new.`;
   - a count line;
   - then, each only when it has items: **New**, **Fixed**, **Not checked, so not counted as fixed** (with the reason), **Flaky, so it sets no exit code** (with "found in x of the y runs that checked it"), and **Runs that couldn't be read, so not counted** (with the reason);
@@ -51,4 +51,4 @@ Every value from a report or the disk goes through `inert()` from `pr-text.ts`: 
 - `packages/audit/test/watch.test.ts`: exit codes 0, 1 and 2 on report folders written for the test, the one-line quiet output, a first run with and without findings, flaky never failing, a blocked latest run as not checked, an older invalid or empty run shown as a gap (stderr, section and trend), a gap outside the window not read, numeric order and the default window of 7, files beside the runs, and `--last` and a relative folder through `main`.
 - `packages/audit/test/watch-text.test.ts`: the quiet line, the sections in order, the finding lines, the trend's gaps, no baseline, hostile page text (no mention, HTML, link, image, heading or extra table column), and the secrets canary.
 - `packages/audit/test/cli.test.ts`: the usage text, and the usage mistakes for `watch` and `--last`.
-- `packages/audit/test/watch.browser.test.ts`: real audits of `fixtures/fx-01` and a temp copy with the email label removed, in 6 nights (clean, broken, broken, clean, broken, clean), through `npm run ally-ai -- watch` after each night. It checks no baseline, new (exit 1) with the trend, still open, flaky on nights 4 to 6 (exit 0), fixed and the trend with `--last 2`, and that the fixture's hash is unchanged.
+- `packages/audit/test/watch.browser.test.ts`: real audits of `fixtures/fx-01` and a temp copy with the email label removed, in 6 nights (clean, broken, broken, clean, broken, clean), through `npm run vedilo -- watch` after each night. It checks no baseline, new (exit 1) with the trend, still open, flaky on nights 4 to 6 (exit 0), fixed and the trend with `--last 2`, and that the fixture's hash is unchanged.

@@ -5,7 +5,7 @@
 
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { Environment } from "@ally-ai/shared";
+import type { Environment } from "@vedilo/shared";
 import { captureTree, changePlaces, changesOf, MemoryEvidenceStore, observePointerCancel, placeState, pointerCancelProbe, pointerTargets, shownAlone, type ObserveContext } from "../src/index.ts";
 import { keyOf, launch, openHtml, ORIGIN } from "./helpers.ts";
 

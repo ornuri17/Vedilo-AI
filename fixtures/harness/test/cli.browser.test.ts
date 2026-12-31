@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
-import { buildReport, readRun, runMetaSchema } from "@ally-ai/reporting";
+import { buildReport, readRun, runMetaSchema } from "@vedilo/reporting";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
@@ -16,12 +16,12 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const CLI_RUN_TIMEOUT = 180_000;
 
 it("writes run-meta.json beside results.json, and the report reads it", { timeout: CLI_RUN_TIMEOUT }, () => {
-  const dir = join(mkdtempSync(join(tmpdir(), "ally-harness-")), "run-cli-test");
+  const dir = join(mkdtempSync(join(tmpdir(), "vedilo-harness-")), "run-cli-test");
   const results = join(dir, "results.json");
   const started = Date.now();
   execFileSync(process.execPath, ["--import", "tsx", join(ROOT, "fixtures", "harness", "src", "cli.ts"), "--only", "fx-01", "--viewport", "390x844", "--out", results], {
     cwd: ROOT,
-    env: { ...process.env, ALLY_JUDGMENT_MODEL: "replay" },
+    env: { ...process.env, VEDILO_JUDGMENT_MODEL: "replay" },
     stdio: "pipe",
   });
 
@@ -42,11 +42,11 @@ it("writes run-meta.json beside results.json, and the report reads it", { timeou
 });
 
 it("takes --planner: reference and the default discovery write the same results on a sign-up page, and an unknown planner is refused", { timeout: CLI_RUN_TIMEOUT }, () => {
-  const base = mkdtempSync(join(tmpdir(), "ally-harness-"));
+  const base = mkdtempSync(join(tmpdir(), "vedilo-harness-"));
   const runCli = (dir: string, ...args: string[]) =>
     execFileSync(process.execPath, ["--import", "tsx", join(ROOT, "fixtures", "harness", "src", "cli.ts"), "--only", "fx-01", "--out", join(base, dir, "results.json"), ...args], {
       cwd: ROOT,
-      env: { ...process.env, ALLY_JUDGMENT_MODEL: "replay" },
+      env: { ...process.env, VEDILO_JUDGMENT_MODEL: "replay" },
       stdio: "pipe",
     });
   runCli("same-run");

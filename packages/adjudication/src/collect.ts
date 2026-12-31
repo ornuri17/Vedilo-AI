@@ -5,8 +5,8 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, resolve, sep } from "node:path";
-import { reportSchema, scrubReportText, type Report, type ReportFinding } from "@ally-ai/reporting";
-import { getPhase1Criterion } from "@ally-ai/shared";
+import { reportSchema, scrubReportText, type Report, type ReportFinding } from "@vedilo/reporting";
+import { getPhase1Criterion } from "@vedilo/shared";
 import { imageDataUrl } from "./images.ts";
 import { refuseInsideRepo, toolRepoRoot } from "./paths.ts";
 import {

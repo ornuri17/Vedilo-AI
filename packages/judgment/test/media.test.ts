@@ -2,7 +2,7 @@
 // so the tests define them here, and the checks are exported but kept out of CHECKS.
 
 import { describe, expect, it } from "vitest";
-import type { MediaAlternativesFacts, MediaElementFacts, Observation, Rule } from "@ally-ai/shared";
+import type { MediaAlternativesFacts, MediaElementFacts, Observation, Rule } from "@vedilo/shared";
 import { CHECKS } from "../src/index.ts";
 import { alternativePresent, audioDescription, captionsPresent, descriptionOrAlternative, liveCaptions, MEDIA_CHECKS } from "../src/checks/media.ts";
 import type { Check } from "../src/types.ts";

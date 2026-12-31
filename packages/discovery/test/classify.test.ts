@@ -2,8 +2,8 @@
 // entries are made up for the test and are not the seed entries of kb/patterns.
 
 import { describe, expect, it } from "vitest";
-import type { A11yNode, A11ySnapshot } from "@ally-ai/shared";
-import type { PatternEntry, PatternSignal } from "@ally-ai/kb";
+import type { A11yNode, A11ySnapshot } from "@vedilo/shared";
+import type { PatternEntry, PatternSignal } from "@vedilo/kb";
 import { CONFIDENCE_MARGIN, CONFIDENCE_THRESHOLD, candidatePatterns, classify, missingFacts, scorePattern, viewFacts } from "../src/index.ts";
 
 type NodeSpec = Partial<A11yNode> & { key: string; role: string; tag?: string; attributes?: Record<string, string> };

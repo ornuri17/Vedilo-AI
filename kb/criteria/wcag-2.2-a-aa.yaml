@@ -1,11 +1,11 @@
 # Every WCAG 2.2 level A and AA success criterion (55: 31 A, 24 AA; 4.1.1 was removed in WCAG 2.2),
-# and what Ally can do about each. Format ally-ai.criteria/v1, loaded by packages/kb (loadCriteria)
+# and what Vedilo can do about each. Format ally-ai.criteria/v1, loaded by packages/kb (loadCriteria)
 # and checked by `npm run bench -- validate` (checkCriteria). Decisions 0037 and 0038.
 #
 # This list decides nothing about what counts as a failure. A criterion is settled only when a
 # rule in kb/rules names it in its wcag; `rules` here must list exactly those rules.
-#   allyCan: settle  Ally can settle it with a rule. With no rule yet, it reads "not built yet".
-#   allyCan: flag    Ally can at most flag it; a person must check it (personReason, lookAt).
+#   vediloCan: settle  Vedilo can settle it with a rule. With no rule yet, it reads "not built yet".
+#   vediloCan: flag    Vedilo can at most flag it; a person must check it (personReason, lookAt).
 # A new rule also edits this list and bumps `version`; so does any other change to it.
 format: ally-ai.criteria/v1
 version: 5
@@ -14,13 +14,13 @@ criteria:
     title: Non-text Content
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/non-text-content
-    allyCan: settle
+    vediloCan: settle
     rules: []
   - id: "1.2.1"
     title: Audio-only and Video-only (Prerecorded)
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/audio-only-and-video-only-prerecorded
-    allyCan: flag
+    vediloCan: flag
     rules: [rule.media.alternative-present]
     personReason: Whether a transcript or alternative conveys the same information is a person's judgement, and it may sit on another page.
     lookAt: Each audio-only or video-only element, and any transcript or text alternative beside it or linked from it.
@@ -28,7 +28,7 @@ criteria:
     title: Captions (Prerecorded)
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/captions-prerecorded
-    allyCan: flag
+    vediloCan: flag
     rules: [rule.media.captions-present]
     personReason: Speech-to-text can show that speech exists and roughly match, but whether captions are accurate, name speakers and include sounds is a person's.
     lookAt: Each prerecorded video with sound, its caption tracks, and any captions shown in the picture.
@@ -36,7 +36,7 @@ criteria:
     title: Audio Description or Media Alternative (Prerecorded)
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/audio-description-or-media-alternative-prerecorded
-    allyCan: flag
+    vediloCan: flag
     rules: [rule.media.description-or-alternative]
     personReason: Whether an audio description or media alternative carries what is shown needs a person; frames can only flag things shown and never said.
     lookAt: Each prerecorded video, its audio description track, and any text alternative to the media.
@@ -44,7 +44,7 @@ criteria:
     title: Captions (Live)
     level: AA
     url: https://www.w3.org/WAI/WCAG22/Understanding/captions-live
-    allyCan: flag
+    vediloCan: flag
     rules: [rule.media.live-captions]
     personReason: Live captions can only be judged during the live event, not from a recording.
     lookAt: Each live audio or video stream, and its caption control or caption track.
@@ -52,7 +52,7 @@ criteria:
     title: Audio Description (Prerecorded)
     level: AA
     url: https://www.w3.org/WAI/WCAG22/Understanding/audio-description-prerecorded
-    allyCan: flag
+    vediloCan: flag
     rules: [rule.media.description-or-alternative, rule.media.audio-description]
     personReason: The quality of an audio description is a person's judgement.
     lookAt: Each prerecorded video, and its audio description track or described version.
@@ -60,109 +60,109 @@ criteria:
     title: Info and Relationships
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships
-    allyCan: settle
+    vediloCan: settle
     rules: [rule.forms.error-associated, rule.forms.instructions-reachable, rule.forms.label-present, rule.tables.structure]
   - id: "1.3.2"
     title: Meaningful Sequence
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/meaningful-sequence
-    allyCan: settle
+    vediloCan: settle
     rules: [rule.reading.meaningful-sequence]
   - id: "1.3.3"
     title: Sensory Characteristics
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/sensory-characteristics
-    allyCan: settle
+    vediloCan: settle
     rules: []
   - id: "1.3.4"
     title: Orientation
     level: AA
     url: https://www.w3.org/WAI/WCAG22/Understanding/orientation
-    allyCan: settle
+    vediloCan: settle
     rules: []
   - id: "1.3.5"
     title: Identify Input Purpose
     level: AA
     url: https://www.w3.org/WAI/WCAG22/Understanding/identify-input-purpose
-    allyCan: settle
+    vediloCan: settle
     rules: [rule.forms.input-purpose]
   - id: "1.4.1"
     title: Use of Color
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/use-of-color
-    allyCan: settle
+    vediloCan: settle
     rules: []
   - id: "1.4.2"
     title: Audio Control
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/audio-control
-    allyCan: settle
+    vediloCan: settle
     rules: []
   - id: "1.4.3"
     title: Contrast (Minimum)
     level: AA
     url: https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum
-    allyCan: settle
+    vediloCan: settle
     rules: []
   - id: "1.4.4"
     title: Resize Text
     level: AA
     url: https://www.w3.org/WAI/WCAG22/Understanding/resize-text
-    allyCan: settle
+    vediloCan: settle
     rules: []
   - id: "1.4.5"
     title: Images of Text
     level: AA
     url: https://www.w3.org/WAI/WCAG22/Understanding/images-of-text
-    allyCan: settle
+    vediloCan: settle
     rules: []
   - id: "1.4.10"
     title: Reflow
     level: AA
     url: https://www.w3.org/WAI/WCAG22/Understanding/reflow
-    allyCan: settle
+    vediloCan: settle
     rules: []
   - id: "1.4.11"
     title: Non-text Contrast
     level: AA
     url: https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast
-    allyCan: settle
+    vediloCan: settle
     rules: []
   - id: "1.4.12"
     title: Text Spacing
     level: AA
     url: https://www.w3.org/WAI/WCAG22/Understanding/text-spacing
-    allyCan: settle
+    vediloCan: settle
     rules: []
   - id: "1.4.13"
     title: Content on Hover or Focus
     level: AA
     url: https://www.w3.org/WAI/WCAG22/Understanding/content-on-hover-or-focus
-    allyCan: settle
+    vediloCan: settle
     rules: [rule.hover.content-on-hover]
   - id: "2.1.1"
     title: Keyboard
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/keyboard # scrub:allow public W3C page; "key" is in the criterion's name
-    allyCan: settle
+    vediloCan: settle
     rules: [rule.keyboard.operable, rule.keyboard.widget-keys]
   - id: "2.1.2"
     title: No Keyboard Trap
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/no-keyboard-trap # scrub:allow public W3C page; "key" is in the criterion's name
-    allyCan: settle
+    vediloCan: settle
     rules: [rule.keyboard.no-trap]
   - id: "2.1.4"
     title: Character Key Shortcuts
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/character-key-shortcuts # scrub:allow public W3C page; "key" is in the criterion's name
-    allyCan: settle
+    vediloCan: settle
     rules: []
   - id: "2.2.1"
     title: Timing Adjustable
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable
-    allyCan: flag
+    vediloCan: flag
     rules: []
     personReason: The browser sees page timers, not server timers; and whether a limit is essential or real-time (the criterion's exceptions) is a judgement.
     lookAt: Timers, timed redirects and session-expiry warnings, and any control to turn off, adjust or extend them.
@@ -170,189 +170,189 @@ criteria:
     title: Pause, Stop, Hide
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide
-    allyCan: settle
+    vediloCan: settle
     rules: []
   - id: "2.3.1"
     title: Three Flashes or Below Threshold
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold
-    allyCan: flag
+    vediloCan: flag
     rules: [rule.flash.three-flashes]
-    personReason: A breach can be measured, but a clean result covers only what was played; animation in states Ally didn't reach, or video not played in full, is unseen.
+    personReason: A breach can be measured, but a clean result covers only what was played; animation in states Vedilo didn't reach, or video not played in full, is unseen.
     lookAt: "Video, animation and anything else that flashes: how often, how large and how red."
   - id: "2.4.1"
     title: Bypass Blocks
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/bypass-blocks
-    allyCan: settle
+    vediloCan: settle
     rules: []
   - id: "2.4.2"
     title: Page Titled
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/page-titled
-    allyCan: settle
+    vediloCan: settle
     rules: []
   - id: "2.4.3"
     title: Focus Order
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/focus-order
-    allyCan: settle
+    vediloCan: settle
     rules: [rule.focus.dialog, rule.focus.order]
   - id: "2.4.4"
     title: Link Purpose (In Context)
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context
-    allyCan: settle
+    vediloCan: settle
     rules: []
   - id: "2.4.5"
     title: Multiple Ways
     level: AA
     url: https://www.w3.org/WAI/WCAG22/Understanding/multiple-ways
-    allyCan: settle
+    vediloCan: settle
     rules: []
   - id: "2.4.6"
     title: Headings and Labels
     level: AA
     url: https://www.w3.org/WAI/WCAG22/Understanding/headings-and-labels
-    allyCan: settle
+    vediloCan: settle
     rules: [rule.labels.descriptive]
   - id: "2.4.7"
     title: Focus Visible
     level: AA
     url: https://www.w3.org/WAI/WCAG22/Understanding/focus-visible
-    allyCan: settle
+    vediloCan: settle
     rules: [rule.focus.visible]
   - id: "2.4.11"
     title: Focus Not Obscured (Minimum)
     level: AA
     url: https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum
-    allyCan: settle
+    vediloCan: settle
     rules: [rule.focus.not-obscured]
   - id: "2.5.1"
     title: Pointer Gestures
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/pointer-gestures
-    allyCan: settle
+    vediloCan: settle
     rules: []
   - id: "2.5.2"
     title: Pointer Cancellation
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/pointer-cancellation
-    allyCan: settle
+    vediloCan: settle
     rules: []
   - id: "2.5.3"
     title: Label in Name
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/label-in-name
-    allyCan: settle
+    vediloCan: settle
     rules: []
   - id: "2.5.4"
     title: Motion Actuation
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/motion-actuation
-    allyCan: settle
+    vediloCan: settle
     rules: []
   - id: "2.5.7"
     title: Dragging Movements
     level: AA
     url: https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements
-    allyCan: settle
+    vediloCan: settle
     rules: []
   - id: "2.5.8"
     title: Target Size (Minimum)
     level: AA
     url: https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum
-    allyCan: settle
+    vediloCan: settle
     rules: []
   - id: "3.1.1"
     title: Language of Page
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/language-of-page
-    allyCan: settle
+    vediloCan: settle
     rules: []
   - id: "3.1.2"
     title: Language of Parts
     level: AA
     url: https://www.w3.org/WAI/WCAG22/Understanding/language-of-parts
-    allyCan: settle
+    vediloCan: settle
     rules: []
   - id: "3.2.1"
     title: On Focus
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/on-focus
-    allyCan: settle
+    vediloCan: settle
     rules: []
   - id: "3.2.2"
     title: On Input
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/on-input
-    allyCan: settle
+    vediloCan: settle
     rules: []
   - id: "3.2.3"
     title: Consistent Navigation
     level: AA
     url: https://www.w3.org/WAI/WCAG22/Understanding/consistent-navigation
-    allyCan: settle
+    vediloCan: settle
     rules: []
   - id: "3.2.4"
     title: Consistent Identification
     level: AA
     url: https://www.w3.org/WAI/WCAG22/Understanding/consistent-identification
-    allyCan: settle
+    vediloCan: settle
     rules: []
   - id: "3.2.6"
     title: Consistent Help
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/consistent-help
-    allyCan: settle
+    vediloCan: settle
     rules: []
   - id: "3.3.1"
     title: Error Identification
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/error-identification
-    allyCan: settle
+    vediloCan: settle
     rules: [rule.forms.error-described-in-text]
   - id: "3.3.2"
     title: Labels or Instructions
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions
-    allyCan: settle
+    vediloCan: settle
     rules: [rule.forms.instructions-reachable, rule.forms.label-present]
   - id: "3.3.3"
     title: Error Suggestion
     level: AA
     url: https://www.w3.org/WAI/WCAG22/Understanding/error-suggestion
-    allyCan: settle
+    vediloCan: settle
     rules: [rule.forms.error-suggestion]
   - id: "3.3.4"
     title: Error Prevention (Legal, Financial, Data)
     level: AA
     url: https://www.w3.org/WAI/WCAG22/Understanding/error-prevention-legal-financial-data
-    allyCan: flag
+    vediloCan: flag
     rules: []
-    personReason: Whether a submission can really be reversed is known by the site's owner, whether a page is legal or financial is a judgement, and Ally never presses a button that pays or deletes.
+    personReason: Whether a submission can really be reversed is known by the site's owner, whether a page is legal or financial is a judgement, and Vedilo never presses a button that pays or deletes.
     lookAt: Steps that pay, sign, delete or change account data, and whether they offer a review, a confirmation or an undo.
   - id: "3.3.7"
     title: Redundant Entry
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/redundant-entry
-    allyCan: settle
+    vediloCan: settle
     rules: [rule.forms.redundant-entry]
   - id: "3.3.8"
     title: Accessible Authentication (Minimum)
     level: AA
     url: https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum
-    allyCan: settle
+    vediloCan: settle
     rules: [rule.auth.paste-allowed]
   - id: "4.1.2"
     title: Name, Role, Value
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/name-role-value
-    allyCan: settle
+    vediloCan: settle
     rules: [rule.controls.accessible-name, rule.controls.role-exposed, rule.controls.state-exposed]
   - id: "4.1.3"
     title: Status Messages
     level: AA
     url: https://www.w3.org/WAI/WCAG22/Understanding/status-messages
-    allyCan: settle
+    vediloCan: settle
     rules: [rule.status.message-announced]

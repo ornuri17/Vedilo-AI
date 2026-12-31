@@ -2,11 +2,11 @@
 
 Date: 2026-12-28 · Status: Agent-decided (engineer, issue #31, feature A card 2 of 5; technical plan in #22, "Card 2")
 
-**Decision.** Every `audit(page)` call adds itself to one report folder per test, `ally-ai-report/<name>/`, which holds `results.json` (`ally-ai.benchmark-results/v1`, one entry per call), `run-meta.json`, `evidence/<call>/`, and `report.json` and `report.html` built by `reporting`'s own `readRun`, `buildReport` and `renderHtml`. The whole report is rewritten after every call, because a plain function has no end-of-test hook. `result.assertNoConfirmed()` fails the test on confirmed findings only.
+**Decision.** Every `audit(page)` call adds itself to one report folder per test, `vedilo-report/<name>/`, which holds `results.json` (`ally-ai.benchmark-results/v1`, one entry per call), `run-meta.json`, `evidence/<call>/`, and `report.json` and `report.html` built by `reporting`'s own `readRun`, `buildReport` and `renderHtml`. The whole report is rewritten after every call, because a plain function has no end-of-test hook. `result.assertNoConfirmed()` fails the test on confirmed findings only.
 
 ## Choices
 
-- **Folder name.** `options.name`, else the running Playwright Test test's title path (file, describes, title, joined with " > "), read through `test.info()` from `@playwright/test` with a dynamic import. It is optional and not added as a dependency. With neither, `audit` throws a clear error that names both ways. The project name is added (`<name>--<project>`) whenever a Playwright Test test is running, even with `options.name`, so a browser or viewport matrix writes one folder per project. `--repeat-each` adds `--repeat-<n>`. A name is used as is when it is already letters, digits, dot, dash and underscore; otherwise it is slugged, lowercased, capped at 80 characters and given an 8-character hash of the original, so two names never share a folder and `..` can't leave the root. `options.dir` moves the root (default `ally-ai-report` in the current directory), and `ally-ai-report/` is in `.gitignore`.
+- **Folder name.** `options.name`, else the running Playwright Test test's title path (file, describes, title, joined with " > "), read through `test.info()` from `@playwright/test` with a dynamic import. It is optional and not added as a dependency. With neither, `audit` throws a clear error that names both ways. The project name is added (`<name>--<project>`) whenever a Playwright Test test is running, even with `options.name`, so a browser or viewport matrix writes one folder per project. `--repeat-each` adds `--repeat-<n>`. A name is used as is when it is already letters, digits, dot, dash and underscore; otherwise it is slugged, lowercased, capped at 80 characters and given an 8-character hash of the original, so two names never share a folder and `..` can't leave the root. `options.dir` moves the root (default `vedilo-report` in the current directory), and `vedilo-report/` is in `.gitignore`.
 - **Sessions are per folder now, not per page.** In one process the first call for a folder makes its session, so all calls of a test add to one report, from any page. Card 1's `sessionFor(page)` is replaced by `sessionForFolder(folder)`. `createSession({ folder })` writes a folder. `createSession()` and `createSession({ evidence })` write nothing (in memory, for tests), and their `reportPath` is undefined.
 - **A session owns its folder.** On creation it removes `results.json`, `run-meta.json`, `report.json`, `report.html` and every `evidence/audit-<n>/` left by an earlier run. It removes nothing else, so a folder the team points at keeps the team's own files. A retry in a new worker therefore replaces the failed attempt's report.
 - **Atomic writes.** Each file is written to `<file>.<pid>.<n>.tmp` and renamed. The write is synchronous, so two calls in flight (`Promise.all`) never interleave. Calls are listed by call number.
@@ -21,7 +21,7 @@ Date: 2026-12-28 · Status: Agent-decided (engineer, issue #31, feature A card 2
   2 confirmed accessibility failures:
   - rule.forms.label-present v1, WCAG 1.3.1, textbox at main/form/textbox (audit-1)
   - …
-  Report: ally-ai-report/<name>/report.html
+  Report: vedilo-report/<name>/report.html
   ```
 
   The path is relative to the current directory when it is under it. The message is scrubbed, because tree paths hold the page's text and the message goes to a CI log. Suspected and inconclusive findings and test failures never throw (pm decision 3 in 0014).

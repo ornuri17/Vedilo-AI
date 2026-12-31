@@ -4,7 +4,7 @@
 // loaded, and the rule files land in their own card. Each check reads only observations that carry
 // facts (the view-facts probe, or audit's view), and judges each page (its URL) once per run.
 
-import type { MediaFacts, Observation, PageFacts } from "@ally-ai/shared";
+import type { MediaFacts, Observation, PageFacts } from "@vedilo/shared";
 import type { Check, CheckResult } from "../types.ts";
 import { factsPagesOf, ordinal, result, streamOf } from "./util.ts";
 

@@ -2,8 +2,8 @@
 // never by the page. Every value is synthetic, and addresses use example.com. A customer's test
 // account comes from a secret reference instead (milestone 6).
 
-import type { A11yNode } from "@ally-ai/shared";
-import { declaredPurpose, inferPurpose } from "@ally-ai/judgment";
+import type { A11yNode } from "@vedilo/shared";
+import { declaredPurpose, inferPurpose } from "@vedilo/judgment";
 
 const VALID: Record<string, string> = {
   name: "Sam Lee",

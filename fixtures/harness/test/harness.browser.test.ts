@@ -8,8 +8,8 @@
 
 import { chromium, type Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { captureTree, MemoryEvidenceStore } from "@ally-ai/capture";
-import { primaryContainer, submitControl } from "@ally-ai/discovery";
+import { captureTree, MemoryEvidenceStore } from "@vedilo/capture";
+import { primaryContainer, submitControl } from "@vedilo/discovery";
 import { DEFAULT_PLANNER, runPage, type PageRun, type Planner } from "../src/run.ts";
 
 const ORIGIN = "https://harness.test";

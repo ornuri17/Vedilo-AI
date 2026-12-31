@@ -4,7 +4,7 @@
 
 import type { Browser, BrowserContext, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { Environment } from "@ally-ai/shared";
+import type { Environment } from "@vedilo/shared";
 import { frameMotionListeners, MemoryEvidenceStore, observeDeviceMotion, type ObserveContext } from "../src/index.ts";
 import { clearReadings, emulateMotion, MOTION_SEQUENCE, motionListeners, overriddenSensors, permissionStates } from "../src/device-motion.ts";
 import { launch } from "./helpers.ts";

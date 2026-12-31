@@ -5,8 +5,8 @@
 
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { observeInputChange, observeTraversal } from "@ally-ai/capture";
-import type { Rule } from "@ally-ai/shared";
+import { observeInputChange, observeTraversal } from "@vedilo/capture";
+import type { Rule } from "@vedilo/shared";
 import { onFocus, onInput } from "../src/checks/context.ts";
 import type { CheckResult } from "../src/index.ts";
 import { launch, openHtml, ORIGIN } from "./pages.ts";

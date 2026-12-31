@@ -1,10 +1,10 @@
 // The criteria ledger: every criterion of the criteria list (kb/criteria) with its status after a
-// run. Pure: it combines each criterion's static status (criterionStatuses in @ally-ai/kb) with the
+// run. Pure: it combines each criterion's static status (criterionStatuses in @vedilo/kb) with the
 // run's coverage entries and adds no verdict of its own. No status reads as a pass: a clean
 // settled criterion says what was tested and that a person checks the rest. Decision 0041. Each
 // tested criterion also says which run states it was tested in (decision 0057).
 
-import { DESKTOP_STATE_IDS, RUN_STATES, runState, type CoverageEntry, type CriterionStatusRow, type RunState } from "@ally-ai/shared";
+import { DESKTOP_STATE_IDS, RUN_STATES, runState, type CoverageEntry, type CriterionStatusRow, type RunState } from "@vedilo/shared";
 import { LEDGER_STATUSES, type Ledger, type LedgerCounts, type LedgerRow, type LedgerStatus, type TestedIn } from "./schema.ts";
 
 /** What the ledger is built from: the list's version and the statuses from criterionStatuses(list, registry). */
@@ -90,8 +90,8 @@ function outcomeReason(entries: readonly CoverageEntry[]): string {
 function rowFor(entry: CriterionStatusRow, coverage: readonly CoverageEntry[], environment: LedgerEnvironment | undefined): LedgerRow {
   const { criterion } = entry;
   const base = { id: criterion.id, title: criterion.title, level: criterion.level };
-  const lookAt = criterion.allyCan === "flag" ? { lookAt: criterion.lookAt } : {};
-  const personReason = criterion.allyCan === "flag" ? criterion.personReason : undefined;
+  const lookAt = criterion.vediloCan === "flag" ? { lookAt: criterion.lookAt } : {};
+  const personReason = criterion.vediloCan === "flag" ? criterion.personReason : undefined;
 
   // No rule: nothing the run did can change the status.
   if (entry.status === "not built yet") return { ...base, status: entry.status, reason: NOT_BUILT };
@@ -131,11 +131,11 @@ export function buildLedger(input: LedgerInput, coverage: readonly CoverageEntry
   return { criteriaVersion: input.version, total: rows.length, counts: countLedger(rows), rows };
 }
 
-/** The summary line under the ledger's heading: "16 of 55 settled by Ally, 0 flagged only, 8 need a person, 31 not built yet." */
+/** The summary line under the ledger's heading: "16 of 55 settled by Vedilo, 0 flagged only, 8 need a person, 31 not built yet." */
 export function ledgerSummary(ledger: Pick<Ledger, "total" | "counts">): string {
   const c = ledger.counts;
   const parts = [
-    `${c.settled} of ${ledger.total} settled by Ally`,
+    `${c.settled} of ${ledger.total} settled by Vedilo`,
     `${c["flagged only"]} flagged only`,
     `${c["needs a person"]} ${c["needs a person"] === 1 ? "needs" : "need"} a person`,
     `${c["not built yet"]} not built yet`,
@@ -144,12 +144,12 @@ export function ledgerSummary(ledger: Pick<Ledger, "total" | "counts">): string 
   return `${parts.join(", ")}.`;
 }
 
-/** The clause the "This is not a pass" message gains: "of the 55 criteria, 16 are settled by Ally, … and 31 are not built yet". */
+/** The clause the "This is not a pass" message gains: "of the 55 criteria, 16 are settled by Vedilo, … and 31 are not built yet". */
 export function ledgerClause(ledger: Pick<Ledger, "total" | "counts">): string {
   const c = ledger.counts;
   const be = (n: number) => `${n} ${n === 1 ? "is" : "are"}`;
   const parts = [
-    `${be(c.settled)} settled by Ally`,
+    `${be(c.settled)} settled by Vedilo`,
     ...(c["flagged only"] > 0 ? [`${be(c["flagged only"])} flagged only`] : []),
     `${c["needs a person"]} ${c["needs a person"] === 1 ? "needs" : "need"} a person`,
     `${be(c["not built yet"])} not built yet`,

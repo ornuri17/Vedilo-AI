@@ -3,7 +3,7 @@
 // isn't in CHECKS.
 
 import { describe, expect, it } from "vitest";
-import type { ImageFacts, ImagesFacts, Observation, Rule } from "@ally-ai/shared";
+import type { ImageFacts, ImagesFacts, Observation, Rule } from "@vedilo/shared";
 import { CHECKS } from "../src/checks/index.ts";
 import { IMAGE_CHECKS, imagesOfTextCandidates, judgeImage, textAlternative } from "../src/checks/images.ts";
 

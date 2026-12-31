@@ -44,11 +44,11 @@ import {
   scrollTo,
   type CapturedTree,
   type ObserveContext,
-} from "@ally-ai/capture";
-import { pasteApplies, type Check } from "@ally-ai/judgment";
-import type { RuleRegistry } from "@ally-ai/kb";
-import { listOf } from "@ally-ai/reporting";
-import type { Observation, Scenario } from "@ally-ai/shared";
+} from "@vedilo/capture";
+import { pasteApplies, type Check } from "@vedilo/judgment";
+import type { RuleRegistry } from "@vedilo/kb";
+import { listOf } from "@vedilo/reporting";
+import type { Observation, Scenario } from "@vedilo/shared";
 import type { Need } from "./needs.ts";
 import type { NotTested } from "./result.ts";
 

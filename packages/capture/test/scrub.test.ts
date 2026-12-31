@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import type { A11ySnapshot } from "@ally-ai/shared";
+import type { A11ySnapshot } from "@vedilo/shared";
 import { LocalEvidenceStore, assignKeys, scrubJson, scrubSnapshot, scrubText } from "../src/index.ts";
 
 describe("scrubText", () => {
@@ -41,7 +41,7 @@ describe("LocalEvidenceStore", () => {
   afterEach(() => dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })));
 
   it("writes scrubbed evidence and returns its storage key", async () => {
-    const root = mkdtempSync(join(tmpdir(), "ally-evidence-"));
+    const root = mkdtempSync(join(tmpdir(), "vedilo-evidence-"));
     dirs.push(root);
     const store = new LocalEvidenceStore(root, "run_1");
     const ref = await store.putJson("tree_diff", "step-1.json", { observed: "error for ada@example.com" });
@@ -53,7 +53,7 @@ describe("LocalEvidenceStore", () => {
 
   it("refuses names and run ids that could escape its directory", () => {
     expect(() => new LocalEvidenceStore("/tmp", "../x")).toThrow(/unsafe run id/);
-    const store = new LocalEvidenceStore(mkdtempSync(join(tmpdir(), "ally-evidence-")), "run_1");
+    const store = new LocalEvidenceStore(mkdtempSync(join(tmpdir(), "vedilo-evidence-")), "run_1");
     dirs.push(store.root);
     return expect(store.put("screenshot", "../../etc/passwd", "x")).rejects.toThrow(/unsafe evidence name/);
   });

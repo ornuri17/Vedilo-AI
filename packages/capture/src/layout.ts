@@ -14,7 +14,7 @@
 // Reading the layout is one read-only call in the page, as the colour facts are (colors.ts).
 
 import type { Page } from "playwright";
-import { RUN_STATES, type A11yNode, type A11ySnapshot, type LayoutItem, type LayoutOverflow, type ProbeResult, type RunState } from "@ally-ai/shared";
+import { RUN_STATES, type A11yNode, type A11ySnapshot, type LayoutItem, type LayoutOverflow, type ProbeResult, type RunState } from "@vedilo/shared";
 import { cdpSession, release, resolveNodes } from "./cdp.ts";
 import { nextStepId, stepObservation, type ObserveContext, type Observed } from "./observe.ts";
 import { scrubText } from "./scrub.ts";
@@ -326,7 +326,7 @@ export async function measureLayout(page: Page, captured: CapturedTree): Promise
   const { snapshot } = captured;
   const keys = snapshot.order.filter((key) => captured.backendIdForKey.has(key));
   const cdp = await cdpSession(page);
-  const group = `ally-layout-${Math.random().toString(36).slice(2)}`;
+  const group = `vedilo-layout-${Math.random().toString(36).slice(2)}`;
   try {
     const objectIds = await resolveNodes(cdp, keys.map((key) => captured.backendIdForKey.get(key)!), group);
     const items = keys.flatMap((key, index) => (objectIds[index] && isContent(snapshot.nodes[key]!) && visible(snapshot, key) ? [index] : []));

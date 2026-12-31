@@ -1,7 +1,7 @@
 // The expected.json format: what each fixture must and must not produce, and in which run states.
 
 import { z } from "zod";
-import { DESKTOP_STATE_IDS, FAILURE_VERDICTS, RUN_STATE_IDS, SEVERITIES, TEST_FAILURE_REASONS, type RunStateId } from "@ally-ai/shared";
+import { DESKTOP_STATE_IDS, FAILURE_VERDICTS, RUN_STATE_IDS, SEVERITIES, TEST_FAILURE_REASONS, type RunStateId } from "@vedilo/shared";
 import { SCENARIOS } from "./scenarios.ts";
 
 const nonEmptyString = z.string().refine((value) => value.trim().length > 0, "must not be empty");

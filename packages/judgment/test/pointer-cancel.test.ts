@@ -2,7 +2,7 @@
 // kb/rules yet, so the test defines it here, and the check is kept out of CHECKS.
 
 import { describe, expect, it } from "vitest";
-import type { PointerCancelProbe, PointerCancelTarget, Rule } from "@ally-ai/shared";
+import type { PointerCancelProbe, PointerCancelTarget, Rule } from "@vedilo/shared";
 import { CHECKS } from "../src/index.ts";
 import { POINTER_CANCEL_CHECKS, pointerCancellation, targetVerdict } from "../src/checks/pointer-cancel.ts";
 import { fakeObservation, fakeSnapshot } from "./fakes.ts";

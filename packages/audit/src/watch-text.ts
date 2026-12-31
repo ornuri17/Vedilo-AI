@@ -1,4 +1,4 @@
-// The Markdown `ally-ai watch` prints for a history of runs (watchRuns in packages/reporting). A
+// The Markdown `vedilo watch` prints for a history of runs (watchRuns in packages/reporting). A
 // quiet night, with nothing new or fixed since the last run that held a report, is exactly one
 // line. Otherwise: a heading and a count line, then New, Fixed, Not checked, Flaky and the runs
 // that were gaps, then the per-criterion trend of confirmed findings and the standing line. With no
@@ -9,7 +9,7 @@
 // text as Markdown or HTML and mentions nobody. The whole text gets the folder's scrub once more at
 // the end.
 
-import { STANDING_LINE, type WatchedFinding, type WatchResult, type WatchState } from "@ally-ai/reporting";
+import { STANDING_LINE, type WatchedFinding, type WatchResult, type WatchState } from "@vedilo/reporting";
 import { NO_BASELINE } from "./cli.ts";
 import { findingLine, inert } from "./pr-text.ts";
 import { scrubDocument } from "./scrub.ts";
@@ -60,7 +60,7 @@ export function watchText(result: WatchResult): string {
   const confirmed = result.newConfirmed > 0 ? `${result.newConfirmed} new confirmed finding${result.newConfirmed === 1 ? "" : "s"}` : "no new confirmed finding";
   const line = (entry: WatchedFinding, tail = "") => findingLine(entry, tail);
   const lines = [
-    `### Ally AI watch: ${confirmed} in ${inert(result.latest)}`,
+    `### Vedilo watch: ${confirmed} in ${inert(result.latest)}`,
     "",
     ...(result.baseline ? [`Since ${inert(sinceRun(result))}, over the last ${result.runs.length} runs.`] : [`${NO_BASELINE}.`]),
     "",

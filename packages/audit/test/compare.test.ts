@@ -1,4 +1,4 @@
-// `ally-ai compare <old> <new>` without a browser, on report folders written for these tests: exit
+// `vedilo compare <old> <new>` without a browser, on report folders written for these tests: exit
 // codes 0, 1 and 2, the "No baseline yet" output with exit 0, and one report folder compared with a
 // root of them. Real report folders of a fixture page are in compare.browser.test.ts.
 
@@ -6,11 +6,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { STANDING_LINE } from "@ally-ai/reporting";
+import { STANDING_LINE } from "@vedilo/reporting";
 import { folder, labelFinding } from "./report-folder.ts";
 import { compare, EXIT, main, NO_BASELINE, readReports, type Output } from "../src/cli.ts";
 
-const temp = mkdtempSync(join(tmpdir(), "ally-compare-unit-"));
+const temp = mkdtempSync(join(tmpdir(), "vedilo-compare-unit-"));
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
 const NAME = "main/form/textbox[full name]";
@@ -110,8 +110,8 @@ describe("exit codes", () => {
       [join(temp, "missing"), good, /missing doesn't exist/],
       [good, join(temp, "missing"), /missing doesn't exist/],
       [file, good, /isn't a folder/],
-      [bad, good, /isn't a valid ally-ai report/],
-      [good, broken, /isn't a valid ally-ai report/],
+      [bad, good, /isn't a valid vedilo report/],
+      [good, broken, /isn't a valid vedilo report/],
       [good, notJson, /isn't valid JSON/],
       [good, empty, /holds no report/],
     ];

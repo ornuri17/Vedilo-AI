@@ -3885,7 +3885,7 @@
             "frames can be dropped or drawn late in a headless run under load; the count allows for twice the longest gap between frames, so it can undercount a flash close to three a second, most for content whose own frames come slowly (a video at 5 frames a second), never overcount one",
             "frames are measured at most 640 px wide and as the mean of each cell, so a fine pattern (stripes or a checkerboard that flashes) averages away",
             "black and white parts that swap places in step keep the mean flat, so a pattern reversal reads inconclusive, not confirmed",
-            "only what was played is seen, for at most 10 s, in the view as loaded; what is scrolled away, video not played and animation in states Ally didn't reach are not seen",
+            "only what was played is seen, for at most 10 s, in the view as loaded; what is scrolled away, video not played and animation in states Vedilo didn't reach are not seen",
             "a clean recording covers only its window, so the criterion is reported as needing a person, never as a pass"
           ],
           "severity": "critical"
@@ -3993,7 +3993,7 @@
             "frames can be dropped or drawn late in a headless run under load; the count allows for twice the longest gap between frames, so it can undercount a flash close to three a second, most for content whose own frames come slowly (a video at 5 frames a second), never overcount one",
             "frames are measured at most 640 px wide and as the mean of each cell, so a fine pattern (stripes or a checkerboard that flashes) averages away",
             "black and white parts that swap places in step keep the mean flat, so a pattern reversal reads inconclusive, not confirmed",
-            "only what was played is seen, for at most 10 s, in the view as loaded; what is scrolled away, video not played and animation in states Ally didn't reach are not seen",
+            "only what was played is seen, for at most 10 s, in the view as loaded; what is scrolled away, video not played and animation in states Vedilo didn't reach are not seen",
             "a clean recording covers only its window, so the criterion is reported as needing a person, never as a pass"
           ],
           "severity": "critical"

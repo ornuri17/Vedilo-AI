@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { afterAll, expect, it } from "vitest";
 import { DEFAULT_LAST, EXIT, main, USAGE, type Output } from "../src/cli.ts";
 
-const temp = mkdtempSync(join(tmpdir(), "ally-cli-unit-"));
+const temp = mkdtempSync(join(tmpdir(), "vedilo-cli-unit-"));
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
 function captured(): Output & { stdout: string[]; stderr: string[] } {
@@ -17,9 +17,9 @@ function captured(): Output & { stdout: string[]; stderr: string[] } {
 }
 
 it("names the three commands in the usage text", () => {
-  expect(USAGE).toContain("npm run ally-ai -- check <report folder> [--json]");
-  expect(USAGE).toContain("npm run ally-ai -- compare <old> <new>");
-  expect(USAGE).toContain("npm run ally-ai -- watch <runs-folder> [--last <n>]");
+  expect(USAGE).toContain("npm run vedilo -- check <report folder> [--json]");
+  expect(USAGE).toContain("npm run vedilo -- compare <old> <new>");
+  expect(USAGE).toContain("npm run vedilo -- watch <runs-folder> [--last <n>]");
   expect(USAGE).toContain("the last 7 runs by default");
   expect(USAGE).toContain(`the last ${DEFAULT_LAST} runs`);
 });
@@ -69,19 +69,19 @@ it("exits 2 for a --last that isn't a whole number of at least 1", () => {
 
 it("reads a relative runs folder from the directory the command was typed in", () => {
   const output = captured();
-  expect(main(["watch", "ally-ai-runs", "--last", "3"], output, temp)).toBe(EXIT.invalid);
-  expect(output.stderr[0]).toContain(join(temp, "ally-ai-runs"));
+  expect(main(["watch", "vedilo-runs", "--last", "3"], output, temp)).toBe(EXIT.invalid);
+  expect(output.stderr[0]).toContain(join(temp, "vedilo-runs"));
   expect(output.stderr[0]).toMatch(/doesn't exist/);
 });
 
 it("reads relative compare paths from the directory the command was typed in", () => {
   const output = captured();
-  expect(main(["compare", "ally-ai-report/old", "ally-ai-report/new"], output, temp)).toBe(EXIT.invalid);
-  expect(output.stderr[0]).toContain(join(temp, "ally-ai-report/old"));
+  expect(main(["compare", "vedilo-report/old", "vedilo-report/new"], output, temp)).toBe(EXIT.invalid);
+  expect(output.stderr[0]).toContain(join(temp, "vedilo-report/old"));
 });
 
 it("reads a relative folder from the directory the command was typed in", () => {
   const output = captured();
-  expect(main(["check", "ally-ai-report/missing"], output, temp)).toBe(EXIT.invalid);
-  expect(output.stderr[0]).toContain(join(temp, "ally-ai-report/missing"));
+  expect(main(["check", "vedilo-report/missing"], output, temp)).toBe(EXIT.invalid);
+  expect(output.stderr[0]).toContain(join(temp, "vedilo-report/missing"));
 });

@@ -16,7 +16,7 @@
 // counts and a scrubbed diff; no URL is kept.
 
 import type { Browser, CDPSession, Page } from "playwright";
-import { MOTION_SENSORS, type A11ySnapshot, type DeviceMotionChanges, type DeviceMotionProbe, type FrameMotionListeners, type MotionListenerCounts, type MotionSensor, type TreeDiff } from "@ally-ai/shared";
+import { MOTION_SENSORS, type A11ySnapshot, type DeviceMotionChanges, type DeviceMotionProbe, type FrameMotionListeners, type MotionListenerCounts, type MotionSensor, type TreeDiff } from "@vedilo/shared";
 import { cdpSession, release } from "./cdp.ts";
 import { diffSnapshots } from "./diff.ts";
 import { frameMotionListeners, motionCounts, windowListeners } from "./listeners.ts";
@@ -120,7 +120,7 @@ async function sensorsInUse(cdp: CDPSession): Promise<MotionSensor[]> {
 export async function permissionStates(page: Page): Promise<PermissionState[]> {
   const cdp = await cdpSession(page);
   const { frameTree } = await cdp.send("Page.getFrameTree");
-  const { executionContextId } = await cdp.send("Page.createIsolatedWorld", { frameId: frameTree.frame.id, worldName: "ally-permissions" });
+  const { executionContextId } = await cdp.send("Page.createIsolatedWorld", { frameId: frameTree.frame.id, worldName: "vedilo-permissions" });
   const expression = `Promise.all(${JSON.stringify(SENSOR_PERMISSIONS)}.map((name) => navigator.permissions.query({ name }).then((status) => status.state)))`;
   const { result, exceptionDetails } = await cdp.send("Runtime.evaluate", { expression, contextId: executionContextId, awaitPromise: true, returnByValue: true });
   const states = result.value as unknown;
@@ -255,7 +255,7 @@ export async function emulateMotion(page: Page, listeners: MotionListenerCounts,
 /** The window's device motion and orientation listeners on the page under test. Reads only. */
 export async function motionListeners(page: Page): Promise<MotionListenerCounts> {
   const cdp = await cdpSession(page);
-  const group = `ally-motion-${Math.random().toString(36).slice(2)}`;
+  const group = `vedilo-motion-${Math.random().toString(36).slice(2)}`;
   try {
     return motionCounts(await windowListeners(cdp, group));
   } finally {

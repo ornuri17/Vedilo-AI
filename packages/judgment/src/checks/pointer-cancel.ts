@@ -8,7 +8,7 @@
 // exported as POINTER_CANCEL_CHECKS but is not in CHECKS: its rule lands with its own card, which
 // also sets its cap.
 
-import type { PointerCancelProbe, PointerCancelSkipReason, PointerCancelTarget, PointerChange } from "@ally-ai/shared";
+import type { PointerCancelProbe, PointerCancelSkipReason, PointerCancelTarget, PointerChange } from "@vedilo/shared";
 import { probesOf } from "../judge.ts";
 import type { Check, CheckResult } from "../types.ts";
 import { result } from "./util.ts";

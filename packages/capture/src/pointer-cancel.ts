@@ -33,7 +33,7 @@
 // Input is trusted only: page.mouse, and page.keyboard (Tab) to move focus. Page functions only read.
 
 import type { Page } from "playwright";
-import type { A11ySnapshot, EvidenceRef, PointerCancelProbe, PointerCancelSkip, PointerCancelSkipReason, PointerCancelTarget, PointerChange } from "@ally-ai/shared";
+import type { A11ySnapshot, EvidenceRef, PointerCancelProbe, PointerCancelSkip, PointerCancelSkipReason, PointerCancelTarget, PointerChange } from "@vedilo/shared";
 import { callOn, cdpSession } from "./cdp.ts";
 import { CONTEXT_TIMING, sleep, watchContext, type RawContextChange } from "./context.ts";
 import { diffSnapshots } from "./diff.ts";

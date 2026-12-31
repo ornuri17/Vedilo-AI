@@ -1,4 +1,4 @@
-// `ally-ai compare` on report folders audit(page) really wrote: a benchmark fixture page, served
+// `vedilo compare` on report folders audit(page) really wrote: a benchmark fixture page, served
 // from fixtures/ and never edited, and a changed copy of it in a temp folder with one label taken
 // away. The copy's run has new confirmed findings for that field (exit 1); the other way round they
 // are fixed (exit 0); and a blocked run of the same test never shows them as fixed.
@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, type Browser } from "playwright";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { startFixtureServer, type FixtureServer } from "@ally-ai/benchmark";
+import { startFixtureServer, type FixtureServer } from "@vedilo/benchmark";
 import { audit } from "../src/index.ts";
 import { compare, EXIT, type Output } from "../src/cli.ts";
 
@@ -43,7 +43,7 @@ let after: string;
 let blocked: string;
 
 beforeAll(async () => {
-  temp = mkdtempSync(join(tmpdir(), "ally-compare-"));
+  temp = mkdtempSync(join(tmpdir(), "vedilo-compare-"));
   const copy = join(temp, "pages", FIXTURE);
   mkdirSync(copy, { recursive: true });
   const html = readFileSync(PAGE, "utf8");
@@ -108,9 +108,9 @@ it("never shows them as fixed when the new run was blocked", () => {
   for (const line of lines) expect(line).toMatch(/: audit-1 hit a test failure/);
 });
 
-it("gives the same result through `npm run ally-ai -- compare`, and leaves fixtures/ unchanged", async () => {
+it("gives the same result through `npm run vedilo -- compare`, and leaves fixtures/ unchanged", async () => {
   const { code, stdout } = await new Promise<{ code: number; stdout: string }>((done) => {
-    execFile("npm", ["run", "--silent", "ally-ai", "--", "compare", before, after], { cwd: REPO }, (error, out) => done({ code: error ? Number((error as { code?: number }).code) : 0, stdout: out }));
+    execFile("npm", ["run", "--silent", "vedilo", "--", "compare", before, after], { cwd: REPO }, (error, out) => done({ code: error ? Number((error as { code?: number }).code) : 0, stdout: out }));
   });
   expect(code).toBe(EXIT.confirmed);
   expect(stdout).toContain("new 2 (confirmed 2)");

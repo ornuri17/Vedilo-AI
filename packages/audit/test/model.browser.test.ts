@@ -9,8 +9,8 @@ import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { defaultGuards, type ModelProvider, type ModelUsage, type ProviderResult } from "@ally-ai/judgment";
-import type { Report } from "@ally-ai/reporting";
+import { defaultGuards, type ModelProvider, type ModelUsage, type ProviderResult } from "@vedilo/judgment";
+import type { Report } from "@vedilo/reporting";
 import { audit, auditStep, CASSETTE_FOLDER, createSession, folderName, knowledge, modelFailedReason, NEED_REASONS, type AuditResult } from "../src/index.ts";
 
 const ORIGIN = "https://audit-model.test";
@@ -25,7 +25,7 @@ let browser: Browser;
 let root: string;
 let repoCassettes: string[];
 beforeAll(async () => {
-  root = mkdtempSync(join(tmpdir(), "ally-audit-model-"));
+  root = mkdtempSync(join(tmpdir(), "vedilo-audit-model-"));
   repoCassettes = filesIn(REPO_CASSETTES);
   browser = await chromium.launch();
 });

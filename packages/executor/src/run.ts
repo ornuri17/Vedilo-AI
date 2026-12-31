@@ -40,9 +40,9 @@ import {
   type EvidenceStore,
   type Observed,
   type ObserveContext,
-} from "@ally-ai/capture";
-import { fieldsIn, generatedValue, implicitSubmitField, isAuthField, primaryContainer, replacedFields, submitControl, valueFor } from "@ally-ai/discovery";
-import type { Guards } from "@ally-ai/kb";
+} from "@vedilo/capture";
+import { fieldsIn, generatedValue, implicitSubmitField, isAuthField, primaryContainer, replacedFields, submitControl, valueFor } from "@vedilo/discovery";
+import type { Guards } from "@vedilo/kb";
 import {
   activatesTarget,
   approvalMatches,
@@ -57,7 +57,7 @@ import {
   type TestFailure,
   type TraceStep,
   type ValidPlan,
-} from "@ally-ai/shared";
+} from "@vedilo/shared";
 import { evaluate, noFields } from "./conditions.ts";
 import { consequenceTags, tagConsequences } from "./consequence.ts";
 import { authWall, budget, LoopGuard, originOf, riskFor, settleBudgets, stateFingerprint, type Stop } from "./guards.ts";

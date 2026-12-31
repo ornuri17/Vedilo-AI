@@ -1,8 +1,8 @@
 # Architecture as built
 
-How Ally AI works in the code today. [architecture-brief.md](architecture-brief.md) is the original design, and still says where the product is going. Where the two differ, this file is what exists.
+How Vedilo works in the code today. [architecture-brief.md](architecture-brief.md) is the original design, and still says where the product is going. Where the two differ, this file is what exists.
 
-**The idea everything follows from:** Ally decides where and when to test. It never decides what counts as a failure. That comes only from written, versioned rules, and when the evidence isn't enough the answer is "inconclusive" ([0001](decisions/0001-core-invariant.md)).
+**The idea everything follows from:** Vedilo decides where and when to test. It never decides what counts as a failure. That comes only from written, versioned rules, and when the evidence isn't enough the answer is "inconclusive" ([0001](decisions/0001-core-invariant.md)).
 
 ## A run, end to end
 
@@ -93,7 +93,7 @@ About 33,000 lines of TypeScript in 12 packages, not counting tests. Outside the
 | Folder | Holds |
 | --- | --- |
 | `kb/rules` | 24 rules, one file per version. A published version never changes |
-| `kb/criteria` | All 55 criteria and what Ally can do about each |
+| `kb/criteria` | All 55 criteria and what Vedilo can do about each |
 | `kb/patterns` | Kinds of page and the tests each gets |
 | `kb/guards`, `kb/severity` | Limits, and how serious each rule's failures are |
 | `fixtures` | 48 made-up pages, each with its expected answers. Locked: new ones are added, none is edited |

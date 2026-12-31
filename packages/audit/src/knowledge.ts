@@ -2,8 +2,8 @@
 // (the repo's own knowledge base; audit is used from this repo in v1). Loaded once per process.
 
 import { fileURLToPath } from "node:url";
-import { loadRules, loadSeverity, type RuleRegistry, type SeverityMap } from "@ally-ai/kb";
-import { ledgerInputFrom, type LedgerInput } from "@ally-ai/reporting";
+import { loadRules, loadSeverity, type RuleRegistry, type SeverityMap } from "@vedilo/kb";
+import { ledgerInputFrom, type LedgerInput } from "@vedilo/reporting";
 
 const KB_DIR = fileURLToPath(new URL("../../../kb/", import.meta.url));
 

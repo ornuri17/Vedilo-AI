@@ -3,8 +3,8 @@
 
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { captureTree, observeActivation, observeDialog, observePointer, observeView } from "@ally-ai/capture";
-import type { Observation } from "@ally-ai/shared";
+import { captureTree, observeActivation, observeDialog, observePointer, observeView } from "@vedilo/capture";
+import type { Observation } from "@vedilo/shared";
 import { accessibleName, roleExposed, roleExposedCandidates } from "../src/checks/controls.ts";
 import { keyboardNoTrap, keyboardOperable } from "../src/checks/keyboard.ts";
 import { judge, MODEL_FREE_CHECKS, NOT_TESTED } from "../src/index.ts";

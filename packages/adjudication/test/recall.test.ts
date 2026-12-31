@@ -38,7 +38,7 @@ function merged(setId: string, issues: MergedIssue[], reportedByBoth: ReportedBy
 
 /**
  * Page one, by hand:
- *   known violations: two missed (1.3.1; 1.3.1 and 4.1.3), one missed that Ally had only as
+ *   known violations: two missed (1.3.1; 1.3.1 and 4.1.3), one missed that Vedilo had only as
  *   inconclusive (4.1.3, source both), and two reported by both (1.3.1; 1.3.1 and 1.3.1 named twice);
  *   extras: one valid and one false positive under 2.4.7;
  *   left out: one vendor issue not real (1.1.1) and one out of scope (3.3.1).

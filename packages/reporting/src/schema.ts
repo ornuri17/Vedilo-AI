@@ -2,7 +2,7 @@
 // source of truth for what a run found; the HTML rendering is built from it, never beside it.
 
 import { z } from "zod";
-import { EVIDENCE_KINDS, FRAME_NOT_READ_REASONS, SEVERITIES, TEST_FAILURE_REASONS, type RunState } from "@ally-ai/shared";
+import { EVIDENCE_KINDS, FRAME_NOT_READ_REASONS, SEVERITIES, TEST_FAILURE_REASONS, type RunState } from "@vedilo/shared";
 
 export const REPORT_FORMAT = "ally-ai.report/v1";
 export const RUN_META_FORMAT = "ally-ai.run-meta/v1";
@@ -216,7 +216,7 @@ const ledgerRowSchema = z.strictObject({
   status: z.enum(LEDGER_STATUSES),
   /** One line: why the criterion has this status, or what this run found for it. */
   reason: text,
-  /** One line: what a person looks at. Only on criteria a person decides (allyCan: flag). */
+  /** One line: what a person looks at. Only on criteria a person decides (vediloCan: flag). */
   lookAt: text.optional(),
   /** Set on a settled criterion that its rules can at most find as suspected. */
   strongestVerdict: z.literal("suspected_failure").optional(),

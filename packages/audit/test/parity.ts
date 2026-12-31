@@ -20,11 +20,11 @@ import { fileURLToPath } from "node:url";
 import { isMainThread } from "node:worker_threads";
 import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { fixtureIds, startFixtureServer, type FixtureServer } from "@ally-ai/benchmark";
-import { captureTree, focusByKeyboard, MemoryEvidenceStore, observeFill } from "@ally-ai/capture";
-import { fieldsIn, primaryContainer, submitControl, valueFor } from "@ally-ai/discovery";
-import { judge, MODEL_FREE_CHECKS, probesOf } from "@ally-ai/judgment";
-import type { CoverageEntry, Environment, Observation, ValidFinding } from "@ally-ai/shared";
+import { fixtureIds, startFixtureServer, type FixtureServer } from "@vedilo/benchmark";
+import { captureTree, focusByKeyboard, MemoryEvidenceStore, observeFill } from "@vedilo/capture";
+import { fieldsIn, primaryContainer, submitControl, valueFor } from "@vedilo/discovery";
+import { judge, MODEL_FREE_CHECKS, probesOf } from "@vedilo/judgment";
+import type { CoverageEntry, Environment, Observation, ValidFinding } from "@vedilo/shared";
 import { runPage, type PageRun } from "../../../fixtures/harness/src/run.ts";
 import { audit, auditStep, createSession, knowledge, NEEDS, selectChecks } from "../src/index.ts";
 
@@ -252,7 +252,7 @@ function runLedgerDir(): string {
   const main = isMainThread ? process.ppid : process.pid;
   const stat = `/proc/${main}/stat`;
   const started = existsSync(stat) ? readFileSync(stat, "utf8").split(")").at(-1)!.trim().split(" ")[19] : "unknown";
-  return join(tmpdir(), `ally-parity-${main}-${started}`);
+  return join(tmpdir(), `vedilo-parity-${main}-${started}`);
 }
 
 const comparable = (finding: ValidFinding) =>

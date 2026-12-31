@@ -286,7 +286,7 @@ export function renderPage(input: PageInput): string {
 <a class="skip" id="skip-link" href="#${issues[0]!.id}">Skip to the next issue not judged</a>
 <div class="page">
 <header>
-<p class="label">Ally AI · Blind review</p>
+<p class="label">Vedilo · Blind review</p>
 <h1>${esc(heading)}</h1>
 <p class="muted">Set ${esc(setId)} · built ${esc(dateWords(builtAt))}</p>
 ${intro}<noscript><p class="noscript">${esc(NOSCRIPT_TEXT)}</p></noscript>

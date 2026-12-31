@@ -1,5 +1,5 @@
 {
-  "name": "@ally-ai/kb",
+  "name": "@vedilo/kb",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -7,7 +7,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@ally-ai/shared": "*",
+    "@vedilo/shared": "*",
     "yaml": "2.9.1",
     "zod": "4.6.7"
   }
