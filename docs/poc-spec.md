@@ -10,7 +10,7 @@ The core invariant applies throughout: the agent decides where and when to test,
 
 ## WCAG scope
 
-Phase 1 covers 17 WCAG 2.2 AA criteria: the 16 chosen for sign-up flows, and 1.4.13 (issue #145), the first added toward every A and AA criterion. Each one has a cap on the strongest verdict tree evidence can support, and anything above that cap needs a person or phase 2.
+Phase 1 covers 18 WCAG 2.2 AA criteria: the 16 chosen for sign-up flows, 1.4.13 (issue #145), the first added toward every A and AA criterion, and 2.3.1 (issue #173), the first that Ally can only flag. Each one has a cap on the strongest verdict tree evidence can support, and anything above that cap needs a person or phase 2. A criterion marked *flagged only* never reads pass: a clean check on it reads not tested, with what was checked, and a person decides (decision 0054).
 
 | Criterion | Level | Phase 1 method | Highest phase 1 verdict |
 | --- | --- | --- | --- |
@@ -20,6 +20,7 @@ Phase 1 covers 17 WCAG 2.2 AA criteria: the 16 chosen for sign-up flows, and 1.4
 | 1.4.13 Content on Hover or Focus | AA | Pointer moved onto elements and Tab through the view; content that appears is tested for persistent, hoverable and dismissible by Escape | Suspected |
 | 2.1.1 Keyboard | A | Flow completed with keyboard only | Confirmed |
 | 2.1.2 No Keyboard Trap | A | Focus can leave every component by standard keys | Confirmed |
+| 2.3.1 Three Flashes or Below Threshold | A | The view recorded for up to 10 s; flashes counted per second against the general and red flash thresholds over a 341 by 256 px field | Confirmed, flagged only: a clean recording covers only what was played |
 | 2.4.3 Focus Order | A | Tab sequence and focus after actions, judged against the rule | Suspected |
 | 2.4.6 Headings and Labels | AA | LLM judges whether labels describe purpose | Suspected |
 | 2.4.7 Focus Visible | AA | Computed focus styles plus screenshot | Suspected |
@@ -274,6 +275,7 @@ The live monday.com run is gated on two consecutive nightly runs that pass every
 
 - **On every PR** to rules, judgment or discovery: the full fixture suite, once. Any regression blocks the merge.
 - **Every fixture's initial state** runs the `hover-content` probe step after reading the view: the pointer onto up to 20 elements and Tab through up to 20 stops, testing content that appears for 1.4.13. It adds about 10 seconds a page, and a page it can't put back ends that flow in `environment_error`, never in a finding.
+- **Then the `flash-record` probe step** records the view for 2.3.1: 1 second when nothing changes on screen, otherwise 10 seconds and the time to measure the frames.
 - **Run states:** CI runs the suite once per state, side by side: `desktop-1280`, `desktop-1440` and `small-320` (320 by 568 px, as 1280 px at 400% zoom). Each run takes only the fixtures that declare its state (`npm run bench -- states-for <state>`), so a frozen fixture is never scored at a state it wasn't made for. A page the harness can't put into its state is an `environment_error` test failure, never a finding. Stability and reproducibility compare only runs that repeat each other: the two desktop sizes, or two runs of one other state.
 - **Nightly:** the suite five times under varied conditions: no added latency, 200 ms added latency and a slow-3G profile; viewports of 1280×800 and 1440×900; random timing jitter on page scripts.
 - **Report:** a per-criterion table of precision, recall, inconclusive rate and stability, compared with the previous night.

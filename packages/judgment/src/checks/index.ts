@@ -6,6 +6,7 @@ import { CONTROLS_CHECKS } from "./controls.ts";
 import { DESCRIPTIVE_CHECKS } from "./descriptive.ts";
 import { ERROR_SUGGESTION_CHECKS } from "./error-suggestion.ts";
 import { FOCUS_CHECKS } from "./focus.ts";
+import { FLASH_CHECKS } from "./flash.ts";
 import { FORMS_CHECKS } from "./forms.ts";
 import { contentOnHover } from "./hover.ts";
 import { KEYBOARD_CHECKS } from "./keyboard.ts";
@@ -15,7 +16,7 @@ import { WIDGET_CHECKS } from "./widgets.ts";
 
 export const CHECKS: Check[] = [
   ...FORMS_CHECKS, ...CONTROLS_CHECKS, ...KEYBOARD_CHECKS, ...FOCUS_CHECKS, ...READING_CHECKS, ...AUTH_CHECKS, ...STATUS_CHECKS,
-  ...ERROR_SUGGESTION_CHECKS, ...DESCRIPTIVE_CHECKS, contentOnHover, ...WIDGET_CHECKS,
+  ...ERROR_SUGGESTION_CHECKS, ...DESCRIPTIVE_CHECKS, contentOnHover, ...WIDGET_CHECKS, ...FLASH_CHECKS,
 ];
 
 /** The checks that never ask a model: for tests on inline pages, which have no recorded answers. */
@@ -31,7 +32,6 @@ export { erroredFields, errorTextFor } from "./util.ts";
 export { ERROR_SUGGESTION_PROMPT_VERSION } from "./error-suggestion.ts";
 export { DESCRIPTIVE_PROMPT_VERSION } from "./descriptive.ts";
 export { contentOnHover };
-// Exported but not in CHECKS until its rule is in kb/rules (decision #102).
 export { FLASH_CHECKS, threeFlashes } from "./flash.ts";
 // Exported but not in CHECKS until their rules are in kb/rules (decision #143).
 export { SCREEN_CHECKS, reflow, orientation } from "./layout.ts";

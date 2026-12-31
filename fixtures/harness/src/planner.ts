@@ -25,6 +25,7 @@ const SCENARIO_RULES: Record<Scenario, string[]> = {
     "rule.labels.descriptive",
     "rule.hover.content-on-hover",
     "rule.tables.structure",
+    "rule.flash.three-flashes",
   ],
   "keyboard-traversal": ["rule.keyboard.operable", "rule.focus.order", "rule.focus.visible", "rule.focus.not-obscured", "rule.keyboard.widget-keys", "rule.controls.state-exposed"],
   "fill-form": ["rule.keyboard.operable", "rule.auth.paste-allowed"],
@@ -82,12 +83,14 @@ export function planFor(snapshot: A11ySnapshot, options: PlannerOptions): Plan {
   const submitKey = submitControl(snapshot, container);
 
   // 1. initial-state: the view as loaded, then the pointer and Tab onto its elements for content that
-  //    appears on hover or focus (1.4.13), then each element presented as a control without a
-  //    control's role, activated with the pointer on a fresh page.
+  //    appears on hover or focus (1.4.13), then the view recorded for flashes (2.3.1), then each
+  //    element presented as a control without a control's role, activated with the pointer on a
+  //    fresh page.
   flows.push(
     flow("initial-state", "initial-state", "Read the view as loaded", [
       step("s1", "initial-state", { intent: "Read the view and its reading order", action: { type: "probe", probe: "browse-walk" }, risk: "read" }),
       step("s2", "initial-state", { intent: "Hover and Tab onto elements, and test content that appears", action: { type: "probe", probe: "hover-content" }, risk: "read" }),
+      step("s3", "initial-state", { intent: "Record the view for flashes", action: { type: "probe", probe: "flash-record" }, risk: "read" }),
     ]),
   );
   roleExposedCandidates(snapshot)
