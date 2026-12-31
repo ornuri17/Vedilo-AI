@@ -10,6 +10,13 @@ import type { LoadedRun } from "./results.ts";
 
 export const SCORECARD_FORMAT = "ally-ai.benchmark-scorecard/v1";
 
+/**
+ * The rules a model judges: the checks with `usesModel` in @vedilo/judgment, which this package
+ * doesn't read (packages/judgment/test/cassette-coverage.browser.test.ts pins the two lists together).
+ * Each finds its seeded defects and nothing else, whatever the baseline says (issue #239).
+ */
+export const MODEL_JUDGED_RULES: readonly string[] = ["rule.forms.error-suggestion", "rule.labels.descriptive"];
+
 export const targetsSchema = z.strictObject({
   source: z.string(),
   confirmedPrecisionMin: z.number().min(0).max(1),
@@ -123,6 +130,19 @@ export interface Regression {
   ref: string;
 }
 
+/**
+ * A model-judged rule that, in one run, missed a defect seeded under it or reported a failure on a
+ * fixture that seeds none under it. Either one fails the score.
+ */
+export interface ModelRuleProblem {
+  run: string;
+  fixture: string;
+  ruleId: string;
+  problem: "seeded_defect_missed" | "finding_without_seeded_defect";
+  /** The defect id, or the finding id. */
+  ref: string;
+}
+
 export interface TargetResult {
   id: keyof Omit<Targets, "source" | "recallPerCriterionMinDefects">;
   label: string;
@@ -176,6 +196,7 @@ export interface Scorecard {
   ruleDifferences: { run: string; defectId: string; findingId: string; ruleId: string }[];
   testFailures: TestFailureNote[];
   regressions: Regression[];
+  modelRuleProblems: ModelRuleProblem[];
   warnings: string[];
   invalid: string[];
 }
@@ -252,6 +273,32 @@ function reproducibility(matches: RunMatch[]): Ratio | null {
   if (first!.size === 0) return null;
   const reproduced = [...first!].filter((key) => rest.every((keys) => keys.has(key))).length;
   return { num: reproduced, den: first!.size };
+}
+
+/**
+ * In every run, each defect seeded under a model-judged rule is matched by a failure finding of that
+ * rule, and no model-judged rule reports a failure on a fixture that seeds no defect under it. Only
+ * the fixtures and entries the run's state scores count, and only fixtures the run ran.
+ */
+function modelRuleProblems(matches: RunMatch[]): ModelRuleProblem[] {
+  const problems: ModelRuleProblem[] = [];
+  for (const match of matches) {
+    for (const fixture of match.fixtures.filter((entry) => entry.ran)) {
+      const where = { run: match.runId, fixture: fixture.fixture.fixture };
+      for (const outcome of fixture.defects.filter((entry) => MODEL_JUDGED_RULES.includes(entry.defect.rule))) {
+        const found = fixture.pairs.some((pair) => pair.defect === outcome.defect && pair.finding.rule.id === outcome.defect.rule);
+        if (!found) problems.push({ ...where, ruleId: outcome.defect.rule, problem: "seeded_defect_missed", ref: outcome.defect.id });
+      }
+      const seeded = new Set(fixture.fixture.defects.map((defect) => defect.rule));
+      const findings = new Set(fixture.pairs.map((pair) => pair.finding));
+      for (const finding of findings) {
+        if (MODEL_JUDGED_RULES.includes(finding.rule.id) && !seeded.has(finding.rule.id)) {
+          problems.push({ ...where, ruleId: finding.rule.id, problem: "finding_without_seeded_defect", ref: finding.id });
+        }
+      }
+    }
+  }
+  return problems;
 }
 
 function evaluateTargets(suite: Scorecard["suite"], targets: Targets): TargetResult[] {
@@ -513,6 +560,7 @@ export function score(runs: LoadedRun[], suite: ExpectedFixture[], targets: Targ
       ]),
     ),
     regressions,
+    modelRuleProblems: modelRuleProblems(matches),
     warnings: runs.flatMap((run) => run.warnings),
     invalid: runs.flatMap((run) => run.invalid),
   };

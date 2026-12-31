@@ -41,7 +41,7 @@ flowchart LR
 
 **The model is boxed in** ([0010](decisions/0010-model-port-and-cassettes.md)). It gets quoted, scrubbed page text and fixed questions, and may only answer "meets", "does not meet" or "cannot tell" with a reason. Code turns that into pass, suspected or inconclusive, never confirmed. It has no tools, so a hostile page can't make it act. A run may ask at most 60 times.
 
-**Answers are recorded.** The first answer to a question is saved in `packages/judgment/cassettes`, and CI replays it. Tests are free and repeatable, and they don't show whether the live model has changed. That is measured apart: asked five more times, 98.7% of answers kept their verdict ([stability](../benchmarks/m4/stability.md)).
+**Answers are recorded.** The first answer to a question is saved in `packages/judgment/cassettes`, and CI replays it. A fixture run that asks a question with no recorded answer, or a stale one, names the page and the key and fails ([#239](decisions/239-cassettes-checked-in-the-fixture-run.md)). Tests are free and repeatable, and they don't show whether the live model has changed. That is measured apart: asked five more times, 98.7% of answers kept their verdict ([stability](../benchmarks/m4/stability.md)).
 
 ## How evidence becomes a verdict
 
