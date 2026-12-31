@@ -36,6 +36,11 @@ export interface AuditOptions extends FolderOptions {
    *   listbox, ARIA combobox and menu button, and Alt+ArrowDown, ArrowDown or Enter on an opener
    *   (2.1.1, 4.1.2). It never chooses an option or menu item. No rule is judged from it until the
    *   widget rules are in kb/rules. A page it can't put back fails the audit.
+   * - "inputs": reach each select, radio group and checkbox (up to 20) with Tab, change it with one
+   *   key and put it back with the opposite one (3.2.2, decision #96). A change may submit a form or
+   *   load another page, and a page that loads a new document fails the audit. A control no key can
+   *   put back (a radio group with nothing checked) is never changed. No rule is judged from it
+   *   until its rule is in kb/rules. A page it can't put back fails the audit.
    * Focus is put back by keyboard and the scroll position restored; `result.probes` says whether it worked.
    */
   probes?: readonly ViewProbe[];

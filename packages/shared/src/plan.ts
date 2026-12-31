@@ -40,7 +40,7 @@ export function actionRiskFloor(action: PlanAction): RiskClass {
     case "pointer":
       return "submit";
     case "probe":
-      return activatesTarget(action.probe) ? "submit" : action.probe === "paste" ? "type" : "read";
+      return activatesTarget(action.probe) || SUBMIT_RISK_PROBES.includes(action.probe) ? "submit" : action.probe === "paste" ? "type" : "read";
   }
 }
 
@@ -59,13 +59,26 @@ export function actionRiskFloor(action: PlanAction): RiskClass {
  * (2.2.1, decision #103), with no input and without touching the page under test; and text-resize
  * and text-spacing, which put the page in the zoom-200 or text-spacing run state, find the text
  * clipped or overlapping there and not in the run's own layout, and put it back (1.4.4 and 1.4.12,
- * decision #144), also with no input.
+ * decision #144), also with no input; and input-change, which changes each select, radio group and
+ * checkbox with one key, records any change of context, and puts each value back by keyboard
+ * (3.2.2, decision #96). A change may submit a form, so it carries submit risk.
+ *
+ * The wave 2 probes (decision #190) are named now, and each card builds its own; until then each
+ * throws, and the flow ends in environment_error. motion-watch watches what moves or updates by
+ * itself for 5.5 s (2.2.2), with no input, so it is a read. character-keys presses single character
+ * keys with focus on the body (2.1.4), and device-motion sets the browser's emulated device motion
+ * and orientation (2.5.4): either can set off one of the page's actions, so both carry submit risk.
+ * pointer-cancel presses the pointer down on its target and moves off before release (2.5.2), so it
+ * needs a target and carries submit risk too.
  */
-export const PROBES = ["tab-sequence", "trap", "paste", "pointer-activation", "browse-walk", "hover-content", "widget-keys", "dialog-focus", "view-facts", "flash-record", "reflow", "orientation", "clock-advance", "text-resize", "text-spacing"] as const;
+export const PROBES = ["tab-sequence", "trap", "paste", "pointer-activation", "browse-walk", "hover-content", "widget-keys", "dialog-focus", "view-facts", "flash-record", "reflow", "orientation", "clock-advance", "text-resize", "text-spacing", "input-change", "motion-watch", "character-keys", "pointer-cancel", "device-motion"] as const;
 export type ProbeName = (typeof PROBES)[number];
 
 /** Probes that activate the step's target (a click, or Enter on it): they need a target and carry submit risk. */
-const TARGET_ACTIVATING_PROBES: readonly ProbeName[] = ["pointer-activation", "trap", "dialog-focus"];
+const TARGET_ACTIVATING_PROBES: readonly ProbeName[] = ["pointer-activation", "trap", "dialog-focus", "pointer-cancel"];
+
+/** Probes that send input to the whole view rather than a target, and carry submit risk: the input may submit a form or set off one of the page's actions. */
+const SUBMIT_RISK_PROBES: readonly ProbeName[] = ["input-change", "character-keys", "device-motion"];
 
 export function activatesTarget(probe: ProbeName): boolean {
   return TARGET_ACTIVATING_PROBES.includes(probe);

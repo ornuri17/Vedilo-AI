@@ -371,6 +371,26 @@ describe("the widgets probe", () => {
   });
 });
 
+describe("the inputs probe (decision #96)", () => {
+  it("runs only when named, puts the page back and judges nothing until its rule is in kb/rules", async () => {
+    const page = await openPage(FORM.replace("<h1>", `<label>Plan <select name="plan"><option>Basic</option><option>Team</option></select></label><h1>`));
+    const before = await prepareForm(page);
+    const plain = await audit(page, at("inputs-plain"));
+    const result = await audit(page, { ...at("inputs-form"), probes: ["inputs"] });
+    const after = await pageState(page);
+    const plan = await page.evaluate(() => document.querySelector("select")!.selectedIndex);
+    await page.context().close();
+
+    expect(plan).toBe(0);
+
+    expect(after).toEqual(before);
+    expect(plain.probes).toBeUndefined();
+    expect(result.flow.status).toBe("completed");
+    expect(result.probes).toEqual({ ran: ["inputs"], focusRestored: true, scrollRestored: true, fieldsRestored: true });
+    expect(result.findings.map((finding) => finding.rule.id).sort()).toEqual(plain.findings.map((finding) => finding.rule.id).sort());
+  });
+});
+
 describe("probes option", () => {
   it("refuses a probe it doesn't know before touching the page", async () => {
     const page = await openPage(FORM);

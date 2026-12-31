@@ -2,7 +2,11 @@
 // step, shared by every capture provider. Phase 1 fills the browser evidence from Chrome's
 // accessibility tree; the assistive-technology part is defined now and stays empty until phase 2.
 
+import type { CharacterKeysProbe } from "./character-key-facts.ts";
 import type { ViewFacts } from "./facts.ts";
+import type { DeviceMotionProbe } from "./listener-facts.ts";
+import type { MotionWatchProbe } from "./motion-facts.ts";
+import type { PointerCancelProbe } from "./pointer-cancel-facts.ts";
 import type { RunState } from "./states.ts";
 import type { EvidenceRef } from "./types.ts";
 
@@ -185,7 +189,14 @@ export interface FocusStyle {
 }
 
 export type ProbeResult =
-  | { kind: "tab-sequence"; stops: { key: string; bounds?: Bounds }[]; cycled: boolean; maxStopsReached: boolean }
+  /**
+   * A stop's `contextChange` is set only when focus landing there changed the context (decision
+   * #96, 3.2.1). `contextNotWatched` is set only when the in-page part of the watch couldn't be put
+   * on the page, so focus moved inside one key press and submits weren't seen. `lastPressChange` is
+   * set only when a Tab loaded a new document before the probe could read where focus went: the
+   * walk ends there, and the change has no stop.
+   */
+  | { kind: "tab-sequence"; stops: { key: string; bounds?: Bounds; contextChange?: ContextChange }[]; cycled: boolean; maxStopsReached: boolean; contextNotWatched?: true; lastPressChange?: ContextChange }
   /**
    * screenshotChanged is null when the two shots can't be compared (different scroll or size).
    * Null is not evidence either way: judgment must treat it as inconclusive, never as a pass.
@@ -386,7 +397,82 @@ export type ProbeResult =
    *   checkboxes (a confirmation checkbox is one way to meet 3.3.4).
    * Only keys of the view, roles and scrubbed names are kept, never a value.
    */
-  | { kind: "consequence"; controls: ConsequenceControl[]; forms: ConsequenceForm[] };
+  | { kind: "consequence"; controls: ConsequenceControl[]; forms: ConsequenceForm[] }
+  /**
+   * The input-change probe (decision #96, 3.2.2): each select, radio group and checkbox of the view,
+   * reached with Tab, changed with one key, watched for a change of context, and put back by
+   * keyboard. Keys are the view's.
+   * - changes: the controls it changed, in document order;
+   * - skipped: the controls it didn't change, and why;
+   * - navigated: a change loaded a new document, so the probe stopped there and the page couldn't be
+   *   put back. Absent otherwise: every value was put back and checked (the probe throws when not);
+   * - contextNotWatched: as on the tab sequence.
+   */
+  | { kind: "input-change"; changes: InputChange[]; skipped: InputSkip[]; navigated?: true; contextNotWatched?: true; evidence: EvidenceRef[] }
+  /**
+   * The wave 2 probes (decision #190), each typed in its card's own file. Each probe throws until
+   * its card builds it, so no observation holds one yet: motion-watch (2.2.2, card 5),
+   * character-keys (2.1.4, card 6), pointer-cancel (2.5.2, card 7) and device-motion (2.5.4, card 8).
+   */
+  | MotionWatchProbe
+  | CharacterKeysProbe
+  | PointerCancelProbe
+  | DeviceMotionProbe;
+
+/**
+ * A change of context that a key press, or focus landing on an element, caused (decision #96). It
+ * is set only when one happened, and each part is absent when it didn't happen.
+ * - url: the top page's URL changed. `newDocument` is false when the page changed it itself (a
+ *   fragment or the history API) and no new document loaded. No URL is kept;
+ * - newPages: how many new pages or popups opened (the probe closes them);
+ * - focus: focus moved without a key press, from the element the key put it on to `to` (keys of the
+ *   view; `to` is the root's key when focus went to the document, null when the element isn't in
+ *   the view). Focus that moves into the element it landed on isn't a change;
+ * - submitted: a form was submitted (a submit event, or a navigation that posts);
+ * - unconfirmed: set when a change the document survived couldn't be tied to the press, which the
+ *   probe made again from where it started (a page timer can change the context at any time):
+ *   - not-reproduced: the same press didn't change the context the same way again;
+ *   - page-acts-alone: in a wait with no key pressed, the page moved focus, opened a page, submitted
+ *     or changed its URL by itself;
+ *   - not-replayed: the probe couldn't make the press again (Tab didn't get back to where it started).
+ *   A change that loaded a new document can't be made again and never has it.
+ */
+export interface ContextChange {
+  url?: { sameOrigin: boolean; newDocument: boolean };
+  newPages?: number;
+  focus?: { from: string; to: string | null };
+  submitted?: true;
+  unconfirmed?: "not-reproduced" | "page-acts-alone" | "not-replayed";
+}
+
+export type InputControl = "select" | "radio" | "checkbox";
+
+/**
+ * One control the input-change probe changed (decision #96). `press` is the key that changed it:
+ * Space on a checkbox, ArrowDown or ArrowUp on a select or a radio group. `changed` is false when
+ * the key left the value as it was. `described` is true when the control has an accessible
+ * description, which may warn of what the change does.
+ */
+export interface InputChange extends LayoutItem {
+  control: InputControl;
+  press: string;
+  changed: boolean;
+  described: boolean;
+  contextChange?: ContextChange;
+}
+
+/**
+ * A control the input-change probe didn't change (decision #96), and why:
+ * - not-reached: Tab didn't put focus on it;
+ * - cannot-put-back: no key puts its value back (a radio group with nothing checked, a select with
+ *   a disabled option, or none, selected, or with no other option to move to);
+ * - stopped: an earlier change loaded a new document;
+ * - cap: past the probe's limit of controls.
+ */
+export interface InputSkip extends LayoutItem {
+  control: InputControl;
+  reason: "not-reached" | "cannot-put-back" | "stopped" | "cap";
+}
 
 /** A control the consequence tagging found (decision #104). `formKey` is the form it is in, a key of `forms`. */
 export interface ConsequenceControl extends LayoutItem {

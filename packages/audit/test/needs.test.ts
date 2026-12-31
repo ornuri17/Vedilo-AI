@@ -91,7 +91,7 @@ describe("a probe audit doesn't offer (decision #103)", () => {
     requiredEvidence: { suspected_failure: ["test"], pass: ["test"] }, acceptedImplementations: [], notThisRule: [], inconclusiveWhen: [], limitations: ["test rule"], minEvidenceStrength: "browser_interaction",
   };
   const registry = createRegistry([...rules.all(), PAGE_TIMER]);
-  const everything = new Set(["view", "step", "keyboard", "keyboard-focus", "tab-reach", "paste", "hover", "widgets", "pointer", "model"] as const);
+  const everything = new Set(["view", "step", "keyboard", "keyboard-focus", "tab-reach", "paste", "hover", "widgets", "inputs", "pointer", "model"] as const);
 
   it("lists the clock-advance rule as not tested, with the reason, whatever the call offers and with or without its check", () => {
     for (const checks of [CHECKS, [...CHECKS, ...TIMING_CHECKS]]) {

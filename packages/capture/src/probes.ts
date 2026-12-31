@@ -4,11 +4,12 @@
 
 import type { Page } from "playwright";
 import { PNG } from "pngjs";
-import type { Bounds, EvidenceRef, FieldStyle, FocusStyle, ProbeResult, TreeDiff } from "@ally-ai/shared";
+import type { Bounds, ContextChange, EvidenceRef, FieldStyle, FocusStyle, ProbeResult, TreeDiff } from "@ally-ai/shared";
 import { callWithObjects, cdpSession, release, resolveNodes } from "./cdp.ts";
+import { CONTEXT_TIMING, contextChangeIn, needsReplay, recurred, sleep, watchContext, type RawContextChange, type WatchMark } from "./context.ts";
 import { diffSnapshots, hasStateChange } from "./diff.ts";
 import type { EvidenceStore } from "./evidence.ts";
-import { focusByKeyboard, focusedBackendId } from "./focus.ts";
+import { focusByKeyboard, focusedBackendId, returnFocus } from "./focus.ts";
 import { armSettle, waitForSettle } from "./settle.ts";
 import { screenshot } from "./states.ts";
 import { captureTree, type CapturedTree } from "./snapshot.ts";
@@ -236,7 +237,23 @@ export interface TraversalResult {
  * and unfocused appearance (computed styles and a screenshot of its box), and whether overlays
  * cover it. A stop's unfocused sample is taken after Tab moves focus on, at the same scroll.
  */
-export async function keyboardTraversal(page: Page, { maxStops = 60, evidence: store }: { maxStops?: number; evidence?: EvidenceStore } = {}): Promise<TraversalResult> {
+export async function keyboardTraversal(
+  page: Page,
+  {
+    maxStops = 60,
+    evidence: store,
+    dwellMs = CONTEXT_TIMING.dwellMs,
+    idleMs = CONTEXT_TIMING.idleMs,
+    replayChanges = true,
+  }: {
+    maxStops?: number;
+    evidence?: EvidenceStore;
+    dwellMs?: number;
+    idleMs?: number;
+    /** False: record each change of context as seen, without making it again. The probes' default is true. */
+    replayChanges?: boolean;
+  } = {},
+): Promise<TraversalResult> {
   // Screenshots are still taken and compared in memory; they are stored only where the store keeps them.
   const evidence = store?.accepts?.("screenshot") === false ? undefined : store;
   let tree = await captureTree(page);
@@ -249,8 +266,9 @@ export async function keyboardTraversal(page: Page, { maxStops = 60, evidence: s
   // Called after Tab has moved focus on: the pending stop is now unfocused. `nowFocusedId` is the
   // element that has focus at that moment, masked out of the comparison. When moving focus
   // scrolled the page, the scroll of the focused shot is restored for the unfocused one, then put back.
+  // While the stop itself still has focus, the sample waits for a later Tab.
   const finishPending = async (nowFocusedId: number | null) => {
-    if (!pending) return;
+    if (!pending || nowFocusedId === pending.backendId) return;
     let unfocused = await styleSample(page, pending.backendId);
     const moved = unfocused && pending.shot && !sameScroll(unfocused.scroll, pending.shot.scroll) ? unfocused.scroll : null;
     if (moved && pending.shot) {
@@ -279,51 +297,179 @@ export async function keyboardTraversal(page: Page, { maxStops = 60, evidence: s
     pending = null;
   };
 
-  let presses = 0;
-  while (presses < maxStops) {
-    await page.keyboard.press("Tab");
-    presses++;
-    const backendId = await focusedBackendId(page);
-    await finishPending(backendId);
-    if (backendId === null) {
-      cycled = stops.length > 0;
-      break; // focus left the page's sequence
+  // The change-of-context watch (decision #96): each stop is checked right before the next Tab, at
+  // least `dwellMs` after focus landed there, and gets a contextChange only when focus landing there
+  // changed the context. A change the document survived is tested by making the Tab press again.
+  // A stop's window runs from the key going down for the Tab that put focus there to the key going
+  // down for the next one (decision #207): the check right before the next Tab ends it as far as it
+  // can, the next Tab starts from the mark that check took, and a focus move between the two (a page
+  // timer) is found from where focus was when the next key went down, and is put on the stop.
+  const watch = await watchContext(page);
+  const focusable = Object.values(tree.snapshot.nodes).filter((node) => node.states.focusable).length;
+  type Stop = TabSequence["stops"][number];
+  let watched: { stop: Stop; mark: WatchMark; landed: number; at: number; before: number | null } | null = null;
+  let navigated = false;
+
+  // Makes the Tab press again from `before`, where focus was when it was first pressed. Undefined
+  // when the same change happened again, else why it couldn't be tied to the press.
+  const replay = async (raw: RawContextChange, before: number | null): Promise<ContextChange["unconfirmed"]> => {
+    const start = await watch.mark();
+    try {
+      // With the document holding focus, Tab goes on from where focus last was (an element that
+      // blurred itself), not from the start: go round to the document first.
+      const found = await focusedBackendId(page);
+      if (before === null && found === null) await page.keyboard.press("Tab");
+      const back = await returnFocus(page, before, 2 * focusable + 10);
+      if (watch.navigatedSince(start)) navigated = true;
+      if (navigated) return "not-replayed";
+      if (!back.returned) {
+        // Tab can't get back (a focus trap the walk came into from outside): put focus back where
+        // the replay found it, so the walk goes on from there. The stop's sample waits for the walk's next Tab.
+        await returnFocus(page, found, 2 * focusable + 10);
+        if (watch.navigatedSince(start)) navigated = true;
+        return "not-replayed";
+      }
+      // Focus is on `before`, which isn't the stop: the stop's unfocused sample is taken now, at its
+      // own scroll, before the press below puts focus on it again.
+      await finishPending(before);
+      const alone = await watch.actsAlone(idleMs, before);
+      // The press is made whatever the wait found, so the walk goes on from the same place.
+      const mark = await watch.mark();
+      await page.keyboard.press("Tab");
+      const landed = await focusedBackendId(page);
+      await sleep(dwellMs);
+      const again = await watch.since(mark, landed);
+      if (watch.navigatedSince(mark)) navigated = true;
+      if (alone) return "page-acts-alone";
+      return recurred(raw, again) ? undefined : "not-reproduced";
+    } catch (error) {
+      if (!watch.navigatedSince(start)) throw error;
+      navigated = true; // a Tab on the way loaded a new document
+      return "not-replayed";
     }
-    let key = tree.keyForBackendId.get(backendId);
-    if (key === undefined) {
-      tree = await captureTree(page);
-      key = tree.keyForBackendId.get(backendId);
-      if (key === undefined) break;
-    }
-    // Focus inside a frame: the probes below measure the frame element in the top document, not
-    // the control that has focus, so it gets none (decision #169). Each Tab
-    // inside the frame reports the same frame element; it stays one stop.
-    const inFrame = await focusIsInFrame(page, backendId);
-    if (inFrame && stops.at(-1)?.key === key) continue;
-    if (stops.length > 0 && key === stops[0]!.key) {
-      cycled = true;
-      break;
-    }
-    const stop: TabSequence["stops"][number] = { key };
-    const bounds = tree.snapshot.nodes[key]?.bounds;
-    if (bounds) stop.bounds = bounds;
-    stops.push(stop);
-    if (inFrame) continue;
-    const focused = await styleSample(page, backendId);
-    if (focused) pending = { key, backendId, focused, shot: await clipShot(page, focused) };
-    const cover = await obscured(page, tree, key, backendId);
-    if (cover) obscuredProbes.push(cover);
-  }
-  if (pending) {
-    await page.keyboard.press("Tab");
-    await finishPending(await focusedBackendId(page));
-  }
-  return {
-    tree,
-    sequence: { kind: "tab-sequence", stops, cycled, maxStopsReached: !cycled && presses >= maxStops },
-    focusStyles,
-    obscured: obscuredProbes,
   };
+  // A walk that wraps inside a dialog visits the same elements again: each change is made again
+  // once, keyed by the stop and the element focus moved from.
+  const replayed = new Map<string, ContextChange["unconfirmed"] | null>();
+  const record = async (stop: Stop, raw: RawContextChange, before: number | null, known?: ContextChange) => {
+    const change = known ?? (await contextChangeIn(page, tree, raw));
+    if (!change) return;
+    if (change.url?.newDocument) navigated = true;
+    else if (replayChanges && needsReplay(raw)) {
+      const cacheKey = `${stop.key} ${raw.focus?.from ?? ""}`;
+      if (!replayed.has(cacheKey)) replayed.set(cacheKey, (await replay(raw, before)) ?? null);
+      const unconfirmed = replayed.get(cacheKey);
+      if (unconfirmed) change.unconfirmed = unconfirmed;
+    }
+    stop.contextChange = change;
+  };
+  // Checks the watched stop. Returns it with the mark its check ended at, for the next Tab to start
+  // from, while it has no change: a change after that mark is still the stop's.
+  type Open = { stop: Stop; landed: number; before: number | null; end: WatchMark };
+  const checkWatched = async (): Promise<Open | undefined> => {
+    if (!watched) return undefined;
+    const { stop, mark, landed, at, before } = watched;
+    watched = null;
+    const wait = dwellMs - (Date.now() - at);
+    if (wait > 0) await sleep(wait);
+    const { change: raw, end } = await watch.close(mark, landed);
+    if (raw) await record(stop, raw, before);
+    return end && !stop.contextChange ? { stop, landed, before, end } : undefined;
+  };
+  // Whether focus had moved off the open stop when the Tab after it went down: then that Tab went on
+  // from somewhere else, and the move is the stop's change. Once the change is made again, focus is
+  // back on the stop (or where the replay left it), and the walk goes on from there instead of from
+  // `landedAt`, where that Tab put it.
+  const movedBeforePress = async (open: Open, landedAt: number | null): Promise<boolean> => {
+    const key = await watch.keyDown(open.end);
+    if (!key?.moved) return false;
+    await record(open.stop, { focus: { from: open.landed, to: key.focused } }, open.before);
+    return open.stop.contextChange !== undefined && (await focusedBackendId(page)) !== landedAt;
+  };
+  // A Tab that loaded a new document before the probe could read where focus went (Chromium holds
+  // the key press until the new document is in, and the old one takes its elements with it): the
+  // walk ends there, and the change has no stop.
+  let lastPressChange: ContextChange | undefined;
+  const endWith = async (mark: WatchMark) => {
+    const { focus: _focus, ...rest } = (await watch.since(mark, null)) ?? {};
+    lastPressChange = { url: { sameOrigin: true, newDocument: true }, ...rest };
+    navigated = true;
+  };
+
+  let presses = 0;
+  try {
+    while (presses < maxStops) {
+      const open = await checkWatched();
+      if (navigated) break; // a new document: the rest of the walk would be on another page
+      const mark = open?.end ?? (await watch.mark());
+      const before = mark.active;
+      await page.keyboard.press("Tab");
+      const at = Date.now();
+      presses++;
+      const backendId = await focusedBackendId(page);
+      await finishPending(backendId);
+      if (backendId === null && watch.navigatedSince(mark)) {
+        await endWith(mark);
+        break;
+      }
+      if (open && (await movedBeforePress(open, backendId))) continue;
+      if (navigated) break; // making the change again loaded a new document
+      if (backendId === null) {
+        // Focus landed on an element and was taken off it again, to the page itself: a stop with that change.
+        const raw = await watch.since(mark, null);
+        const change = raw?.focus ? await contextChangeIn(page, tree, raw) : undefined;
+        if (raw && change?.focus) {
+          const stop: Stop = { key: change.focus.from };
+          const bounds = tree.snapshot.nodes[change.focus.from]?.bounds;
+          if (bounds) stop.bounds = bounds;
+          stops.push(stop);
+          await record(stop, raw, before, change);
+          continue;
+        }
+        cycled = stops.length > 0;
+        break; // focus left the page's sequence
+      }
+      let key = tree.keyForBackendId.get(backendId);
+      if (key === undefined) {
+        tree = await captureTree(page);
+        key = tree.keyForBackendId.get(backendId);
+        if (key === undefined) {
+          if (watch.navigatedSince(mark)) await endWith(mark);
+          break;
+        }
+      }
+      // Focus inside a frame: the probes below measure the frame element in the top document, not
+      // the control that has focus, so it gets none (decision #169). Each Tab
+      // inside the frame reports the same frame element; it stays one stop.
+      const inFrame = await focusIsInFrame(page, backendId);
+      if (inFrame && stops.at(-1)?.key === key) continue;
+      if (stops.length > 0 && key === stops[0]!.key) {
+        cycled = true;
+        break;
+      }
+      const stop: Stop = { key };
+      const bounds = tree.snapshot.nodes[key]?.bounds;
+      if (bounds) stop.bounds = bounds;
+      stops.push(stop);
+      watched = { stop, mark, landed: backendId, at, before };
+      if (inFrame) continue;
+      const focused = await styleSample(page, backendId);
+      if (focused) pending = { key, backendId, focused, shot: await clipShot(page, focused) };
+      const cover = await obscured(page, tree, key, backendId);
+      if (cover) obscuredProbes.push(cover);
+    }
+    await checkWatched();
+    if (pending && !navigated) {
+      await page.keyboard.press("Tab");
+      await finishPending(await focusedBackendId(page));
+    }
+  } finally {
+    await watch.stop();
+  }
+  const sequence: TabSequence = { kind: "tab-sequence", stops, cycled, maxStopsReached: !cycled && !navigated && presses >= maxStops };
+  if (!watch.inPage) sequence.contextNotWatched = true;
+  if (lastPressChange) sequence.lastPressChange = lastPressChange;
+  return { tree, sequence, focusStyles, obscured: obscuredProbes };
 }
 
 const CONTAINS_FOCUS_FN = `function () {
