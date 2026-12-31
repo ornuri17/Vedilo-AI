@@ -90,9 +90,12 @@ describe("rule.flash.three-flashes check", () => {
     expect(run(probe({ stopped: "unclear", red: together(4, 1, 0) }))[0]!.verdict).toBe("confirmed_failure");
   });
 
-  it("says a still view stopped after a second", () => {
-    const [result] = run(probe({ stopped: "static", windowMs: 1003, frames: 1 }));
-    expect(result).toMatchObject({ verdict: "pass", observed: "nothing on screen changed in the first 1.0 s of recording the view: at most 0 general and 0 red flashes in any one second" });
+  it("says a still view's still wait, the same whatever its window measured", () => {
+    // A still view's window is its still wait plus how long the browser took, which differs from
+    // run to run (0.5 s and 0.6 s on CI; longer when the browser was slow and it waited again).
+    const results = [449, 500, 549, 551, 649, 1003, 1551, 4999, 10_000].map((windowMs) => run(probe({ stopped: "static", windowMs, frames: 1 }))[0]!);
+    expect(new Set(results.map((result) => result.verdict))).toEqual(new Set(["pass"]));
+    expect(new Set(results.map((result) => result.observed))).toEqual(new Set(["nothing on screen changed in the 0.5 s after the view's first frame: at most 0 general and 0 red flashes in any one second"]));
   });
 
   it("judges each recording, and nothing without one", () => {

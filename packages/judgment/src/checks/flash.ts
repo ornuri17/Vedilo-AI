@@ -13,7 +13,7 @@
 // the criterion's no-pass row in PHASE1_CRITERIA shows it as not tested with that reason, never as
 // a pass.
 
-import { MAX_FLASH_AREA, MAX_FLASHES_PER_SECOND } from "@ally-ai/capture";
+import { FLASH_RECORD_STILL_MS, MAX_FLASH_AREA, MAX_FLASHES_PER_SECOND } from "@ally-ai/capture";
 import type { FlashSummary, ProbeResult } from "@ally-ai/shared";
 import { probesOf } from "../judge.ts";
 import type { Check, CheckResult } from "../types.ts";
@@ -41,9 +41,14 @@ export function breachesApart(summary: FlashSummary): boolean {
   return !breaches(summary) && over(summary.worstPerSecond, summary.area);
 }
 
+/**
+ * How long the view was recorded. A still view says its still wait, not its measured window: the
+ * window also holds how long the browser took to start and to answer, which differs from run to
+ * run, and the same still page must read the same in every run (decision #222).
+ */
 function recordedFor(probe: FlashesProbe): string {
   return probe.stopped === "static"
-    ? `nothing on screen changed in the first ${seconds(probe.windowMs)} of recording the view`
+    ? `nothing on screen changed in the ${seconds(FLASH_RECORD_STILL_MS)} after the view's first frame`
     : `recorded the view for ${seconds(probe.windowMs)} (${probe.frames} frames)`;
 }
 
