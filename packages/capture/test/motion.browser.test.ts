@@ -88,6 +88,36 @@ describe("motion-watch: animations", () => {
     expect(probe.animations.map(({ section, controls }) => [section, controls])).toEqual([["section", 1]]);
   });
 
+  it("marks an animation nothing draws, by why: transparent, clipped away or under a clip-path it can't measure", async () => {
+    const pulse = `<style>@keyframes pulse { 50% { transform: scale(1.1) } } @keyframes fade { 50% { opacity: .2 } } .p { display: block; width: 40px; height: 40px; animation: pulse 1s infinite }</style>`;
+    const cases = [
+      ["own opacity 0", `<div class="p" style="opacity:0"></div>`, { visible: false, hiddenBy: "opacity" }],
+      ["a parent at opacity 0", `<div style="opacity:0"><div class="p"></div></div>`, { visible: false, hiddenBy: "opacity" }],
+      ["a parent whose own animation changes its opacity", `<div style="opacity:0; animation: fade 1s infinite"><div class="p"></div></div>`, { visible: true }],
+      ["a collapsed overflow: hidden parent", `<div style="height:0; overflow:hidden"><div class="p"></div></div>`, { visible: false, hiddenBy: "clip" }],
+      ["a collapsed overflow: auto parent", `<div style="height:0; overflow:auto"><div class="p"></div></div>`, { visible: false, hiddenBy: "clip" }],
+      ["below a parent's overflow: hidden", `<div style="height:50px; overflow:hidden"><div style="height:80px"></div><div class="p"></div></div>`, { visible: false, hiddenBy: "clip" }],
+      ["in a scroll box with room, below its fold", `<div style="height:50px; overflow:auto"><div style="height:80px"></div><div class="p"></div></div>`, { visible: true }],
+      ["absolutely placed out of a static overflow: hidden parent", `<div style="position:relative"><div style="height:0; overflow:hidden"><div class="p" style="position:absolute; top:0"></div></div></div>`, { visible: true }],
+      ["an .sr-only clip: rect(0 0 0 0)", `<div class="p" style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0)"></div>`, { visible: false, hiddenBy: "clip" }],
+      ["clip-path: inset(50%)", `<div class="p" style="clip-path: inset(50%)"></div>`, { visible: false, hiddenBy: "clip" }],
+      ["a parent's clip-path: inset(10px)", `<div style="clip-path: inset(10px)"><div class="p"></div></div>`, { visible: true }],
+      ["clip-path: circle()", `<div class="p" style="clip-path: circle(40%)"></div>`, { visible: true, clipUnread: true }],
+    ] as const;
+    const probes = await Promise.all(cases.map(([, body]) => watch(`${pulse}<main>${body}</main>`)));
+    const drawn = probes.map((probe) => {
+      const animation = probe.animations.find((entry) => entry.name === "pulse")!;
+      return { visible: animation.visible, ...(animation.hiddenBy ? { hiddenBy: animation.hiddenBy } : {}), ...(animation.clipUnread ? { clipUnread: true } : {}) };
+    });
+    expect(Object.fromEntries(cases.map(([name], index) => [name, drawn[index]]))).toEqual(Object.fromEntries(cases.map(([name, , expected]) => [name, expected])));
+  });
+
+  it("reads an animation of its own opacity as drawn, and keyframes that change nothing as no properties", async () => {
+    const style = `<style>@keyframes blink { 0%, 100% { opacity: 0 } 50% { opacity: 1 } } @keyframes nothing { } .b { animation: blink 1s step-end infinite } .n { animation: nothing 1s infinite }</style>`;
+    const probe = await watch(`${style}<main><p class="b">New</p><p class="n">Still</p></main>`);
+    expect(probe.animations.map(({ name, properties, visible }) => [name, properties, visible])).toEqual([["blink", ["opacity"], true], ["nothing", [], true]]);
+  });
+
   it(`reads at most ${MAX_MOTION_ANIMATIONS} animations and counts the rest`, async () => {
     const probe = await watch(`${spin}${'<span class="spin"></span>'.repeat(MAX_MOTION_ANIMATIONS + 7)}`);
     expect(probe.animations).toHaveLength(MAX_MOTION_ANIMATIONS);
@@ -125,6 +155,24 @@ describe("motion-watch: text that updates by itself", () => {
     expect(secret.regions[0]!.texts[0]).toBe("Write to [email]");
     expect(secret.regions[0]!.texts[1]).toMatch(/^Code \[code\] for \[email\] x+…$/);
     expect(JSON.stringify(secret)).not.toContain("example.com");
+  });
+
+  it("counts only the node whose own text changed, among identical texts, and lists the reads it changed in", async () => {
+    const at = (steps: [string, string, number][]) => `<script>${steps.map(([id, text, ms]) => `setTimeout(() => { document.getElementById("${id}").textContent = "${text}"; }, ${ms});`).join(" ")}</script>`;
+    const texts = (probe: MotionWatchProbe) => probe.regions.map(({ changes, changedInReads, texts: shown }) => ({ changes, reads: changedInReads.length, shown }));
+    const options = { windowMs: 2_000 };
+    const [first, last, both, reversed] = await Promise.all([
+      watch(`<main><p id="a">—</p><p>—</p><p>—</p></main>${at([["a", "$12", 300]])}`, options),
+      watch(`<main><p>—</p><p>—</p><p id="c">—</p></main>${at([["c", "$12", 300]])}`, options),
+      watch(`<main><p id="a">Loading…</p><p id="b">Loading…</p></main>${at([["a", "Done", 300], ["b", "Done", 1_300]])}`, options),
+      watch(`<main><p id="a">Loading…</p><p id="b">Loading…</p></main>${at([["b", "Done", 300], ["a", "Done", 1_300]])}`, options),
+    ]);
+    expect(texts(first)).toEqual([{ changes: 1, reads: 1, shown: ["—", "$12"] }]);
+    expect(texts(last)).toEqual([{ changes: 1, reads: 1, shown: ["—", "$12"] }]);
+    expect(texts(both)).toEqual([{ changes: 1, reads: 1, shown: ["Loading…", "Done"] }, { changes: 1, reads: 1, shown: ["Loading…", "Done"] }]);
+    expect(texts(reversed)).toEqual(texts(both));
+    expect(both.regions[0]!.changedInReads[0]).toBeLessThan(both.regions[1]!.changedInReads[0]!);
+    expect(both.regions[0]!.changedAtMs).toHaveLength(1);
   });
 
   it("counts a change made once as one", async () => {

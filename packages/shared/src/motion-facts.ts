@@ -21,11 +21,29 @@ export interface MotionSection {
 /** What made an animation: a CSS animation, a CSS transition, or the page's own `element.animate()` or `new Animation()`. */
 export type MotionAnimationType = "css-animation" | "css-transition" | "web-animation";
 
+/** Why a moving thing isn't drawn: no box with an area, `visibility`, outside the page's scrollable area, transparent, or clipped away. */
+export type MotionHiddenBy = "no-box" | "visibility" | "outside-page" | "opacity" | "clip";
+
+/** Whether a moving thing is drawn at the end of the watch. */
+export interface MotionDrawn {
+  /**
+   * It is drawn: it has a box with an area inside the page's scrollable area, isn't `visibility:
+   * hidden`, isn't made transparent (`opacity: 0`) by itself or an ancestor, and isn't fully clipped
+   * by an ancestor's `overflow` or by its own or an ancestor's `clip` or `clip-path: inset()`. An
+   * opacity that a running animation changes isn't counted as transparent: a 0↔1 blink is drawn.
+   */
+  visible: boolean;
+  /** Why it isn't drawn, when `visible` is false. */
+  hiddenBy?: MotionHiddenBy;
+  /** Set when a `clip-path` other than `inset()` is on it or an ancestor: whether it is drawn is then unknown. */
+  clipUnread?: true;
+}
+
 /**
  * An animation on the document's timeline that was running at the start of the watch and was infinite
  * or due to end more than 5 s later. Scroll-driven animations aren't read: they move only when the user scrolls.
  */
-export interface MotionAnimation extends MotionSection {
+export interface MotionAnimation extends MotionSection, MotionDrawn {
   /** Its target's node in the tree, or the nearest ancestor's; absent when none is in the tree. */
   key?: string;
   type: MotionAnimationType;
@@ -33,24 +51,20 @@ export interface MotionAnimation extends MotionSection {
   name: string;
   /** Set when it animates a pseudo-element of its target: `::before`, `::after`, `::marker`... */
   pseudoElement?: string;
-  /** The properties its keyframes animate, at most 10, scrubbed (a custom property's name is the page's). */
+  /** The properties its keyframes animate, at most 10, scrubbed (a custom property's name is the page's). Empty keyframes animate none. */
   properties: string[];
   /** It repeats forever. */
   infinite: boolean;
   /** Milliseconds of it left at the start of the watch at its playback rate; null when infinite. */
   remainingMs: number | null;
-  /** Its target has a box with an area, inside the page's scrollable area, and isn't `visibility: hidden`, at the end of the watch. */
-  visible: boolean;
   /** At the end of the watch it was still running and its time had moved on. */
   stillRunning: boolean;
 }
 
 /** A `<marquee>` element. Its motion lives in the browser's own shadow tree, which `document.getAnimations()` doesn't list, so it is measured from where its text is drawn. */
-export interface MotionMarquee extends MotionSection {
+export interface MotionMarquee extends MotionSection, MotionDrawn {
   /** Its node in the tree (role marquee), or the nearest ancestor's; absent when none is in the tree. */
   key?: string;
-  /** It has a box with an area and isn't `visibility: hidden`, at the end of the watch. */
-  visible: boolean;
   /** Its text was drawn somewhere else at the end of the watch than 1 s before. */
   moving: boolean;
   /** Its text moved between some two reads of the watch. */
@@ -58,18 +72,23 @@ export interface MotionMarquee extends MotionSection {
 }
 
 /**
- * A node of the tree whose text changed by itself during the watch: the nearest node around the
- * changed text that is in both reads of the tree, so it keeps its key while its text changes.
+ * A node of the tree whose text changed by itself during the watch. It is the same DOM node in both
+ * reads, its own content (its texts and which nodes are its children) changed, and so did the text of
+ * all it holds. A text's key comes from its text, so a region is told by its DOM node, not its key:
+ * changing one of several identical texts moves the others' keys but not their nodes.
  */
 export interface MotionRegion extends MotionSection {
+  /** Its key in the last read in which it changed. */
   key: string;
   role: string;
   /** Its accessible name, scrubbed and cut. */
   name: string;
-  /** In how many of the watch's read intervals (every 0.5 s) its text changed. Once may be a page that finished loading; more is content that updates. */
+  /** In how many of the watch's read intervals (every 0.5 s) its text changed. */
   changes: number;
-  /** When its text changed last, in ms from the start of the watch. */
-  lastChangeAtMs: number;
+  /** The reads in which its text differed from the read before, counting the first read as 0: each from 1 to `reads - 1`. */
+  changedInReads: number[];
+  /** When those reads were taken, in ms from the start of the watch. Evidence only: they vary from run to run. */
+  changedAtMs: number[];
   /** The texts it showed, in order, at most 3, each scrubbed and cut. */
   texts: string[];
   /** It had a box with an area in the last read where it changed. */

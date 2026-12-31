@@ -6,11 +6,15 @@
 // Moving or self-updating content that starts by itself, still runs after 5 s and has no control in
 // its section is suspected. Code can't tell whether a control pauses it, so content with any control
 // in its section is inconclusive, and so is what can't be settled:
-// - an animation (CSS, transition or Web Animation) on a shown target that was infinite or had more
-//   than 5 s left at the start of the 5.5 s watch, and still ran at its end;
-// - a shown marquee whose text still moved in the watch's last second;
-// - a region whose text changed by itself in two or more of the watch's half-second intervals. Once is
-//   inconclusive: a rotation slower than the watch can see twice, or a page that finished loading;
+// - an animation (CSS, transition or Web Animation) on a drawn target that was infinite or had more
+//   than 5 s left at the start of the 5.5 s watch, still ran at its end, and whose keyframes change a
+//   property. A target made transparent or clipped away by itself or an ancestor isn't drawn; one under
+//   a clip-path the probe can't measure is inconclusive;
+// - a drawn marquee whose text still moved in the watch's last second;
+// - a region whose text was still changing by itself at the end of the watch: it changed in two or more
+//   of the half-second reads, and its last change came sooner before the end than the longest wait
+//   between two of its changes. Text that changed once, or more often but stopped early, is
+//   inconclusive: a rotation slower than the watch can see twice, or a page that loaded in steps;
 // - a video that plays by itself (autoplay, playing) on a loop, without the browser's controls, from
 //   the media facts. Without a picture it doesn't move; whether it has one unknown is inconclusive.
 // A watch after the flow acted (any scenario but initial-state) can't show the motion started by
@@ -40,9 +44,13 @@ interface Moving {
 const WATCHED = {
   running: "was still running at the end of a watch of more than 5 s with no input",
   scrolling: "was still scrolling at the end of a watch of more than 5 s with no input",
-  updating: "changed by itself again and again (in two or more half-second intervals) during a watch of more than 5 s with no input",
+  updating: "kept changing by itself to the end of a watch of more than 5 s with no input",
+  stopped: "changed by itself more than once and then stayed the same, during a watch of more than 5 s with no input",
   once: "changed by itself once during a watch of more than 5 s with no input",
 } as const;
+
+/** Why a moving thing that may not be drawn is inconclusive. */
+const CLIP_UNREAD = "it is under a clip-path the watch can't measure, so whether it is drawn is unknown";
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 const sectionWords = (place: MotionSection) => (place.section === "body" ? "on the page (it is in no section)" : place.section.startsWith("role=") ? `in its ${place.section.slice(5)} section` : `in its <${place.section}>`);
@@ -53,16 +61,17 @@ function animationsOf(probe: MotionWatchProbe): Moving[] {
   const out: Moving[] = [];
   const seen = new Set<string>();
   for (const animation of probe.animations) {
-    if (!animation.visible || !animation.stillRunning) continue;
+    // Not drawn, not running, or keyframes that change nothing: nothing a user sees moves.
+    if (!animation.visible || !animation.stillRunning || animation.properties.length === 0) continue;
     // Several animations on one element are one moving thing.
     const id = animation.key === undefined ? undefined : `${animation.key}${animation.pseudoElement ?? ""}`;
     if (id !== undefined && seen.has(id)) continue;
     if (id !== undefined) seen.add(id);
     const named = animation.name ? ` "${animation.name}"` : "";
-    const properties = animation.properties.length > 0 ? ` (${animation.properties.join(", ")})` : "";
+    const properties = ` (${animation.properties.join(", ")})`;
     const on = animation.pseudoElement ? ` on its ${animation.pseudoElement}` : "";
     const length = animation.infinite ? "repeats forever" : "had more than 5 s left";
-    out.push({ what: `${TYPE_WORDS[animation.type]}${named}${properties}${on} that ${length}`, how: WATCHED.running, key: animation.key, place: animation });
+    out.push({ what: `${TYPE_WORDS[animation.type]}${named}${properties}${on} that ${length}`, how: WATCHED.running, key: animation.key, place: animation, ...(animation.clipUnread ? { open: CLIP_UNREAD } : {}) });
   }
   return out;
 }
@@ -70,7 +79,18 @@ function animationsOf(probe: MotionWatchProbe): Moving[] {
 function marqueesOf(probe: MotionWatchProbe): Moving[] {
   return probe.marquees
     .filter((marquee) => marquee.visible && marquee.moving)
-    .map((marquee) => ({ what: "a marquee", how: WATCHED.scrolling, key: marquee.key, place: marquee }));
+    .map((marquee) => ({ what: "a marquee", how: WATCHED.scrolling, key: marquee.key, place: marquee, ...(marquee.clipUnread ? { open: CLIP_UNREAD } : {}) }));
+}
+
+/**
+ * The text was still updating at the end of the watch: it changed in two or more reads, and fewer
+ * reads have gone by since its last change than in the longest wait between two of its changes. So a
+ * rotation every 0.5 s to 2.75 s is still updating, and a page that loaded in steps early isn't.
+ */
+export function stillUpdating(changedInReads: number[], reads: number): boolean {
+  if (changedInReads.length < 2) return false;
+  const longestWait = Math.max(...changedInReads.slice(1).map((read, index) => read - changedInReads[index]!));
+  return reads - 1 - changedInReads.at(-1)! < longestWait;
 }
 
 function regionsOf(probe: MotionWatchProbe): Moving[] {
@@ -79,14 +99,10 @@ function regionsOf(probe: MotionWatchProbe): Moving[] {
     .map((region) => {
       const named = region.name ? ` "${region.name}"` : "";
       const what = region.role === "RootWebArea" ? "the page's text" : `the text of a ${region.role}${named}`;
-      if (region.changes >= 2) return { what, how: WATCHED.updating, key: region.key, place: region };
-      return {
-        what,
-        how: WATCHED.once,
-        key: region.key,
-        place: region,
-        open: "content that updates more slowly than the watch can see twice, or a page that finished loading",
-      };
+      const base = { what, key: region.key, place: region };
+      if (stillUpdating(region.changedInReads, probe.reads)) return { ...base, how: WATCHED.updating };
+      if (region.changes >= 2) return { ...base, how: WATCHED.stopped, open: "a page that loaded in steps, or content that updates at uneven times" };
+      return { ...base, how: WATCHED.once, open: "content that updates more slowly than the watch can see twice, or a page that finished loading" };
     });
 }
 

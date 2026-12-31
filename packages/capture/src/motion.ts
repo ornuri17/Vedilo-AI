@@ -2,13 +2,14 @@
 // #190 made for it). It watches the view for 5.5 s and sends no input:
 // - Animations: at the start, `document.getAnimations()` on the document's timeline that are running and
 //   infinite, or due to end more than 5 s later. The probe holds them (a CDP object group, nothing is
-//   set on the page) and reads them again at the end: still running, and is their target shown?
+//   set on the page) and reads them again at the end: still running, and is their target drawn (shown,
+//   not transparent, not clipped away)?
 // - Marquees: a `<marquee>` moves in the browser's own shadow tree, which `getAnimations()` doesn't
 //   list, so where its text is drawn (a Range's box) is read at each tick: did it move in the last second?
-// - Text: the tree is read every 0.5 s, and each read is compared with the one before. Text that
-//   changed is put on the nearest node around it that is in both reads (its key survives), and the
-//   intervals in which each such region changed are counted: once may be a page that finished loading,
-//   more is content that updates by itself.
+// - Text: the tree is read every 0.5 s, and each read is compared with the one before. A region is a
+//   node that is the same DOM node in both reads and whose own text or children changed, with its text
+//   different; the reads in which each region changed are listed, so the check can tell content that
+//   kept updating to the end from a page that finished loading in a few steps.
 // Then each thing's section (the nearest sectioning element or landmark in the tree) and the controls
 // shown there are counted, which the check needs: whether a control pauses the content can't be told.
 //
@@ -16,7 +17,7 @@
 // cut facts are kept, never a source or URL. Top document only.
 
 import type { CDPSession, Page } from "playwright";
-import type { A11ySnapshot, MotionAnimation, MotionAnimationType, MotionMarquee, MotionRegion, MotionSection, MotionWatchProbe } from "@ally-ai/shared";
+import type { A11ySnapshot, MotionAnimation, MotionAnimationType, MotionHiddenBy, MotionMarquee, MotionRegion, MotionSection, MotionWatchProbe } from "@ally-ai/shared";
 import { cdpSession, release } from "./cdp.ts";
 import { subtreeText } from "./diff.ts";
 import { nextStepId, stepObservation, type ObserveContext, type Observed } from "./observe.ts";
@@ -134,34 +135,112 @@ interface EndThing {
   /** Element numbers: the target, then its ancestors, nearest first. */
   chain: number[];
   visible: boolean;
+  hiddenBy?: MotionHiddenBy;
+  clipUnread?: true;
 }
 
 /**
  * Runs in the page at the end. For each animation: is it still running with its time moved on since
- * `startTimes`, and is its target shown? For each marquee: is it shown? Returns an array: the facts
+ * `startTimes`, and is its target drawn? For each marquee: is it drawn? Returns an array: the facts
  * as JSON, then the elements they number, so each can be turned into a tree key. Reads only.
  */
 function endRead(animations: Animation[], marquees: Element[], startTimes: (number | null)[], maxAncestors: number): unknown[] {
   const elements: Element[] = [];
+  // The element that draws `element`: its slot when it is slotted, its parent, or its shadow root's host.
+  const above = (element: Element): Element | null => element.assignedSlot ?? element.parentElement ?? ((element.getRootNode() as ShadowRoot).host ?? null);
   const chainOf = (element: Element) => {
     const chain: number[] = [];
-    for (let current: Element | null = element; current && chain.length <= maxAncestors; current = current.parentElement ?? ((current.getRootNode() as ShadowRoot).host ?? null)) {
+    for (let current: Element | null = element; current && chain.length <= maxAncestors; current = above(current)) {
       elements.push(current);
       chain.push(elements.length);
     }
     return chain;
   };
-  const shown = (element: Element) => {
-    if (getComputedStyle(element).visibility !== "visible") return false;
-    return Array.from(element.getClientRects()).some((box) => box.width > 0 && box.height > 0 && box.right + window.scrollX > 0 && box.bottom + window.scrollY > 0);
+  // A running animation changes the opacity of `element` (or of its `pseudo`): it may be at 0 just now, as a blink is.
+  const opacityMoves = (element: Element, pseudo: string | null) =>
+    element.getAnimations({ subtree: true }).some((animation) => {
+      const effect = animation.effect;
+      return animation.playState === "running" && effect instanceof KeyframeEffect && effect.target === element && (effect.pseudoElement ?? null) === pseudo && effect.getKeyframes().some((frame) => "opacity" in frame);
+    });
+  const transparent = (style: CSSStyleDeclaration, element: Element, pseudo: string | null) => Number(style.opacity) === 0 && !opacityMoves(element, pseudo);
+  // A length of `clip` or `clip-path: inset()`, in px of `size`; null when it can't be read.
+  const length = (text: string, size: number): number | null => {
+    const match = /^(-?[\d.]+)(px|%)?$/.exec(text.trim());
+    if (!match) return null;
+    const value = Number(match[1]);
+    return match[2] === "%" ? (value * size) / 100 : value;
+  };
+  type Box = { left: number; top: number; right: number; bottom: number };
+  const empty = (box: Box) => box.right <= box.left || box.bottom <= box.top;
+  const intersect = (box: Box, by: Partial<Box>): Box => ({
+    left: Math.max(box.left, by.left ?? -Infinity),
+    top: Math.max(box.top, by.top ?? -Infinity),
+    right: Math.min(box.right, by.right ?? Infinity),
+    bottom: Math.min(box.bottom, by.bottom ?? Infinity),
+  });
+  /** Whether `target` (or its `pseudo`) is drawn: shown, not transparent and not clipped away, through each ancestor. */
+  const drawn = (target: Element, pseudo: string | null): Omit<EndThing, "chain"> => {
+    const own = getComputedStyle(target, pseudo);
+    if (own.visibility !== "visible") return { visible: false, hiddenBy: "visibility" };
+    const boxes = Array.from(target.getClientRects()).filter((rect) => rect.width > 0 && rect.height > 0);
+    if (boxes.length === 0) return { visible: false, hiddenBy: "no-box" };
+    let box: Box = { left: Math.min(...boxes.map((rect) => rect.left)), top: Math.min(...boxes.map((rect) => rect.top)), right: Math.max(...boxes.map((rect) => rect.right)), bottom: Math.max(...boxes.map((rect) => rect.bottom)) };
+    if (box.right + window.scrollX <= 0 || box.bottom + window.scrollY <= 0) return { visible: false, hiddenBy: "outside-page" };
+    if (pseudo && transparent(own, target, pseudo)) return { visible: false, hiddenBy: "opacity" };
+    let clipUnread = false;
+    // Whose overflow clips the next ancestor up: an absolutely placed box escapes static ancestors, a fixed one all of them.
+    let placed: "flow" | "absolute" | "fixed" = "flow";
+    for (let element: Element | null = target; element; element = above(element)) {
+      const style = getComputedStyle(element);
+      if (transparent(style, element, null)) return { visible: false, hiddenBy: "opacity" };
+      const rect = element.getBoundingClientRect();
+      const first = element === target;
+      const clipsHere = !first && (placed === "flow" || (placed === "absolute" && style.position !== "static"));
+      // Overflow clips on a box that holds blocks (not on an inline or a `display: contents` one), and the
+      // page's own overflow is its scrolling, which the check above covers.
+      const holdsBlocks = style.display !== "inline" && style.display !== "contents";
+      if (clipsHere && holdsBlocks && element !== document.documentElement && element !== document.body) {
+        const hides = (overflow: string) => overflow === "hidden" || overflow === "clip";
+        // A scroll box shows what is scrolled into it, unless it has no room at all.
+        const scrolls = (overflow: string) => overflow === "auto" || overflow === "scroll";
+        if ((hides(style.overflowX) || scrolls(style.overflowX)) && element.clientWidth === 0) return { visible: false, hiddenBy: "clip" };
+        if ((hides(style.overflowY) || scrolls(style.overflowY)) && element.clientHeight === 0) return { visible: false, hiddenBy: "clip" };
+        // The padding box, which is where overflow clips.
+        const left = rect.left + element.clientLeft;
+        const top = rect.top + element.clientTop;
+        if (hides(style.overflowX)) box = intersect(box, { left, right: left + element.clientWidth });
+        if (hides(style.overflowY)) box = intersect(box, { top, bottom: top + element.clientHeight });
+      }
+      if (first || clipsHere) placed = style.position === "fixed" ? "fixed" : style.position === "absolute" ? "absolute" : "flow";
+      // `clip` (on an absolutely placed box) and `clip-path` clip the element and all it holds.
+      if ((style.position === "absolute" || style.position === "fixed") && style.clip !== "auto" && style.clip !== "") {
+        const parts = /^rect\((.*)\)$/.exec(style.clip)?.[1]?.split(/,\s*|\s+/);
+        const edge = (index: number, size: number) => (parts?.[index] === "auto" ? null : length(parts?.[index] ?? "", size));
+        if (parts?.length === 4) {
+          const [top, right, bottom, left] = [edge(0, rect.height), edge(1, rect.width), edge(2, rect.height), edge(3, rect.width)];
+          box = intersect(box, { top: rect.top + (top ?? 0), right: rect.left + (right ?? rect.width), bottom: rect.top + (bottom ?? rect.height), left: rect.left + (left ?? 0) });
+        } else clipUnread = true;
+      }
+      if (style.clipPath !== "none" && style.clipPath !== "") {
+        const inset = /^inset\(([^)]*?)(?:\s+round\b[^)]*)?\)$/.exec(style.clipPath)?.[1]?.trim().split(/\s+/);
+        const values = inset?.map((part, index) => length(part, index % 2 === 0 ? rect.height : rect.width));
+        if (values && values.length >= 1 && values.length <= 4 && values.every((value) => value !== null)) {
+          const [top, right = top, bottom = top, left = right] = values as number[];
+          box = intersect(box, { top: rect.top + top!, right: rect.right - right!, bottom: rect.bottom - bottom!, left: rect.left + left! });
+        } else clipUnread = true;
+      }
+      if (empty(box)) return { visible: false, hiddenBy: "clip" };
+    }
+    return clipUnread ? { visible: true, clipUnread: true } : { visible: true };
   };
   const ended = animations.map((animation, index) => {
-    const target = (animation.effect as KeyframeEffect | null)?.target ?? null;
+    const effect = animation.effect as KeyframeEffect | null;
+    const target = effect?.target ?? null;
     const now = animation.currentTime === null ? null : Number(animation.currentTime);
     const stillRunning = animation.playState === "running" && now !== null && now !== startTimes[index];
-    return target ? { chain: chainOf(target), visible: shown(target), stillRunning } : { chain: [], visible: false, stillRunning };
+    return target ? { chain: chainOf(target), ...drawn(target, effect?.pseudoElement ?? null), stillRunning } : { chain: [], visible: false, hiddenBy: "no-box", stillRunning };
   });
-  const marqueeFacts: EndThing[] = marquees.map((marquee) => ({ chain: chainOf(marquee), visible: shown(marquee) }));
+  const marqueeFacts: EndThing[] = marquees.map((marquee) => ({ chain: chainOf(marquee), ...drawn(marquee, null) }));
   return [JSON.stringify({ animations: ended, marquees: marqueeFacts }), ...elements];
 }
 
@@ -203,48 +282,87 @@ export function motionSection(snapshot: A11ySnapshot, key: string | undefined): 
   return { section: SECTION_TAGS.has(node.dom?.tag ?? "") ? node.dom!.tag : `role=${node.role}`, controls };
 }
 
-/** The nearest node around `key` (not text itself) that is in `other` too: one that kept its key while text inside it changed. */
-function stableAround(snapshot: A11ySnapshot, key: string, other: A11ySnapshot): string {
-  for (let current = snapshot.nodes[key]?.parent; current; current = snapshot.nodes[current]?.parent) {
-    if (other.nodes[current] && snapshot.nodes[current]!.role !== "StaticText") return current;
-  }
-  return snapshot.rootKey;
+/** One read of the tree during the watch, with its DOM node index. */
+interface TreeRead {
+  atMs: number;
+  snapshot: A11ySnapshot;
+  keyForBackendId: Map<number, string>;
+  backendIdForKey: Map<string, number>;
 }
 
-/** The regions whose text changed from `before` to `after`, each once. */
-export function changedRegions(before: A11ySnapshot, after: A11ySnapshot): string[] {
-  const out = new Set<string>();
-  const text = (snapshot: A11ySnapshot, key: string) => snapshot.nodes[key]!.role === "StaticText" && snapshot.nodes[key]!.name.trim() !== "";
-  for (const key of after.order) if (!before.nodes[key] && text(after, key)) out.add(stableAround(after, key, before));
-  for (const key of before.order) if (!after.nodes[key] && text(before, key)) out.add(stableAround(before, key, after));
-  return [...out];
+/** A node's identity across reads: its DOM node, or its key when it has none (a node in a frame). */
+const identityOf = (read: TreeRead, key: string) => {
+  const backendId = read.backendIdForKey.get(key);
+  return backendId === undefined ? `key:${key}` : `dom:${backendId}`;
+};
+
+/**
+ * Each node (not text itself) by identity: its key and its own content, which is its text children's
+ * texts and its other children's identities, in order. O(nodes) per read.
+ */
+function contentsOf(read: TreeRead): Map<string, { key: string; own: string }> {
+  const out = new Map<string, { key: string; own: string }>();
+  for (const key of read.snapshot.order) {
+    const node = read.snapshot.nodes[key]!;
+    if (node.role === "StaticText") continue;
+    const own = node.children.map((child) => {
+      const inner = read.snapshot.nodes[child];
+      return inner?.role === "StaticText" ? `"${inner.name}"` : identityOf(read, child);
+    });
+    out.set(identityOf(read, key), { key, own: own.join("\u0000") });
+  }
+  return out;
+}
+
+interface ChangedRegion {
+  id: string;
+  beforeKey: string;
+  afterKey: string;
+}
+
+/**
+ * The regions whose text changed from `before` to `after`: the nodes that are the same DOM node in
+ * both, whose own content changed, and whose text, all they hold included, is different. A node whose
+ * key moved because an identical text elsewhere changed keeps its DOM node and its text, so it isn't one.
+ */
+function changedRegions(before: { read: TreeRead; contents: Map<string, { key: string; own: string }> }, after: { read: TreeRead; contents: Map<string, { key: string; own: string }> }): ChangedRegion[] {
+  const out: ChangedRegion[] = [];
+  for (const [id, now] of after.contents) {
+    const then = before.contents.get(id);
+    if (!then || then.own === now.own) continue;
+    if (subtreeText(before.read.snapshot, then.key) === subtreeText(after.read.snapshot, now.key)) continue;
+    out.push({ id, beforeKey: then.key, afterKey: now.key });
+  }
+  return out;
 }
 
 interface RegionTrack {
   key: string;
-  changes: number;
-  lastChangeAtMs: number;
+  changedInReads: number[];
+  changedAtMs: number[];
   texts: string[];
   visible: boolean;
   /** The last read in which it changed, for its role, name and section. */
   snapshot: A11ySnapshot;
 }
 
-/** Counts, per region, the intervals in which its text changed. */
-function trackRegions(reads: { atMs: number; snapshot: A11ySnapshot }[]): RegionTrack[] {
+/** Lists, per region, the reads in which its text differed from the read before. */
+function trackRegions(reads: TreeRead[]): RegionTrack[] {
   const tracks = new Map<string, RegionTrack>();
-  for (let index = 1; index < reads.length; index++) {
-    const before = reads[index - 1]!.snapshot;
-    const { atMs, snapshot: after } = reads[index]!;
-    for (const key of changedRegions(before, after)) {
-      const track = tracks.get(key) ?? { key, changes: 0, lastChangeAtMs: 0, texts: [cut(subtreeText(before, key))], visible: false, snapshot: after };
-      track.changes += 1;
-      track.lastChangeAtMs = atMs;
-      const now = cut(subtreeText(after, key));
+  const indexed = reads.map((read) => ({ read, contents: contentsOf(read) }));
+  for (let index = 1; index < indexed.length; index++) {
+    const before = indexed[index - 1]!;
+    const after = indexed[index]!;
+    for (const { id, beforeKey, afterKey } of changedRegions(before, after)) {
+      const track = tracks.get(id) ?? { key: afterKey, changedInReads: [], changedAtMs: [], texts: [cut(subtreeText(before.read.snapshot, beforeKey))], visible: false, snapshot: after.read.snapshot };
+      track.changedInReads.push(index);
+      track.changedAtMs.push(after.read.atMs);
+      const now = cut(subtreeText(after.read.snapshot, afterKey));
       if (track.texts.length < MAX_TEXTS && track.texts.at(-1) !== now) track.texts.push(now);
-      track.visible = visible(after, key);
-      track.snapshot = after;
-      tracks.set(key, track);
+      track.key = afterKey;
+      track.visible = visible(after.read.snapshot, afterKey);
+      track.snapshot = after.read.snapshot;
+      tracks.set(id, track);
     }
   }
   return [...tracks.values()];
@@ -284,14 +402,14 @@ export async function watchMotion(page: Page, options: MotionOptions = {}): Prom
     };
     const positions = async () => (start.marquees > 0 ? ((await call(POSITIONS_SOURCE, [{ objectId: marqueesId }])).value as string[]) : []);
 
-    const reads: { atMs: number; snapshot: A11ySnapshot }[] = [{ atMs: 0, snapshot: tree.snapshot }];
+    const reads: TreeRead[] = [{ atMs: 0, ...tree }];
     const placed: { atMs: number; at: string[] }[] = [{ atMs: 0, at: await positions() }];
     for (let at = every; at < windowMs + every; at += every) {
       const due = Math.min(at, windowMs);
       await sleep(started + due - Date.now());
       const atMs = Date.now() - started;
       tree = await captureTree(page);
-      reads.push({ atMs, snapshot: tree.snapshot });
+      reads.push({ atMs, ...tree });
       placed.push({ atMs, at: await positions() });
     }
 
@@ -316,6 +434,8 @@ export async function watchMotion(page: Page, options: MotionOptions = {}): Prom
     const last = tree.snapshot;
     const keyed = (key: string | undefined) => (key === undefined ? {} : { key });
 
+    const drawnFacts = (thing: EndThing) => ({ visible: thing.visible, ...(thing.hiddenBy ? { hiddenBy: thing.hiddenBy } : {}), ...(thing.clipUnread ? { clipUnread: true as const } : {}) });
+
     const animations: MotionAnimation[] = start.animations.map(({ currentTime: _, ...facts }, index) => {
       const later = end.animations[index]!;
       const key = keyOf(later.chain);
@@ -324,7 +444,7 @@ export async function watchMotion(page: Page, options: MotionOptions = {}): Prom
         ...facts,
         name: cut(facts.name),
         properties: facts.properties.map(scrubText),
-        visible: later.visible,
+        ...drawnFacts(later),
         stillRunning: later.stillRunning,
         ...motionSection(last, key),
       };
@@ -337,7 +457,7 @@ export async function watchMotion(page: Page, options: MotionOptions = {}): Prom
       const recent = placed.filter((entry) => entry.atMs >= final.atMs - MARQUEE_MOVING_WITHIN_MS && entry !== final);
       return {
         ...keyed(key),
-        visible: marquee.visible,
+        ...drawnFacts(marquee),
         moving: recent.some((entry) => entry.at[index] !== final.at[index]),
         moved: at.some((position) => position !== at[0]),
         ...motionSection(last, key),
@@ -351,8 +471,9 @@ export async function watchMotion(page: Page, options: MotionOptions = {}): Prom
         key: track.key,
         role: node.role,
         name: cut(node.name),
-        changes: track.changes,
-        lastChangeAtMs: track.lastChangeAtMs,
+        changes: track.changedInReads.length,
+        changedInReads: track.changedInReads,
+        changedAtMs: track.changedAtMs,
         texts: track.texts,
         visible: track.visible,
         ...motionSection(track.snapshot, track.key === track.snapshot.rootKey ? undefined : track.key),

@@ -18,7 +18,7 @@ const animation = (overrides: Partial<MotionAnimation> = {}): MotionAnimation =>
 });
 const marquee = (overrides: Partial<MotionMarquee> = {}): MotionMarquee => ({ key: "ticker", visible: true, moving: true, moved: true, section: "body", controls: 0, ...overrides });
 const region = (overrides: Partial<MotionRegion> = {}): MotionRegion => ({
-  key: "slides", role: "paragraph", name: "", changes: 5, lastChangeAtMs: 5_000, texts: ["Slide 1", "Slide 2", "Slide 3"], visible: true, section: "section", controls: 0, ...overrides,
+  key: "slides", role: "paragraph", name: "", changes: 5, changedInReads: [3, 5, 7, 9, 11], changedAtMs: [1_500, 2_500, 3_500, 4_500, 5_500], texts: ["Slide 1", "Slide 2", "Slide 3"], visible: true, section: "section", controls: 0, ...overrides,
 });
 const watch = (overrides: Partial<MotionWatchProbe> = {}): MotionWatchProbe => ({
   kind: "motion-watch", windowMs: 5_520, reads: 12, animations: [], animationsNotRead: 0, marquees: [], marqueesNotRead: 0, regions: [], regionsNotRead: 0, evidence: [{ kind: "tree_diff", ref: "run/tree_diff/f-s1-motion.json" }], ...overrides,
@@ -61,8 +61,15 @@ describe("animations", () => {
     expect(entry!.observed).toMatch(/^an animation the page started with script \(transform\) on its ::after that had more than 5 s left was still running/);
   });
 
-  it("gives nothing for one that stopped, or isn't shown", () => {
-    expect(verdicts(watched(watch({ animations: [animation({ stillRunning: false }), animation({ visible: false, key: "other" })] })))).toEqual([]);
+  it("gives nothing for one that stopped, isn't drawn or whose keyframes change nothing", () => {
+    const quiet = [animation({ stillRunning: false }), animation({ visible: false, hiddenBy: "opacity", key: "faded" }), animation({ visible: false, hiddenBy: "clip", key: "collapsed" }), animation({ properties: [], key: "empty" })];
+    expect(verdicts(watched(watch({ animations: quiet })))).toEqual([]);
+  });
+
+  it("is inconclusive for one under a clip-path the watch can't measure", () => {
+    const [entry, ...rest] = run(watched(watch({ animations: [animation({ clipUnread: true })], marquees: [marquee({ clipUnread: true })] })));
+    expect([entry!.verdict, ...rest.map((other) => other.verdict)]).toEqual(["inconclusive", "inconclusive"]);
+    expect(entry!.observed).toMatch(/: it is under a clip-path the watch can't measure, so whether it is drawn is unknown$/);
   });
 
   it("is inconclusive with a control in its section", () => {
@@ -84,11 +91,32 @@ describe("marquees and text", () => {
   });
 
   it("reports text that changed in two or more intervals, and is inconclusive for one change", () => {
-    const results = run(watched(watch({ regions: [region(), region({ key: "status", changes: 1, lastChangeAtMs: 1_000, texts: ["Loading…", "Ready"] })] })));
+    const results = run(watched(watch({ regions: [region(), region({ key: "status", changes: 1, changedInReads: [2], changedAtMs: [1_000], texts: ["Loading…", "Ready"] })] })));
     expect(results.map((entry) => entry.verdict)).toEqual(["suspected_failure", "inconclusive"]);
-    expect(results[0]!.observed).toBe("the text of a paragraph changed by itself again and again (in two or more half-second intervals) during a watch of more than 5 s with no input, with no control in its <section> to pause, stop or hide it");
+    expect(results[0]!.observed).toBe("the text of a paragraph kept changing by itself to the end of a watch of more than 5 s with no input, with no control in its <section> to pause, stop or hide it");
     expect(results[1]!.observed).toMatch(/changed by itself once during a watch of more than 5 s with no input: content that updates more slowly than the watch can see twice, or a page that finished loading$/);
     expect(results[1]!.element).toBeUndefined();
+  });
+
+  // Reads every 0.5 s over 5.5 s: 12 reads, numbered 0 to 11. A change at t s shows in the first read at or after t.
+  const readsFor = (times: number[]) => [...new Set(times.map((time) => Math.ceil(time / 0.5)))].filter((read) => read >= 1 && read <= 11);
+  const rotation = (every: number) => readsFor(Array.from({ length: Math.floor(5.5 / every) }, (_, index) => (index + 1) * every));
+  it.each([
+    ["a rotation every 0.5 s", rotation(0.5), "suspected_failure"],
+    ["a rotation every 1 s", rotation(1), "suspected_failure"],
+    ["a rotation every 2 s", rotation(2), "suspected_failure"],
+    ["a rotation every 2.5 s", rotation(2.5), "suspected_failure"],
+    ["a rotation every 2.75 s", rotation(2.75), "suspected_failure"],
+    ["a rotation every 2.5 s that started late (1 s, 3.5 s)", readsFor([1, 3.5]), "suspected_failure"],
+    ["two steps over by 1.5 s (0.8 s, 1.6 s)", readsFor([0.8, 1.6]), "inconclusive"],
+    ["three steps over by 1.5 s", readsFor([0.4, 0.9, 1.4]), "inconclusive"],
+    ["two steps over by 3 s (0.5 s, 3 s)", readsFor([0.5, 3]), "inconclusive"],
+    ["three steps over by 3 s", readsFor([1, 2, 3]), "inconclusive"],
+    ["one change", readsFor([0.3]), "inconclusive"],
+  ] as const)("%s", (_, changedInReads, verdict) => {
+    const [entry] = run(watched(watch({ regions: [region({ changes: changedInReads.length, changedInReads: [...changedInReads], changedAtMs: changedInReads.map((read) => read * 500) })] })));
+    expect(entry!.verdict).toBe(verdict);
+    if (verdict === "inconclusive" && changedInReads.length >= 2) expect(entry!.observed).toMatch(/changed by itself more than once and then stayed the same, .*: a page that loaded in steps, or content that updates at uneven times$/);
   });
 
   it("gives nothing for text that isn't shown", () => {

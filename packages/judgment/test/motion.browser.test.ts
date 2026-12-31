@@ -79,10 +79,50 @@ describe("2.2.2 on built pages, with the real 5.5 s watch", () => {
 
     expect(verdictsOf(judged.infinite!)).toEqual(['suspected_failure: a CSS animation "spin" (transform) that repeats forever was still running at the end of a watch of more than 5 s with no input, with no control in its <main> to pause, stop or hide it']);
     expect(verdictsOf(judged.video!)).toEqual(["suspected_failure: the page's 1st video element (muted) plays by itself on a loop without the browser's controls, with no control in its <figure> to pause, stop or hide it"]);
-    expect(verdictsOf(judged.carousel!)).toEqual(["suspected_failure: the text of a paragraph changed by itself again and again (in two or more half-second intervals) during a watch of more than 5 s with no input, with no control in its <section> to pause, stop or hide it"]);
+    expect(verdictsOf(judged.carousel!)).toEqual(["suspected_failure: the text of a paragraph kept changing by itself to the end of a watch of more than 5 s with no input, with no control in its <section> to pause, stop or hide it"]);
     expect(verdictsOf(judged.pauseNear!).every((entry) => entry.endsWith("with 1 control in its <section>; whether one pauses, stops or hides it can't be told"))).toBe(true);
     const watch = judged.infinite![1]!.browser.probes[0] as MotionWatchProbe;
     expect(watch.windowMs).toBeGreaterThanOrEqual(5_500);
+  });
+
+  // Review round 1 on PR #214: pages where nothing a user sees moves or keeps updating, and the motion around them that must still count.
+  it("doesn't suspect text that changed once in one of several identical texts, text that stopped early, or animations nothing draws; still suspects a blink and slow rotations", { timeout: 60_000 }, async () => {
+    const at = (steps: [string, string, number][]) => `<script>${steps.map(([id, text, ms]) => `setTimeout(() => { document.getElementById("${id}").textContent = "${text}"; }, ${ms});`).join(" ")}</script>`;
+    const every = (ms: number) => `<section aria-label="Offers"><p id="r">Offer 1</p></section><script>let n = 1; setInterval(() => { n += 1; document.getElementById("r").textContent = "Offer " + n; }, ${ms});</script>`;
+    const spinning = `animation: spin 1s linear infinite`;
+    const cases: Record<string, string> = {
+      dashes: `<main><p id="a">—</p><p>—</p><p>—</p></main>${at([["a", "$12", 900]])}`,
+      loadings: `<main><p id="a">Loading…</p><p id="b">Loading…</p></main>${at([["a", "Done", 700], ["b", "Done", 1_400]])}`,
+      twoSteps: `<main><p role="status" id="s">Uploading…</p></main>${at([["s", "Uploading 60%", 800], ["s", "Upload complete", 1_600]])}`,
+      threeSteps: `<main><p id="s">Step 1</p></main>${at([["s", "Step 2", 1_000], ["s", "Step 3", 2_000], ["s", "Done", 3_000]])}`,
+      transparent: `${SPIN}<main><div class="spin" style="opacity: 0; ${spinning}"></div></main>`,
+      transparentParent: `${SPIN}<main><div style="opacity: 0"><div class="spin" style="${spinning}"></div></div></main>`,
+      collapsed: `${SPIN}<main><div style="height: 0; overflow: hidden"><div class="spin" style="${spinning}"></div></div></main>`,
+      srOnly: `<style>@keyframes pulse { 50% { opacity: .3 } } .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }</style><main><span class="sr-only" style="animation: pulse 1s infinite">Loading</span></main>`,
+      emptyKeyframes: `<style>@keyframes nothing { }</style><main><p style="animation: nothing 1s infinite">Hello</p></main>`,
+      blink: `<style>@keyframes blink { 0%, 100% { opacity: 0 } 50% { opacity: 1 } }</style><main><p style="animation: blink 1s step-end infinite">New</p></main>`,
+      every1s: `<main>${every(1_000)}</main>`,
+      every2500: `<main>${every(2_500)}</main>`,
+    };
+    const ids = Object.keys(cases);
+    const judged = Object.fromEntries((await Promise.all(ids.map((id) => watched(cases[id]!)))).map((observations, index) => [ids[index]!, observations] as const));
+    const outcome = (id: string) => verdictsOf(judged[id]!).map((entry) => entry.split(":")[0]);
+
+    expect(Object.fromEntries(ids.map((id) => [id, outcome(id)]))).toEqual({
+      dashes: ["inconclusive"],
+      loadings: ["inconclusive", "inconclusive"],
+      twoSteps: ["inconclusive"],
+      threeSteps: ["inconclusive"],
+      transparent: [],
+      transparentParent: [],
+      collapsed: [],
+      srOnly: [],
+      emptyKeyframes: [],
+      blink: ["suspected_failure"],
+      every1s: ["suspected_failure"],
+      every2500: ["suspected_failure"],
+    });
+    expect(verdictsOf(judged.twoSteps!)[0]).toMatch(/changed by itself more than once and then stayed the same/);
   });
 });
 
