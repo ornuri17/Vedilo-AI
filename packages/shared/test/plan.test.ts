@@ -144,6 +144,13 @@ describe("validatePlan", () => {
     const code = plan();
     code.flows[0]!.steps[0]!.intent = "Type the code 482913";
     expect(codes(code)).toContain("LITERAL_SECRET");
+    // Ids too: a site run's old default run id, a 14-digit time, put one in every plan id (#232).
+    const id = plan();
+    id.planId = "plan_site-20261231143005_page-001";
+    expect(codes(id)).toContain("LITERAL_SECRET");
+    const dashed = plan();
+    dashed.planId = "plan_site-2026-12-31-14-30-05_page-001";
+    expect(codes(dashed)).not.toContain("LITERAL_SECRET");
   });
 
   it("requires a stop condition that names a step of the flow", () => {

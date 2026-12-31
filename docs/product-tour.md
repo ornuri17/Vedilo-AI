@@ -110,8 +110,6 @@ It fails the check only when a new confirmed problem appears. For now it works o
 
 Vedilo follows links from the first page, groups pages that share a layout, tests the first of each group in full and the rest lightly, and compares pages with each other for the four criteria that need it.
 
-> **Known problem (31 December 2026).** As documented, `npm run site` tests no page. Its default run id holds a 14-digit time, the plan check takes that for a secret code, and every plan is refused. The same site gave 8 of 8 pages when `runSite` was called with another `runId`.
-
 ## Comparing with a person's audit
 
 ![The blind review page](images/adjudicate.webp)
