@@ -1,8 +1,8 @@
-// readsAround, the pointer-cancel probe's match of a press's late read with its control's reads
-// (decision #262), on simulated timelines with no browser: a hover menu that closes D ms after the
-// leave, reads of the tree that take from 5 to 350 ms each, a press whose own timer runs up to
-// TIMER_SLACK_MS early or late against the control's, and a read that sees the page at any instant
-// of its window.
+// readsAround, the pointer-cancel probe's match of a press's reads after the leave (the one after the
+// release and the late one) with its control's reads (decision #262), on simulated timelines with no
+// browser: a hover menu that closes D ms after the leave, reads of the tree that take from 0 to 700 ms
+// each (the slow ones as under heavy load), a press whose own timer runs up to TIMER_SLACK_MS early or
+// late against the control's, and a read that sees the page at any instant of its window.
 
 import { describe, expect, it } from "vitest";
 import type { A11ySnapshot } from "@vedilo/shared";
@@ -14,10 +14,14 @@ const isOpen = (snapshot: A11ySnapshot) => (snapshot as unknown as { open: boole
 
 const WAIT_MS = 250;
 const CLOSES = Array.from({ length: 141 }, (_, index) => index * 25); // 0 to 3500 ms, past the late reads
-const READ_LENGTHS = [[5], [40, 10, 120], [350], [0, 350, 20, 200]];
+const READ_LENGTHS = [[5], [40, 10, 120], [350], [0, 350, 20, 200], [600], [700, 50, 500]];
 const AT_FRACTIONS = [0, 0.5, 1];
 const SKEWS = [-TIMER_SLACK_MS, 0, TIMER_SLACK_MS];
 const LATE_READS: ReadWindow[] = [[2500, 2510], [2500, 2850], [2640, 2690], [3100, 3200]];
+/** The press's read after the release: at least the probe's wait after the leave, as fast or slow as the control's. */
+const RELEASED_READS: ReadWindow[] = [[250, 255], [250, 600], [400, 410], [900, 1600]];
+/** The control's last tree with the pointer on the target, read before the leave: the menu is open. */
+const ON = tree(true);
 
 /**
  * The control's reads as the probe makes them: right after the leave, at each wait, then every
@@ -37,18 +41,22 @@ function controlReads(close: number, lengths: number[], fraction: number, late: 
 }
 
 describe("readsAround", () => {
-  it("always holds the state the hover alone showed at the press's late read, and tells a pinned menu apart when the hover closes early enough", () => {
+  it("always holds the state the hover alone showed at each of the press's reads, and tells a pinned menu apart when the hover closes early enough", () => {
     let pinnedChecked = 0;
     for (const close of CLOSES) {
       for (const lengths of READ_LENGTHS) {
         for (const fraction of AT_FRACTIONS) {
           for (const late of LATE_READS) {
-            const around = readsAround(controlReads(close, lengths, fraction, late), late).map(isOpen);
-            for (const skew of SKEWS) {
-              for (const at of AT_FRACTIONS) {
-                // A hover menu, no press: the press read the menu as its own timer had it then.
-                const pressOpen = late[0] + (late[1] - late[0]) * at < close + skew;
-                expect(around, `close ${close}, reads ${lengths}, late ${late}, skew ${skew}`).toContain(pressOpen);
+            const reads = controlReads(close, lengths, fraction, late);
+            const around = readsAround(reads, late, ON).map(isOpen);
+            for (const read of [...RELEASED_READS, late]) {
+              const seen = readsAround(reads, read, ON).map(isOpen);
+              for (const skew of SKEWS) {
+                for (const at of AT_FRACTIONS) {
+                  // A hover menu, no press: the press read the menu as its own timer had it then.
+                  const pressOpen = read[0] + (read[1] - read[0]) * at < close + skew;
+                  expect(seen, `close ${close}, reads ${lengths}, press read ${read}, skew ${skew}`).toContain(pressOpen);
+                }
               }
             }
             // A pinned menu: open in the press whatever the time. Reported when no read around shows it open.
@@ -61,7 +69,7 @@ describe("readsAround", () => {
         }
       }
     }
-    expect(pinnedChecked).toBeGreaterThan(500);
+    expect(pinnedChecked).toBeGreaterThan(800);
     // So with the default late read, a menu pinned open is reported whenever its hover closes within 1.5 s, with reads of up to 350 ms.
     expect(1500 + TIMER_SLACK_MS + OFF_POLL_MS + 2 * 350).toBeLessThanOrEqual(POINTER_CANCEL_DEFAULTS.lateMs);
     expect(LATE_READS.every(([start]) => start >= POINTER_CANCEL_DEFAULTS.lateMs)).toBe(true);
@@ -78,5 +86,9 @@ describe("readsAround", () => {
     expect(readsAround(reads, [400, 410]).map(isOpen)).toEqual([true, true, false]);
     expect(readsAround(reads, [1000, 2000]).length).toBe(1);
     expect(readsAround([], [0, 1])).toEqual([]);
+    // No read ended before the press's: the reads start from the tree read with the pointer still on the target.
+    expect(readsAround(reads, [10, 20], ON).map(isOpen)).toEqual([true, true, true, false]);
+    expect(readsAround(reads, [400, 410], ON).map(isOpen)).toEqual([true, true, false]);
+    expect(readsAround([], [0, 1], ON)).toEqual([ON]);
   });
 });

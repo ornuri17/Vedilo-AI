@@ -201,22 +201,24 @@ export interface OffRead {
 }
 
 /**
- * The control's reads that show the page as it was at a press's read `at` (decision #262): from the
- * last one that ended before `at` started to the first one that started after it ended, with
- * TIMER_SLACK_MS to spare on each side. A hover's timers are at the same point at the same time after
- * the leave, so the state the hover alone showed at the press's read is among theirs, however long
- * each read took. Without `at`, the last read; a read with no window is never taken as before or
- * after `at`, and with none after it the reads go on to the last. Pure.
+ * The control's trees that show the page as it was at a press's read `at` (decision #262): from the
+ * last read that ended before `at` started to the first one that started after it ended, with
+ * TIMER_SLACK_MS to spare on each side. When no read ended that early (a slow first read after the
+ * leave), the reads start from `before`, the control's last tree read with the pointer still on the
+ * target, so wholly before the leave. A hover's timers are at the same point at the same time after
+ * the leave, so the state the hover alone showed at the press's read is among these trees, however
+ * long each read took. Without `at`, the last read; a read with no window is never taken as before
+ * or after `at`, and with none after it the reads go on to the last. Pure.
  */
-export function readsAround(reads: readonly OffRead[], at: ReadWindow | null): A11ySnapshot[] {
-  if (reads.length === 0) return [];
-  if (!at) return [reads.at(-1)!.tree];
-  let first = 0;
+export function readsAround(reads: readonly OffRead[], at: ReadWindow | null, before?: A11ySnapshot): A11ySnapshot[] {
+  if (!at) return reads.length > 0 ? [reads.at(-1)!.tree] : before ? [before] : [];
+  let first = -1;
   reads.forEach(({ window }, index) => {
     if (window && window[1] <= at[0] - TIMER_SLACK_MS) first = index;
   });
   const after = reads.findIndex(({ window }, index) => index > first && window !== null && window[0] >= at[1] + TIMER_SLACK_MS);
-  return reads.slice(first, after === -1 ? reads.length : after + 1).map(({ tree }) => tree);
+  const around = reads.slice(Math.max(first, 0), after === -1 ? reads.length : after + 1).map(({ tree }) => tree);
+  return first === -1 && before ? [before, ...around] : around;
 }
 
 // The viewport's corners and edge middles, as a page function's expression over `w` and `h`: where a
@@ -376,8 +378,8 @@ interface Press {
   late?: { tree: CapturedTree; places: Set<string>; window: ReadWindow | null };
   /** Page time, in ms, from the page seeing the pointer come onto the target to the move off; null when the page's log couldn't tell. */
   onFor: number | null;
-  /** Page time from the page seeing the pointer leave to the capture after the release; null when not known. */
-  releasedAfter: number | null;
+  /** When the capture after the release was read, in page time since the page saw the pointer leave; null when not known. */
+  releasedRead: ReadWindow | null;
 }
 
 /** What the same hover and moves changed with no press: the tree's places and the context's changes. */
@@ -555,8 +557,7 @@ export async function pointerCancelProbe(page: Page, key: string, tree?: Capture
         const left = await leave(log, off, true);
         // The release's captures are timed from the leave the page saw, as the control's are.
         await until(left, waitMs);
-        const releasedAfter = await since(left);
-        const released = await captureTree(page);
+        const { tree: released, window: releasedRead } = await readSince(left);
         const releaseContext = await watch.since(mark, null, false);
         const releasePlaces = changePlaces(start.snapshot, released.snapshot);
         let late: Press["late"];
@@ -565,7 +566,7 @@ export async function pointerCancelProbe(page: Page, key: string, tree?: Capture
           const { tree, window } = await readSince(left);
           late = { tree, places: changePlaces(start.snapshot, tree.snapshot), window };
         }
-        return { age, onPlaces: changePlaces(hovered.snapshot, pressed.snapshot), onContext, releasePlaces, releaseContext, pressed, released, ...(late ? { late } : {}), onFor, releasedAfter };
+        return { age, onPlaces: changePlaces(hovered.snapshot, pressed.snapshot), onContext, releasePlaces, releaseContext, pressed, released, ...(late ? { late } : {}), onFor, releasedRead };
       } finally {
         await watch.stop();
       }
@@ -646,19 +647,22 @@ export async function pointerCancelProbe(page: Page, key: string, tree?: Capture
    * What a press changed, leaving out the noise and what its control showed with no press. A place is
    * left out of the press only when the press left it as one of the control's trees with the pointer
    * on the target shows it. It is left out of the release only when the release
-   * left it as one of the control's trees with the pointer off shows it, and, once the pointer has been
-   * off for `lateMs`, as one of the control's reads around that same time after the leave shows it
-   * (readsAround). So a press that writes into a hover hint's place something the hover never shows
-   * still counts, and so does a menu that the press pins open where the hover's closes after a delay.
+   * left it as one of the control's trees with the pointer off, or around the same time after the leave
+   * (readsAround), shows it, and, once the pointer has been off for `lateMs`, as one of the control's
+   * trees around that time shows it. So a press that writes into a hover hint's place something the
+   * hover never shows still counts, and so does a menu that the press pins open where the hover's
+   * closes after a delay.
    */
   const changes = (run: Press, without?: Control) => {
     const keep = (found: PointerChange[]) => found.filter((change) => !without?.context.includes(change));
     if (!without) return { onPress: changesOf(run.onPlaces, noise, run.onContext), afterRelease: changesOf(run.releasePlaces, noise, run.releaseContext) };
     const mask = new Set([...noise, ...without.places, ...run.onPlaces, ...run.releasePlaces, ...(run.late?.places ?? [])]);
-    const around = run.late ? readsAround(without.offReads, run.late.window) : [];
+    const lastOn = without.on.at(-1);
+    const atRelease = readsAround(without.offReads, run.releasedRead, lastOn);
+    const atLate = run.late ? readsAround(without.offReads, run.late.window, lastOn) : [];
     const pressedPlaces = [...run.onPlaces].filter((place) => !shownAlone(place, run.pressed.snapshot, without.on, mask));
     const releasedPlaces = [...run.releasePlaces].filter((place) =>
-      !(run.late && shownAlone(place, run.released.snapshot, without.off, mask) && shownAlone(place, run.late.tree.snapshot, around, mask)));
+      !(run.late && shownAlone(place, run.released.snapshot, [...without.off, ...atRelease], mask) && shownAlone(place, run.late.tree.snapshot, atLate, mask)));
     return {
       onPress: keep(changesOf(new Set(pressedPlaces), noise, run.onContext)),
       afterRelease: keep(changesOf(new Set(releasedPlaces), noise, run.releaseContext)),
@@ -716,7 +720,7 @@ export async function pointerCancelProbe(page: Page, key: string, tree?: Capture
       for (let attempt = 0; attempt <= CONTROL_RETRIES; attempt++) {
         const again = (await putBack()) ? await ready(targetKey) : "gone";
         alone = typeof again === "string" ? null : await control(targetKey, again.on, again.off, again.start, once);
-        if (!alone || alone.offFrom === null || once.releasedAfter === null || alone.offFrom <= once.releasedAfter) break;
+        if (!alone || alone.offFrom === null || once.releasedRead === null || alone.offFrom <= once.releasedRead[0]) break;
       }
       if (alone) found = changes(once, alone);
       if (!alone) {
