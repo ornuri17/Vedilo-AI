@@ -25,8 +25,9 @@ import { rules, severity } from "./fakes.ts";
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const FIXTURES_DIR = join(ROOT, "fixtures");
 
-const guards = loadGuards(join(ROOT, "kb", "guards"));
-if (!guards.ok) throw new Error(guards.issues.join("; "));
+const guardLoad = loadGuards(join(ROOT, "kb", "guards"));
+if (!guardLoad.ok) throw new Error(guardLoad.issues.join("; "));
+const modelLimits = limitsFromGuard(guardLoad.guards.model);
 
 /** The rules a model judges, and the fixtures whose expected.json seeds a defect under one: the only places that rule may find one. */
 const MODEL_RULES = ["rule.forms.error-suggestion", "rule.labels.descriptive", "rule.timing.page-timer"];
@@ -71,7 +72,7 @@ export function cassetteCoverage(viewport: { width: number; height: number }, { 
           return { page, close: () => context.close() };
         };
         const pageRun = await runPage({ runId: `coverage-${fixture}`, open, evidence: new MemoryEvidenceStore(`coverage-${fixture}`), environment });
-        const replay: ModelPort = createModelPort({ mode: "replay", limits: limitsFromGuard(guards.guards.model) });
+        const replay: ModelPort = createModelPort({ mode: "replay", limits: modelLimits });
         const port: ModelPort = { ...replay, ask: (request) => {
           const reply = replay.ask(request);
           if (!reply.ok) (reply.error.kind === "no_recorded_answer" ? unanswered : wrong).push(`${fixture} @ ${viewport.width}x${viewport.height}: ${describeError(reply.error)}`);

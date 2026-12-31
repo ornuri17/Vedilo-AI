@@ -86,6 +86,24 @@ describe("collect", () => {
     expect(setIdFor(newSeed())).toMatch(SET_ID);
   });
 
+  it("keeps a set id the scrubber would mask as a one-time code (issue #242)", () => {
+    // Seeds found by trying sha256("seed-<n>"): their set ids end in six digits after a letter,
+    // the scrubber's one-time code shape, so they came out as "s-ab[code]" and the key was refused.
+    const seeds: [seed: string, setId: string][] = [
+      ["b81f9c78a40736f9d7c5633a34570e4032944a296f932a2f3aba6ab0f1693fef", "s-ab939544"],
+      ["ecc67d4e8e1e275f064f137059730868495064749c60e53a65f99fec71ee7993", "s-jk612130"],
+      ["8ceda6d8da8347b34a06f3a2dd89b003b559e5edc5f4f5cfaba37f2f69e23b63", "s-l732599z"],
+    ];
+    for (const [seed, setId] of seeds) {
+      expect(setIdFor(seed)).toBe(setId);
+      const set = collect(input({ seed }));
+      expect(set.setId).toBe(setId);
+      expect(set.key.setId).toBe(setId);
+      expect(set.key.seed).toBe(seed);
+      expect(set.key.entries.map((entry) => entry.id)).toEqual(set.issues.map((issue) => issue.id));
+    }
+  });
+
   it("shuffles by the seed, not by source or input order", () => {
     const many = input({
       report: report(Array.from({ length: 12 }, (_, index) => finding({ id: `run-1-f${index}` }))),

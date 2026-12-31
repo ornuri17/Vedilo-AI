@@ -158,7 +158,7 @@ describe("what audit reports", () => {
     await page.context().close();
     expect(result.state).toBe("no_failures");
     expect(result.message).toMatch(
-      /^No failures found\. This is not a pass: \d+ checks were inconclusive and \d+ criteria were not tested; of the 55 criteria, \d+ (is|are) settled by Vedilo, .*\d+ (is|are) not built yet(?: and \d+ (was|were) not tested in this run)?\.$/,
+      /^No failures found\. This is not a pass: \d+ checks were inconclusive; of the 55 criteria, \d+ (is|are) settled by Vedilo, .*\d+ (is|are) not built yet(?: and \d+ (was|were) not tested in this run)?\.$/,
     );
     // The ledger counts every criterion of the list once, and none of its statuses is a pass.
     const { total, counts } = result.ledger;

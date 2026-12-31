@@ -4,7 +4,7 @@
 // settled criterion says what was tested and that a person checks the rest. Decision 0041. Each
 // tested criterion also says which run states it was tested in (decision 0057).
 
-import { DESKTOP_STATE_IDS, RUN_STATES, runState, type CoverageEntry, type CriterionStatusRow, type RunState } from "@vedilo/shared";
+import { DESKTOP_STATE_IDS, RUN_STATES, runState, type CoverageEntry, type CriterionStatusRow, type RunState, type TestFailureReason } from "@vedilo/shared";
 import { LEDGER_STATUSES, type Ledger, type LedgerCounts, type LedgerRow, type LedgerStatus, type TestedIn } from "./schema.ts";
 
 /** What the ledger is built from: the list's version and the statuses from criterionStatuses(list, registry). */
@@ -19,6 +19,43 @@ export const NOT_BUILT = "No rule tests this criterion yet; a person checks it."
 export const LEFT_TO_A_PERSON = "The run left this check to a person.";
 export const NO_COVERAGE = "Not tested in this run: no rule for it ran.";
 export const NO_REASON_GIVEN = "Not tested in this run; the run gave no reason.";
+
+/** What stopped a run's flows: how many flows it had, and the flow and reason of each test failure. */
+export interface RunStops {
+  flowsTotal: number;
+  /** One per test failure. `flow` tells flows apart, so a flow with two failures of one reason counts once. */
+  failures: readonly { flow: string; reason: TestFailureReason }[];
+}
+
+/** What stopped a flow, in the words that follow "stopped by". */
+export const STOPPED_BY: Record<TestFailureReason, string> = {
+  captcha: "a CAPTCHA",
+  sso: "a single sign-on wall",
+  ambiguous_target: "a target that matched more than one element",
+  target_not_found: "a target that wasn't found",
+  budget_exceeded: "the run's budget",
+  blocked_risk_class: "a step the risk policy blocks",
+  site_changed: "a change to the page since it was approved",
+  environment_error: "an error in the test environment",
+};
+
+/**
+ * The reason on a criterion with no coverage entry in a run whose flows were stopped:
+ * "Not tested in this run: 26 of 28 flows were stopped by a CAPTCHA before a rule for it could run."
+ * Undefined when the run recorded no test failure, so the row keeps NO_COVERAGE. A parked flow
+ * records no reason of its own, so only test failures are named.
+ */
+export function stoppedReason(stops: RunStops | undefined): string | undefined {
+  if (!stops || stops.failures.length === 0) return undefined;
+  const flowsByReason = new Map<TestFailureReason, Set<string>>();
+  for (const { flow, reason } of stops.failures) flowsByReason.set(reason, (flowsByReason.get(reason) ?? new Set<string>()).add(flow));
+  const stopped = new Set(stops.failures.map((failure) => failure.flow)).size;
+  const total = Math.max(stops.flowsTotal, stopped);
+  const flows = stopped < total ? `${stopped} of ${plural(total, "flow", "flows")} ${stopped === 1 ? "was" : "were"}` : total === 1 ? "the flow was" : `all ${total} flows were`;
+  const byReason = [...flowsByReason].map(([reason, ids]) => ({ by: STOPPED_BY[reason], count: ids.size })).sort((a, b) => b.count - a.count || a.by.localeCompare(b.by));
+  if (byReason.length === 1) return `Not tested in this run: ${flows} stopped by ${byReason[0]!.by} before a rule for it could run.`;
+  return `Not tested in this run: ${flows} stopped before a rule for it could run, ${listOf(byReason.map(({ by, count }) => `${count} by ${by}`))}.`;
+}
 
 /** What an entry without a `state` was tested in: the run's environment (its state, else its window size). */
 export interface LedgerEnvironment {
@@ -87,7 +124,7 @@ function outcomeReason(entries: readonly CoverageEntry[]): string {
   return CLEAN_RESULT;
 }
 
-function rowFor(entry: CriterionStatusRow, coverage: readonly CoverageEntry[], environment: LedgerEnvironment | undefined): LedgerRow {
+function rowFor(entry: CriterionStatusRow, coverage: readonly CoverageEntry[], environment: LedgerEnvironment | undefined, stopped: string | undefined): LedgerRow {
   const { criterion } = entry;
   const base = { id: criterion.id, title: criterion.title, level: criterion.level };
   const lookAt = criterion.vediloCan === "flag" ? { lookAt: criterion.lookAt } : {};
@@ -106,7 +143,7 @@ function rowFor(entry: CriterionStatusRow, coverage: readonly CoverageEntry[], e
       return { ...base, status: "needs a person", reason: personReason ?? (reasons.length > 0 ? sentence(reasons.join("; ")) : LEFT_TO_A_PERSON), ...lookAt };
     }
     const reasons = distinct(entries.map((item) => item.reason));
-    const reason = entries.length === 0 ? NO_COVERAGE : reasons.length === 0 ? NO_REASON_GIVEN : sentence(`Not tested in this run: ${reasons.join("; ")}`);
+    const reason = entries.length === 0 ? (stopped ?? NO_COVERAGE) : reasons.length === 0 ? NO_REASON_GIVEN : sentence(`Not tested in this run: ${reasons.join("; ")}`);
     return { ...base, status: "not tested in this run", reason, ...lookAt };
   }
 
@@ -124,11 +161,18 @@ export function countLedger(rows: readonly LedgerRow[]): LedgerCounts {
 /**
  * Every criterion of the list, in its order, with its status after a run with these coverage entries
  * and, on a tested one, where it was tested. `environment` stands in for the state of an entry that
- * has none; without it, such an entry reads "a window size not recorded".
+ * has none; without it, such an entry reads "a window size not recorded". With `stops`, a criterion
+ * with no coverage entry says what stopped the run (stoppedReason), not "no rule for it ran".
  */
-export function buildLedger(input: LedgerInput, coverage: readonly CoverageEntry[], environment?: LedgerEnvironment): Ledger {
-  const rows = input.statuses.map((entry) => rowFor(entry, coverage, environment));
+export function buildLedger(input: LedgerInput, coverage: readonly CoverageEntry[], environment?: LedgerEnvironment, stops?: RunStops): Ledger {
+  const stopped = stoppedReason(stops);
+  const rows = input.statuses.map((entry) => rowFor(entry, coverage, environment, stopped));
   return { criteriaVersion: input.version, total: rows.length, counts: countLedger(rows), rows };
+}
+
+/** How many criteria the run tested: the rows with a "Tested in" value, settled or flagged only. */
+export function ledgerTested(ledger: Pick<Ledger, "rows">): number {
+  return ledger.rows.filter((row) => row.testedIn !== undefined).length;
 }
 
 /** The summary line under the ledger's heading: "16 of 55 settled by Vedilo, 0 flagged only, 8 need a person, 31 not built yet." */

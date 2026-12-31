@@ -36,7 +36,7 @@ describe("the audit result", () => {
     expect(result.state).toBe("no_failures");
     expect(result.ledger).toEqual({ criteriaVersion: knowledge().criteria.version, total: 55, counts, testedIn: expect.any(Object) });
     expect(result.message).toBe(
-      `No failures found. This is not a pass: 0 checks were inconclusive and 0 criteria were not tested; of the 55 criteria, ${counts.settled} are settled by Vedilo, ${counts["flagged only"]} are flagged only, ${person(counts["needs a person"])} and ${counts["not built yet"]} are not built yet.`,
+      `No failures found. This is not a pass: 0 checks were inconclusive; of the 55 criteria, ${counts.settled} are settled by Vedilo, ${counts["flagged only"]} are flagged only, ${person(counts["needs a person"])} and ${counts["not built yet"]} are not built yet.`,
     );
     expect(Object.keys(result.ledger.counts)).toEqual([...LEDGER_STATUSES]);
     expect(Object.keys(result.ledger.counts)).not.toContain("pass");
@@ -49,6 +49,15 @@ describe("the audit result", () => {
     const notRun = before.settled - 1 + before["flagged only"];
     expect(result.ledger.counts).toEqual({ ...before, settled: 1, "flagged only": 0, "not tested in this run": notRun });
     expect(result.message).toContain(`; of the 55 criteria, 1 is settled by Vedilo, ${person(before["needs a person"])}, ${before["not built yet"]} are not built yet and ${notRun} were not tested in this run.`);
+  });
+
+  it("gives one not-tested number, the ledger's, also when the ledger leaves 2.3.1 to a person (issue #234)", () => {
+    const flash: CoverageEntry = { wcag: "2.3.1", ruleId: "rule.flash.three-flashes", scenario: "initial-state", outcome: "not_tested", findingIds: [], reasonCode: "needs_person", reason: "a clean recording covers only what was played" };
+    const result = buildResult({ ...call, coverage: [tested("1.3.1", "rule.forms.label-present"), flash] });
+    const notTested = result.ledger.counts["not tested in this run"];
+    expect(result.ledger.counts["needs a person"]).toBe(countStatuses(knowledge().criteria.statuses)["needs a person"] + 1);
+    expect([...result.message.matchAll(/(\d+) (?:criteria )?were not tested/g)].map((m) => Number(m[1]))).toEqual([notTested]);
+    expect(result.message).toMatch(/^No failures found\. This is not a pass: 0 checks were inconclusive; of the 55 criteria, /);
   });
 
   it("keeps the failures-found message and still counts the ledger", () => {

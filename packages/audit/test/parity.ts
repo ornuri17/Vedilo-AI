@@ -29,6 +29,12 @@ import { runPage, type PageRun } from "../../../fixtures/harness/src/run.ts";
 import { audit, auditStep, createSession, knowledge, NEEDS, selectChecks } from "../src/index.ts";
 
 export const SHARDS = 4;
+/**
+ * The limit of each fixture's two tests. Vitest's 60 s default stopped fx-44's initial-state test on
+ * slower CI runners once the four files ran side by side (50 s on a normal one); 180 s is at least 3x
+ * the slowest local time of either half (issue #254).
+ */
+export const PER_FIXTURE_LIMIT_MS = 180_000;
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const FIXTURES_DIR = join(ROOT, "fixtures");
 const TEST_DIR = fileURLToPath(new URL(".", import.meta.url));
@@ -130,7 +136,7 @@ export function parityShard(shard: number): void {
           expect(result.notTested.some((entry) => entry.ruleId === finding.rule.id)).toBe(true);
         }
         if (CORRECT.includes(id)) expect(result.confirmed).toEqual([]);
-      });
+      }, PER_FIXTURE_LIMIT_MS);
     }
 
   });
@@ -188,7 +194,7 @@ export function parityShard(shard: number): void {
           stepCounts.findings += findings.length;
           stepCounts.outcomes += outcomes.length;
         }
-      });
+      }, PER_FIXTURE_LIMIT_MS);
     }
 
   });
