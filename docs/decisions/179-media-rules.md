@@ -7,7 +7,7 @@ Date: 2026-12-31 · Status: Agent-decided (tech lead on #76, "Card L8"; engineer
 - Five rules in `kb/rules/media/`, all version 1 and capped at Suspected: `alternative-present` (1.2.1), `captions-present` (1.2.2), `description-or-alternative` (1.2.3 and 1.2.5), `audio-description` (1.2.5 alone) and `live-captions` (1.2.4). Each says in `limitations` why a person must still check: code sees that a track or a candidate is there, never what it says.
 - 1.2.1 to 1.2.5 join `PHASE1_CRITERIA` with cap Suspected and `noPass`, the spec gets the five rows, and "media" leaves the spec's "Out of phase 1" sentence. The criteria list (v5) names the rules, so the ledger shows the five criteria as flagged only, each with its person's reason.
 - `MEDIA_CHECKS` is in `CHECKS`. In `audit`, the five rules need only the view.
-- The harness launches Chromium with `--enable-blink-features=AudioVideoTracks`.
+- The harness, `site` and the discovery `run` launch Chromium with `--enable-blink-features=AudioVideoTracks` (`MEDIA_LAUNCH_ARGS` in `@ally-ai/capture`), so a file video's sound is known wherever Ally launches the browser. Engineer's choice, on the reviewer's point on PR #225: without the flag there, real site runs would read 1.2.2, 1.2.3 and 1.2.5 inconclusive.
 - Fixtures fx-49 to fx-52.
 
 ## Choices from the card (tech lead)
@@ -37,4 +37,4 @@ Date: 2026-12-31 · Status: Agent-decided (tech lead on #76, "Card L8"; engineer
 - The rules read the top document only. Media in a frame (an embedded player) or a shadow root isn't seen.
 - A transcript written out beside the media with no link, button or ARIA reference isn't a candidate, so that media reads Suspected. The rules say so.
 - An element with nothing to play, such as a lazy player that sets its source on a click, gets no result at all. The rules say so too.
-- Inside `audit`, a file's sound is unknown unless the team's browser has the AudioVideoTracks feature, and the rules then read inconclusive.
+- Inside `audit`, and in a `site` or discovery run given a browser of its own, a file's sound is unknown unless that browser has the AudioVideoTracks feature, and the rules then read inconclusive.

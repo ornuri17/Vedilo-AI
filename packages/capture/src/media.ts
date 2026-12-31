@@ -11,6 +11,13 @@ import type { MediaAlternativesFacts, MediaElementFacts, MediaTrackFacts } from 
 import { cdpSession, release } from "./cdp.ts";
 import type { CapturedTree } from "./snapshot.ts";
 
+/**
+ * The Chromium launch arguments the media facts need: AudioVideoTracks lists a file's audio and video
+ * tracks, so a video's sound is known (decision #172). Without it a video with no decoded sound reads
+ * unknown, and the 1.2.2, 1.2.3 and 1.2.5 rules read inconclusive.
+ */
+export const MEDIA_LAUNCH_ARGS: readonly string[] = ["--enable-blink-features=AudioVideoTracks"];
+
 const MAX_MEDIA = 20;
 const MAX_TRACKS = 20;
 const MAX_NEARBY = 10;

@@ -1,16 +1,17 @@
 // The media and refresh checks (decision #172) end to end: pages built in the test from card #172's
-// conditions, read by the real view-facts probe. Then the 48 benchmark fixture pages from before the
-// media fixtures, read only (nothing in fixtures/ is edited): none has media or a meta refresh, no
-// check gives a result, and two runs give byte-identical facts. Then the media fixtures fx-49 to
-// fx-52 (#179), read with the harness's launch flag. Rules are defined here, so the checks are tested
-// apart from the rule files.
+// conditions, read by the real view-facts probe. Then every benchmark fixture page but the media
+// fixtures, read only (nothing in fixtures/ is edited): none has media or a meta refresh, no check
+// gives a result, and two runs give byte-identical facts. Then the media fixtures fx-49 to fx-52
+// (#179), read with the harness's launch flag. Rules are defined here, so the checks are tested apart
+// from the rule files.
 
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { MemoryEvidenceStore, observeViewFacts, type ObserveContext } from "@ally-ai/capture";
+import { fixturePageIds, lockedPageIds } from "../../shared/test/fixture-pages.ts";
+import { MEDIA_LAUNCH_ARGS, MemoryEvidenceStore, observeViewFacts, type ObserveContext } from "@ally-ai/capture";
 import type { Environment, Observation, Rule } from "@ally-ai/shared";
 import { toneWav } from "../../capture/test/helpers.ts";
 import { alternativePresent, captionsPresent, descriptionOrAlternative, liveCaptions, MEDIA_CHECKS } from "../src/checks/media.ts";
@@ -34,7 +35,7 @@ let browser: Browser;
 let tracksOn: Browser;
 beforeAll(async () => {
   browser = await launch();
-  tracksOn = await launch({ args: ["--enable-blink-features=AudioVideoTracks"] });
+  tracksOn = await launch({ args: [...MEDIA_LAUNCH_ARGS] });
 });
 afterAll(async () => {
   await browser?.close();
@@ -114,8 +115,8 @@ describe("2.2.1 meta refresh on built pages", () => {
 });
 
 const FIXTURES = fileURLToPath(new URL("../../../fixtures/", import.meta.url));
-const ALL_FIXTURE_IDS = readdirSync(FIXTURES).filter((name) => /^fx-\d{2}$/.test(name)).sort();
-/** The media fixtures (#179); every page before them has no media. */
+const ALL_FIXTURE_IDS = fixturePageIds();
+/** The media fixtures (#179); every other page has no media. */
 const MEDIA_FIXTURES = ["fx-49", "fx-50", "fx-51", "fx-52"];
 const FIXTURE_IDS = ALL_FIXTURE_IDS.filter((id) => !MEDIA_FIXTURES.includes(id));
 const FIXTURE_ORIGIN = "http://fixtures.test";
@@ -137,10 +138,10 @@ async function fixtureResults(id: string, on = browser): Promise<string> {
   }
 }
 
-describe("the media and refresh checks over the 48 fixture pages", () => {
-  it("finds all 48, and the 4 media fixtures after them", () => {
-    expect(FIXTURE_IDS).toHaveLength(48);
-    expect(ALL_FIXTURE_IDS.slice(48)).toEqual(MEDIA_FIXTURES);
+describe(`the media and refresh checks over the ${FIXTURE_IDS.length} fixture pages without media`, () => {
+  it("reads every locked page, the media fixtures in the block below", () => {
+    expect(ALL_FIXTURE_IDS).toEqual(expect.arrayContaining([...lockedPageIds(), ...MEDIA_FIXTURES]));
+    expect(FIXTURE_IDS).toHaveLength(ALL_FIXTURE_IDS.length - MEDIA_FIXTURES.length);
   });
 
   it("finds no media or meta refresh, gives no result, and reads the same on a second run", { timeout: 180_000 }, async () => {

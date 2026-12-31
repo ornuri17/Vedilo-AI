@@ -2,7 +2,7 @@
 
 Ally AI takes a product URL, explores it like a keyboard and screen-reader user, and reports WCAG 2.2 AA issues with evidence. Later phases add real NVDA verification and remediation PRs. The first target is the monday.com sign-up flow, but no code may be specific to it.
 
-Full design: `docs/architecture-brief.md`. What to build first and how it is judged: `docs/poc-spec.md`. Read both before starting a milestone.
+Full design: `docs/architecture-brief.md`. What to build first and how it is judged: `docs/poc-spec.md`. Read both before starting a milestone. What exists today: `docs/product-tour.md` (what a person does with it) and `docs/architecture.md` (how it works). Where the design and those two differ, the design is what is still to come.
 
 ## Product goal
 
@@ -38,7 +38,7 @@ The agent decides **where and when** to test. It never decides **what counts as 
 
 ## Stack
 
-Node.js + TypeScript throughout, Express API, Playwright with Chromium, Claude API, Postgres, S3-compatible storage, a queue with one job per flow. Layout:
+Node.js + TypeScript throughout, Playwright with Chromium, Claude. Designed and not built yet: an Express API, Postgres, S3-compatible storage, a queue with one job per flow. Layout:
 
 ```
 packages/
@@ -48,9 +48,12 @@ packages/
   executor/    step loop, deviation tiers, guards, parking
   judgment/    deterministic checks, LLM pass, merge
   kb/          rule loading, retrieval
-  reporting/   JSON and HTML report
-  api/         Express API, approval and escalation endpoints
-  worker/      queue workers
+  approval/    plan, approve and run commands
+  reporting/   JSON and HTML report, comparison
+  audit/       audit(page) in a team's own tests, the ally-ai command
+  site/        crawl and test a whole site
+  adjudication/ blind review against a person's audit
+  benchmark/   validates and scores the fixture suite
 fixtures/      benchmark pages
 kb/            rules/, patterns/, products/
 docs/          specs and decision records
@@ -65,4 +68,4 @@ A decision file is named after its issue, `docs/decisions/<issue>-<slug>.md`, ne
 
 ## Current milestone
 
-Milestone 5, **Knowledge base read path and discovery**: seed rules, retrieval, classification, flow selection, plan validation and a simple approval page, with plan quality measured on the benchmark (`docs/architecture-brief.md`, build order). No plan yet. Milestone 4, LLM judgment and reporting, closed with the baseline in `benchmarks/m4/`, which CI scores every change against (decision 0022).
+Milestone 5, **Knowledge base read path and discovery**: seed rules, retrieval, classification, flow selection, plan validation and a simple approval page, with plan quality measured on the benchmark (`docs/architecture-brief.md`, build order). Built so far: `npm run discover -- plan`, `approve` and `run` (`packages/approval`). Milestone 4, LLM judgment and reporting, closed with the baseline in `benchmarks/m4/`, which CI scores every change against (decision 0022).

@@ -3,11 +3,12 @@
 // in fixtures/ is edited): the check fires on none, and two reads give byte-identical link cue facts.
 // The rule isn't in kb/rules yet, so it is defined here.
 
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { fixturePageIds, lockedPageIds } from "../../shared/test/fixture-pages.ts";
 import { MemoryEvidenceStore, observeViewFacts, readLinkCues, type ObserveContext } from "@ally-ai/capture";
 import type { Environment, LinkCuesFacts, Observation, Rule } from "@ally-ai/shared";
 import { linksByColorOnly } from "../src/checks/use-of-color.ts";
@@ -85,7 +86,7 @@ describe("1.4.1 on built pages", () => {
 });
 
 const FIXTURES = fileURLToPath(new URL("../../../fixtures/", import.meta.url));
-const FIXTURE_IDS = readdirSync(FIXTURES).filter((name) => /^fx-\d{2}$/.test(name)).sort();
+const FIXTURE_IDS = fixturePageIds();
 const FIXTURE_ORIGIN = "http://fixtures.test";
 
 async function openFixture(id: string): Promise<{ page: Page; close(): Promise<void> }> {
@@ -105,23 +106,30 @@ function verdictsOver(linkCues: LinkCuesFacts): string[] {
 }
 
 describe("the check over the fixture pages", () => {
-  it("finds all 43", () => expect(FIXTURE_IDS).toHaveLength(43));
+  it("reads every locked page", () => expect(FIXTURE_IDS).toEqual(expect.arrayContaining(lockedPageIds())));
 
   it("fails none, gives byte-identical facts on a second read, and leaves each page as it was", { timeout: 300_000 }, async () => {
-    const outcomes: { id: string; links: number; verdicts: string[]; same: boolean; unchanged: boolean }[] = [];
+    const outcomes: { id: string; links: number; verdicts: string[]; same: boolean; unchanged: boolean; animatesForever: boolean }[] = [];
     for (const id of FIXTURE_IDS) {
       const { page, close } = await openFixture(id);
       try {
         const html = () => page.evaluate(() => document.documentElement.outerHTML);
         const before = await html();
         const first = await readLinkCues(page);
-        await page.waitForFunction(() => document.getAnimations().length === 0, null, { timeout: 10_000 });
+        // The second read waits for every animation that ends to end. One that never ends (the 2.3.1
+        // pages animate by design, decision #221) runs on through it: it only ever changes a computed
+        // style, never the markup, so both comparisons below still hold on those pages.
+        await page.waitForFunction(() => document.getAnimations().every((animation) => animation.effect?.getComputedTiming().endTime === Infinity), null, { timeout: 10_000 });
         const second = await readLinkCues(page);
-        outcomes.push({ id, links: first.links.length, verdicts: verdictsOver(first), same: JSON.stringify(first) === JSON.stringify(second), unchanged: (await html()) === before });
+        const animatesForever = await page.evaluate(() => document.getAnimations().length > 0);
+        outcomes.push({ id, links: first.links.length, verdicts: verdictsOver(first), same: JSON.stringify(first) === JSON.stringify(second), unchanged: (await html()) === before, animatesForever });
       } finally {
         await close();
       }
     }
+    expect(outcomes.map((outcome) => outcome.id)).toEqual(FIXTURE_IDS);
+    // The pages that never stop animating are read and checked like the rest.
+    expect(outcomes.filter((outcome) => outcome.animatesForever).map((outcome) => outcome.id)).toEqual(expect.arrayContaining(["fx-45", "fx-46", "fx-47", "fx-48"]));
     // A failure here needs a look before the rule lands (decision 0007: a new fixture, never an edit).
     expect(outcomes.flatMap((outcome) => outcome.verdicts.filter((verdict) => !verdict.startsWith("pass")).map((verdict) => `${outcome.id} ${verdict}`))).toEqual([]);
     expect(outcomes.filter((outcome) => !outcome.same || !outcome.unchanged).map((outcome) => outcome.id)).toEqual([]);

@@ -1,11 +1,12 @@
-// The dialog-focus probe on pages built in the test, one condition per page, and over the 32
-// benchmark fixture pages, read only: nothing in fixtures/ is edited.
+// The dialog-focus probe on pages built in the test, one condition per page, and over every
+// benchmark fixture page, read only: nothing in fixtures/ is edited.
 
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { fixturePageIds, lockedPageIds } from "../../shared/test/fixture-pages.ts";
 import type { Environment } from "@ally-ai/shared";
 import { captureTree, dialogFocusProbe, MemoryEvidenceStore, observeDialogFocus, type DialogFocusProbe, type ObserveContext } from "../src/index.ts";
 import { keyOf, launch, openHtml } from "./helpers.ts";
@@ -108,7 +109,7 @@ describe("dialog-focus probe as a step", () => {
 });
 
 const FIXTURES = fileURLToPath(new URL("../../../fixtures/", import.meta.url));
-const FIXTURE_IDS = readdirSync(FIXTURES).filter((name) => /^fx-\d{2}$/.test(name)).sort();
+const FIXTURE_IDS = fixturePageIds();
 const FIXTURE_ORIGIN = "http://fixtures.test";
 
 async function openFixture(id: string): Promise<{ page: Page; close(): Promise<void> }> {
@@ -120,8 +121,8 @@ async function openFixture(id: string): Promise<{ page: Page; close(): Promise<v
   return { page: tab, close: () => context.close() };
 }
 
-describe("dialog-focus probe over the 52 fixture pages", () => {
-  it("finds all 52", () => expect(FIXTURE_IDS).toHaveLength(52));
+describe(`dialog-focus probe over the ${FIXTURE_IDS.length} fixture pages`, () => {
+  it("reads every locked page", () => expect(FIXTURE_IDS).toEqual(expect.arrayContaining(lockedPageIds())));
 
   it("opens each page's dialog from its opener without a failure", { timeout: 300_000 }, async () => {
     const outcomes: { id: string; error?: string; skipped?: true; probe?: Partial<DialogFocusProbe> | null }[] = [];

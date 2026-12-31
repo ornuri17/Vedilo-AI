@@ -1,11 +1,12 @@
-// The widget-keys probe on pages built in the test, one condition per page, and over the 32
-// benchmark fixture pages, read only: nothing in fixtures/ is edited.
+// The widget-keys probe on pages built in the test, one condition per page, and over every
+// benchmark fixture page, read only: nothing in fixtures/ is edited.
 
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { fixturePageIds, lockedPageIds } from "../../shared/test/fixture-pages.ts";
 import type { Environment } from "@ally-ai/shared";
 import { MemoryEvidenceStore, observeWidgetKeys, widgetKeysProbe, type ObserveContext, type WidgetKeysProbe } from "../src/index.ts";
 import { keyOf, launch, openHtml } from "./helpers.ts";
@@ -285,7 +286,7 @@ describe("widget-keys probe as a step", () => {
 });
 
 const FIXTURES = fileURLToPath(new URL("../../../fixtures/", import.meta.url));
-const FIXTURE_IDS = readdirSync(FIXTURES).filter((name) => /^fx-\d{2}$/.test(name)).sort();
+const FIXTURE_IDS = fixturePageIds();
 const FIXTURE_ORIGIN = "http://fixtures.test";
 
 async function openFixture(id: string): Promise<{ page: Page; close(): Promise<void> }> {
@@ -297,8 +298,8 @@ async function openFixture(id: string): Promise<{ page: Page; close(): Promise<v
   return { page: tab, close: () => context.close() };
 }
 
-describe("widget-keys probe over the 52 fixture pages", () => {
-  it("finds all 52", () => expect(FIXTURE_IDS).toHaveLength(52));
+describe(`widget-keys probe over the ${FIXTURE_IDS.length} fixture pages`, () => {
+  it("reads every locked page", () => expect(FIXTURE_IDS).toEqual(expect.arrayContaining(lockedPageIds())));
 
   it("runs on every page at the default waits without a failure, and puts each page back", { timeout: 300_000 }, async () => {
     const outcomes: { id: string; error?: string; results: string[] }[] = [];

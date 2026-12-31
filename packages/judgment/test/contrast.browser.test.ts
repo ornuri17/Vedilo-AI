@@ -1,13 +1,14 @@
 // The contrast checks (decision #94) end to end: pages built in the test from card #94's acceptance
-// criteria, read by the real view-facts probe. Then the 52 benchmark fixture pages, read only (nothing
+// criteria, read by the real view-facts probe. Then every benchmark fixture page, read only (nothing
 // in fixtures/ is edited): neither check fires on any, and two runs give byte-identical results. The
 // rules aren't in kb/rules yet, so they are defined here.
 
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { fixturePageIds, lockedPageIds } from "../../shared/test/fixture-pages.ts";
 import { MemoryEvidenceStore, observeViewFacts, type ObserveContext } from "@ally-ai/capture";
 import type { Environment, Observation, Rule } from "@ally-ai/shared";
 import { CONTRAST_CHECKS, nonTextContrast, textContrast } from "../src/checks/contrast.ts";
@@ -90,7 +91,7 @@ describe("1.4.11 on built pages", () => {
 });
 
 const FIXTURES = fileURLToPath(new URL("../../../fixtures/", import.meta.url));
-const FIXTURE_IDS = readdirSync(FIXTURES).filter((name) => /^fx-\d{2}$/.test(name)).sort();
+const FIXTURE_IDS = fixturePageIds();
 const FIXTURE_ORIGIN = "http://fixtures.test";
 
 /** Both checks' verdicts and observed text on one fixture, as JSON. */
@@ -108,8 +109,8 @@ async function contrastResults(id: string): Promise<string> {
   }
 }
 
-describe("the contrast checks over the 52 fixture pages", () => {
-  it("finds all 52", () => expect(FIXTURE_IDS).toHaveLength(52));
+describe(`the contrast checks over the ${FIXTURE_IDS.length} fixture pages`, () => {
+  it("reads every locked page", () => expect(FIXTURE_IDS).toEqual(expect.arrayContaining(lockedPageIds())));
 
   it("fails none of them, is inconclusive only where the view can't show the colours, and gives byte-identical results on a second run", { timeout: 120_000 }, async () => {
     const first = new Map<string, string>();
