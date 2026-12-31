@@ -31,6 +31,7 @@ describe("each change in words", () => {
     expect(describeChange({ kind: "navigation", sameOrigin: true, newDocument: false })).toBe("changed the page's address in place");
     expect(describeChange({ kind: "popup" })).toBe("opened a new page or popup");
     expect(describeChange({ kind: "native-dialog", type: "confirm", message: "Leave?" })).toBe('opened a browser confirm "Leave?"');
+    expect(describeChange({ kind: "native-dialog", type: "beforeunload", message: "" })).toBe("tried to leave the page (the browser asked whether to leave)");
     expect(describeChange({ kind: "dialog", role: "dialog", name: "Search" })).toBe('opened a dialog "Search"');
     expect(describeChange({ kind: "dialog", role: "alertdialog", name: "Delete?" })).toBe('opened an alert dialog "Delete?"');
     expect(describeChange({ kind: "focus", role: "searchbox", name: "Search", field: true })).toBe('moved focus to the field, searchbox "Search"');
@@ -98,11 +99,15 @@ describe("inconclusive when the probe couldn't rule a shortcut out", () => {
   });
 
   it("when the probe stopped at its most changes, all unconfirmed", () => {
-    expect(only({ stopped: "change-limit", pressed: ["a", "g"], notPressed: ["s", "/"], unconfirmed: ["a", "g"] })).toBe('no single character key was seen to change the page, but 2 keys changed the page, the most the probe follows up, so 2 keys weren\'t pressed; and "a", "g" changed the page once, but not again when pressed on the page loaded again');
+    expect(only({ stopped: "change-limit", pressed: ["a", "g"], notPressed: ["s", "/"], unconfirmed: ["a", "g"] })).toBe('no single character key was seen to change the page, but 2 keys changed the page, the most the probe follows up, so 2 keys weren\'t pressed; and "a", "g" changed the page once, but not again when pressed on the page loaded again, or only as the page did with no key');
+  });
+
+  it("when the page didn't settle after a load", () => {
+    expect(only({ stopped: "unsettled", pressed: ["a"], notPressed: ["g", "s", "/"] })).toBe("no single character key was seen to change the page, but after it loaded, the page loaded another document by itself, or kept opening a popup or a dialog by itself, so 3 keys weren't pressed");
   });
 
   it("when a change didn't happen again", () => {
-    expect(only({ unconfirmed: ["s"] })).toBe('no single character key was seen to change the page, but "s" changed the page once, but not again when pressed on the page loaded again');
+    expect(only({ unconfirmed: ["s"] })).toBe('no single character key was seen to change the page, but "s" changed the page once, but not again when pressed on the page loaded again, or only as the page did with no key');
   });
 
   it("when the page's content changes by itself", () => {

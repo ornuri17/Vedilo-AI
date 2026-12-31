@@ -3,14 +3,19 @@
 // keyboard user misses a field, so the probe presses single letters, digits and punctuation with
 // focus on the body and records what each one changed:
 // - the top frame navigated (a navigation request of the main frame, or a URL changed in place);
-// - a page or popup opened (closed at once), or a browser alert, confirm or prompt (dismissed);
+// - a page or popup opened (closed at once), or a browser alert, confirm, prompt or leave dialog (dismissed);
 // - a dialog or alertdialog appeared in the tree;
 // - focus left the body for an element (a field, when it takes text);
-// - the tree changed otherwise (nodes added, removed or changed), unless the tree changed by itself
-//   in a wait as long as a key's with no key pressed: then a change of content can't be told apart.
-// A key that changed something is pressed once more on the page loaded again, and counts only when
-// a change of the same kind happens again (a one-shot timer, or a page that changes by chance, does
-// not). After each change the page is loaded again, so every key meets the page as it loaded.
+// - the tree changed otherwise (nodes added, removed or changed), unless the tree kept changing by
+//   itself after the load: then a change of content can't be told apart.
+//
+// What the page does by itself after a load is never a key's. After every load the probe waits for
+// the page to settle (at least CONTEXT_TIMING.idleMs old, then quiet for a while) before a key, so a
+// banner a timer shows a moment after the load is part of the page the keys meet. A key that changed
+// something is pressed once more on the page loaded again, at another age of the page than the first
+// press, and the probe watches the page with no key until then. A change counts only when the same
+// change happens again and wasn't seen with no key: a one-shot timer, at whatever delay, can't do
+// both. After each change the page is loaded again, so every key meets the page as it loaded.
 //
 // Keys are pressed only while focus is on the body (document.activeElement is the body or nothing),
 // and never when the body itself takes text: a key never types into a field or drives a widget. When
@@ -24,7 +29,8 @@
 
 import type { Dialog, Page, Request } from "playwright";
 import type { A11ySnapshot, CharacterKeyChange, CharacterKeyShortcut, CharacterKeysProbe, CharacterKeysStop } from "@ally-ai/shared";
-import type { FreshPage, OpenFreshPage } from "./clock.ts";
+import { originOf, withoutFragment, type FreshPage, type OpenFreshPage } from "./clock.ts";
+import { CONTEXT_TIMING, sleep } from "./context.ts";
 import { diffSnapshots, hasStateChange } from "./diff.ts";
 import { focusedBackendId } from "./focus.ts";
 import { nextStepId, stepObservation, type ObserveContext, type Observed } from "./observe.ts";
@@ -36,8 +42,14 @@ import { DIALOG_ROLES, isWithin, visible } from "./tree.ts";
 export const CHARACTER_KEYS: readonly string[] = [..."abcdefghijklmnopqrstuvwxyz", ..."0123456789", "/", "?", ".", ",", ";", "'", "[", "]", "-", "=", "`", "\\"];
 
 export const CHARACTER_KEY_DEFAULTS = {
-  /** How long the page gets to respond to each key; also the wait with no key that tells a page changing by itself. */
-  waitMs: 250,
+  /** How long the page gets to respond to each key, as for the other key probes. */
+  waitMs: CONTEXT_TIMING.dwellMs,
+  /** How old a loaded page is, at least, before a key: what a timer shows by then is the page's. */
+  settleMs: CONTEXT_TIMING.idleMs,
+  /** How long the page is quiet, with no key, before a key. */
+  quietMs: 2 * CONTEXT_TIMING.dwellMs,
+  /** How long the probe waits, at most, for a loaded page to be quiet. */
+  maxSettleMs: 2 * CONTEXT_TIMING.idleMs,
   /** Keys that changed the page, at most, that the probe follows up (two loads each); the rest aren't pressed. */
   maxChanges: 8,
 } as const;
@@ -46,13 +58,14 @@ export interface CharacterKeyOptions {
   /** The keys to press, in order; CHARACTER_KEYS by default. */
   keys?: readonly string[];
   waitMs?: number;
+  settleMs?: number;
+  quietMs?: number;
+  maxSettleMs?: number;
   maxChanges?: number;
 }
 
 const NAME_CAP = 200;
 const TEXT_ROLES = new Set(["textbox", "searchbox", "combobox", "spinbutton"]);
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Whitespace collapsed, cut at `cap` characters, then scrubbed. */
 function capped(text: string, cap = NAME_CAP): string {
@@ -60,15 +73,8 @@ function capped(text: string, cap = NAME_CAP): string {
   return scrubText(flat.length > cap ? `${flat.slice(0, cap)}…` : flat);
 }
 
-const withoutFragment = (url: string) => (url.includes("#") ? url.slice(0, url.indexOf("#")) : url);
-
-function originOf(url: string): string | undefined {
-  try {
-    return new URL(url).origin;
-  } catch {
-    return undefined;
-  }
-}
+/** Two changes are the same when all they keep is the same; a change of content by its kind alone (its counts can differ). */
+const sameAs = (change: CharacterKeyChange) => (change.kind === "content" ? "content" : JSON.stringify(change));
 
 // Reads only: whether the body itself takes text.
 const EDITABLE_BODY = "Boolean(document.body && document.body.isContentEditable) || document.designMode === 'on'";
@@ -78,6 +84,8 @@ class PageEvents {
   navigations: { sameOrigin: boolean }[] = [];
   popups = 0;
   natives: CharacterKeyChange[] = [];
+  /** While the probe loads the page again: a leave dialog then is the probe's own, and is accepted. */
+  reloading = false;
   private readonly onRequest: (request: Request) => void;
   private readonly onPopup: (popup: Page) => void;
   private readonly onDialog: (dialog: Dialog) => void;
@@ -93,6 +101,10 @@ class PageEvents {
       popup.close().catch(() => undefined);
     };
     this.onDialog = (dialog) => {
+      if (this.reloading && dialog.type() === "beforeunload") {
+        dialog.accept().catch(() => undefined);
+        return;
+      }
       this.natives.push({ kind: "native-dialog", type: dialog.type() as "alert" | "confirm" | "prompt" | "beforeunload", message: capped(dialog.message()) });
       dialog.dismiss().catch(() => undefined);
     };
@@ -111,7 +123,6 @@ class PageEvents {
     this.page.off("dialog", this.onDialog);
   }
 }
-
 type Mark = ReturnType<PageEvents["mark"]>;
 
 /** The changes Playwright saw since `mark`: a navigation, a popup, a browser dialog. */
@@ -144,9 +155,9 @@ async function focusedNode(page: Page, tree: CapturedTree): Promise<{ role: stri
   return { role: node.role, name: capped(node.name), field: TEXT_ROLES.has(node.role) || node.states.editable === true };
 }
 
-interface Press {
+interface Seen {
   changes: CharacterKeyChange[];
-  /** The tree after the key, when the document is still there. */
+  /** The tree at the end of the window, when the document is still there. */
   after?: CapturedTree;
 }
 
@@ -160,8 +171,7 @@ export type CharacterKeysRun = Omit<CharacterKeysProbe, "evidence">;
  */
 export async function pressCharacterKeys(open: OpenFreshPage, options: CharacterKeyOptions & { pageUrl?: string } = {}): Promise<CharacterKeysRun> {
   const keys = options.keys ?? CHARACTER_KEYS;
-  const waitMs = options.waitMs ?? CHARACTER_KEY_DEFAULTS.waitMs;
-  const maxChanges = options.maxChanges ?? CHARACTER_KEY_DEFAULTS.maxChanges;
+  const { waitMs, settleMs, quietMs, maxSettleMs, maxChanges } = { ...CHARACTER_KEY_DEFAULTS, ...definedOnly(options) };
   const pressed: string[] = [];
   const shortcuts: CharacterKeyShortcut[] = [];
   const unconfirmed: string[] = [];
@@ -179,6 +189,8 @@ export async function pressCharacterKeys(open: OpenFreshPage, options: Character
   });
 
   const fresh: FreshPage = await open();
+  /** When the page in the fresh page was last loaded: its age decides when a key is pressed. */
+  let loadedAt = Date.now();
   try {
     const { page } = fresh;
     const loadedUrl = page.url();
@@ -186,38 +198,78 @@ export async function pressCharacterKeys(open: OpenFreshPage, options: Character
     if (await page.evaluate(EDITABLE_BODY)) return finish("editable-body");
     const origin = originOf(loadedUrl);
     const events = new PageEvents(page, origin);
+    const age = () => Date.now() - loadedAt;
     try {
-      /** Presses `key` and reads what changed, against `before`. */
-      const press = async (key: string, before: CapturedTree): Promise<Press> => {
+      /** Presses `key`, or no key, waits `ms` and reads what changed, against `before`. */
+      const watch = async (before: CapturedTree, ms: number, key?: string): Promise<Seen> => {
         const mark = events.mark();
-        await page.keyboard.press(key);
-        await sleep(waitMs);
-        const seen = eventChanges(events, mark, page, origin);
-        // A new document: its tree is no diff of the old one.
-        if (seen.some((change) => change.kind === "navigation" && change.newDocument)) return { changes: seen };
-        let after: CapturedTree;
+        if (key !== undefined) await page.keyboard.press(key);
+        await sleep(ms);
+        let after: CapturedTree | undefined;
+        let unread: unknown;
         try {
           after = await captureTree(page);
         } catch (error) {
-          // A navigation that started while the tree was read takes the document away.
-          const late = eventChanges(events, mark, page, origin);
-          if (!late.some((change) => change.kind === "navigation")) throw error;
-          return { changes: late };
+          unread = error;
         }
+        // Read after the tree, so a navigation that started while the tree was read is seen too.
+        const seen = eventChanges(events, mark, page, origin);
+        // A new document: its tree is no diff of the old one. A navigation can also take the document
+        // away while the tree is read.
+        if (seen.some((change) => change.kind === "navigation" && (change.newDocument || !after))) return { changes: seen };
+        if (!after) throw unread;
         const changes = [...seen];
         const diff = diffSnapshots(before.snapshot, after.snapshot);
         changes.push(...addedDialogs(after.snapshot, diff.added));
         const focus = await focusedNode(page, after);
         if (focus) changes.push({ kind: "focus", ...focus });
-        if (!changesAlone && hasStateChange(diff)) {
+        if (hasStateChange(diff)) {
           changes.push({ kind: "content", added: diff.added.length, removed: diff.removed.length, changed: diff.changed.length + diff.liveRegionChanges.length });
         }
         return { changes, after };
       };
-      /** Loads the page again, as the opener did: a key's change is never carried to the next key. */
-      const reload = async (): Promise<CapturedTree> => {
-        await page.goto(loadedUrl);
-        return captureTree(page);
+      /** A key's changes: no change of content on a page whose content changes by itself. */
+      const keyed = (seen: Seen) => (changesAlone ? seen.changes.filter((change) => change.kind !== "content") : seen.changes);
+
+      /**
+       * Waits with no key until the page is at least `settleMs` old and nothing but focus changed for
+       * `quietMs`. Past `maxSettleMs`, a page whose content alone still changes is `changesAlone`; one
+       * that still opens a popup or a dialog or changes its address, or that loaded a document by itself, gives null.
+       */
+      const settle = async (): Promise<CapturedTree | null> => {
+        let tree = await captureTree(page);
+        let contentAt = loadedAt;
+        let otherAt = loadedAt;
+        for (;;) {
+          const due = Math.max(loadedAt + settleMs, Math.max(changesAlone ? loadedAt : contentAt, otherAt) + quietMs);
+          const now = Date.now();
+          if (now >= due) return tree;
+          if (now >= loadedAt + maxSettleMs) {
+            if (now - otherAt < quietMs) return null;
+            changesAlone = true;
+            return tree;
+          }
+          const seen = await watch(tree, Math.min(waitMs, due - now));
+          const at = Date.now();
+          // The page loaded a document by itself: the keys would meet another page than the one loaded.
+          if (!seen.after) return null;
+          tree = seen.after;
+          for (const change of seen.changes) {
+            if (change.kind === "content") contentAt = at;
+            else if (change.kind !== "focus") otherAt = at;
+          }
+        }
+      };
+      /** Loads the page again, as the opener did, and waits for it to settle: a key's change is never carried to the next key. */
+      const reload = async (): Promise<CapturedTree | null> => {
+        events.reloading = true;
+        try {
+          await page.goto(loadedUrl);
+        } finally {
+          events.reloading = false;
+        }
+        loadedAt = Date.now();
+        return settle();
       };
       /** Stops when focus isn't on the body, saying where it is. */
       const offBody = async (tree: CapturedTree): Promise<boolean> => {
@@ -225,35 +277,61 @@ export async function pressCharacterKeys(open: OpenFreshPage, options: Character
         if (focus) focusedOn = { role: focus.role, name: focus.name };
         return focus !== null;
       };
+      /**
+       * Presses `key` once more on the page loaded again, and keeps the changes of `first` that came
+       * back and weren't seen with no key. The second press is two key waits or more away from the
+       * age the first was made at, and the page is watched with no key from its settling up to the
+       * press, so a change a timer made in the first press's wait is seen with no key.
+       */
+      const confirm = async (key: string, firstAge: number, first: CharacterKeyChange[]): Promise<CharacterKeysStop | { changes: CharacterKeyChange[]; again?: Seen }> => {
+        let tree = await reload();
+        if (!tree) return "unsettled";
+        if (await offBody(tree)) return "focus-off-body";
+        const settledAge = age();
+        const due = firstAge >= settledAge + 2 * waitMs ? settledAge : firstAge + 2 * waitMs;
+        const alone = new Set<string>();
+        while (age() < due) {
+          const seen = await watch(tree, Math.min(waitMs, due - age()));
+          for (const change of seen.changes) alone.add(sameAs(change));
+          // The page loaded a document by itself: there is no page left to press on.
+          if (!seen.after) return { changes: [] };
+          tree = seen.after;
+        }
+        if (await offBody(tree)) return "focus-off-body";
+        const again = await watch(tree, waitMs, key);
+        const came = new Set(keyed(again).map(sameAs));
+        return { changes: first.filter((change) => came.has(sameAs(change)) && !alone.has(sameAs(change))), again };
+      };
 
-      let before = await captureTree(page);
-      // The wait with no key: a tree that changes by itself makes a change of content no key's.
-      await sleep(waitMs);
-      const idle = await captureTree(page);
-      changesAlone = hasStateChange(diffSnapshots(before.snapshot, idle.snapshot));
-      before = idle;
-
+      const settled = await settle();
+      if (!settled) return finish("unsettled");
+      let before = settled;
       for (const key of keys) {
         if (shortcuts.length + unconfirmed.length >= maxChanges) return finish("change-limit");
         if (await offBody(before)) return finish("focus-off-body");
         pressed.push(key);
-        const first = await press(key, before);
-        if (first.changes.length === 0) {
+        const firstAge = age();
+        const first = await watch(before, waitMs, key);
+        const changes = keyed(first);
+        if (changes.length === 0) {
           before = first.after ?? before;
           continue;
         }
-        // Made again on the page loaded again: a change counts when one of its kind happens again.
-        before = await reload();
-        if (await offBody(before)) {
+        const confirmed = await confirm(key, firstAge, changes);
+        if (typeof confirmed === "string") {
           unconfirmed.push(key);
-          return finish("focus-off-body");
+          return finish(confirmed);
         }
-        const again = await press(key, before);
-        const kinds = new Set(again.changes.map((change) => change.kind));
-        const repeated = first.changes.filter((change) => kinds.has(change.kind));
-        if (repeated.length > 0) shortcuts.push({ key, changes: repeated });
+        if (confirmed.changes.length > 0) shortcuts.push({ key, changes: confirmed.changes });
         else unconfirmed.push(key);
-        before = again.changes.length > 0 ? await reload() : (again.after ?? before);
+        const { again } = confirmed;
+        if (again?.after && keyed(again).length === 0) {
+          before = again.after;
+          continue;
+        }
+        const next = await reload();
+        if (!next) return finish("unsettled");
+        before = next;
       }
       return finish("done");
     } finally {
@@ -262,6 +340,11 @@ export async function pressCharacterKeys(open: OpenFreshPage, options: Character
   } finally {
     await fresh.close();
   }
+}
+
+/** The options given, without those left undefined, so they don't hide a default. */
+function definedOnly<T extends object>(options: T): Partial<T> {
+  return Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined)) as Partial<T>;
 }
 
 /**

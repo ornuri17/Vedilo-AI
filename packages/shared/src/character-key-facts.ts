@@ -11,7 +11,10 @@ export type CharacterKeyChange =
   | { kind: "navigation"; sameOrigin: boolean; newDocument: boolean }
   /** A new page or popup opened; the probe closed it. */
   | { kind: "popup" }
-  /** The page opened a browser alert, confirm or prompt; the probe dismissed it. Its message is scrubbed and capped. */
+  /**
+   * The page opened a browser alert, confirm or prompt, or the leave dialog of its beforeunload handler
+   * (the key tried to leave the page); the probe dismissed it. Its message is scrubbed and capped.
+   */
   | { kind: "native-dialog"; type: "alert" | "confirm" | "prompt" | "beforeunload"; message: string }
   /** A dialog or alertdialog appeared in the tree. Its name is scrubbed and capped. */
   | { kind: "dialog"; role: "dialog" | "alertdialog"; name: string }
@@ -24,7 +27,7 @@ export type CharacterKeyChange =
 export interface CharacterKeyShortcut {
   /** The key as Playwright names it: a lowercase letter, a digit or a punctuation character. */
   key: string;
-  /** What the first press changed, of the kinds the second press changed too. */
+  /** What the first press changed that the second press changed the same way, and the page didn't with no key. */
   changes: CharacterKeyChange[];
 }
 
@@ -35,9 +38,12 @@ export interface CharacterKeyShortcut {
  * - focus-off-body: focus was on an element when a key was to be pressed (`focusedOn`), so that key
  *   and the rest weren't pressed: one of them might have typed into a field or driven a widget;
  * - editable-body: the body takes text itself (contenteditable or designMode), so no key was pressed;
- * - change-limit: as many keys changed the page as the probe follows up, so the rest weren't pressed.
+ * - change-limit: as many keys changed the page as the probe follows up, so the rest weren't pressed;
+ * - unsettled: after a load, the page loaded another document by itself, or kept opening a popup or a
+ *   dialog or changing its address by itself past the probe's wait for it to settle, so the rest
+ *   weren't pressed.
  */
-export type CharacterKeysStop = "done" | "other-page" | "focus-off-body" | "editable-body" | "change-limit";
+export type CharacterKeysStop = "done" | "other-page" | "focus-off-body" | "editable-body" | "change-limit" | "unsettled";
 
 /** The character-keys probe (2.1.4): single character keys pressed with focus on the body, and what each changed. */
 export interface CharacterKeysProbe {
@@ -49,11 +55,15 @@ export interface CharacterKeysProbe {
   notPressed: string[];
   /** Keys whose change happened again on the page loaded again. */
   shortcuts: CharacterKeyShortcut[];
-  /** Keys that changed the page once, but not again when pressed once more on the page loaded again. */
+  /**
+   * Keys that changed the page once, but not again when pressed once more on the page loaded again,
+   * or only as the page also changed with no key.
+   */
   unconfirmed: string[];
   /**
-   * The tree changed by itself in a wait as long as a key's, with no key pressed: a change of content
-   * alone can't be told from the page's own, so no `content` change is recorded for any key.
+   * The tree kept changing by itself after a load, with no key pressed, past the probe's wait for it to
+   * settle: a change of content alone can't be told from the page's own, so no `content` change is
+   * recorded for any key.
    */
   changesAlone: boolean;
   /** Where focus was when the probe stopped with focus-off-body: the element's role and scrubbed name. */

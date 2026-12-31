@@ -173,6 +173,64 @@ describe("character-keys on pages built in the test", () => {
     expect(run.shortcuts.map((shortcut) => shortcut.key)).toEqual(["a", "b"]);
   });
 
+  it("never credits a key with what a timer shows after a load, with or without a real shortcut", { timeout: 600_000 }, async () => {
+    // A consent banner a timer shows `delay` ms after the load, as a <dialog> shown with show() or a
+    // role="dialog" div unhidden; and on half the pages a real shortcut, k, that shows "Keyboard help".
+    // Up to about 2 s the banner is the page's before any key: nothing but k is seen. Later than that
+    // it can land in a key's wait, so a key may come back unconfirmed, but no key is ever confirmed
+    // with it, and k's changes never hold it.
+    const banners = {
+      show: `<dialog id="banner" aria-label="Cookies">We use cookies</dialog><script>const showBanner = () => banner.show();</script>`,
+      div: `<div role="dialog" id="banner" aria-label="Cookies" hidden>We use cookies</div><script>const showBanner = () => { banner.hidden = false; };</script>`,
+    };
+    const help = `<div role="dialog" id="help" aria-label="Keyboard help" hidden>Shortcuts</div>${onKey('if (event.key === "k") help.hidden = false;')}`;
+    const settled = [0, 100, 250, 500, 1000, 1500, 2000];
+    const late = [2600, 3000, 4000];
+    const cases = [...settled, ...late].flatMap((delay) => (["show", "div"] as const).flatMap((banner) => [true, false].map((shortcut) => ({ delay, banner, shortcut }))));
+    const outcomes: { delay: number; banner: string; shortcut: boolean; run: Awaited<ReturnType<typeof pressCharacterKeys>> }[] = [];
+    const queue = [...cases];
+    await Promise.all(Array.from({ length: 4 }, async () => {
+      for (let next = queue.shift(); next; next = queue.shift()) {
+        const page = `<h1>Shop</h1>${banners[next.banner]}<script>addEventListener("load", () => setTimeout(showBanner, ${next.delay}));</script>${next.shortcut ? help : ""}`;
+        outcomes.push({ ...next, run: await pressCharacterKeys(opener(page).open, { keys: ["k", "l", "m"] }) });
+      }
+    }));
+    expect(outcomes).toHaveLength(cases.length);
+    const wrong = outcomes.filter(({ delay, banner, shortcut, run }) => {
+      const keys = run.shortcuts.map((entry) => entry.key).join();
+      // Never: a key confirmed with the banner, or a confirmed key other than k.
+      if (JSON.stringify(run.shortcuts).includes("Cookies") || !["", "k"].includes(keys)) return true;
+      const helps = keys === "k" && run.shortcuts[0]!.changes.some((change) => change.kind === "dialog" && change.name === "Keyboard help");
+      // A role="dialog" div takes no focus: k is reported whenever it is on the page.
+      if (banner === "div" && shortcut !== helps) return true;
+      if (!settled.includes(delay)) return false;
+      // Chromium focuses a <dialog> on show() (it has nothing focusable inside), so the probe stops
+      // with focus on the banner before the first key, and credits nothing.
+      if (banner === "show") return !(run.stopped === "focus-off-body" && run.pressed.length === 0 && run.focusedOn?.name === "Cookies");
+      return run.stopped !== "done" || run.unconfirmed.length > 0 || run.changesAlone;
+    });
+    expect(wrong.map(({ delay, banner, shortcut, run }) => ({ delay, banner, shortcut, stopped: run.stopped, pressed: run.pressed, shortcuts: run.shortcuts, unconfirmed: run.unconfirmed }))).toEqual([]);
+  });
+
+  it("goes through a beforeunload guard on its own loads, and counts a key that tries to leave", { timeout: 60_000 }, async () => {
+    // "You have unsaved changes": a key press is a user activation, so loading the page again after a
+    // key asks whether to leave. The probe's own load leaves; a key's own navigation is held there.
+    const spied = opener(`<h1>Sign up</h1><p id="panel" hidden>Help panel</p>
+      <script>addEventListener("beforeunload", (event) => { event.preventDefault(); event.returnValue = ""; });</script>
+      ${onKey('if (event.key === "p") panel.hidden = false; if (event.key === "g") location.href = "/next";')}`);
+    const run = await pressCharacterKeys(spied.open, { keys: ["p", "g", "x"] });
+    expect(run).toMatchObject({ stopped: "done", pressed: ["p", "g", "x"], unconfirmed: [] });
+    expect(run.shortcuts.map((shortcut) => shortcut.key)).toEqual(["p", "g"]);
+    expect(run.shortcuts[0]!.changes.map((change) => change.kind)).toEqual(["content"]);
+    expect(run.shortcuts[1]!.changes).toEqual([{ kind: "native-dialog", type: "beforeunload", message: "" }]);
+  });
+
+  it("stops when the page goes to another address by itself after it loads", { timeout: 60_000 }, async () => {
+    const spied = opener(`<p>Redirecting</p><script>addEventListener("load", () => setTimeout(() => { if (location.pathname === "/") location.href = "/elsewhere"; }, 800));</script>${onKey('document.title = event.key;')}`);
+    const run = await pressCharacterKeys(spied.open, FEW);
+    expect(run).toMatchObject({ stopped: "unsettled", pressed: [], notPressed: FEW.keys, shortcuts: [] });
+  });
+
   it("closes the fresh context whatever happens", { timeout: 60_000 }, async () => {
     let closed = 0;
     const open = async (): Promise<FreshPage> => {

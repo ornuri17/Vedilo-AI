@@ -30,6 +30,7 @@ export function describeChange(change: CharacterKeyChange): string {
     case "popup":
       return "opened a new page or popup";
     case "native-dialog":
+      if (change.type === "beforeunload") return "tried to leave the page (the browser asked whether to leave)";
       return `opened a browser ${change.type} ${quoted(change.message)}`;
     case "dialog":
       return `opened ${change.role === "dialog" ? "a dialog" : "an alert dialog"} ${quoted(change.name)}`;
@@ -59,10 +60,13 @@ export function untestedReasons(probe: CharacterKeysProbe): string[] {
     case "change-limit":
       reasons.push(`${plural(probe.shortcuts.length + probe.unconfirmed.length, "key")} changed the page, the most the probe follows up, so ${notPressed(left)}`);
       break;
+    case "unsettled":
+      reasons.push(`after it loaded, the page loaded another document by itself, or kept opening a popup or a dialog by itself, so ${notPressed(left)}`);
+      break;
     case "done":
       break;
   }
-  if (probe.unconfirmed.length > 0) reasons.push(`${keyList(probe.unconfirmed)} changed the page once, but not again when pressed on the page loaded again`);
+  if (probe.unconfirmed.length > 0) reasons.push(`${keyList(probe.unconfirmed)} changed the page once, but not again when pressed on the page loaded again, or only as the page did with no key`);
   if (probe.changesAlone && probe.stopped !== "other-page" && probe.stopped !== "editable-body") {
     reasons.push("the page's content changes by itself, so a key that changes only content couldn't be told apart");
   }
