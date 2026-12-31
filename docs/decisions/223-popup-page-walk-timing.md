@@ -20,6 +20,7 @@ Date: 2026-12-31 · Status: Agent-decided (engineer, issue #223). Feature H (#70
 - `inputs.browser.test.ts`, new case "makes a Tab again that the page never got…": before every other Tab the page's own 0 ms timer is started, so a window opens as the key is sent. Both walks must give `Before`, `Middle`, `Last`, each with one record `[true, true]`, and the test checks that Tabs were dropped. On main it fails every time (no stops at all: the first Tab is dropped).
 - New case "fails at once when the page crashes during the walk…": the third Tab crashes the page first. The walk must fail with "Target crashed" within 30 s. On main it waits until the test's limit.
 - "A page that opens popups by itself", run alone 24 times, 8 at a time with 6 busy loops on 4 cores: 24 of 24 passed, 18 to 22 s each, with no new kills for lack of memory. Main, the same way, is in the PR.
+- `npm run fixtures:run` on main and on this branch gives the same `results.json` for every fixture, once the run folder is renamed out. The only differences are 2 lines of the flash probe's measured text (2.3.1: flash count and start time), which come from the clock and differ between any two runs (decision #219).
 - The case still compares both walks on every unfocused sample and expects `["page-acts-alone"]` from the replayed walk; no case is dropped or loosened.
 
 **What it doesn't cover.**
