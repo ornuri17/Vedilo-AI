@@ -78,6 +78,17 @@
         "confirmed": 0,
         "suspected": 0
       }
+    },
+    {
+      "fixture": "fx-45",
+      "name": "The flashing panel",
+      "story": "A panel beside the form flashes black and white five times a second. The test can count that. But a clean result would only cover what it saw played.",
+      "show": "initial-state",
+      "means": "Flashing like this can trigger seizures in some people. The test records the panel for ten seconds and counts the flashes.",
+      "expect": {
+        "confirmed": 1,
+        "suspected": 0
+      }
     }
   ]
 }
