@@ -44,7 +44,7 @@ interface InPageLink {
   before: InPageText;
   own: string;
   after: InPageText;
-  headers: string[];
+  headers: { texts: InPageText[]; more: boolean };
 }
 
 interface InPageOptions {
@@ -117,24 +117,28 @@ function linkContextInPage(options: InPageOptions, ...links: (Node | null)[]): (
     return { text: space >= 0 ? tail.slice(space + 1) : "", cut: true };
   };
 
-  const blockTexts = new Map<Element, InPageText>();
-  const blockText = (block: Element): InPageText => {
-    let known = blockTexts.get(block);
+  /** The shown text of `element`, whitespace collapsed, cut after `limit` characters; once per element and limit. */
+  const shownTexts = new Map<number, Map<Element, InPageText>>();
+  const shownText = (element: Element, limit: number): InPageText => {
+    let texts = shownTexts.get(limit);
+    if (!texts) shownTexts.set(limit, (texts = new Map<Element, InPageText>()));
+    let known = texts.get(element);
     if (known) return known;
-    const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     const join = joiner();
     let text = "";
     let more = false;
     for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
       if (!shown(node)) continue;
-      if (text.length > options.maxBlock) {
+      if (text.length > limit) {
         more = true;
         break;
       }
-      text += join(node, false);
+      // Collapsed as it grows, so indentation doesn't count toward the limit.
+      text = (text + join(node, false)).replace(/\s+/g, " ");
     }
-    known = cutEnd(text, options.maxBlock, more);
-    blockTexts.set(block, known);
+    known = cutEnd(text, limit, more);
+    texts.set(element, known);
     return known;
   };
 
@@ -187,7 +191,6 @@ function linkContextInPage(options: InPageOptions, ...links: (Node | null)[]): (
   };
 
   const TABLES = "table, [role=table], [role=grid], [role=treegrid]";
-  const textOf = (element: Element) => cutEnd((element.textContent ?? "").replace(/\s+/g, " ").trim(), options.maxHeader * 2, false).text;
   /** col or row for a header cell, null for a data cell: its role, else a th's scope, else a th in a head row is a column header. */
   const headerKind = (cell: Element): "col" | "row" | null => {
     const role = cell.getAttribute("role");
@@ -229,26 +232,31 @@ function linkContextInPage(options: InPageOptions, ...links: (Node | null)[]): (
     grids.set(table, laid);
     return laid;
   };
-  /** The header cells of `cell`: its `headers` ids, else the column headers above it and the row headers before it. */
-  const headersOf = (cell: Element): string[] => {
+  /** The first `maxHeaders` header cells' texts; `more` when there were more. */
+  const headerTexts = (cells: Element[]) => ({ texts: cells.slice(0, options.maxHeaders).map((header) => shownText(header, options.maxHeader * 2)), more: cells.length > options.maxHeaders });
+  /**
+   * The header cells of `cell`: its `headers` ids, else the column headers above it and the row
+   * headers before it. A cell that wasn't laid out (past the grid's caps) has headers unknown: `more`.
+   */
+  const headersOf = (cell: Element): InPageLink["headers"] => {
     const ids = (cell.getAttribute("headers") ?? "").trim();
     if (ids !== "") {
       const root = cell.getRootNode() as Document | ShadowRoot;
       const named = ids.split(/\s+/).map((id) => root.getElementById(id)).filter((element): element is HTMLElement => element !== null && element !== cell);
-      if (named.length > 0) return named.slice(0, options.maxHeaders).map(textOf).filter((text) => text !== "");
+      if (named.length > 0) return headerTexts(named);
     }
     const table = cell.parentElement?.closest(TABLES);
-    if (!table) return [];
+    if (!table) return { texts: [], more: false };
     const { grid, places } = gridOf(table);
     const place = places.get(cell);
-    if (!place) return [];
+    if (!place) return { texts: [], more: true };
     const found: Element[] = [];
     const add = (entry: Element | undefined, kind: "col" | "row") => {
       if (entry && entry !== cell && !found.includes(entry) && headerKind(entry) === kind) found.push(entry);
     };
     for (let row = 0; row < place.row; row += 1) for (let dc = 0; dc < place.cols; dc += 1) add(grid[row]?.[place.col + dc], "col");
     for (let dr = 0; dr < place.rows; dr += 1) for (let col = 0; col < place.col; col += 1) add(grid[place.row + dr]?.[col], "row");
-    return found.slice(0, options.maxHeaders).map(textOf).filter((text) => text !== "");
+    return headerTexts(found);
   };
 
   const blockIds = new Map<Element, number>();
@@ -263,7 +271,7 @@ function linkContextInPage(options: InPageOptions, ...links: (Node | null)[]): (
       blockIds.set(block, blockId);
     }
     const cell = link.closest("td, th, [role=cell], [role=gridcell], [role=rowheader], [role=columnheader]");
-    return { blockId, kind: kindOf(block), block: blockText(block), ...textAround(link, block), headers: cell ? headersOf(cell) : [] };
+    return { blockId, kind: kindOf(block), block: shownText(block, options.maxBlock), ...textAround(link, block), headers: cell ? headersOf(cell) : { texts: [], more: false } };
   });
 }
 
@@ -277,6 +285,12 @@ export function cleanText(text: string, limit: number, cut = false): CutText {
   const head = clean.slice(0, limit + 1);
   const space = head.search(/\s\S*$/);
   return { text: space > 0 ? head.slice(0, space) : clean.slice(0, limit), cut: true };
+}
+
+/** The header texts cleaned and cut, those left empty dropped; cut when any was, or headers were dropped in the page. */
+function cleanHeaders(read: InPageLink["headers"]): LinkContext["headers"] {
+  const cleaned = read.texts.map((header) => cleanText(header.text, MAX_HEADER, header.cut));
+  return { texts: cleaned.map(({ text }) => text).filter((text) => text !== ""), cut: read.more || cleaned.some(({ cut }) => cut) };
 }
 
 const SENTENCES = new Intl.Segmenter("und", { granularity: "sentence" });
@@ -333,12 +347,12 @@ export async function readLinkContext(page: Page, tree: CapturedTree): Promise<L
   });
 
   // The heading before each link, in document order: one that holds the link comes before it too.
-  const headingFor = new Map<string, string>();
-  let heading = "";
+  const headingFor = new Map<string, CutText>();
+  let heading: CutText = { text: "", cut: false };
   for (const key of snapshot.order) {
     if (!tree.backendIdForKey.has(key)) continue;
     const node = snapshot.nodes[key]!;
-    if (node.role === "heading") heading = cleanText(node.name, MAX_HEADING).text;
+    if (node.role === "heading") heading = cleanText(node.name, MAX_HEADING);
     else if (node.role === "link") headingFor.set(key, heading);
   }
 
@@ -365,9 +379,9 @@ export async function readLinkContext(page: Page, tree: CapturedTree): Promise<L
         block: { kind: read.kind, id: read.blockId, ...block },
         // A link with no text of its own (an image) stands in its sentence by its name, apart from the words around it.
         sentence: sentenceAround(read.before, read.own || ` ${name} `, read.after),
-        headers: read.headers.map((text) => cleanText(text, MAX_HEADER).text).filter((text) => text !== ""),
-        heading: headingFor.get(key) ?? "",
-        description: cleanText(snapshot.nodes[key]!.description, MAX_DESCRIPTION).text,
+        headers: cleanHeaders(read.headers),
+        heading: headingFor.get(key) ?? { text: "", cut: false },
+        description: cleanText(snapshot.nodes[key]!.description, MAX_DESCRIPTION),
       };
       return { ...entry, context };
     });

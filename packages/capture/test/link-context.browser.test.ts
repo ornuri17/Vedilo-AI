@@ -97,7 +97,7 @@ describe("readLinkContext", () => {
   it("reads a cell's column and row headers, its headers attribute, and an ARIA grid's", async () => {
     const facts = await factsOf(`<main>
       <table>
-        <thead><tr><td></td><th>Price</th><th>Reviews</th></tr></thead>
+        <thead><tr><td></td><th>Price<span aria-hidden="true"> sorted</span><span hidden> up</span></th><th>Reviews</th></tr></thead>
         <tbody>
           <tr><th>Cats</th><td><a href="/c1">Open</a></td><td colspan="1"><a href="/c2">View</a></td></tr>
           <tr><th scope="row">Dogs</th><td><a href="/d1">Open</a></td><td><a href="/d2">View</a></td></tr>
@@ -109,12 +109,14 @@ describe("readLinkContext", () => {
         <div role="row"><span role="rowheader">Ants</span><span role="gridcell"><a href="/ants">Grid link</a></span></div></div>
       <p><a href="/none">Outside</a></p>
     </main>`);
-    expect(byName(facts, "Open").map((link) => link.context!.headers)).toEqual([["Price", "Cats"], ["Price", "Dogs"]]);
-    expect(byName(facts, "View").map((link) => link.context!.headers)).toEqual([["Reviews", "Cats"], ["Reviews", "Dogs"]]);
-    expect(one(facts, "Fish link").context!.headers).toEqual(["Fish"]);
-    expect(one(facts, "Bird two").context!.headers).toEqual(["Birds"]);
-    expect(one(facts, "Grid link").context!.headers).toEqual(["Go", "Ants"]);
-    expect(one(facts, "Outside").context!.headers).toEqual([]);
+    const whole = (texts: string[]) => ({ texts, cut: false });
+    // Hidden text (a sort icon's label) isn't a header's text either.
+    expect(byName(facts, "Open").map((link) => link.context!.headers)).toEqual([whole(["Price", "Cats"]), whole(["Price", "Dogs"])]);
+    expect(byName(facts, "View").map((link) => link.context!.headers)).toEqual([whole(["Reviews", "Cats"]), whole(["Reviews", "Dogs"])]);
+    expect(one(facts, "Fish link").context!.headers).toEqual(whole(["Fish"]));
+    expect(one(facts, "Bird two").context!.headers).toEqual(whole(["Birds"]));
+    expect(one(facts, "Grid link").context!.headers).toEqual(whole(["Go", "Ants"]));
+    expect(one(facts, "Outside").context!.headers).toEqual(whole([]));
     expect(one(facts, "Fish link").context!.block.kind).toBe("cell");
   });
 
@@ -122,7 +124,7 @@ describe("readLinkContext", () => {
     const facts = await factsOf(`<a href="/top">Top</a>
       <h2>News</h2><p><a href="/n" aria-describedby="d">News link</a></p><p id="d">Updated daily</p>
       <h3><a href="/h">In heading</a></h3><div role="heading" aria-level="4">Aria heading</div><a href="/t" title="Opens the archive">Titled</a>`);
-    expect(facts.links.map((link) => [link.name, link.context!.heading, link.context!.description])).toEqual([
+    expect(facts.links.map((link) => [link.name, link.context!.heading.text, link.context!.description.text])).toEqual([
       ["Top", "", ""],
       ["News link", "News", "Updated daily"],
       ["In heading", "In heading", ""],
@@ -180,6 +182,30 @@ describe("2.4.4 on built pages, end to end", () => {
 
   it("gives no verdict to two links of one name to the same page", async () => {
     expect(await verdictsOn(`<main>${twice(() => `<p><a href="/story">Read more</a></p>`)}</main>`)).toEqual([]);
+  });
+
+  it("tells two links apart by a heading, description or header that differs within its limit, and is inconclusive when they differ only past it", async () => {
+    /** Words of exactly `length` characters, ending in `end`. */
+    const sized = (length: number, end: string) => "ab ".repeat(length).slice(0, length - end.length) + end;
+    const ends = ["cats", "dogs"];
+    const cells = (attributes: (n: number) => string) => `<tr>${twice((n) => `<td ${attributes(n)}><a href="/story-${n}">Read more</a></td>`)}</tr>`;
+    const rows = (count: number) => Array.from({ length: count }, () => "<tr><td>x</td><td>x</td></tr>").join("");
+    // [what, limit, the page with both values of that length, as a function of it]
+    const fields: [string, number, (length: number) => string][] = [
+      ["heading", 120, (length) => twice((n) => `<h2>${sized(length, ends[n - 1]!)}</h2><p><a href="/story-${n}">Read more</a></p>`)],
+      ["description", 200, (length) => twice((n) => `<p><a href="/story-${n}" title="${sized(length, ends[n - 1]!)}">Read more</a></p>`)],
+      ["header text", 100, (length) => `<table><tr>${ends.map((end) => `<th>${sized(length, end)}</th>`).join("")}</tr>${cells(() => "")}</table>`],
+      // The headers attribute names this many headers, the last one different.
+      ["number of headers", 5, (count) => `<table><tr>${["a", "b", "c", "d", "e", "f", "g"].map((id) => `<th id="h-${id}">Head ${id}</th>`).join("")}</tr>${cells((n) => `headers="${["a", "b", "c", "d", "e", "f"].slice(0, count - 1).map((id) => `h-${id}`).join(" ")} h-${n === 1 ? "x" : "y"}"`)}</table><span id="h-x">Ex</span><span id="h-y">Why</span>`],
+      // The links' row is this many rows down: one past the 1000 laid out has headers unknown.
+      ["row of the table", 1000, (row) => `<table><tr><th>Cats</th><th>Dogs</th></tr>${rows(row - 2)}${cells(() => "")}</table>`],
+    ];
+    for (const [what, limit, page] of fields) {
+      expect(await verdictsOn(`<main>${page(limit)}</main>`), `${what} at its limit`).toEqual(["pass", "pass"]);
+      expect(await verdictsOn(`<main>${page(limit + 1)}</main>`), `${what} just over it`).toEqual(["inconclusive", "inconclusive"]);
+    }
+    // Past the limit but already apart within it, they stay apart.
+    expect(await verdictsOn(`<main>${twice((n) => `<h2>${ends[n - 1]} ${sized(130, "end")}</h2><p><a href="/story-${n}">Read more</a></p>`)}</main>`)).toEqual(["pass", "pass"]);
   });
 
   it("is inconclusive for a javascript: target", async () => {

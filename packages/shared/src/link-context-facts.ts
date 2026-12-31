@@ -20,12 +20,17 @@ export interface LinkContext {
   block: CutText & { kind: LinkBlockKind; id: number };
   /** The sentence the link is in, its own text included, as Unicode sentence breaks split the text around it. */
   sentence: CutText;
-  /** The texts of the header cells of the table cell the link is in (its `headers`, or the column and row headers); empty when it is in no cell or the cell has none. */
-  headers: string[];
+  /**
+   * The texts of the header cells of the table cell the link is in (its `headers`, or the column and
+   * row headers); empty when it is in no cell or the cell has none. `cut` says that a header's text was
+   * cut, that headers past the cap were dropped, or that the cell lies past the part of its table that
+   * was laid out, so its headers are unknown.
+   */
+  headers: { texts: string[]; cut: boolean };
   /** The name of the nearest heading before the link, or holding it, in document order; "" when there is none. */
-  heading: string;
+  heading: CutText;
   /** The link's accessible description (`aria-describedby`, `title`); "" when it has none. */
-  description: string;
+  description: CutText;
 }
 
 /** One link of the view, keyed by its node's semantic key. */

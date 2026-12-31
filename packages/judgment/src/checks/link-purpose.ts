@@ -19,7 +19,7 @@
 // A link with no name is left to rule.controls.accessible-name, and a link whose name is the only one
 // of its kind gets no verdict: whether a name says the link's purpose is the later model pass's question.
 
-import type { LinkContext, LinkContextEntry, Observation, Rule } from "@ally-ai/shared";
+import type { CutText, LinkContext, LinkContextEntry, Observation, Rule } from "@ally-ai/shared";
 import type { Check, CheckResult, ResultVerdict } from "../types.ts";
 import { factsPagesOf, normalize, ordinal, result } from "./util.ts";
 
@@ -34,16 +34,57 @@ export function targetRelation(a: LinkContextEntry, b: LinkContextEntry): Target
   return a.goesTo.place === b.goesTo.place ? "unknown" : "different";
 }
 
-const headersKey = (context: LinkContext) => context.headers.map(normalize).join("\u0000");
+/** A part of a link's context as compared: its text normalized, and whether it was cut. */
+interface Part {
+  text: string;
+  cut: boolean;
+}
+interface ContextParts {
+  blockId: number;
+  heading: Part;
+  description: Part;
+  headers: Part;
+  block: Part;
+  sentence: Part;
+}
+
+const partOf = ({ text, cut }: CutText): Part => ({ text: normalize(text), cut });
+const parts = new WeakMap<LinkContext, ContextParts>();
+/** The link context's parts normalized, once per context: a group of n links compares n² pairs. */
+function partsOf(context: LinkContext): ContextParts {
+  let known = parts.get(context);
+  if (!known) {
+    known = {
+      blockId: context.block.id,
+      heading: partOf(context.heading),
+      description: partOf(context.description),
+      headers: { text: context.headers.texts.map(normalize).join("\u0000"), cut: context.headers.cut },
+      block: partOf(context.block),
+      sentence: partOf(context.sentence),
+    };
+    parts.set(context, known);
+  }
+  return known;
+}
+
+/**
+ * One part of two contexts: apart when the texts kept differ (a cut keeps the same start of the same
+ * text, so they differ in full too); unknown when they are the same but either was cut, since the
+ * rest may differ; else alike.
+ */
+function partRelation(x: Part, y: Part): ContextRelation {
+  if (x.text !== y.text) return "apart";
+  return x.cut || y.cut ? "unknown" : "alike";
+}
 
 export function contextRelation(a: LinkContextEntry, b: LinkContextEntry): ContextRelation {
-  const [x, y] = [a.context, b.context];
-  if (!x || !y) return "unknown";
-  if (normalize(x.heading) !== normalize(y.heading) || normalize(x.description) !== normalize(y.description) || headersKey(x) !== headersKey(y)) return "apart";
+  if (!a.context || !b.context) return "unknown";
+  const [x, y] = [partsOf(a.context), partsOf(b.context)];
   // In one block, only the sentence can tell them apart; in two, the blocks' texts.
-  const part = x.block.id === y.block.id ? "sentence" : "block";
-  if (normalize(x[part].text) !== normalize(y[part].text)) return "apart";
-  return x[part].cut || y[part].cut ? "unknown" : "alike";
+  const text = x.blockId === y.blockId ? "sentence" : "block";
+  const relations = (["heading", "description", "headers", text] as const).map((part) => partRelation(x[part], y[part]));
+  if (relations.includes("apart")) return "apart";
+  return relations.includes("unknown") ? "unknown" : "alike";
 }
 
 const quoted = (text: string) => (text === "" ? "none" : `"${text}"`);
@@ -51,8 +92,8 @@ const quoted = (text: string) => (text === "" ? "none" : `"${text}"`);
 /** The context two links share, in words. */
 function sharedContext(context: LinkContext | undefined): string {
   if (!context) return "";
-  const headers = context.headers.length === 0 ? "no table headers" : `table headers ${context.headers.map((header) => `"${header}"`).join(", ")}`;
-  return `sentence ${quoted(context.sentence.text)}, ${headers}, heading before them ${quoted(context.heading)}, description ${quoted(context.description)}`;
+  const headers = context.headers.texts.length === 0 ? "no table headers" : `table headers ${context.headers.texts.map((header) => `"${header}"`).join(", ")}`;
+  return `sentence ${quoted(context.sentence.text)}, ${headers}, heading before them ${quoted(context.heading.text)}, description ${quoted(context.description.text)}`;
 }
 
 /** Why a pair is unknown, in words. */
@@ -80,7 +121,9 @@ function judgePage(check: Check, rule: Rule, observation: Observation, links: Li
   for (const link of links) {
     const name = normalize(link.name);
     if (name === "") continue;
-    groups.set(name, [...(groups.get(name) ?? []), link]);
+    const group = groups.get(name);
+    if (group) group.push(link);
+    else groups.set(name, [link]);
   }
   const out: CheckResult[] = [];
   for (const group of groups.values()) {
