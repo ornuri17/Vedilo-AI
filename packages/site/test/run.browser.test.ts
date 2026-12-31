@@ -2,16 +2,66 @@
 // the pages of a template, the plan each page gets, what the guard keeps the run from requesting,
 // test failures and scrubbing. The page checks are the model-free ones, since a site written here has
 // no recorded model answers.
+//
+// Every test runs each page's plan in full with the real executor, except two (decision #240): the
+// 50-page fold test runs three of its pages in full and only the read of the view (browse-walk) on
+// the other 47, and the other-origin test presses each element of its start page once and reports the
+// flows that press nothing as completed with nothing observed. Both runs still go through the real
+// executor, guard, judge and fold; they no longer grow with each new check.
 
 import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { chromium, type Browser } from "playwright";
+import type { PlanRun } from "@vedilo/executor";
 import { MODEL_FREE_CHECKS } from "@vedilo/judgment";
-import { validateSiteResults, type Finding, type SiteResults } from "@vedilo/shared";
+import { activatesTarget, planHash, validateSiteResults, type Finding, type PlanStep, type SiteResults, type ValidPlan } from "@vedilo/shared";
 import { loadSiteKnowledge, runSite, SITE_RESULTS_FILE, type SiteRunOptions } from "../src/index.ts";
 import { serve, type Answer, type Site, type TestServer } from "./server.ts";
+
+/**
+ * What a test keeps of a page's plan: "full" to run it as planned, or the steps of each flow to run
+ * (none: the flow is reported completed with nothing observed). Unset, every plan runs in full.
+ */
+type Cut = (plan: ValidPlan, path: string) => "full" | ((flow: ValidPlan["flows"][number]) => PlanStep[]);
+let cut: Cut | undefined;
+// The paths whose plan the executor ran in full and those it ran cut, in the test that sets `cut`, and
+// the flows the real executor ran on a cut plan, as path#flow and their status.
+const executed = { full: [] as string[], cut: [] as string[], ran: [] as string[] };
+afterEach(() => {
+  cut = undefined;
+  executed.full = [];
+  executed.cut = [];
+  executed.ran = [];
+});
+
+vi.mock("@vedilo/executor", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@vedilo/executor")>();
+  return {
+    ...actual,
+    runPlan: async (...args: Parameters<typeof actual.runPlan>): Promise<PlanRun> => {
+      const [plan, approval, deps] = args;
+      const path = new URL(plan.target.url).pathname;
+      const keep = cut?.(plan, path) ?? "full";
+      if (keep === "full") {
+        if (cut) executed.full.push(path);
+        return actual.runPlan(...args);
+      }
+      executed.cut.push(path);
+      const flows = plan.flows.map((flow) => ({ ...flow, steps: keep(flow) }));
+      const kept = { ...plan, flows: flows.filter((flow) => flow.steps.length > 0) } as ValidPlan;
+      // The same approval, bound to the cut plan, with the fingerprint of the targets it still acts on.
+      const targets = new Set(kept.flows.flatMap((flow) => flow.steps.flatMap((step) => (step.target ? [JSON.stringify(step.target)] : []))));
+      const run = kept.flows.length > 0
+        ? await actual.runPlan(kept, { ...approval, planHash: planHash(kept), fingerprint: approval.fingerprint.filter((entry) => targets.has(JSON.stringify(entry.target))) }, deps)
+        : { flows: [], observations: [], testFailures: [], traces: [] };
+      executed.ran.push(...run.flows.map((ran) => `${path}#${ran.flowId} ${ran.status}`));
+      // In the plan's order, a flow with no step kept as completed with nothing observed (the stub of decision #228).
+      return { ...run, flows: plan.flows.map((flow) => run.flows.find((ran) => ran.flowId === flow.id) ?? { flowId: flow.id, scenario: flow.scenario, status: "completed" as const }) };
+    },
+  };
+});
 
 const knowledge = loadSiteKnowledge();
 let browser: Browser;
@@ -53,8 +103,16 @@ describe("runSite", () => {
     const pages: Site = {};
     ids.forEach((id, n) => (pages[id] = article(n + 1, n + 1 < ids.length ? { next: [ids[n + 1]!] } : {})));
     const server = await site(pages);
+    // The representative and two other pages, the second and the last, run their plan in full; the
+    // other 47 only read the view as loaded, enough for the header's link to be judged on each.
+    const full = ["/", "/p2", "/p50"];
+    cut = (_plan, path) => (full.includes(path) ? "full" : (flow) => flow.steps.filter((step) => step.action.type === "probe" && step.action.probe === "browse-walk"));
     const folder = out();
     const { results, file } = await run(`${server.origin}/`, { out: folder });
+    expect(executed.full).toEqual(full);
+    expect(executed.cut).toEqual(ids.filter((id) => !full.includes(id)));
+    // Each cut page still completed its initial-state flow, so it counts as tested.
+    for (const id of executed.cut) expect(byId(results, id).test!.flows).toEqual([{ id: "initial-state", scenario: "initial-state", status: "completed" }]);
 
     expect(results.templates).toEqual([{ id: "t1", representative: "/" }]);
     expect(results.coverage).toEqual({ pagesFound: 50, pagesTested: 50, templates: 1 });
@@ -70,7 +128,7 @@ describe("runSite", () => {
     const written = JSON.parse(readFileSync(file!, "utf8"));
     expect(validateSiteResults(written, knowledge.rules).ok).toBe(true);
     expect(written.pages).toEqual(JSON.parse(JSON.stringify(results.pages)));
-  }, 300_000);
+  }, 120_000);
 
   it("plans each template's representative in full and every other page for its initial state", async () => {
     const server = await site({
@@ -122,7 +180,22 @@ describe("runSite", () => {
       "/b": article(3),
       "/c": article(4),
     });
+    // Each element of the start page is pressed once, by the first flow that presses it, with the real
+    // executor in a guarded context; the flows that only read, hover or Tab (nothing on these pages
+    // reacts to them) and the second page's flow are reported completed with nothing observed.
+    const pressed = new Set<string>();
+    cut = (_plan, path) => (flow) => {
+      if (path !== "/") return [];
+      return flow.steps.filter((step) => {
+        if (!step.target || step.action.type !== "probe" || !activatesTarget(step.action.probe)) return false;
+        const target = JSON.stringify(step.target);
+        return pressed.has(target) ? false : (pressed.add(target), true);
+      });
+    };
     const { results } = await run(`${home.origin}/`, { maxPages: 2 });
+    expect(executed.cut).toEqual(["/", "/a"]);
+    // The three buttons and the clickable div.
+    expect(pressed.size).toBe(4);
 
     expect(other.log).toEqual([]);
     expect(home.paths().filter((path) => path === "/b" || path === "/c" || path.startsWith("/private"))).toEqual([]);
@@ -134,8 +207,9 @@ describe("runSite", () => {
       { id: "/private/page", fetched: false, notFetchedReason: "robots" },
     ]);
     expect(results.coverage).toEqual({ pagesFound: 5, pagesTested: 2, templates: 1 });
-    // The buttons were pressed: the representative's flows ran.
+    // The buttons were pressed: the representative's flows ran, and the real executor ran the ones that press.
     expect(byId(results, "/").test!.flows.filter((flow) => flow.id.startsWith("open-dialog")).length).toBeGreaterThanOrEqual(3);
+    expect(executed.ran).toEqual(["/#initial-state-pointer-1 completed", "/#open-dialog-1 completed", "/#open-dialog-2 completed", "/#open-dialog-3 completed"]);
     expect(JSON.stringify(results)).not.toContain(other.origin);
   }, 120_000);
 
@@ -182,6 +256,25 @@ describe("runSite", () => {
     // The script's button was pressed.
     expect(byId(results, "/").test!.flows.map((flow) => flow.id)).toContain("open-dialog-1");
   }, 120_000);
+
+  it("tests every page of a small site with no run id given, as `npm run site` documents it", async () => {
+    const ids = ["/", "/p2", "/p3", "/p4"];
+    const pages: Site = {};
+    ids.forEach((id, n) => (pages[id] = article(n + 1, n + 1 < ids.length ? { next: [ids[n + 1]!] } : {})));
+    const server = await site(pages);
+    // Every page runs only its read of the view as loaded: the plans are what this is about.
+    cut = () => (flow) => flow.steps.filter((step) => step.action.type === "probe" && step.action.probe === "browse-walk");
+    const { results } = await runSite(`${server.origin}/`, { browser, knowledge, checks: MODEL_FREE_CHECKS });
+
+    // Each page's plan passed validatePlan and reached the executor.
+    expect(executed.cut).toEqual(ids);
+    expect(results.coverage).toEqual({ pagesFound: 4, pagesTested: 4, templates: 1 });
+    const failures = results.pages.flatMap((page) => page.test?.testFailures ?? []);
+    expect(failures).toEqual([]);
+    const [finding] = unnamedLink(results.findings);
+    expect(finding!.pages).toEqual(ids);
+    expect(finding!.runId).toMatch(/^site-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}$/);
+  }, 60_000);
 
   it("gives a test failure, never a finding, for a page whose flows can't complete", async () => {
     const server = await site({

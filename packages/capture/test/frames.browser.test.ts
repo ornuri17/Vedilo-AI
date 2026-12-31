@@ -1,6 +1,6 @@
 // Frames in capture (decision 0051): same-origin, sandboxed, cross-origin and out-of-process frames
 // are read into the snapshot under their element; a frame that can't be read is listed with a
-// reason. Pages are built here, never copied from fixtures. The last test holds the fixtures,
+// reason. Pages are built here, never copied from fixtures. The last tests hold the fixtures,
 // which have no frame, to byte-identical snapshots against a frozen copy of capture before frames.
 
 import { readFileSync } from "node:fs";
@@ -283,26 +283,35 @@ describe("the fixtures, none of which has a frame", () => {
   const ids = fixturePageIds().filter((name) => !readFileSync(`${fixturesDir}${name}/index.html`, "utf8").includes("<iframe"));
   const withoutTime = (snapshot: A11ySnapshot) => JSON.stringify({ ...snapshot, takenAt: "" });
 
-  it("give snapshots byte-identical to capture before frames, at both benchmark sizes", async () => {
+  // One test per benchmark size, each in its own context with its own limit: both sizes in one
+  // test took 33-36 s in full-suite runs and went over vitest's 60 s limit on a slower runner. Alone,
+  // each size takes about 4 s; 180 s leaves room for a runner far more than 3x slower (issue #244).
+  const PER_SIZE_LIMIT_MS = 180_000;
+
+  it("include every locked page that has no frame", () => {
     expect(ids).toEqual(expect.arrayContaining(lockedPageIds().filter((id) => id !== "fx-34" && id !== "fx-35")));
-    for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900 }]) {
-      const context = await browser.newContext({ viewport });
-      try {
-        for (const id of ids) {
-          const body = readFileSync(`${fixturesDir}${id}/index.html`, "utf8");
-          const page = await context.newPage();
-          await page.route("https://fixtures.test/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body }));
-          await page.goto(`https://fixtures.test/${id}/index.html`);
-          const before = await legacyCaptureTree(page);
-          const now = await captureTree(page);
-          expect(withoutTime(now.snapshot), id).toBe(withoutTime(before.snapshot));
-          expect(now.frames, id).toBeUndefined();
-          expect([...now.keyForBackendId], id).toEqual([...before.keyForBackendId]);
-          await page.close();
-        }
-      } finally {
-        await context.close();
-      }
-    }
   });
+
+  it.each([
+    { width: 1280, height: 800 },
+    { width: 1440, height: 900 },
+  ])("give snapshots byte-identical to capture before frames at $width x $height", async (viewport) => {
+    const context = await browser.newContext({ viewport });
+    try {
+      for (const id of ids) {
+        const body = readFileSync(`${fixturesDir}${id}/index.html`, "utf8");
+        const page = await context.newPage();
+        await page.route("https://fixtures.test/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body }));
+        await page.goto(`https://fixtures.test/${id}/index.html`);
+        const before = await legacyCaptureTree(page);
+        const now = await captureTree(page);
+        expect(withoutTime(now.snapshot), id).toBe(withoutTime(before.snapshot));
+        expect(now.frames, id).toBeUndefined();
+        expect([...now.keyForBackendId], id).toEqual([...before.keyForBackendId]);
+        await page.close();
+      }
+    } finally {
+      await context.close();
+    }
+  }, PER_SIZE_LIMIT_MS);
 });
