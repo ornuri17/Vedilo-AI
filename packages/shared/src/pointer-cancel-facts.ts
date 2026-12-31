@@ -25,12 +25,13 @@ export interface PointerCancelTarget extends LayoutItem {
    */
   afterRelease: PointerChange[];
   /**
-   * Set when the press changed something that stayed changed after release, and that the control
-   * didn't change too. The control is the same hover and moves with no press, made on the page put
-   * back at the press's page age. Both `onPress` and `afterRelease` leave out what the control changed
-   * (a hover menu on its own delay, content a timer shows after load). The press was then made again,
-   * after the control and so at a later page age, and `repeated` says whether it changed something
-   * the control didn't, both before and after release.
+   * Set when the press changed something that stayed changed after release. The control is the same
+   * hover and moves with no press, made at the press's page age on the page put back. Both `onPress`
+   * and `afterRelease` then leave out a place the press left in a state the control also shows there
+   * with the pointer in the same position: a hover menu on its own delay, or content a timer shows
+   * after load. The press was then made again, after the control and so at a later page age, and
+   * `repeated` says whether it changed something again, before and after release, that the control
+   * doesn't show. False when the reload didn't bring the page back, since no control can be made then.
    */
   repeated?: boolean;
   /** Snapshots of the page right after the first press and after its release, when the press changed something. */

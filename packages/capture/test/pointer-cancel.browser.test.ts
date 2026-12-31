@@ -6,7 +6,7 @@
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Environment } from "@ally-ai/shared";
-import { captureTree, changesOf, MemoryEvidenceStore, observePointerCancel, pointerCancelProbe, pointerTargets, type ObserveContext } from "../src/index.ts";
+import { captureTree, changePlaces, changesOf, MemoryEvidenceStore, observePointerCancel, placeState, pointerCancelProbe, pointerTargets, shownAlone, type ObserveContext } from "../src/index.ts";
 import { keyOf, launch, openHtml, ORIGIN } from "./helpers.ts";
 
 let browser: Browser;
@@ -202,6 +202,46 @@ describe("what hovering does, or the page by itself, isn't the press's", () => {
     });
   });
 
+  it("still counts a press that leaves, where the hover also changes the page, what the hover doesn't", { timeout: 300_000 }, async () => {
+    // Hint: hovering writes a hint into a status, leaving puts "Ready" back if the hint is still there,
+    // and mousedown writes "Sent". Pin: hovering opens a menu after 200 ms, leaving closes it, and
+    // mousedown pins it open and sets aria-expanded. Pin late: hovering opens it after 200 ms with
+    // aria-expanded, leaving closes it 400 ms later unless mousedown pinned it, so that a press looks
+    // like the hover until the hover's close.
+    const body = `<p id="hint" role="status">Ready</p>
+      <div class="p" id="hintbox"><button id="send" type="button">Send</button></div>
+      <div class="p" id="pinbox"><button id="pin" type="button" aria-expanded="false">Pin</button><div class="s" hidden>Pinned menu</div></div>
+      <div class="p" id="latebox"><button id="late" type="button" aria-expanded="false">Pin late</button><div class="s" hidden>Late menu</div></div>
+      <style>.p{position:relative;height:26px;width:240px}.s{position:absolute;left:300px;top:0}</style>
+      <script>
+        const hint = document.getElementById("hint"), send = document.getElementById("send");
+        send.addEventListener("mouseenter", () => { hint.textContent = "Press to send"; });
+        send.addEventListener("mouseleave", () => { if (hint.textContent === "Press to send") hint.textContent = "Ready"; });
+        send.addEventListener("mousedown", () => { hint.textContent = "Sent"; });
+        const menu = (box, opens, closeAfter, expandOnHover) => {
+          const button = box.querySelector("button"), sub = box.querySelector(".s");
+          let timer, pinned = false;
+          box.addEventListener("mouseenter", () => { clearTimeout(timer); timer = setTimeout(() => { sub.hidden = false; if (expandOnHover) button.setAttribute("aria-expanded", "true"); }, opens); });
+          box.addEventListener("mouseleave", () => { clearTimeout(timer); timer = setTimeout(() => { if (!pinned) { sub.hidden = true; button.setAttribute("aria-expanded", "false"); } }, closeAfter); });
+          button.addEventListener("mousedown", () => { pinned = true; sub.hidden = false; button.setAttribute("aria-expanded", "true"); });
+        };
+        menu(document.getElementById("pinbox"), 200, 0, false);
+        menu(document.getElementById("latebox"), 200, 400, true);
+      </script>`;
+    await withPage(body, async (page) => {
+      await page.waitForTimeout(1500);
+      const { run } = await probe(page);
+      const [send, pin, late] = facts(run);
+      expect(send).toEqual(["Send", ...KEPT]);
+      expect(pin).toEqual(["Pin", ...KEPT]);
+      // Up to the hover's close the press looks like the hover, so what it did on the press can't be
+      // told apart; what it left after the release can, so it is never a pass.
+      expect(late![0]).toBe("Pin late");
+      expect(late![2]).toEqual(["content"]);
+      expect(run.notBack).toEqual([]);
+    });
+  });
+
   it("isn't misled by a banner or a toast a timer shows after load, whatever its delay and the page's age at the start", { timeout: 600_000 }, async () => {
     // Send acts on mousedown; Save and Help act on click. The page is reloaded after Send, so Save and
     // Help are pressed on a page a few seconds old, as its own timers run.
@@ -233,7 +273,8 @@ describe("what hovering does, or the page by itself, isn't the press's", () => {
       <script>document.getElementById("cart").textContent = "Cart: " + (sessionStorage.getItem("cart") || 0);</script>`;
     await withPage(body, async (page) => {
       const { run } = await probe(page, "button", "Add");
-      expect(facts(run)).toEqual([["Add", ["content"], ["content"], true]]);
+      // The reload didn't bring the page back, so no control or second press on it can clear the press.
+      expect(facts(run)).toEqual([["Add", ["content"], ["content"], false]]);
       expect(run.notBack).toEqual(["the page's content"]);
     });
   });
@@ -323,6 +364,30 @@ describe("the changes a tree and a context watch give", () => {
     expect(changesOf(new Set(["clock", "status"]), new Set(["clock"]), { submitted: true, newPages: 1, url: { sameOrigin: true, newDocument: false } })).toEqual(["content", "url", "new-page", "submitted"]);
     // A new document: the tree is another page's, so only the navigation counts.
     expect(changesOf(new Set(["status"]), new Set(), { url: { sameOrigin: true, newDocument: true } })).toEqual(["new-document"]);
+  });
+
+  it("matches a place by its own content: what a hover shows there, not what a press writes there", async () => {
+    const body = `<p id="hint" role="status">Ready</p><div id="box"><p>Menu</p></div><p id="clock">0</p>`;
+    await withPage(body, async (page) => {
+      const read = async () => (await captureTree(page)).snapshot;
+      const write = (id: string, text: string) => page.evaluate(([where, what]) => { document.getElementById(where!)!.textContent = what!; }, [id, text]);
+      const start = await read();
+      await write("hint", "Press to send");
+      const hovered = await read();
+      const [hint = "", ...others] = changePlaces(start, hovered);
+      expect(others).toEqual([]);
+      await write("hint", "Sent");
+      await write("clock", "1");
+      const sent = await read();
+      const clock = [...changePlaces(hovered, sent)].find((place) => place !== hint)!;
+      const mask = new Set([hint, clock]);
+      expect(placeState(sent, hint, mask)).not.toBe(placeState(hovered, hint, mask));
+      expect(shownAlone(hint, sent, [start, hovered], mask)).toBe(false);
+      expect(shownAlone(hint, hovered, [start, hovered], mask)).toBe(true);
+      // The clock's place, masked inside the root's content, doesn't tell the root apart.
+      expect(placeState(sent, sent.rootKey, mask)).toBe(placeState(hovered, sent.rootKey, mask));
+      expect(placeState(sent, "no-such-key", mask)).toBe("absent");
+    });
   });
 });
 
