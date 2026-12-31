@@ -1,6 +1,6 @@
 # CI's work is split over jobs, each step has its own limit, and each fixture page has one
 
-Date: 2026-12-31 · Status: Agent-decided (engineer, issue #237, PR for #237)
+Date: 2026-12-31 · Status: Agent-decided (engineer, issue #237, PR #251)
 
 **Decision.** This replaces "Later" in decision 161-ci-time-limit.
 
