@@ -1,0 +1,23 @@
+{
+  "fixture": "fx-45",
+  "title": "A panel beside the form flashes black and white five times a second",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-45.d1",
+      "wcag": "2.3.1",
+      "verdict": "confirmed_failure",
+      "rule": "rule.flash.three-flashes",
+      "severity": "critical",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The 360 by 280 px panel, more than a whole 341 by 256 px field, switches between black and white every 100 ms without end: five general flashes a second, from relative luminance 0 to 1. The Pause animation button stops it only once pressed, and 2.3.1 has no pause exception."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

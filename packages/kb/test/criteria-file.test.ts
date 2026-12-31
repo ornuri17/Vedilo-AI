@@ -22,6 +22,8 @@ const LEVEL_AA = [
 ];
 // The criteria of feature L (#76): Ally can at most flag them, and a person must check them.
 const FLAG_ONLY = ["1.2.1", "1.2.2", "1.2.3", "1.2.4", "1.2.5", "2.2.1", "2.3.1", "3.3.4"];
+// The flag criteria that have a rule, so they read "flagged only" (2.3.1 since issue #173).
+const FLAGGED_WITH_RULES = ["2.3.1"];
 
 /** WCAG order: compare each part of the number as a number, so 1.4.10 comes after 1.4.4. */
 const byNumber = (a: string, b: string) => {
@@ -67,8 +69,8 @@ describe("kb/criteria/wcag-2.2-a-aa.yaml", () => {
   it("marks exactly feature L's 8 criteria as flag, each with a person's reason and what to look at", () => {
     const flagged = realList().criteria.filter((criterion) => criterion.allyCan === "flag");
     expect(flagged.map((criterion) => criterion.id)).toEqual(FLAG_ONLY);
+    expect(flagged.filter((criterion) => criterion.rules.length > 0).map((criterion) => criterion.id)).toEqual(FLAGGED_WITH_RULES);
     for (const criterion of flagged) {
-      expect(criterion.rules, criterion.id).toEqual([]);
       expect(criterion.allyCan === "flag" && criterion.personReason.length > 20, criterion.id).toBe(true);
       expect(criterion.allyCan === "flag" && criterion.lookAt.length > 20, criterion.id).toBe(true);
     }
@@ -78,7 +80,8 @@ describe("kb/criteria/wcag-2.2-a-aa.yaml", () => {
     const rows = criterionStatuses(realList(), rules.registry);
     expect(rows.map((row) => row.criterion.id)).toEqual([...LEVEL_A, ...LEVEL_AA].sort(byNumber));
     for (const row of rows) expect(CRITERION_STATUSES, row.criterion.id).toContain(row.status);
-    expect(countStatuses(rows)).toEqual({ settled: 17, "flagged only": 0, "needs a person": 8, "not built yet": 30 });
-    expect(rows.filter((row) => row.status === "needs a person").map((row) => row.criterion.id)).toEqual(FLAG_ONLY);
+    expect(countStatuses(rows)).toEqual({ settled: 17, "flagged only": 1, "needs a person": 7, "not built yet": 30 });
+    expect(rows.filter((row) => row.status === "flagged only").map((row) => row.criterion.id)).toEqual(FLAGGED_WITH_RULES);
+    expect(rows.filter((row) => row.status === "needs a person").map((row) => row.criterion.id)).toEqual(FLAG_ONLY.filter((id) => !FLAGGED_WITH_RULES.includes(id)));
   });
 });

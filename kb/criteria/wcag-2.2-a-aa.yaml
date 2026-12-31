@@ -8,7 +8,7 @@
 #   allyCan: flag    Ally can at most flag it; a person must check it (personReason, lookAt).
 # A new rule also edits this list and bumps `version`; so does any other change to it.
 format: ally-ai.criteria/v1
-version: 3
+version: 4
 criteria:
   - id: "1.1.1"
     title: Non-text Content
@@ -177,7 +177,7 @@ criteria:
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold
     allyCan: flag
-    rules: []
+    rules: [rule.flash.three-flashes]
     personReason: A breach can be measured, but a clean result covers only what was played; animation in states Ally didn't reach, or video not played in full, is unseen.
     lookAt: "Video, animation and anything else that flashes: how often, how large and how red."
   - id: "2.4.1"
