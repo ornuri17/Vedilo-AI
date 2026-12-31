@@ -1,0 +1,23 @@
+{
+  "fixture": "fx-51",
+  "title": "A live stream below the form, from a canvas with a sound track added, has no captions and no caption control",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-51.d1",
+      "wcag": "1.2.4",
+      "verdict": "suspected_failure",
+      "rule": "rule.media.live-captions",
+      "severity": "serious",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The video in a figure below the form plays a MediaStream from canvas.captureStream() with an audio track from a MediaStreamAudioDestinationNode added, so it is live with sound and a picture. It has no track, and its figure holds no link or button that may turn captions on."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

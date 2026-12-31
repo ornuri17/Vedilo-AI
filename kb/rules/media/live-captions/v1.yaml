@@ -1,0 +1,34 @@
+id: rule.media.live-captions
+version: 1
+wcag: ["1.2.4"]
+appliesWhen:
+  - the view's top document holds a video element that plays a live stream with sound and a picture
+preconditions:
+  - the element is live, its source a MediaStream or its duration infinite, and whether it has sound and a picture is known
+requiredEvidence:
+  suspected_failure:
+    - the element plays a live stream with sound and a picture
+    - and it has no captions or subtitles track with a source
+    - "and nothing near it may lead to captions: no link or button in its section (the nearest figure, section, article, aside, nav, main, header, footer, details, dialog or landmark, else the page) that may turn captions on, and no aria-describedby or aria-details target"
+  pass:
+    - the element has a captions track with a source; 1.2.4 is a no-pass criterion, so this is reported as not_tested, needing a person, never as a pass (decision 0054)
+acceptedImplementations:
+  - a captions track on the stream, filled as it plays
+  - a caption control beside the stream, or a link to a captioned stream
+  - a stream that is itself an alternative for text on the page, labelled as such
+notThisRule:
+  - captions for prerecorded video (rule.media.captions-present, 1.2.2)
+  - live audio-only content, which no level A or AA criterion covers
+  - an audio description (rule.media.description-or-alternative and rule.media.audio-description, 1.2.3 and 1.2.5)
+inconclusiveWhen:
+  - the stream has only subtitles tracks, which may hold the dialogue alone and not the other sounds
+  - a candidate is near the stream (a link or button in its section, or an aria-describedby or aria-details target); it may turn captions on, and only a person can tell whether it does
+  - whether the stream has sound or a picture is unknown
+  - the stream looks decorative (hidden from assistive technology, or muted on a loop with autoplay and no controls)
+  - the page has more audio and video elements than the probe reads (20)
+limitations:
+  - live captions can only be judged while the event is live; whether they keep up, are accurate and include the other sounds is a person's judgement, so a captions track reads as needing a person, never as a pass, and this rule is capped at suspected
+  - captions a player draws from its own data, or burned into the picture, aren't seen
+  - 1.2.4 is about broadcasts; a two-way call isn't meant to be covered, and code can't tell the two apart
+  - only the top document is read; media in a frame (an embedded player) or a shadow root isn't seen
+minEvidenceStrength: dom

@@ -1,0 +1,37 @@
+id: rule.media.captions-present
+version: 1
+wcag: ["1.2.2"]
+appliesWhen:
+  - the view's top document holds a video element that plays prerecorded video with sound
+preconditions:
+  - the view facts read the element after its metadata loaded, so whether it has sound and a picture is known; a file's sound is known only with Chromium's AudioVideoTracks feature or once audio was decoded
+  - the element has something to play and is not a live stream
+requiredEvidence:
+  suspected_failure:
+    - the element plays prerecorded video with sound
+    - and it has no captions or subtitles track with a source
+    - "and nothing near it may lead to captions: no link or button in its section (the nearest figure, section, article, aside, nav, main, header, footer, details, dialog or landmark, else the page) and no aria-describedby or aria-details target"
+  pass:
+    - the element has a captions track with a source; 1.2.2 is a no-pass criterion, so this is reported as not_tested, needing a person, never as a pass (decision 0054)
+acceptedImplementations:
+  - a captions track on the video
+  - a link or button beside the video to a captioned version, or one that turns captions on
+  - open captions in the picture, which a person checks
+  - a video that is itself an alternative for text on the page, labelled as such
+notThisRule:
+  - captions for a live stream (rule.media.live-captions, 1.2.4)
+  - an audio description or media alternative (rule.media.description-or-alternative, 1.2.3 and 1.2.5)
+  - an alternative for audio-only or video-only content (rule.media.alternative-present, 1.2.1)
+  - sound that plays on its own for more than 3 s with no way to stop it (1.4.2, outside phase 1)
+inconclusiveWhen:
+  - the video has only subtitles tracks, which may hold the dialogue alone and not the other sounds
+  - a candidate is near the video (a link or button in its section, or an aria-describedby or aria-details target); it may lead to captions, and only a person can tell whether it does
+  - whether the video has sound or a picture is unknown
+  - the video looks decorative (hidden from assistive technology, or muted on a loop with autoplay and no controls)
+  - the page has more audio and video elements than the probe reads (20)
+limitations:
+  - a captions track is seen, never read; whether captions are accurate, in sync, name the speakers and include the other sounds is a person's judgement, so a captions track reads as needing a person, never as a pass, and this rule is capped at suspected
+  - captions burned into the picture, or drawn by a player from its own data, aren't seen
+  - only the top document is read; media in a frame (an embedded player) or a shadow root isn't seen
+  - an element with nothing to play, such as a player that sets its source only on a click, gets no result at all
+minEvidenceStrength: dom

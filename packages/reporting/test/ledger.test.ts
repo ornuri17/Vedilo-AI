@@ -257,6 +257,30 @@ describe("the repo's own list", () => {
     const clean = coverage({ wcag: "2.3.1", ruleId, outcome: "not_tested", reasonCode: "needs_person", reason: "recorded the view for 10.0 s (600 frames): at most 3 general and 0 red flashes in any one second" });
     expect(rowAfter(clean)).toMatchObject({ status: "needs a person", reason: flash.personReason, lookAt: flash.lookAt });
   });
+
+  it("shows 1.2.1 to 1.2.5 as flagged only with their person's reason after a suspected finding, and as needing a person after a track is found, never settled (issue #179)", () => {
+    const rules = loadRules(join(ROOT, "kb", "rules")).registry;
+    const list = loadCriteria(join(ROOT, "kb", "criteria"));
+    if (!list.ok) throw new Error(JSON.stringify(list.issues));
+    const statuses = criterionStatuses(list.list, rules);
+    const cases: [string, string, string | null][] = [
+      ["1.2.1", "rule.media.alternative-present", null],
+      ["1.2.2", "rule.media.captions-present", "the page's 1st video element has a captions track"],
+      ["1.2.3", "rule.media.description-or-alternative", "the page's 1st video element has a descriptions track"],
+      ["1.2.4", "rule.media.live-captions", "the page's 1st video element has a captions track"],
+      ["1.2.5", "rule.media.description-or-alternative", "the page's 1st video element has a descriptions track"],
+      ["1.2.5", "rule.media.audio-description", "the page's 1st video element has a descriptions track"],
+    ];
+    for (const [wcag, ruleId, passReason] of cases) {
+      const criterion = list.list.criteria.find((entry) => entry.id === wcag)!;
+      if (criterion.allyCan !== "flag") throw new Error(`${wcag} is a flag criterion`);
+      expect(statuses.find((entry) => entry.criterion.id === wcag)?.status, wcag).toBe("flagged only");
+      const rowAfter = (entry: CoverageEntry) => buildLedger({ version: list.list.version, statuses }, [entry]).rows.find((row) => row.id === wcag)!;
+      expect(rowAfter(coverage({ wcag, ruleId, outcome: "suspected_failure" })), wcag).toMatchObject({ status: "flagged only", reason: criterion.personReason, lookAt: criterion.lookAt });
+      // 1.2.1 has no pass: a clean check never reads pass (decision #172).
+      if (passReason) expect(rowAfter(coverage({ wcag, ruleId, outcome: "not_tested", reasonCode: "needs_person", reason: passReason })), wcag).toMatchObject({ status: "needs a person", reason: criterion.personReason });
+    }
+  });
 });
 
 describe("ledgerInputFrom", () => {

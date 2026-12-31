@@ -31,6 +31,19 @@ export const MAX_FLASHES_PER_SECOND = 3;
 /** The share of the field that flashes may cover. */
 export const MAX_FLASH_AREA = 0.25;
 /**
+ * Frames at most this far apart, in seconds, see every state of a flash over three a second, which
+ * changes eight times a second, every 125 ms on average (decision #222).
+ */
+export const SEEN_GAP_S = 0.125;
+/**
+ * A cell that flashes more often than this a second on average, over the time its frames came at
+ * most SEEN_GAP_S apart, most likely flashes more than three times in some second, so a count of
+ * three or fewer may come from frames drawn late or lost, and the recording can't tell (decision
+ * #222). Halfway between three and four, so a steady three a second, timed off by up to a few
+ * frames, stays under.
+ */
+export const STEADY_UNCLEAR_PER_SECOND = 3.5;
+/**
  * Below this relative luminance a state's chromaticity is taken as neutral (D65): a cell that is
  * all but black has no colour a viewer can see, and its (u', v') is dominated by rounding.
  */
@@ -81,11 +94,23 @@ export interface FlashCount {
   peakAt: number | null;
   /** The indexes of the two frames either side of the first change of that second's flashes, for a picture of both states. */
   peakFrames: number[];
+  /**
+   * The largest share (0 to 1) of any field covered by cells whose flashes the frames can't count:
+   * cells that changed while frames came too far apart to see each state (over half their time in
+   * gaps over SEEN_GAP_S), or that changed at over STEADY_UNCLEAR_PER_SECOND flashes a second
+   * over the time they were seen (see steadiness). Over MAX_FLASH_AREA, a count under the
+   * threshold may be below the page's (decision #222).
+   */
+  unclearArea: number;
+  /** The largest share (0 to 1) of any field covered by cells with at least two changes, enough for a flash. */
+  changedArea: number;
 }
 
 export interface FlashMeasure {
   general: FlashCount;
   red: FlashCount;
+  /** The share (0 to 1) of the recording's time in gaps that see each state of a flash over three a second (see seenGap). */
+  seen: number;
 }
 
 /** sRGB in 0 to 1 to linear, as WCAG 2.2's relative luminance defines it. */
@@ -266,6 +291,48 @@ function flashesFrom(transitions: Transition[], start: number): { count: number;
     }
   }
   return { count: paired.length / 2, first: paired[0], paired };
+}
+
+/**
+ * True when the frames around frame `index` came close enough to see each state of a flash over
+ * three a second: the gap before it and the gap before that are at most SEEN_GAP_S. The frame after
+ * a stall is often stamped early, so the short gap after a long one is left out too.
+ */
+function seenGap(times: number[], index: number): boolean {
+  const gap = (at: number) => (at >= 1 ? times[at]! - times[at - 1]! : 0);
+  return gap(index) <= SEEN_GAP_S + EPSILON && gap(index - 1) <= SEEN_GAP_S + EPSILON;
+}
+
+/** Per frame, the time from the first frame to it spent in seen gaps (see seenGap), as a running sum. */
+function seenTimes(times: number[]): Float64Array {
+  const seen = new Float64Array(times.length);
+  for (let index = 1; index < times.length; index += 1) seen[index] = seen[index - 1]! + (seenGap(times, index) ? times[index]! - times[index - 1]! : 0);
+  return seen;
+}
+
+/**
+ * Whether the frames can count a cell's flashes (decision #222). Under load the screencast sends
+ * frames late or not at all, and a second's count allows for the gaps (see timed), so a cell that
+ * flashes four times a second can count three. Its rate over the recording isn't thrown off that
+ * way: its changes in seen gaps (see seenGap), where each state was seen, over the time of those
+ * gaps. A cell can't be counted when that rate is over
+ * STEADY_UNCLEAR_PER_SECOND flashes a second, or when it was seen for under half the time from its
+ * first change to its last. Only a cell with as many changes as one second over the threshold has
+ * is judged: fewer say nothing about a rate. Where frames came only on changes (the series never
+ * repeats a state, so no transition has slack), a gap is the time between two changes, not a lost
+ * frame, so all of the time is seen.
+ */
+function steadiness(transitions: Transition[], times: number[], seen: Float64Array): { perSecond: number; sparse: boolean } {
+  const enough = 2 * (MAX_FLASHES_PER_SECOND + 1);
+  const first = transitions[0]?.to ?? 0;
+  const last = transitions[transitions.length - 1]?.to ?? 0;
+  const span = times[last]! - times[first]!;
+  if (transitions.length < enough || span <= 0) return { perSecond: 0, sparse: false };
+  if (transitions[0]!.slack === 0) return { perSecond: (transitions.length - 1) / span / 2, sparse: false };
+  let changes = 0;
+  for (let index = 1; index < transitions.length; index += 1) if (seenGap(times, transitions[index]!.to)) changes += 1;
+  const time = seen[last]! - seen[first]!;
+  return { perSecond: changes >= enough && time > 0 ? changes / time / 2 : 0, sparse: time < span / 2 };
 }
 
 /** A summed-area table over the grid: entry (row, column) sums the cells above and left of it. */
@@ -522,7 +589,7 @@ function changesIn(transitions: Transition[], start: number): boolean {
   return low < transitions.length && transitions[low]!.start < start + 1 - EPSILON;
 }
 
-function countKind(grid: FlashGrid, frames: FlashFrame[], kind: FlashKind, transitionsByCell: Transition[][]): FlashCount {
+function countKind(grid: FlashGrid, frames: FlashFrame[], kind: FlashKind, transitionsByCell: Transition[][], seen: Float64Array): FlashCount {
   const t0 = frames[0]?.time ?? 0;
   const times = frames.map((frame) => frame.time);
   const cellCount = grid.columns * grid.rows;
@@ -570,8 +637,33 @@ function countKind(grid: FlashGrid, frames: FlashFrame[], kind: FlashKind, trans
     const here = togetherFrom(kind, times, tables, placements, shares, start);
     if (here.share > together.area && here.first) [together.perSecond, together.area, togetherAt] = [here.count, here.share, { start, first: here.first }];
   }
+  // The most of a field covered by the cells that changed, and by those the frames can't count.
+  const mostOfField = (cells: number[]) => {
+    const marked = new Uint8Array(cellCount);
+    for (const cell of cells) marked[cell] = 1;
+    return fieldShares(placements, summedArea(grid, (cell) => (marked[cell] ? cellAreas[cell]! : 0))).reduce((most, value) => Math.max(most, value), 0);
+  };
+  const changedArea = mostOfField(active.map(({ cell }) => cell));
+  const unclearArea = mostOfField(active.filter(({ transitions }) => {
+    const { perSecond, sparse } = steadiness(transitions, times, seen);
+    return sparse || perSecond > STEADY_UNCLEAR_PER_SECOND;
+  }).map(({ cell }) => cell));
   const peak = togetherAt ?? areaAt ?? worstAt;
-  return { worstPerSecond: worst, area, together, peakAt: peak ? peak.start - t0 : null, peakFrames: peak ? [peak.first.from, peak.first.to] : [] };
+  return { worstPerSecond: worst, area, together, peakAt: peak ? peak.start - t0 : null, peakFrames: peak ? [peak.first.from, peak.first.to] : [], unclearArea, changedArea };
+}
+
+/**
+ * True when the frames can't tell whether the recording stays under the threshold (decision
+ * 222-flash-count-under-load): no kind is over it (together or apart), but cells over more than a
+ * quarter of a field changed in a way the frames can't count (`unclearArea`), or, with a page found `slow`
+ * to answer, changed while frames came too far apart for over half the recording. A
+ * count over the threshold stands as it is: a late or lost frame can only lower it.
+ */
+export function cannotTell(measure: FlashMeasure, slow: boolean): boolean {
+  const over = (perSecond: number, area: number) => perSecond > MAX_FLASHES_PER_SECOND && area > MAX_FLASH_AREA;
+  const kinds = [measure.general, measure.red];
+  if (kinds.some((count) => over(count.together.perSecond, count.together.area) || over(count.worstPerSecond, count.area))) return false;
+  return kinds.some((count) => count.unclearArea > MAX_FLASH_AREA || (slow && measure.seen < 0.5 && count.changedArea > MAX_FLASH_AREA));
 }
 
 /** Counts the general and red flashes of a recording, frames in time order. */
@@ -596,5 +688,7 @@ export function measureFlashes(grid: FlashGrid, frames: FlashFrame[]): FlashMeas
     generalByCell.push(generalTransitions(luminance.map((values) => values[cell]!), times));
     redByCell.push(redTransitions(rgb, times));
   }
-  return { general: countKind(grid, frames, general, generalByCell), red: countKind(grid, frames, red, redByCell) };
+  const seen = seenTimes(times);
+  const span = times.length > 1 ? times[times.length - 1]! - times[0]! : 0;
+  return { general: countKind(grid, frames, general, generalByCell, seen), red: countKind(grid, frames, red, redByCell, seen), seen: span > 0 ? seen[seen.length - 1]! / span : 1 };
 }

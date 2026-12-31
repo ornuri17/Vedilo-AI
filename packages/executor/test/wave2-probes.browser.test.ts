@@ -89,5 +89,15 @@ describe("an unbuilt wave 2 probe", () => {
     }
   });
 
-  it("device-motion (card 8) ends its flow in environment_error", () => runProbe("device-motion", "submit"));
+  // Built by card 8 (#198; its tests: capture/test/device-motion.browser.test.ts): the flow completes.
+  it("device-motion (card 8, built) completes its flow and records that nothing listens for motion", async () => {
+    const flow: PlanFlow = { id: "motion", scenario: "initial-state", goal: "run device-motion", dependsOn: [], allowedSensitiveActions: [], stop: { kind: "all-steps" }, steps: [{ id: "s1", intent: "run device-motion", action: { type: "probe", probe: "device-motion" }, risk: "submit", pre: [], post: [], settleBudgetMs: 500, expect: [] }] };
+    const candidate: Plan = { format: "ally-ai.plan/v1", planId: "plan_motion_test", target: { url: `${APP}/`, classification: "form", confidence: 1 }, source: "reference-planner", createdAt: "2026-12-30T00:00:00Z", flows: [flow] };
+    const validation = validatePlan(candidate, rules);
+    if (!validation.ok) throw new Error(JSON.stringify(validation.issues));
+    const approval = { planHash: planHash(candidate), kind: "fixture" as const, approvedBy: "test", approvedAt: "2026-12-30T00:00:00Z", fingerprint: [] };
+    const run = await runPlan(validation.value, approval, { runId: "run_motion_test", open, evidence: new MemoryEvidenceStore("run_motion_test"), environment: ENVIRONMENT, guards, allowFixtureApprovals: true });
+    expect(run.flows.map((entry) => [entry.flowId, entry.status])).toEqual([["motion", "completed"]]);
+    expect(run.observations.flatMap((observation) => observation.browser.probes)).toEqual([{ kind: "device-motion", listeners: { devicemotion: 0, deviceorientation: 0, deviceorientationabsolute: 0 }, frameMotion: { frames: 0, read: 0, motion: { devicemotion: 0, deviceorientation: 0, deviceorientationabsolute: 0 } }, outcome: "no-listener", sensorsUsed: [], evidence: [] }]);
+  });
 });

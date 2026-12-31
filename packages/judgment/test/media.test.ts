@@ -44,10 +44,10 @@ const verdicts = (check: Check, ...elements: MediaElementFacts[]) => run(check, 
 const observed = (check: Check, ...elements: MediaElementFacts[]) => run(check, observe(elements)).map((entry) => entry.observed);
 
 describe("the media checks", () => {
-  it("are exported, not in CHECKS, and judge nothing without media facts", () => {
+  it("are in CHECKS since their rules are in kb/rules (#179), and judge nothing without media facts", () => {
     expect(MEDIA_CHECKS.map((check) => check.ruleId)).toEqual(Object.keys(WCAG));
     for (const check of MEDIA_CHECKS) {
-      expect(CHECKS).not.toContain(check);
+      expect(CHECKS).toContain(check);
       expect(check.emits).not.toContain("confirmed_failure");
       expect(run(check, fakeObservation({ scenario: "initial-state", after: SNAPSHOT }))).toEqual([]);
       expect(run(check, observe([]))).toEqual([]);
