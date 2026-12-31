@@ -689,6 +689,19 @@ export function cannotTell(measure: FlashMeasure, slow: boolean): boolean {
   return kinds.some((count) => count.unclearArea > MAX_FLASH_AREA || (slow && measure.seen < 0.5 && count.unratedArea > MAX_FLASH_AREA));
 }
 
+/** Whether a cell's frames show it in at most two exact colours: compared as numbers, as this runs for every changing cell. */
+function atMostTwoColours(rgb: [number, number, number][]): boolean {
+  const same = (a: [number, number, number], b: [number, number, number]) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+  const first = rgb[0];
+  let other: [number, number, number] | undefined;
+  for (const colour of rgb) {
+    if (!first || same(colour, first)) continue;
+    if (!other) other = colour;
+    else if (!same(colour, other)) return false;
+  }
+  return true;
+}
+
 /** Counts the general and red flashes of a recording, frames in time order. */
 export function measureFlashes(grid: FlashGrid, frames: FlashFrame[]): FlashMeasure {
   const cellCount = grid.columns * grid.rows;
@@ -711,9 +724,7 @@ export function measureFlashes(grid: FlashGrid, frames: FlashFrame[]): FlashMeas
       continue;
     }
     const rgb = frames.map((frame) => [frame.cells[cell * 3]!, frame.cells[cell * 3 + 1]!, frame.cells[cell * 3 + 2]!] as [number, number, number]);
-    const colours = new Set<string>();
-    for (let frame = 0; frame < rgb.length && colours.size <= 2; frame += 1) colours.add(rgb[frame]!.join());
-    twoStates[cell] = colours.size <= 2 ? 1 : 0;
+    twoStates[cell] = atMostTwoColours(rgb) ? 1 : 0;
     generalByCell.push(generalTransitions(luminance.map((values) => values[cell]!), times));
     redByCell.push(redTransitions(rgb, times));
   }
