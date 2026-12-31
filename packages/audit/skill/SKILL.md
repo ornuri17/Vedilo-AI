@@ -1,35 +1,35 @@
 ---
-name: ally-ai
-description: Check a screen for WCAG 2.2 AA accessibility failures with Ally AI's audit(page) in its Playwright test, and fix what it confirms. Use when building or changing a UI screen in a workspace where @ally-ai/audit resolves, or when asked to make a screen accessible.
+name: vedilo
+description: Check a screen for WCAG 2.2 AA accessibility failures with Vedilo's audit(page) in its Playwright test, and fix what it confirms. Use when building or changing a UI screen in a workspace where @vedilo/audit resolves, or when asked to make a screen accessible.
 ---
 
-# Ally AI: find and fix accessibility failures in a screen
+# Vedilo: find and fix accessibility failures in a screen
 
-Ally AI's `audit(page)` checks the view a Playwright test has open against versioned WCAG 2.2 AA rules and writes a report folder. `ally-ai check <folder> --json` reads that folder and prints its findings for you to work from. Ally decides what counts as a failure; you decide how to fix the page.
+Vedilo's `audit(page)` checks the view a Playwright test has open against versioned WCAG 2.2 AA rules and writes a report folder. `vedilo check <folder> --json` reads that folder and prints its findings for you to work from. Vedilo decides what counts as a failure; you decide how to fix the page.
 
 ## Where this works today
 
-Only where `@ally-ai/audit` resolves: a test inside the Ally AI workspace or a clone of it. The package exports TypeScript source, has no build and isn't on npm, so there is no `npx` command and no install step for another project. If `@ally-ai/audit` doesn't resolve where you are, stop and tell the person; don't install a package of that name from a registry.
+Only where `@vedilo/audit` resolves: a test inside the Vedilo workspace or a clone of it. The package exports TypeScript source, has no build and isn't on npm, so there is no `npx` command and no install step for another project. If `@vedilo/audit` doesn't resolve where you are, stop and tell the person; don't install a package of that name from a registry.
 
-The commands below run from anywhere inside that workspace. `npm run ally-ai` is its root script, and a relative folder is read from where you typed the command.
+The commands below run from anywhere inside that workspace. `npm run vedilo` is its root script, and a relative folder is read from where you typed the command.
 
 ## The loop
 
 1. **Add the audit to the screen's Playwright test,** as its last step, after the test's own steps have brought the page to the view to check:
 
    ```ts
-   import { audit } from "@ally-ai/audit";
+   import { audit } from "@vedilo/audit";
 
    const result = await audit(page, { name: "sign-up-form" });
    result.assertNoConfirmed();
    ```
 
-   `name` names the report folder, `ally-ai-report/sign-up-form/`. Inside a Playwright Test test you can leave it out: the test's title names the folder.
+   `name` names the report folder, `vedilo-report/sign-up-form/`. Inside a Playwright Test test you can leave it out: the test's title names the folder.
 2. **Run the test** with the command the project already uses for it. A confirmed failure makes `assertNoConfirmed()` throw; that is expected, and the next step reads why.
 3. **Read the findings:**
 
    ```sh
-   npm run ally-ai -- check ally-ai-report/sign-up-form --json
+   npm run vedilo -- check vedilo-report/sign-up-form --json
    ```
 
    Stdout is one `ally-ai.findings/v1` document. Findings come confirmed first, then suspected, then inconclusive.

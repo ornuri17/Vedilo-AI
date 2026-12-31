@@ -6,10 +6,10 @@
 // never a throw.
 
 import type { Frame, Page } from "playwright";
-import { observeView, scrubText, stateOf, type ObserveContext } from "@ally-ai/capture";
-import { CHECKS, judge, type Check, type Judgment } from "@ally-ai/judgment";
-import type { RuleRegistry } from "@ally-ai/kb";
-import type { A11ySnapshot, Environment, ObservedScenario, TestFailure } from "@ally-ai/shared";
+import { observeView, scrubText, stateOf, type ObserveContext } from "@vedilo/capture";
+import { CHECKS, judge, type Check, type Judgment } from "@vedilo/judgment";
+import type { RuleRegistry } from "@vedilo/kb";
+import type { A11ySnapshot, Environment, ObservedScenario, TestFailure } from "@vedilo/shared";
 import { knowledge } from "./knowledge.ts";
 import { checkModel, startPass, type AuditModel } from "./model.ts";
 import { NEED_REASONS, NEEDS, unmetNeed, type Need } from "./needs.ts";

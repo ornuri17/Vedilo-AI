@@ -2,7 +2,7 @@
 
 Date: 2026-12-28 · Status: Agent-decided (engineer, issue #48, feature #24 card 1; technical plan on #24, "Card 1")
 
-**Decision.** `npm run ally-ai -- check <folder> --json` prints the report folder's findings as one `ally-ai.findings/v1` document and nothing else on stdout, for a coding agent that fixes what the audit found. It is a flag on `check`, not a new command: the same validation, the same `report.html` rewrite and the same exit codes (0 / 1 / 2, decision 0020). `packages/audit/src/findings.ts` holds the zod schema (`findingsSchema`) and `findingsDocument(report, rules, folder)`.
+**Decision.** `npm run vedilo -- check <folder> --json` prints the report folder's findings as one `ally-ai.findings/v1` document and nothing else on stdout, for a coding agent that fixes what the audit found. It is a flag on `check`, not a new command: the same validation, the same `report.html` rewrite and the same exit codes (0 / 1 / 2, decision 0020). `packages/audit/src/findings.ts` holds the zod schema (`findingsSchema`) and `findingsDocument(report, rules, folder)`.
 
 ## Choices
 
@@ -22,5 +22,5 @@ The tech lead's plan on #24 decided the flag, the top-level fields, the order an
 ## How it is tested
 
 - `packages/audit/test/findings.test.ts`, on a report written for the test: schema round trip; the order and each verdict's action, and a document with a wrong action or order is refused; the hint equals the rule file's lines, and `hint: null` with the reason for version 99; every `page` block has the marker, and its text appears nowhere outside it; evidence paths, a stored-off screenshot and a ref with `..`; the test failure is kept. The scrub canary: a `token: …` value and an email in report.json never reach stdout through `main(["check", folder, "--json"])`. Suspected only exits 0, as plain `check` does.
-- `packages/audit/test/findings.browser.test.ts`: audit's report folder for every fixture's initial view, with one browser and `startFixtureServer`. Each document validates, has nothing left to scrub, and exits with plain `check`'s code. Every field outside `hint` equals a value in report.json (or the folder, the verdict's action, or the evidence file, which exists), and every `hint` string is a line of the cited rule file. Through `npm run ally-ai -- check … --json`, stdout parses as the document, and on exit 2 stdout is empty, stderr is one line and `report.html` is unchanged.
+- `packages/audit/test/findings.browser.test.ts`: audit's report folder for every fixture's initial view, with one browser and `startFixtureServer`. Each document validates, has nothing left to scrub, and exits with plain `check`'s code. Every field outside `hint` equals a value in report.json (or the folder, the verdict's action, or the evidence file, which exists), and every `hint` string is a line of the cited rule file. Through `npm run vedilo -- check … --json`, stdout parses as the document, and on exit 2 stdout is empty, stderr is one line and `report.html` is unchanged.
 - `packages/audit/test/cli.test.ts`: `--json` with no folder, and `--json=yes`, exit 2 with the usage line.

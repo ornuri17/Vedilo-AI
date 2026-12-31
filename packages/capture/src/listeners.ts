@@ -14,7 +14,7 @@
 // keys and roles leave the page, never a handler's source or the page's text.
 
 import type { CDPSession, Page } from "playwright";
-import { GESTURE_EVENT_TYPES, MOTION_EVENT_TYPES, type FrameMotionListeners, type GestureEventType, type ListenerNode, type ListenersFacts, type MotionListenerCounts } from "@ally-ai/shared";
+import { GESTURE_EVENT_TYPES, MOTION_EVENT_TYPES, type FrameMotionListeners, type GestureEventType, type ListenerNode, type ListenersFacts, type MotionListenerCounts } from "@vedilo/shared";
 import { cdpSession, release } from "./cdp.ts";
 import type { CapturedTree } from "./snapshot.ts";
 
@@ -95,7 +95,7 @@ export async function frameMotionListeners(page: Page): Promise<FrameMotionListe
       for (const frameId of frameIds(frameTree)) {
         const contextId = contexts.get(frameId);
         if (frameId === mainId || read.has(frameId) || contextId === undefined) continue;
-        const listeners = await windowListeners(cdp, "ally-frame-motion", contextId).catch(() => undefined);
+        const listeners = await windowListeners(cdp, "vedilo-frame-motion", contextId).catch(() => undefined);
         if (!listeners) continue;
         read.add(frameId);
         const counts = motionCounts(listeners);
@@ -214,7 +214,7 @@ async function nearKey(cdp: CDPSession, backendNodeId: number, tree: CapturedTre
 /** Reads the view's gesture, drag and device-motion listeners, keyed by `tree`. */
 export async function readListeners(page: Page, tree: CapturedTree): Promise<ListenersFacts | undefined> {
   const cdp = await cdpSession(page);
-  const group = `ally-listeners-${Math.random().toString(36).slice(2)}`;
+  const group = `vedilo-listeners-${Math.random().toString(36).slice(2)}`;
   try {
     const onWindow = await windowListeners(cdp, group);
     const documentId = await objectFor(cdp, "document", group);

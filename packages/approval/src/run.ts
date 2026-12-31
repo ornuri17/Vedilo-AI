@@ -13,12 +13,12 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { chromium, type Browser } from "playwright";
-import { LocalEvidenceStore, MEDIA_LAUNCH_ARGS } from "@ally-ai/capture";
-import { runPlan, type PageSession, type PlanRun } from "@ally-ai/executor";
-import { CHECKS, defaultModelPort, judge, NOT_TESTED, type ModelPort } from "@ally-ai/judgment";
-import type { Guards, RuleRegistry, SeverityMap } from "@ally-ai/kb";
-import { buildReport, HTML_FILE, readRun, renderHtml, reportSchema, RESULTS_FORMAT, RUN_META_FORMAT, runMetaSchema, scrubReport, type LedgerInput, type Report } from "@ally-ai/reporting";
-import { approvalMatches, validatePlan, type CoverageEntry, type Environment, type Finding, type PlanApproval, type TestFailure, type ValidPlan } from "@ally-ai/shared";
+import { LocalEvidenceStore, MEDIA_LAUNCH_ARGS } from "@vedilo/capture";
+import { runPlan, type PageSession, type PlanRun } from "@vedilo/executor";
+import { CHECKS, defaultModelPort, judge, NOT_TESTED, type ModelPort } from "@vedilo/judgment";
+import type { Guards, RuleRegistry, SeverityMap } from "@vedilo/kb";
+import { buildReport, HTML_FILE, readRun, renderHtml, reportSchema, RESULTS_FORMAT, RUN_META_FORMAT, runMetaSchema, scrubReport, type LedgerInput, type Report } from "@vedilo/reporting";
+import { approvalMatches, validatePlan, type CoverageEntry, type Environment, type Finding, type PlanApproval, type TestFailure, type ValidPlan } from "@vedilo/shared";
 import { APPROVAL_FILE, APPROVED_PLAN_FILE } from "./approve.ts";
 import { checkLoopbackUrl, DEFAULT_VIEWPORT, guardLoopback, PROPOSAL_FILE, PROPOSAL_FORMAT, type Proposal } from "./plan.ts";
 
@@ -50,7 +50,7 @@ export interface RunOptions extends RunKnowledge {
   /** A browser to run in; otherwise `launch` makes one, and it is closed at the end. */
   browser?: Browser;
   launch?: () => Promise<Browser>;
-  /** The model port judgment uses; the default port (replay unless ALLY_JUDGMENT_MODEL says otherwise) when absent. */
+  /** The model port judgment uses; the default port (replay unless VEDILO_JUDGMENT_MODEL says otherwise) when absent. */
   model?: ModelPort;
   now?: () => Date;
 }

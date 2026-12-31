@@ -5,7 +5,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
 import { z } from "zod";
-import { RISK_CLASSES, type RiskClass } from "@ally-ai/shared";
+import { RISK_CLASSES, type RiskClass } from "@vedilo/shared";
 
 const pattern = z.string().refine((source) => {
   try {

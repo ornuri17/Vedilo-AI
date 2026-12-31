@@ -6,9 +6,9 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { MemoryEvidenceStore } from "@ally-ai/capture";
-import { loadGuards, loadRules, type Guards } from "@ally-ai/kb";
-import { planHash, validatePlan, type Plan, type PlanApproval, type PlanFlow, type PlanStep, type ValidPlan } from "@ally-ai/shared";
+import { MemoryEvidenceStore } from "@vedilo/capture";
+import { loadGuards, loadRules, type Guards } from "@vedilo/kb";
+import { planHash, validatePlan, type Plan, type PlanApproval, type PlanFlow, type PlanStep, type ValidPlan } from "@vedilo/shared";
 import { runPlan, type PlanRun } from "../src/index.ts";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));

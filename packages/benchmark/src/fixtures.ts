@@ -4,8 +4,8 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { PHASE1_CRITERIA, getPhase1Criterion, ruleDefinesVerdict, type RuleVerdict } from "@ally-ai/shared";
-import type { RuleRegistry } from "@ally-ai/kb";
+import { PHASE1_CRITERIA, getPhase1Criterion, ruleDefinesVerdict, type RuleVerdict } from "@vedilo/shared";
+import type { RuleRegistry } from "@vedilo/kb";
 import { expectedFixtureSchema, fixtureStates, type ExpectedFixture } from "./expected.ts";
 
 export const MIN_FIXTURES = 20;

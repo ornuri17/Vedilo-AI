@@ -5,7 +5,7 @@
 // runs out, the wait is retried once with a longer budget, to rule out a slow environment.
 
 import type { Page } from "playwright";
-import type { SettleResult } from "@ally-ai/shared";
+import type { SettleResult } from "@vedilo/shared";
 
 export const DEFAULT_SETTLE_BUDGET_MS = 1500;
 export const DEFAULT_RETRY_BUDGET_MS = 4000;
@@ -17,7 +17,7 @@ type Signal = NonNullable<SettleResult["signal"]>;
 const STRONG: Signal[] = ["aria-invalid", "live-region", "busy-cleared", "focus"];
 
 const ARM = `(() => {
-  const previous = window.__allySettle;
+  const previous = window.__vediloSettle;
   if (previous) previous.stop();
   const state = { events: [], lastMutation: 0 };
   const live = '[aria-live]:not([aria-live="off"]),[role="alert"],[role="status"],[role="log"]';
@@ -38,11 +38,11 @@ const ARM = `(() => {
   const onFocus = () => push("focus");
   document.addEventListener("focusin", onFocus, true);
   state.stop = () => { observer.disconnect(); document.removeEventListener("focusin", onFocus, true); };
-  window.__allySettle = state;
+  window.__vediloSettle = state;
 })()`;
 
 const READ = `(() => {
-  const state = window.__allySettle;
+  const state = window.__vediloSettle;
   if (!state) return null;
   return {
     signals: state.events.map((event) => event.signal),
@@ -58,7 +58,7 @@ export async function armSettle(page: Page): Promise<void> {
 
 /** Stops watching without waiting: for a step whose action threw. */
 export async function disarmSettle(page: Page): Promise<void> {
-  await page.evaluate("window.__allySettle && window.__allySettle.stop()");
+  await page.evaluate("window.__vediloSettle && window.__vediloSettle.stop()");
 }
 
 async function waitWithin(page: Page, budgetMs: number, startedAt: number): Promise<Signal | null> {

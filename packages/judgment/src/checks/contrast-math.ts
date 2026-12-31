@@ -2,7 +2,7 @@
 // them: sRGB channels linearised with the 0.04045 threshold, weighted 0.2126, 0.7152 and 0.0722, and
 // the ratio (L1 + 0.05) / (L2 + 0.05). Pure: no rounding, so 4.499:1 never passes as 4.5:1.
 
-import type { Rgba } from "@ally-ai/shared";
+import type { Rgba } from "@vedilo/shared";
 
 /** Normal text needs 4.5:1 (1.4.3). */
 export const TEXT_RATIO = 4.5;

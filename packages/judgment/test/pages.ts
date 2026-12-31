@@ -3,8 +3,8 @@
 // probes and the observations go to the checks.
 
 import { chromium, type Browser, type Page } from "playwright";
-import { MemoryEvidenceStore, type ObserveContext } from "@ally-ai/capture";
-import type { A11yNode, A11ySnapshot, Observation } from "@ally-ai/shared";
+import { MemoryEvidenceStore, type ObserveContext } from "@vedilo/capture";
+import type { A11yNode, A11ySnapshot, Observation } from "@vedilo/shared";
 import { judge, MODEL_FREE_CHECKS, NOT_TESTED, type Check, type CheckResult, type RunContext } from "../src/index.ts";
 import { rules, severity } from "./fakes.ts";
 

@@ -6,9 +6,9 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { MemoryEvidenceStore, captureTree, observeView } from "@ally-ai/capture";
-import { CHECKS, NOT_TESTED, judge } from "@ally-ai/judgment";
-import { loadRules, loadSeverity } from "@ally-ai/kb";
+import { MemoryEvidenceStore, captureTree, observeView } from "@vedilo/capture";
+import { CHECKS, NOT_TESTED, judge } from "@vedilo/judgment";
+import { loadRules, loadSeverity } from "@vedilo/kb";
 import { buildReport, buildSiteReport, readRun, renderHtml, renderSiteHtml } from "../src/index.ts";
 import { approval, coverage, finding, plan, repoLedger, repoRules, siteResults, tempDir, testFailure, writeFile, writeResults } from "./helpers.ts";
 

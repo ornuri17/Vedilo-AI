@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fixturePageIds, lockedPageIds } from "../../shared/test/fixture-pages.ts";
-import type { A11ySnapshot, Environment, FocusStyle, ProbeResult } from "@ally-ai/shared";
+import type { A11ySnapshot, Environment, FocusStyle, ProbeResult } from "@vedilo/shared";
 import { keyboardTraversal, MemoryEvidenceStore, observeInputChange, inputChangeProbe, type InputChangeProbe, type ObserveContext } from "../src/index.ts";
 import { launch, openHtml, ORIGIN } from "./helpers.ts";
 

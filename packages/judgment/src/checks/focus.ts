@@ -1,6 +1,6 @@
 // Checks for the focus rules (2.4.3, 2.4.7, 2.4.11). Comments map requiredEvidence lines to code.
 
-import type { A11ySnapshot } from "@ally-ai/shared";
+import type { A11ySnapshot } from "@vedilo/shared";
 import { probesOf } from "../judge.ts";
 import type { Check, CheckResult } from "../types.ts";
 import { actedKey, describe, erroredFields, isVisible, isWithin, landmarkOf, result, SUBMIT_SCENARIOS } from "./util.ts";

@@ -5,7 +5,7 @@
 
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { ControlFacts, ControlsFacts } from "@ally-ai/shared";
+import type { ControlFacts, ControlsFacts } from "@vedilo/shared";
 import { authorSetsSize, captureTree, labelSourceOf, MAX_CONTROLS, readControls, readViewFacts } from "../src/index.ts";
 import { keyOf, launch, openHtml } from "./helpers.ts";
 

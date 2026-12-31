@@ -1,7 +1,7 @@
 // The request key, the prompt and the scrubbing of everything that leaves for a model or a file.
 
 import { createHash } from "node:crypto";
-import { scrubJson } from "@ally-ai/capture";
+import { scrubJson } from "@vedilo/capture";
 import type { ModelQuestion, ModelRequest } from "./types.ts";
 
 /** What is keyed, stored and sent: the request without its run-specific context. */

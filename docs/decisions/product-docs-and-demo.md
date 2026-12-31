@@ -4,7 +4,7 @@ Date: 2026-12-31 · Status: Agent-decided (Or asked for documentation and a demo
 
 **Decision.**
 
-- `docs/product-tour.md` says what a person does with Ally today, and `docs/architecture.md` how it works today. The architecture brief stays the design.
+- `docs/product-tour.md` says what a person does with Vedilo today, and `docs/architecture.md` how it works today. The architecture brief stays the design.
 - `docs/demo` replays recorded runs. `pages.json` says what each run must find, and recording fails when a run finds something else.
 - Recordings are not in git. They are made again from the code in about two minutes, and every new version of a video would stay in the repo's history.
 

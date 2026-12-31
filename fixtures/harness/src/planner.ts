@@ -4,11 +4,11 @@
 // it plans for (milestone 2 condition 1), and it decides only where and when to act. Every
 // expectation it writes names a versioned rule; judgment alone applies them.
 
-import { resolveTarget, targetRefFor } from "@ally-ai/capture";
-import { dialogOpeners, fieldsIn, primaryContainer, submitControl } from "@ally-ai/discovery";
-import { roleExposedCandidates } from "@ally-ai/judgment";
-import type { RuleRegistry } from "@ally-ai/kb";
-import { planHash, type A11ySnapshot, type Expectation, type Plan, type PlanApproval, type PlanFlow, type PlanStep, type Scenario } from "@ally-ai/shared";
+import { resolveTarget, targetRefFor } from "@vedilo/capture";
+import { dialogOpeners, fieldsIn, primaryContainer, submitControl } from "@vedilo/discovery";
+import { roleExposedCandidates } from "@vedilo/judgment";
+import type { RuleRegistry } from "@vedilo/kb";
+import { planHash, type A11ySnapshot, type Expectation, type Plan, type PlanApproval, type PlanFlow, type PlanStep, type Scenario } from "@vedilo/shared";
 
 /**
  * Which rules each scenario exercises: a stand-in for the pattern knowledge discovery will read

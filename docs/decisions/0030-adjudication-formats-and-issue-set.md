@@ -2,7 +2,7 @@
 
 Date: 2026-12-28 · Status: Agent-decided (designer and project manager on #26, UX spec; tech lead on #26, Technical plan, "Card 1"; engineer, issue #63, the choices marked as the engineer's). Feature C, card 1 of 5.
 
-**Decision.** The blind review of the live run ("Adjudication protocol" in `docs/poc-spec.md`) gets its own workspace package, `packages/adjudication/`, run as `npm run adjudicate -- build|merge`. It is Or's tool, not part of the `ally-ai` CLI. This card adds the five formats (`src/schema.ts`), the issue set (`src/collect.ts`), the image and path guards (`src/images.ts`, `src/paths.ts`) and the command table (`src/cli.ts`). The page, `build`, `merge` and the tie-break come in #64 to #67.
+**Decision.** The blind review of the live run ("Adjudication protocol" in `docs/poc-spec.md`) gets its own workspace package, `packages/adjudication/`, run as `npm run adjudicate -- build|merge`. It is Or's tool, not part of the `vedilo` CLI. This card adds the five formats (`src/schema.ts`), the issue set (`src/collect.ts`), the image and path guards (`src/images.ts`, `src/paths.ts`) and the command table (`src/cli.ts`). The page, `build`, `merge` and the tie-break come in #64 to #67.
 
 ## Choices from the plan
 

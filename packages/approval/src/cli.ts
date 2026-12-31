@@ -19,9 +19,9 @@
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { loadGuards, loadPatterns, loadRules, loadSeverity, type PatternEntry, type RuleRegistry } from "@ally-ai/kb";
-import { ledgerInputFrom } from "@ally-ai/reporting";
-import type { PlanLimits } from "@ally-ai/shared";
+import { loadGuards, loadPatterns, loadRules, loadSeverity, type PatternEntry, type RuleRegistry } from "@vedilo/kb";
+import { ledgerInputFrom } from "@vedilo/reporting";
+import type { PlanLimits } from "@vedilo/shared";
 import { approve, APPROVAL_FILE, APPROVED_PLAN_FILE, EXAMPLES_FILE } from "./approve.ts";
 import { PAGE_FILE } from "./page.ts";
 import { planView, PROPOSAL_FILE } from "./plan.ts";

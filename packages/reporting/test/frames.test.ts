@@ -3,7 +3,7 @@
 
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { FrameEntry } from "@ally-ai/shared";
+import type { FrameEntry } from "@vedilo/shared";
 import { FRAMES_HEADING, FRAME_REASON_WORDS, buildReport, readRun, renderHtml, reportSchema } from "../src/index.ts";
 import { RUN_ID, coverage, tempDir, writeFile, writeResults } from "./helpers.ts";
 

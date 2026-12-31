@@ -2,7 +2,7 @@
 
 Date: 2026-12-29 · Status: Agent-decided (tech lead on #70, "Card 3"; engineer, issue #94, the choices marked as the engineer's). Feature H (#70), card 3. The rule files, `scope.ts` and spec rows (including the spec's "Out of phase 1" sentence that lists contrast), the fixtures and the registration in `CHECKS` are card 8, which Or merges.
 
-**Decision.** Ally couldn't judge 1.4.3 Contrast (Minimum) or 1.4.11 Non-text Contrast. The view-facts probe of decision #93 now reads a `colors` group, and two checks read it:
+**Decision.** Vedilo couldn't judge 1.4.3 Contrast (Minimum) or 1.4.11 Non-text Contrast. The view-facts probe of decision #93 now reads a `colors` group, and two checks read it:
 
 - `ColorFacts` (`packages/shared/src/facts.ts`), an optional `colors` on `ViewFacts`: each visible text with its computed colour, the opacity chain, font size and weight, the background worked out over its ancestors with alpha composited, and the text colour as painted. When computed styles can't show what is painted, `backgroundKnown` is false and `unknown` says why. Each visible field and button has its border sides, outline, fill and the background around it.
 - `readColors` (`packages/capture/src/colors.ts`), called by `readViewFacts`. It makes one `Runtime.callFunctionOn` call in the top document, with the snapshot's nodes as arguments so each entry gets its snapshot key. It sends no input, and a test checks that the DOM is the same before and after.

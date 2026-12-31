@@ -18,7 +18,7 @@ import { API, fakeGitHub, REPO, TOKEN } from "./github-fake.ts";
 import { folder, labelFinding } from "./report-folder.ts";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
-const temp = mkdtempSync(join(tmpdir(), "ally-action-unit-"));
+const temp = mkdtempSync(join(tmpdir(), "vedilo-action-unit-"));
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
 /** The steps of action.yml, each as its own block of text, by name. */
@@ -33,10 +33,10 @@ describe("action.yml", () => {
   const all = steps();
   const tests = all.get("Run the tests on the base and on the pull request");
 
-  it("installs Ally AI with npm ci in the action's folder on Node 22", () => {
-    expect([...all.keys()]).toEqual(["uses: actions/setup-node@v6", "Install Ally AI", "Fetch the base commit", "Run the tests on the base and on the pull request", "Compare and publish"]);
+  it("installs Vedilo with npm ci in the action's folder on Node 22", () => {
+    expect([...all.keys()]).toEqual(["uses: actions/setup-node@v6", "Install Vedilo", "Fetch the base commit", "Run the tests on the base and on the pull request", "Compare and publish"]);
     expect(all.get("uses: actions/setup-node@v6")).toContain("node-version: 22");
-    expect(all.get("Install Ally AI")).toMatch(/working-directory: \$\{\{ github\.action_path \}\}\n\s+run: npm ci/);
+    expect(all.get("Install Vedilo")).toMatch(/working-directory: \$\{\{ github\.action_path \}\}\n\s+run: npm ci/);
   });
 
   it("gives the tests step no token, and the fetch and publish steps the github-token input", () => {
@@ -58,13 +58,13 @@ describe("action.yml", () => {
     const yml = readFileSync(join(ROOT, "action.yml"), "utf8");
     expect(yml).toMatch(/\n {2}command:\n(?: {4}.+\n)*? {4}required: true/);
     expect(yml).toMatch(/\n {2}setup:\n(?: {4}.+\n)*? {4}required: false/);
-    expect(yml).toMatch(/\n {2}report-folder:\n(?: {4}.+\n)*? {4}default: ally-ai-report/);
+    expect(yml).toMatch(/\n {2}report-folder:\n(?: {4}.+\n)*? {4}default: vedilo-report/);
     expect(yml).toMatch(/\n {2}github-token:\n(?: {4}.+\n)*? {4}default: \$\{\{ github\.token \}\}/);
   });
 });
 
 describe("the sample workflow and the README", () => {
-  const sample = readFileSync(join(ROOT, "docs/examples/ally-pr.yml"), "utf8");
+  const sample = readFileSync(join(ROOT, "docs/examples/vedilo-pr.yml"), "utf8");
   const readme = readFileSync(join(ROOT, "packages/audit/README.md"), "utf8");
   const section = readme.slice(readme.indexOf("## On every pull request"));
 
@@ -86,7 +86,7 @@ describe("the sample workflow and the README", () => {
 
 describe("inputs and state", () => {
   it("takes a report folder inside the checkout only", () => {
-    expect(reportFolderInput(undefined)).toEqual({ ok: true, folder: "ally-ai-report" });
+    expect(reportFolderInput(undefined)).toEqual({ ok: true, folder: "vedilo-report" });
     expect(reportFolderInput(" reports/a11y/ ")).toEqual({ ok: true, folder: "reports/a11y" });
     for (const bad of ["/tmp/x", "..", "../x", "a/../../x", ".", ".git", "a/.git/x"]) expect(reportFolderInput(bad).ok, bad).toBe(false);
   });
@@ -112,7 +112,7 @@ describe("inputs and state", () => {
 
   it("states the team's exit codes and why a run didn't happen, and says the codes don't decide", () => {
     const sha = "b".repeat(40);
-    expect(runNotes({ base: { sha }, runs: { reportFolder: "ally-ai-report", worktree: "/w", base: { setup: 1, reason: "setup exited 1, so the tests weren't run" }, head: { command: null } } })).toEqual([
+    expect(runNotes({ base: { sha }, runs: { reportFolder: "vedilo-report", worktree: "/w", base: { setup: 1, reason: "setup exited 1, so the tests weren't run" }, head: { command: null } } })).toEqual([
       "Your tests didn't run on the base (bbbbbbb) and were stopped by a signal on this pull request. Their exit code doesn't decide this check: a new confirmed finding does.",
       "On the base: setup exited 1, so the tests weren't run.",
     ]);
@@ -120,7 +120,7 @@ describe("inputs and state", () => {
 
   it("writes a no-result text with the reason, the standing line and the marker", () => {
     const text = noResultText("This pull request's run wrote no report", ["Your tests exited 1."]);
-    expect(text.split("\n").slice(0, 5)).toEqual(["### Ally AI: no result", "", "This pull request's run wrote no report.", "", "Your tests exited 1."]);
+    expect(text.split("\n").slice(0, 5)).toEqual(["### Vedilo: no result", "", "This pull request's run wrote no report.", "", "Your tests exited 1."]);
     expect(text.trimEnd().endsWith(PR_MARKER)).toBe(true);
   });
 });
@@ -203,7 +203,7 @@ describe("fetching the base commit", () => {
       });
       expect(code).toBe(0);
       expect(git(checkout, "cat-file", "-t", base)).toBe("commit");
-      const state = JSON.parse(readFileSync(join(temp, "private-runner", "ally-ai-action", "state.json"), "utf8"));
+      const state = JSON.parse(readFileSync(join(temp, "private-runner", "vedilo-action", "state.json"), "utf8"));
       expect(state).toEqual({ slot: expect.stringMatching(/^⟦commit [a-z]{12}⟧$/), base: { sha: base } });
       // First as the remote allows (refused), then with the token.
       expect(seen[0]).toBeUndefined();
@@ -252,9 +252,9 @@ describe("the base commit in the comment", () => {
   it("keeps an all-digit short id in a comparison's comment and summary", async () => {
     const slot = newSlot();
     const run = await publishOn((dir) => {
-      folder(join(dir, "checkout", "ally-ai-report"), "sign-up", [labelFinding("main/form/textbox[email]")]);
+      folder(join(dir, "checkout", "vedilo-report"), "sign-up", [labelFinding("main/form/textbox[email]")]);
       mkdirSync(join(dir, "worktree"));
-      return { slot, base: { sha: SHA }, runs: { reportFolder: "ally-ai-report", worktree: join(dir, "worktree"), base: { command: 0 }, head: { command: 1 } } };
+      return { slot, base: { sha: SHA }, runs: { reportFolder: "vedilo-report", worktree: join(dir, "worktree"), base: { command: 0 }, head: { command: 1 } } };
     });
     expect(run.code).toBe(0);
     expectId(run.texts, slot, "Your tests exited 0 on the base (5986241) and exited 1 on this pull request.");
@@ -262,14 +262,14 @@ describe("the base commit in the comment", () => {
 
   it("keeps it in the reason when the base couldn't be fetched", async () => {
     const slot = newSlot();
-    const run = await publishOn(() => ({ slot, base: { sha: SHA, reason: `the base commit ${slot} couldn't be fetched from origin` }, runs: { reportFolder: "ally-ai-report", base: { reason: `the base commit ${slot} couldn't be fetched from origin` }, head: { command: 0 } } }));
+    const run = await publishOn(() => ({ slot, base: { sha: SHA, reason: `the base commit ${slot} couldn't be fetched from origin` }, runs: { reportFolder: "vedilo-report", base: { reason: `the base commit ${slot} couldn't be fetched from origin` }, head: { command: 0 } } }));
     expect(run.code).toBe(2);
     expectId(run.texts, slot, "There is no base to compare with: the base commit 5986241 couldn't be fetched from origin.", "on the base (5986241)");
   });
 
   it("keeps it in the reason when the base's worktree couldn't be added", async () => {
     const slot = newSlot();
-    const run = await publishOn(() => ({ slot, base: { sha: SHA }, runs: { reportFolder: "ally-ai-report", base: { reason: `a worktree for the base commit ${slot} couldn't be added` }, head: { command: 0 } } }));
+    const run = await publishOn(() => ({ slot, base: { sha: SHA }, runs: { reportFolder: "vedilo-report", base: { reason: `a worktree for the base commit ${slot} couldn't be added` }, head: { command: 0 } } }));
     expect(run.code).toBe(2);
     expectId(run.texts, slot, "There is no base to compare with: a worktree for the base commit 5986241 couldn't be added.", "On the base: a worktree for the base commit 5986241 couldn't be added.");
   });

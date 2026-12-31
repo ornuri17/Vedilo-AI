@@ -2,7 +2,7 @@
 // CHECKS (decision 173-flash-rule).
 
 import { describe, expect, it } from "vitest";
-import { validateCoverageEntry, validateFinding, type FlashSummary, type ProbeResult } from "@ally-ai/shared";
+import { validateCoverageEntry, validateFinding, type FlashSummary, type ProbeResult } from "@vedilo/shared";
 import { CHECKS, FLASH_CHECKS, judge, threeFlashes } from "../src/index.ts";
 import { fakeObservation, fakeSnapshot, rules, severity } from "./fakes.ts";
 

@@ -5,7 +5,7 @@
 // pages deviate. No help recognised is inconclusive: the help may be a widget, a form or in another
 // language, so a person checks.
 
-import type { LinkFact } from "@ally-ai/shared";
+import type { LinkFact } from "@vedilo/shared";
 import {
   PLACEHOLDER_SITE_RULES,
   cleanTarget,

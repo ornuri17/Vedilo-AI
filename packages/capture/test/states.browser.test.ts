@@ -5,7 +5,7 @@
 import type { Browser, Page } from "playwright";
 import { PNG } from "pngjs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { RUN_STATE_IDS, RUN_STATES, type RunState } from "@ally-ai/shared";
+import { RUN_STATE_IDS, RUN_STATES, type RunState } from "@vedilo/shared";
 import { applyState, captureEnvironment, contextOptionsFor, screenshot, stateOf, stateReached } from "../src/index.ts";
 import { ORIGIN, launch, openHtml } from "./helpers.ts";
 

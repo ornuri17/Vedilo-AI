@@ -1,9 +1,9 @@
-// The text of `ally-ai watch` (watch-text.ts): the quiet line, the sections and the trend table,
+// The text of `vedilo watch` (watch-text.ts): the quiet line, the sections and the trend table,
 // page text kept inert in every value (findings, folders, run names, reasons, criteria), and the
 // scrub canary with the secrets write.browser.test.ts plants in a page (the #23 secret test).
 
 import { describe, expect, it } from "vitest";
-import { STANDING_LINE, type ReportFinding, type WatchedFinding, type WatchResult, type WatchState } from "@ally-ai/reporting";
+import { STANDING_LINE, type ReportFinding, type WatchedFinding, type WatchResult, type WatchState } from "@vedilo/reporting";
 import { NO_BASELINE } from "../src/cli.ts";
 import { GAP_CELL, quietLine, watchText } from "../src/watch-text.ts";
 import { CODE, EMAIL, LONG_TOKEN, PASSWORD, SECRETS, TYPED_CODE, TYPED_EMAIL, URL_TOKEN } from "./secrets.ts";
@@ -90,7 +90,7 @@ describe("watchText", () => {
   const text = watchText(full);
 
   it("has a heading, the window and the counts, then the sections in order, the trend and the standing line", () => {
-    expect(lines(text).slice(0, 5)).toEqual(["### Ally AI watch: 1 new confirmed finding in `run-4`", "", "Since `run-2`, over the last 4 runs.", "", "New 2, fixed 1, still open 1, flaky 1, not checked 1."]);
+    expect(lines(text).slice(0, 5)).toEqual(["### Vedilo watch: 1 new confirmed finding in `run-4`", "", "Since `run-2`, over the last 4 runs.", "", "New 2, fixed 1, still open 1, flaky 1, not checked 1."]);
     const at = (needle: string) => {
       const index = text.indexOf(needle);
       expect(index, needle).toBeGreaterThanOrEqual(0);
@@ -126,7 +126,7 @@ describe("watchText", () => {
 
   it("says there is no baseline, and is never the quiet line then", () => {
     const first = watchText(result({ runs: ["run-1"], latest: "run-1", baseline: false, trend: [{ criterion: "1.3.1", counts: [0] }] }));
-    expect(lines(first)[0]).toBe("### Ally AI watch: no new confirmed finding in `run-1`");
+    expect(lines(first)[0]).toBe("### Vedilo watch: no new confirmed finding in `run-1`");
     expect(first).toContain(`\n${NO_BASELINE}.\n`);
     expect(first).not.toContain("Nothing new or fixed");
   });

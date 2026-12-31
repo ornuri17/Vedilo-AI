@@ -9,10 +9,10 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { loadFixtures, startFixtureServer, type FixtureServer } from "@ally-ai/benchmark";
-import { captureTree } from "@ally-ai/capture";
-import { loadPatterns, loadRules, type PatternEntry } from "@ally-ai/kb";
-import type { A11ySnapshot, Plan } from "@ally-ai/shared";
+import { loadFixtures, startFixtureServer, type FixtureServer } from "@vedilo/benchmark";
+import { captureTree } from "@vedilo/capture";
+import { loadPatterns, loadRules, type PatternEntry } from "@vedilo/kb";
+import type { A11ySnapshot, Plan } from "@vedilo/shared";
 import { planFor } from "../../../fixtures/harness/src/planner.ts";
 import { discoverPlan, type Discovery } from "../src/index.ts";
 

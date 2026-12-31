@@ -22,7 +22,7 @@
 
 import { createHash } from "node:crypto";
 import type { Page } from "playwright";
-import type { Bounds } from "@ally-ai/shared";
+import type { Bounds } from "@vedilo/shared";
 import { callWithObjects, cdpSession, release, resolveNodes } from "./cdp.ts";
 import { normalizeLabel } from "./keys.ts";
 import { scrubText } from "./scrub.ts";
@@ -182,7 +182,7 @@ export async function listCandidates(page: Page): Promise<Candidate[]> {
     else if (role && (!EMPTY_ROLES.has(role) || named)) elements.push({ backendId: node.backendDOMNodeId, role });
   }
 
-  const group = `ally-candidates-${Math.random().toString(36).slice(2)}`;
+  const group = `vedilo-candidates-${Math.random().toString(36).slice(2)}`;
   try {
     const { result } = await cdp.send("Runtime.evaluate", { expression: "document", objectGroup: group });
     if (!result.objectId) return [];

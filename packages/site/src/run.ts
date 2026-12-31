@@ -17,11 +17,11 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser, type BrowserContext, type Route } from "playwright";
-import { captureTree, LocalEvidenceStore, MEDIA_LAUNCH_ARGS, MemoryEvidenceStore, pageIdFor, resolveTarget, scrubText, type EvidenceStore } from "@ally-ai/capture";
-import { discoverPlan, planFromEntries, universalPatterns, type Discovery } from "@ally-ai/discovery";
-import { runPlan, type PageSession, type PlanRun } from "@ally-ai/executor";
-import { CHECKS, defaultModelPort, judge, judgeSite, NOT_TESTED, type Check, type ModelPort } from "@ally-ai/judgment";
-import { loadGuards, loadPatterns, loadRules, loadSeverity, type Guards, type PatternEntry, type RuleRegistry, type SeverityMap } from "@ally-ai/kb";
+import { captureTree, LocalEvidenceStore, MEDIA_LAUNCH_ARGS, MemoryEvidenceStore, pageIdFor, resolveTarget, scrubText, type EvidenceStore } from "@vedilo/capture";
+import { discoverPlan, planFromEntries, universalPatterns, type Discovery } from "@vedilo/discovery";
+import { runPlan, type PageSession, type PlanRun } from "@vedilo/executor";
+import { CHECKS, defaultModelPort, judge, judgeSite, NOT_TESTED, type Check, type ModelPort } from "@vedilo/judgment";
+import { loadGuards, loadPatterns, loadRules, loadSeverity, type Guards, type PatternEntry, type RuleRegistry, type SeverityMap } from "@vedilo/kb";
 import {
   pageTested,
   planHash,
@@ -38,7 +38,7 @@ import {
   type TestFailure,
   type ValidPlan,
   type ValidSiteResults,
-} from "@ally-ai/shared";
+} from "@vedilo/shared";
 import { crawl, isLoopbackUrl, pageCap, type CrawlResult } from "./crawl.ts";
 import { foldFindings, type JudgedPage } from "./fold.ts";
 import { abort, closeOtherHostSockets, fetchChain, parse, refuse } from "./guard.ts";

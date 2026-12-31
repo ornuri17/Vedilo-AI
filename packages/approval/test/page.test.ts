@@ -4,8 +4,8 @@
 
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import type { Candidate } from "@ally-ai/capture";
-import type { PlanFlow } from "@ally-ai/shared";
+import type { Candidate } from "@vedilo/capture";
+import type { PlanFlow } from "@vedilo/shared";
 import { flowCopy, flowCriteria, NO_CANDIDATES, PAGE_SCRIPT, renderApprovalPage, shellWord, signalWords, skippedWhy, TITLES } from "../src/page.ts";
 import { proposalFor, type Proposal } from "../src/plan.ts";
 import { NOT_A_FORM_VIEW, PATTERNS, RULES, SIGN_UP_VIEW } from "./helpers.ts";
@@ -42,10 +42,10 @@ describe("a plan proposal's page", () => {
 
   it("names the held signals, the pattern and its version, and the numbers classification uses", () => {
     const html = page(planProposal());
-    expect(html).toContain("What Ally saw that fits a sign-up form:");
+    expect(html).toContain("What Vedilo saw that fits a sign-up form:");
     expect(html).toContain("A field for a new password");
     expect(html).toContain("Is this a sign-up form?");
-    expect(html).toContain("Ally needs 70% or more, and 10 points ahead of any other kind. Pattern <code>pattern.forms.signup</code>, version 1.");
+    expect(html).toContain("Vedilo needs 70% or more, and 10 points ahead of any other kind. Pattern <code>pattern.forms.signup</code>, version 1.");
   });
 
   it("escapes page text, the URL and the run folder, so none of it is markup", () => {
@@ -60,7 +60,7 @@ describe("a plan proposal's page", () => {
   it("says when nothing is missing from the tree, with the short alt text", () => {
     const html = page(planProposal());
     expect(html).toContain(NO_CANDIDATES);
-    expect(html).toContain(`alt="Screenshot of the view as Ally captured it at 1280 by 800."`);
+    expect(html).toContain(`alt="Screenshot of the view as Vedilo captured it at 1280 by 800."`);
     expect(html).toContain("Seen on screen, missing from the tree (0)");
   });
 
@@ -74,7 +74,7 @@ describe("a question or reason proposal's page", () => {
     const html = page(proposalFor(NOT_A_FORM_VIEW, [], { patterns: PATTERNS, rules: RULES }));
     expect(html).not.toMatch(/<input|<button|<textarea|<script/);
     expect(html).toContain(`<title>${TITLES.none}</title>`);
-    expect(html).toContain("This view has no form fields, and Ally plans only form views so far.");
+    expect(html).toContain("This view has no form fields, and Vedilo plans only form views so far.");
     expect(html.replace(/<[^>]+>/g, "")).toContain(`npm run discover -- run --dir ${DIR}`);
     expect(policy(html)).not.toContain("script-src");
   });
@@ -86,7 +86,7 @@ describe("a question or reason proposal's page", () => {
       { pattern: "pattern.forms.other", confidence: 0.75, held: [] },
     ];
     const html = page({ ...base, discovery: { kind: "question", reason: "ambiguous", question: "Which one?", candidates: scores, scores } });
-    expect(html).toContain("Two kinds match almost equally, so Ally asks instead of guessing.");
+    expect(html).toContain("Two kinds match almost equally, so Vedilo asks instead of guessing.");
     expect(html).toContain("<li>Sign-up form: 80% match</li>");
     expect(html).toContain("<li><code>pattern.forms.other</code>: 75% match</li>");
   });
@@ -94,7 +94,7 @@ describe("a question or reason proposal's page", () => {
   it("lists a reason's issues as escaped text in a disclosure, with no other control", () => {
     const base = proposalFor(NOT_A_FORM_VIEW, [], { patterns: PATTERNS, rules: RULES });
     const html = page({ ...base, discovery: { kind: "reason", code: "invalid-plan", reason: "invalid", issues: [HOSTILE, "second"] } });
-    expect(html).toContain("The plan built for this view didn&#39;t pass Ally&#39;s own checks.");
+    expect(html).toContain("The plan built for this view didn&#39;t pass Vedilo&#39;s own checks.");
     expect(html).toContain("<summary>Why (2)</summary>");
     expect(html).not.toMatch(/<input|<button|<textarea|<script/);
     expect(html).not.toContain("<script>alert");
@@ -122,7 +122,7 @@ describe("the page's words", () => {
   it("words why an intent wasn't planned", () => {
     expect(skippedWhy({ pattern: "p", scenario: "fill-form", missing: ["has-fields"] })).toBe("needs form fields, and this view has none");
     expect(skippedWhy({ pattern: "p", scenario: "next-step", missing: [], needsScenario: "valid-submit" })).toBe(`runs only as part of "Complete the form", which isn't planned`);
-    expect(skippedWhy({ pattern: "p", scenario: "open-dialog", missing: [], noTargets: true })).toBe("Ally found no button on this view that it can tell apart from the others");
+    expect(skippedWhy({ pattern: "p", scenario: "open-dialog", missing: [], noTargets: true })).toBe("Vedilo found no button on this view that it can tell apart from the others");
   });
 
   it("tags a flow by its strictest step and names a target, cut at 80 characters", () => {

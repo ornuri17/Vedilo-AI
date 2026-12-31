@@ -1,9 +1,9 @@
 // Pre- and postconditions (milestone 3 plan, section 3): a closed vocabulary, each decided in code
 // over snapshots. A condition that fails is recorded in the trace. It is never a finding.
 
-import { resolveTarget } from "@ally-ai/capture";
-import { fieldsIn, primaryContainer, replacedFields } from "@ally-ai/discovery";
-import type { A11ySnapshot, Condition, ConditionResult } from "@ally-ai/shared";
+import { resolveTarget } from "@vedilo/capture";
+import { fieldsIn, primaryContainer, replacedFields } from "@vedilo/discovery";
+import type { A11ySnapshot, Condition, ConditionResult } from "@vedilo/shared";
 import { originOf } from "./guards.ts";
 
 export interface ConditionContext {

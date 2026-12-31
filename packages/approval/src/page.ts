@@ -15,9 +15,9 @@
 // as itself (decision #200).
 
 import { createHash } from "node:crypto";
-import { CONFIDENCE_MARGIN, CONFIDENCE_THRESHOLD, type DiscoveryReasonCode, type PatternScore, type QuestionReason, type SkippedIntent } from "@ally-ai/discovery";
-import type { PatternSignal, ViewFact } from "@ally-ai/kb";
-import { riskRank, type PlanFlow, type PlanStep, type RiskClass, type Scenario } from "@ally-ai/shared";
+import { CONFIDENCE_MARGIN, CONFIDENCE_THRESHOLD, type DiscoveryReasonCode, type PatternScore, type QuestionReason, type SkippedIntent } from "@vedilo/discovery";
+import type { PatternSignal, ViewFact } from "@vedilo/kb";
+import { riskRank, type PlanFlow, type PlanStep, type RiskClass, type Scenario } from "@vedilo/shared";
 import { MAX_ANSWER_TEXT, MAX_MISSING_FLOWS } from "./limits.ts";
 import { pageScript } from "./page-script.ts";
 import type { Proposal } from "./plan.ts";
@@ -39,7 +39,7 @@ const POLICY = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; ba
 
 export const TITLES = { plan: "Approve the tests for this view", none: "No tests to approve for this view" } as const;
 export const NOSCRIPT_TEXT = "This page needs JavaScript to export your answers. Open it in Chrome, Edge, Firefox or Safari with JavaScript turned on. You can still read the plan below.";
-export const NO_CANDIDATES = "Ally found nothing visible that is missing from the tree.";
+export const NO_CANDIDATES = "Vedilo found nothing visible that is missing from the tree.";
 const NAME_LIMIT = 80;
 
 export const esc = (value: string | number): string =>
@@ -170,7 +170,7 @@ export function flowCopy(flow: PlanFlow): FlowCopy {
     return { tag: plain, warn: risk === "submit" };
   };
   if (flow.scenario === "initial-state" && usesProbe(flow, "pointer-activation")) {
-    return { title: `Click "${targetName(flow)}" with the mouse`, description: "It looks like a control but doesn't say it is one. Ally clicks it and records what changes.", ...tagFor(true), group: "single" };
+    return { title: `Click "${targetName(flow)}" with the mouse`, description: "It looks like a control but doesn't say it is one. Vedilo clicks it and records what changes.", ...tagFor(true), group: "single" };
   }
   if (flow.scenario === "open-dialog" && usesProbe(flow, "dialog-focus")) {
     return { title: `Open "${targetName(flow)}" and follow focus`, description: "Presses the button. If a dialog opens, checks where focus goes, then closes it with Escape.", ...tagFor(true), group: "single" };
@@ -238,8 +238,8 @@ function rulesTable(flows: readonly PlanFlow[]): { rows: number; html: string } 
 export function skippedWhy(skip: SkippedIntent): string {
   if (skip.missing.length > 0) return `needs ${skip.missing.map((fact) => FACT_WORDS[fact].charAt(0).toLowerCase() + FACT_WORDS[fact].slice(1)).join(" and ")}, and this view has none`;
   if (skip.needsScenario) return `runs only as part of "${SCENARIO_COPY[skip.needsScenario].title}", which isn't planned`;
-  if (skip.scenario === "open-dialog") return "Ally found no button on this view that it can tell apart from the others";
-  return "Ally found nothing on this view to act on for it";
+  if (skip.scenario === "open-dialog") return "Vedilo found no button on this view that it can tell apart from the others";
+  return "Vedilo found nothing on this view to act on for it";
 }
 
 function skippedList(skipped: readonly SkippedIntent[], kind: Kind): string {
@@ -277,9 +277,9 @@ function figure(proposal: Proposal, screenshot: Buffer | undefined): string {
     });
   const range = m === 1 ? "Box 1 marks" : `Boxes 1 to ${m} mark`;
   const inView = boxes.length === m ? "" : ` ${boxes.length} of the ${m} are in this part of the view.`;
-  const alt = `Screenshot of the view as Ally captured it at ${width} by ${height}.${m > 0 ? ` ${range} what is visible but missing from the accessibility tree.${inView}` : ""}`;
+  const alt = `Screenshot of the view as Vedilo captured it at ${width} by ${height}.${m > 0 ? ` ${range} what is visible but missing from the accessibility tree.${inView}` : ""}`;
   const listed = m === 1 ? "Box 1 is listed" : `Boxes 1 to ${m} are listed`;
-  const caption = `The view as Ally captured it.${m > 0 ? ` ${listed} under "Seen on screen, missing from the tree".` : ""}`;
+  const caption = `The view as Vedilo captured it.${m > 0 ? ` ${listed} under "Seen on screen, missing from the tree".` : ""}`;
   return `<figure class="shot"><div class="shot-frame"><img src="data:image/png;base64,${screenshot.toString("base64")}" alt="${esc(alt)}" width="${width}" height="${height}">${boxes.length > 0 ? `<div class="boxes" aria-hidden="true">${boxes.join("")}</div>` : ""}</div><figcaption>${esc(caption)}</figcaption></figure>`;
 }
 
@@ -289,7 +289,7 @@ function candidatesSection(proposal: Proposal): string {
   const body =
     m === 0
       ? `<p>${esc(NO_CANDIDATES)}</p>`
-      : `<p class="hint">These are not findings. A screen reader may not reach them, so a person should look. Ally doesn't judge them in this run.</p>
+      : `<p class="hint">These are not findings. A screen reader may not reach them, so a person should look. Vedilo doesn't judge them in this run.</p>
 <ol class="candidates">${candidates
           .map((candidate, index) => {
             const { width, height, x, y } = candidate.bounds;
@@ -307,7 +307,7 @@ ${body}
 function header(proposal: Proposal, title: string, extra = ""): string {
   const { url, takenAt, viewport } = proposal;
   return `<header>
-<p class="label">Ally AI · Plan to approve</p>
+<p class="label">Vedilo · Plan to approve</p>
 <h1 tabindex="-1">${esc(title)}</h1>
 <p class="muted">${esc(url)} · captured ${esc(dateWords(takenAt))} at ${esc(viewport.width)} × ${esc(viewport.height)}</p>
 ${extra}</header>`;
@@ -345,22 +345,22 @@ function planPage(proposal: Proposal & { discovery: { kind: "plan" } }, input: P
   const version = discovery.patternVersion !== undefined ? `, version ${esc(discovery.patternVersion)}` : "";
   const table = rulesTable(flows);
   const panel = `<div class="panel">
-<p class="label">Ally thinks this is</p>
+<p class="label">Vedilo thinks this is</p>
 <p class="kind">${kind.heading}</p>
 <div class="bar" aria-hidden="true"><div class="fill" style="width:${percent(discovery.confidence)}%"></div></div>
 <p><strong>${percent(discovery.confidence)}%</strong> match</p>
-${held.length > 0 ? `<p>What Ally saw that fits ${kind.fits}:</p><ul class="plain signals">${held.map(signalLine).join("")}</ul>` : ""}
-<p class="muted small">Ally needs ${percent(CONFIDENCE_THRESHOLD)}% or more, and ${percent(CONFIDENCE_MARGIN)} points ahead of any other kind. Pattern <code>${esc(discovery.pattern)}</code>${version}.</p>
+${held.length > 0 ? `<p>What Vedilo saw that fits ${kind.fits}:</p><ul class="plain signals">${held.map(signalLine).join("")}</ul>` : ""}
+<p class="muted small">Vedilo needs ${percent(CONFIDENCE_THRESHOLD)}% or more, and ${percent(CONFIDENCE_MARGIN)} points ahead of any other kind. Pattern <code>${esc(discovery.pattern)}</code>${version}.</p>
 </div>
 <fieldset class="match"><legend id="match-legend">${kind.question}</legend>
 <div class="message" id="match-error"></div>
-<div class="row"><input type="radio" name="match" id="match-yes" value="yes" aria-describedby="match-yes-hint"><label for="match-yes">${kind.yes}</label><span class="hint" id="match-yes-hint">Ally runs the flows you keep below.</span></div>
-<div class="row"><input type="radio" name="match" id="match-no" value="no" aria-describedby="match-no-hint"><label for="match-no">No, it's something else</label><span class="hint" id="match-no-hint">Ally approves nothing for this view and saves your answer for the team.</span></div>
+<div class="row"><input type="radio" name="match" id="match-yes" value="yes" aria-describedby="match-yes-hint"><label for="match-yes">${kind.yes}</label><span class="hint" id="match-yes-hint">Vedilo runs the flows you keep below.</span></div>
+<div class="row"><input type="radio" name="match" id="match-no" value="no" aria-describedby="match-no-hint"><label for="match-no">No, it's something else</label><span class="hint" id="match-no-hint">Vedilo approves nothing for this view and saves your answer for the team.</span></div>
 </fieldset>`;
 
   const body = `${header(proposal, TITLES.plan, `<noscript><p class="noscript">${esc(NOSCRIPT_TEXT)}</p></noscript>\n`)}
 <main>
-<p class="narrow">Ally looked at this view and proposes the tests below. Nothing runs until you approve. Answer two questions, then export your answers. It takes about a minute.</p>
+<p class="narrow">Vedilo looked at this view and proposes the tests below. Nothing runs until you approve. Answer two questions, then export your answers. It takes about a minute.</p>
 <section aria-labelledby="view-title">
 <h2 id="view-title">The view</h2>
 <div class="view-grid">
@@ -372,28 +372,28 @@ ${panel}
 </section>
 <section aria-labelledby="no-title" id="no-section" class="narrow" hidden>
 <h2 id="no-title">What is this view?</h2>
-<p>Then Ally approves nothing for this view.</p>
+<p>Then Vedilo approves nothing for this view.</p>
 <label class="field-label" for="goal">What is it, and what should be tested on it? (optional)</label>
 <textarea id="goal" name="goal" rows="3" maxlength="${MAX_ANSWER_TEXT}" aria-describedby="goal-hint"></textarea>
 <p class="hint after-field" id="goal-hint">For example "A login form: sign in with a wrong password". It's saved in this run's folder as a correction for the team.</p>
 </section>
 <section aria-labelledby="flows-title" id="flows-section" class="narrow">
-<h2 id="flows-title">Flows Ally will run</h2>
-<p class="hint">Each flow starts on a fresh copy of the page. Untick any flow you don't want. Ally checks only what its versioned rules define; it never makes up a check.</p>
+<h2 id="flows-title">Flows Vedilo will run</h2>
+<p class="hint">Each flow starts on a fresh copy of the page. Untick any flow you don't want. Vedilo checks only what its versioned rules define; it never makes up a check.</p>
 <p class="count" id="flow-count">${flows.length} of ${flows.length} flows chosen</p>
 <div class="message" id="flows-error"></div>
 ${flowGroups(flows)}
 <label class="field-label" for="missing">Is a flow missing? (optional)</label>
 <div class="message" id="missing-error"></div>
 <textarea id="missing" name="missing" rows="3" aria-describedby="missing-hint" data-hint="missing-hint"></textarea>
-<p class="hint after-field" id="missing-hint">One per line, up to ${MAX_MISSING_FLOWS}, for example "Sign up with an email that is already taken". Ally can't plan a flow from your words yet. It keeps them in this run's folder for the team.</p>
+<p class="hint after-field" id="missing-hint">One per line, up to ${MAX_MISSING_FLOWS}, for example "Sign up with an email that is already taken". Vedilo can't plan a flow from your words yet. It keeps them in this run's folder for the team.</p>
 ${skippedList(discovery.skipped, kind)}
 ${table.html}
 </section>
 ${candidatesSection(proposal)}
 <section aria-labelledby="export-title" class="export narrow">
 <h2 id="export-title">Export your answers</h2>
-<p class="hint">Your answers go in one file. Ally builds the final plan from it and runs only the flows you kept.</p>
+<p class="hint">Your answers go in one file. Vedilo builds the final plan from it and runs only the flows you kept.</p>
 <div id="export-errors"></div>
 <label class="field-label" for="approver-name">Your name</label>
 <div class="message" id="approver-name-error"></div>
@@ -409,16 +409,16 @@ ${candidatesSection(proposal)}
 // ----- a question or a reason ----------------------------------------------------------------
 
 const QUESTION_REASONS: Readonly<Record<QuestionReason, (count: number) => string>> = {
-  ambiguous: (count) => `${count > 2 ? `${count} kinds` : "Two kinds"} match almost equally, so Ally asks instead of guessing.`,
-  "no-match": () => "No kind of view Ally knows matches well enough.",
-  "not-a-form": () => "This view has no form fields, and Ally plans only form views so far.",
+  ambiguous: (count) => `${count > 2 ? `${count} kinds` : "Two kinds"} match almost equally, so Vedilo asks instead of guessing.`,
+  "no-match": () => "No kind of view Vedilo knows matches well enough.",
+  "not-a-form": () => "This view has no form fields, and Vedilo plans only form views so far.",
 };
 
 const REASON_CODES: Readonly<Record<DiscoveryReasonCode, string>> = {
-  "unknown-rule": "A pattern names a rule Ally doesn't have, so its checks can't be set up.",
+  "unknown-rule": "A pattern names a rule Vedilo doesn't have, so its checks can't be set up.",
   // A reason proposal doesn't name the pattern it matched, so the kind isn't named here (decision #200).
-  "no-flows": "The view matches a kind Ally knows, but none of its flows can be planned here.",
-  "invalid-plan": "The plan built for this view didn't pass Ally's own checks.",
+  "no-flows": "The view matches a kind Vedilo knows, but none of its flows can be planned here.",
+  "invalid-plan": "The plan built for this view didn't pass Vedilo's own checks.",
 };
 
 function scoreLine(score: PatternScore): string {
@@ -431,16 +431,16 @@ function nonePage(proposal: Proposal, input: PageInput): string {
   let intro: string;
   let box: string;
   if (discovery.kind === "question") {
-    intro = "Ally couldn't tell what kind of view this is, so it proposes no tests. It asks instead of guessing.";
+    intro = "Vedilo couldn't tell what kind of view this is, so it proposes no tests. It asks instead of guessing.";
     const scores = discovery.reason === "not-a-form" ? [] : discovery.candidates;
-    box = `<h3>Ally can't tell what kind of view this is</h3>
+    box = `<h3>Vedilo can't tell what kind of view this is</h3>
 <p>${esc(QUESTION_REASONS[discovery.reason](discovery.candidates.length))}</p>
 ${scores.length > 0 ? `<ul class="plain">${scores.map(scoreLine).join("")}</ul>` : ""}
-<p>Ally needs one kind at ${percent(CONFIDENCE_THRESHOLD)}% or more, and ${percent(CONFIDENCE_MARGIN)} points ahead of the next.</p>`;
+<p>Vedilo needs one kind at ${percent(CONFIDENCE_THRESHOLD)}% or more, and ${percent(CONFIDENCE_MARGIN)} points ahead of the next.</p>`;
   } else if (discovery.kind === "reason") {
-    intro = "Ally has no tests to propose for this view, so there is nothing to approve. It says why instead of guessing.";
+    intro = "Vedilo has no tests to propose for this view, so there is nothing to approve. It says why instead of guessing.";
     const issues = discovery.issues;
-    box = `<h3>Ally has no plan to propose for this view</h3>
+    box = `<h3>Vedilo has no plan to propose for this view</h3>
 <p>${esc(REASON_CODES[discovery.code] ?? discovery.reason)}</p>
 ${issues.length > 0 ? `<details class="disclosure"><summary>Why (${issues.length})</summary><ul class="plain issues">${issues.map((issue) => `<li>${esc(issue)}</li>`).join("")}</ul></details>` : ""}`;
   } else {
@@ -454,7 +454,7 @@ ${issues.length > 0 ? `<details class="disclosure"><summary>Why (${issues.length
 <h2 id="now-title">What happens now</h2>
 <p>There is nothing to approve for this view. To record that it wasn't tested, run:</p>
 <pre id="run-command">${commandHtml(runCommand(input.dir))}</pre>
-<p>The report then lists every criterion Ally has a rule for as "not tested in this run", with the reason. It is not a pass: a person checks the view.</p>
+<p>The report then lists every criterion Vedilo has a rule for as "not tested in this run", with the reason. It is not a pass: a person checks the view.</p>
 </section>
 <section aria-labelledby="view-title" class="narrow">
 <h2 id="view-title">The view</h2>

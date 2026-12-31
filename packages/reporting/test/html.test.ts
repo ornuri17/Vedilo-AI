@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { RUN_STATES } from "@ally-ai/shared";
+import { RUN_STATES } from "@vedilo/shared";
 import { LEDGER_HEADING, NO_MODEL_ANSWER, TEST_FAILURES_HEADING, buildReport, readRun, renderHtml, reportSchema, type Report } from "../src/index.ts";
 import { coverage, expectStructure, finding, plan, approval, repoLedger, tempDir, testFailure, writeFile, writeResults } from "./helpers.ts";
 
@@ -135,10 +135,10 @@ describe("test failures and inconclusive results", () => {
 
   it("says a cassette miss is inconclusive for want of a recorded answer", () => {
     const dir = tempDir();
-    writeResults(dir, [{ findings: [finding({ verdict: "inconclusive", observed: "No recorded model answer for rule.x v1 (key abc). Record it with ALLY_JUDGMENT_MODEL=record" })] }]);
+    writeResults(dir, [{ findings: [finding({ verdict: "inconclusive", observed: "No recorded model answer for rule.x v1 (key abc). Record it with VEDILO_JUDGMENT_MODEL=record" })] }]);
     const html = htmlFor(dir);
     expect(html).toContain(`<dd>${NO_MODEL_ANSWER}</dd>`);
-    expect(html).not.toContain("ALLY_JUDGMENT_MODEL");
+    expect(html).not.toContain("VEDILO_JUDGMENT_MODEL");
   });
 });
 
@@ -197,10 +197,10 @@ describe("the criteria ledger", () => {
   it("shows No failures found, then the ledger numbers, in the summary", () => {
     const report = cleanReport();
     expect(report.state).toBe("no_failures");
-    expect(report.stateMessage).toMatch(/^No failures found\. This is not a pass: 0 checks were inconclusive and 21 criteria were not tested; of the 55 criteria, 2 are settled by Ally, 2 need a person, 30 are not built yet and 21 were not tested in this run\.$/);
+    expect(report.stateMessage).toMatch(/^No failures found\. This is not a pass: 0 checks were inconclusive and 21 criteria were not tested; of the 55 criteria, 2 are settled by Vedilo, 2 need a person, 30 are not built yet and 21 were not tested in this run\.$/);
     const html = renderHtml(report);
     expect(html).toContain(`<p class="state">${report.stateMessage}</p>`);
-    expect(html).toContain('<dt>Criteria ledger</dt><dd>2 of 55 settled by Ally, 0 flagged only, 2 need a person, 30 not built yet, 21 not tested in this run. <a href="#ledger">See the criteria ledger</a>.</dd>');
+    expect(html).toContain('<dt>Criteria ledger</dt><dd>2 of 55 settled by Vedilo, 0 flagged only, 2 need a person, 30 not built yet, 21 not tested in this run. <a href="#ledger">See the criteria ledger</a>.</dd>');
   });
 
   it("is a section after the test failures: heading, summary line, then a captioned table in a labelled, focusable region", () => {
@@ -208,7 +208,7 @@ describe("the criteria ledger", () => {
     const headings = [...html.matchAll(/<h2[^>]*>([^<]*)<\/h2>/g)].map((m) => m[1]);
     expect(headings).toEqual(["Summary", "Findings", "Inconclusive results", TEST_FAILURES_HEADING, LEDGER_HEADING, "Coverage", "Run details"]);
     const ledger = section(html);
-    expect(ledger).toMatch(/^<section aria-labelledby="ledger"><h2 id="ledger">Criteria ledger<\/h2>\n<p>2 of 55 settled by Ally, 0 flagged only, 2 need a person, 30 not built yet, 21 not tested in this run\.<\/p>/);
+    expect(ledger).toMatch(/^<section aria-labelledby="ledger"><h2 id="ledger">Criteria ledger<\/h2>\n<p>2 of 55 settled by Vedilo, 0 flagged only, 2 need a person, 30 not built yet, 21 not tested in this run\.<\/p>/);
     expect(ledger).toContain('<div class="scroll" role="region" aria-label="Criteria ledger table" tabindex="0"><table class="ledger"><caption>Every WCAG 2.2 level A and AA criterion (55) and its status in this run</caption>');
     expect(ledger).toContain('<thead><tr><th scope="col">Criterion</th><th scope="col">Name</th><th scope="col">Level</th><th scope="col">Status</th><th scope="col">Tested in</th><th scope="col">Reason</th></tr></thead>');
     expect(ledger.match(/<tr><th scope="row">/g)).toHaveLength(55);
@@ -348,7 +348,7 @@ describe("npm run report", () => {
     // The ledger comes from the repo's own criteria list and rules.
     expect(report.ledger).toEqual(buildReport(readRun(join(dir, "results.json")), { ledger: repoLedger() }).ledger);
     expect(report.ledger?.total).toBe(55);
-    expect(stdout).toMatch(/^criteria ledger: \d+ of 55 settled by Ally, /m);
+    expect(stdout).toMatch(/^criteria ledger: \d+ of 55 settled by Vedilo, /m);
   }, 30_000);
 
   it("keeps evidence links valid when --out is in another folder", () => {

@@ -27,7 +27,7 @@ let pageFile: string;
 let fixtureHash: string;
 beforeAll(async () => {
   fixtureHash = sha256(FIXTURE_PAGE);
-  temp = mkdtempSync(join(tmpdir(), "ally-loop-"));
+  temp = mkdtempSync(join(tmpdir(), "vedilo-loop-"));
   pageFile = join(temp, "index.html");
   copyFileSync(FIXTURE_PAGE, pageFile);
   browser = await chromium.launch();
@@ -43,7 +43,7 @@ afterAll(async () => {
  * the rerun replaces the report instead of adding to it.
  */
 async function auditAndCheck(): Promise<{ code: number; document: FindingsDocument }> {
-  const folder = join("ally-ai-report", folderName({ name: NAME }));
+  const folder = join("vedilo-report", folderName({ name: NAME }));
   const context = await browser.newContext({ viewport: { width: 1000, height: 700 } });
   try {
     const page = await context.newPage();

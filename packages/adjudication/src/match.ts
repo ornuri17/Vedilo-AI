@@ -1,6 +1,6 @@
 // npm run adjudicate -- match <reference-set.json>
 //
-// Proposes, for each page of a reference set, which of Ally's findings is the same violation as an
+// Proposes, for each page of a reference set, which of Vedilo's findings is the same violation as an
 // issue of the person's audit: the `matchedFindingId` Or may then set on that vendor issue by hand.
 // It only proposes. Decision 0030 says there is no automatic matching, so nothing here writes a
 // file: Or checks each proposal and types the ones he confirms into the audit file before `build`.
@@ -11,7 +11,7 @@
 // issue that several findings fit, or a finding that fits several vendor issues, is left unmatched
 // and listed, because picking one would be a guess.
 
-import { reportSchema, type Report, type ReportFinding } from "@ally-ai/reporting";
+import { reportSchema, type Report, type ReportFinding } from "@vedilo/reporting";
 import { EXIT, type Command, type ExitCode, type Output } from "./command.ts";
 import { readJson } from "./merge.ts";
 import { RepoPathError } from "./paths.ts";
@@ -80,7 +80,7 @@ const fits = (issue: VendorIssue, page: string, finding: ReportFinding, findingP
   finding.criteria.some((criterion) => issue.criteria.includes(criterion.id));
 
 /**
- * The proposals for one page: its audit and Ally's report. The candidates are the report's
+ * The proposals for one page: its audit and Vedilo's report. The candidates are the report's
  * findings and its inconclusive results, since a vendor issue may match either (decision 0030).
  */
 export function proposeMatches(report: Report, audit: VendorIssues): PageMatches {

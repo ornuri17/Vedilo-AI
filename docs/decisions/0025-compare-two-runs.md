@@ -1,8 +1,8 @@
-# 0025 — `ally-ai compare <old> <new>` and `compareReports`
+# 0025 — `vedilo compare <old> <new>` and `compareReports`
 
 Date: 2026-12-28 · Status: Agent-decided (engineer, issue #54, feature #25 card 1; technical plan on #25, "Card 1")
 
-**Decision.** `npm run ally-ai -- compare <old> <new>` lists the findings that are new, fixed, unchanged, not checked and no longer run between two runs. It exits like `check`: 0 with no new confirmed finding, 1 with one, and 2 for a missing path or a bad `report.json`. The comparison is `compareReports(old, new)` in `packages/reporting/src/compare.ts`: a pure function on report objects with no I/O, so the pull-request check (feature #25, card 3) can use it without `audit` and Playwright.
+**Decision.** `npm run vedilo -- compare <old> <new>` lists the findings that are new, fixed, unchanged, not checked and no longer run between two runs. It exits like `check`: 0 with no new confirmed finding, 1 with one, and 2 for a missing path or a bad `report.json`. The comparison is `compareReports(old, new)` in `packages/reporting/src/compare.ts`: a pure function on report objects with no I/O, so the pull-request check (feature #25, card 3) can use it without `audit` and Playwright.
 
 ## Choices
 
@@ -21,11 +21,11 @@ The tech lead's plan on #25 decided the matching key, the verdict moves, what co
 - **Output.** With no baseline the first line is "No baseline yet; all findings are shown as new". Then come a line of counts, and a section for each list that isn't empty: New, Fixed, Unchanged, "Not checked, so not counted as fixed", and No longer run. Each finding line gives the verdict, the rule and version, the criteria, the element, and the folder and call. The standing line comes last. Every line goes through the same scrub and whitespace fold as `check`'s.
 - **`compare --json` is a usage error (exit 2)**, not ignored, so no one relies on a format that doesn't exist yet.
 - **`USAGE` is one string on two lines**, one per command, so that each usage mistake is still one write to stderr.
-- **The type is named `ReportVerdict`**, not `Verdict`, which `@ally-ai/shared` already exports with `pass` in it.
+- **The type is named `ReportVerdict`**, not `Verdict`, which `@vedilo/shared` already exports with `pass` in it.
 
 ## How it is tested
 
 - `packages/reporting/test/compare.test.ts` runs on reports that `buildReport` built from results files written for the test. It covers new, fixed and unchanged; the key (sorted criteria, `(page)`, folder, rule); duplicates both ways; suspected to confirmed and back; inconclusive results; and not checked for a test failure, a call that still says completed but has a test failure, an untested rule with its reason, no coverage row, one of two criteria untested, a call that didn't run, and a parked call. It also covers no longer run with folders gone and added, no baseline, a new folder's confirmed finding, a duplicate folder name, and inputs left unchanged.
 - `packages/audit/test/compare.test.ts` runs on report folders written for the test. It covers exit 0, exit 1 (a new finding, and suspected to confirmed), exit 0 for a drop to suspected, a blocked run never listed as fixed, and a gone folder. It covers exit 2 for a missing path on either side, a file, an invalid `report.json`, bad JSON, and a `<new>` with no report. It also covers the no-baseline output, a report folder against a root, two report folders with different names, and relative paths through `main`.
-- `packages/audit/test/compare.browser.test.ts` audits `fixtures/fx-01` from the fixture server, and a temp copy with the email field's label removed. Before to after gives two new confirmed findings and exit 1. After to before gives them as fixed and exit 0. A blocked run of the same test (a closed page) gives not checked and never fixed. The same result comes through `npm run ally-ai -- compare`, and the fixture page's hash is unchanged.
+- `packages/audit/test/compare.browser.test.ts` audits `fixtures/fx-01` from the fixture server, and a temp copy with the email field's label removed. Before to after gives two new confirmed findings and exit 1. After to before gives them as fixed and exit 0. A blocked run of the same test (a closed page) gives not checked and never fixed. The same result comes through `npm run vedilo -- compare`, and the fixture page's hash is unchanged.
 - `packages/audit/test/cli.test.ts` checks that the usage text names both commands, and that compare with no path, one path, three paths, `--json` or an unknown flag exits 2 with it.

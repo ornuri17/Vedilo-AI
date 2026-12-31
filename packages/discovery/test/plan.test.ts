@@ -6,8 +6,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { loadRules, type PatternEntry, type PatternIntent, type RuleRegistry, type ViewFact } from "@ally-ai/kb";
-import type { A11yNode, A11ySnapshot, Plan, PlanFlow, Scenario } from "@ally-ai/shared";
+import { loadRules, type PatternEntry, type PatternIntent, type RuleRegistry, type ViewFact } from "@vedilo/kb";
+import type { A11yNode, A11ySnapshot, Plan, PlanFlow, Scenario } from "@vedilo/shared";
 import { planFor } from "../../../fixtures/harness/src/planner.ts";
 import { checkDiscoveredPlan, discoverPlan, expectationSources, planFromEntries, universalPatterns, viewFacts, type Discovery } from "../src/index.ts";
 

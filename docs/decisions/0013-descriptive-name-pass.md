@@ -21,9 +21,9 @@ Date: 2026-12-27 · Status: accepted (Agent-decided, engineer, PR for issue #15;
 
 ```sh
 rm -f runs/requests.jsonl
-ALLY_JUDGMENT_MODEL=off ALLY_JUDGMENT_REQUEST_LOG=runs/requests.jsonl npm run fixtures:run -- --viewport 1280x800 --out runs/a/results.json
-ALLY_JUDGMENT_MODEL=off ALLY_JUDGMENT_REQUEST_LOG=runs/requests.jsonl npm run fixtures:run -- --viewport 1440x900 --out runs/b/results.json
-npm run judge:record -w @ally-ai/judgment -- --requests runs/requests.jsonl
+VEDILO_JUDGMENT_MODEL=off VEDILO_JUDGMENT_REQUEST_LOG=runs/requests.jsonl npm run fixtures:run -- --viewport 1280x800 --out runs/a/results.json
+VEDILO_JUDGMENT_MODEL=off VEDILO_JUDGMENT_REQUEST_LOG=runs/requests.jsonl npm run fixtures:run -- --viewport 1440x900 --out runs/b/results.json
+npm run judge:record -w @vedilo/judgment -- --requests runs/requests.jsonl
 npm test && npm run test:browser
 ```
 

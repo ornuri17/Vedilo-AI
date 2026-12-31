@@ -6,8 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { captureTree, observeActivation } from "@ally-ai/capture";
-import type { Observation } from "@ally-ai/shared";
+import { captureTree, observeActivation } from "@vedilo/capture";
+import type { Observation } from "@vedilo/shared";
 import { CassetteStore, createModelPort, type ModelPort } from "../src/index.ts";
 import { errorSuggestion } from "../src/checks/error-suggestion.ts";
 import { FIELD_CSS, keyOf, launch, openHtml, run, verdicts } from "./pages.ts";
@@ -47,7 +47,7 @@ const TWO_ERRORS = (first: string, second: string) => `
     }`)}`;
 
 function recorder(payload: unknown | ((prompt: string) => unknown)) {
-  const dir = mkdtempSync(join(tmpdir(), "ally-es-"));
+  const dir = mkdtempSync(join(tmpdir(), "vedilo-es-"));
   dirs.push(dir);
   const provider = fakeProvider(typeof payload === "function" ? (payload as (prompt: string) => unknown) : [payload]);
   const port: ModelPort = createModelPort({ mode: "record", limits: LIMITS, provider, cassettes: new CassetteStore(dir) });
@@ -98,7 +98,7 @@ describe("rule.forms.error-suggestion", () => {
 
   it("is inconclusive when nothing is recorded for the step", async () => {
     const observation = await submitted(TWO_ERRORS("Invalid input", "Invalid input"));
-    const dir = mkdtempSync(join(tmpdir(), "ally-es-"));
+    const dir = mkdtempSync(join(tmpdir(), "vedilo-es-"));
     dirs.push(dir);
     const replay = createModelPort({ mode: "replay", limits: LIMITS, cassettes: new CassetteStore(dir) });
     expect(verdicts(run(errorSuggestion, [observation], { model: () => replay }))).toEqual({ "Full name": ["inconclusive"], "Work email": ["inconclusive"] });

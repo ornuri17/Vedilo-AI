@@ -5,7 +5,7 @@
 // as text, and a label read just before its control is merged into the control, so nothing is
 // announced twice. Phase 2 replaces this emulation with NVDA's real Browse Mode.
 
-import type { A11ySnapshot, ReadingItem, ReadingStream } from "@ally-ai/shared";
+import type { A11ySnapshot, ReadingItem, ReadingStream } from "@vedilo/shared";
 import { normalizeLabel } from "./keys.ts";
 
 const LANDMARKS = new Set(["banner", "main", "contentinfo", "navigation", "complementary", "search"]);

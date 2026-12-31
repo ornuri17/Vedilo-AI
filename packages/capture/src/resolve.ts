@@ -3,7 +3,7 @@
 // match exactly one visible, enabled element. No match is target_not_found and more than one is
 // ambiguous_target: both are test failures, never product findings.
 
-import type { A11ySnapshot, TargetRef } from "@ally-ai/shared";
+import type { A11ySnapshot, TargetRef } from "@vedilo/shared";
 import { normalizeLabel } from "./keys.ts";
 
 export type Resolution =

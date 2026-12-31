@@ -3,9 +3,9 @@
 // never a finding: guards decide when to stop, and only rules decide what counts as a failure.
 
 import { createHash } from "node:crypto";
-import type { Guards } from "@ally-ai/kb";
-import { actionRiskFloor, DEFAULT_RISKS, NEVER_RISKS, stricterRisk, type A11ySnapshot, type GuardDecision, type PlanAction, type PlanFlow, type RiskClass, type TestFailure } from "@ally-ai/shared";
-import type { PageResources } from "@ally-ai/capture";
+import type { Guards } from "@vedilo/kb";
+import { actionRiskFloor, DEFAULT_RISKS, NEVER_RISKS, stricterRisk, type A11ySnapshot, type GuardDecision, type PlanAction, type PlanFlow, type RiskClass, type TestFailure } from "@vedilo/shared";
+import type { PageResources } from "@vedilo/capture";
 
 export interface Stop {
   reason: TestFailure["reason"];

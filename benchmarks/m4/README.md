@@ -77,7 +77,7 @@ No run answered `does_not_meet` where the cassette didn't, or the other way roun
 How it was recorded: the engineer called agentd's `record_answers` tool (nuri-agents #452) with `requests: benchmarks/m4/model-requests.jsonl` and `repeat: 5`. agentd ran the default branch's recorder (`judge:record --repeat 5`, at f04958c) in a container of its own and wrote the samples into `packages/judgment/stability/`, one file per request, committed as they came. That was 140 live calls on `claude-opus-5-5` with plan usage, and every cassette was kept as it was (`kept` for all 28; no file under `packages/judgment/cassettes/` changed). Then:
 
 ```sh
-npm run judge:stability -w @ally-ai/judgment -- --requests benchmarks/m4/model-requests.jsonl --out benchmarks/m4/stability.md
+npm run judge:stability -w @vedilo/judgment -- --requests benchmarks/m4/model-requests.jsonl --out benchmarks/m4/stability.md
 ```
 
 It reads files only and exits 0, with nothing under "Not measured". To measure again after a prompt change, record a new request log and ask `record_answers` for it with `repeat: 5` in the PR's own turn.

@@ -1,5 +1,5 @@
 {
-  "name": "@ally-ai/judgment",
+  "name": "@vedilo/judgment",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -7,9 +7,9 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@ally-ai/capture": "*",
-    "@ally-ai/kb": "*",
-    "@ally-ai/shared": "*"
+    "@vedilo/capture": "*",
+    "@vedilo/kb": "*",
+    "@vedilo/shared": "*"
   },
   "scripts": {
     "judge:record": "tsx src/model/record-cli.ts",

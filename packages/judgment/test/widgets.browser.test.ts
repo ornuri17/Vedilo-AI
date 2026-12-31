@@ -4,8 +4,8 @@
 
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { captureTree, observeDialogFocus, observeView, observeWidgetKeys } from "@ally-ai/capture";
-import type { Observation, Rule } from "@ally-ai/shared";
+import { captureTree, observeDialogFocus, observeView, observeWidgetKeys } from "@vedilo/capture";
+import type { Observation, Rule } from "@vedilo/shared";
 import { dialogFocus, stateExposed, tableStructure, widgetKeys } from "../src/checks/widgets.ts";
 import type { Check } from "../src/types.ts";
 import { keyOf, launch, openHtml, verdicts } from "./pages.ts";

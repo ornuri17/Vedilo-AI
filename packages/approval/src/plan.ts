@@ -8,11 +8,11 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { chromium, type Browser, type BrowserContext, type Route } from "playwright";
-import { captureTree, listCandidates, screenshot, scrubSnapshot, type Candidate } from "@ally-ai/capture";
-import { discoverPlan, scorePattern, viewFacts, type Discovery } from "@ally-ai/discovery";
-import type { InputPurpose, PatternEntry, PatternSignal, RuleRegistry, ViewFact } from "@ally-ai/kb";
-import type { A11ySnapshot, FingerprintEntry, PlanLimits } from "@ally-ai/shared";
-import { isLoopbackUrl } from "@ally-ai/site";
+import { captureTree, listCandidates, screenshot, scrubSnapshot, type Candidate } from "@vedilo/capture";
+import { discoverPlan, scorePattern, viewFacts, type Discovery } from "@vedilo/discovery";
+import type { InputPurpose, PatternEntry, PatternSignal, RuleRegistry, ViewFact } from "@vedilo/kb";
+import type { A11ySnapshot, FingerprintEntry, PlanLimits } from "@vedilo/shared";
+import { isLoopbackUrl } from "@vedilo/site";
 import { targetFingerprint } from "./fingerprint.ts";
 import { PAGE_FILE, renderApprovalPage } from "./page.ts";
 
@@ -32,7 +32,7 @@ export interface ProposalFacts {
 /**
  * Discovery's answer as the proposal holds it: a plan comes with its target fingerprint, and with
  * the matched entry's version and the signals of it that held on the view, which the approval page
- * shows as "what Ally saw" (decision #200). Both are optional, so a proposal written before them
+ * shows as "what Vedilo saw" (decision #200). Both are optional, so a proposal written before them
  * still reads.
  */
 export type ProposedDiscovery =
