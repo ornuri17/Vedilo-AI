@@ -20,4 +20,4 @@ The card's other suggestion was to close windows on in-page markers by polling u
 
 - `pointer-cancel.browser.test.ts`, new test: open 150, 250 or 500 ms × close 0, 400 or 600 ms, on links and on buttons, plus "Item 90 250/400", which acts on mousedown. Every pointer move and release waits, after it is made, the next delay of a cycle, and each tree read waits one before it reads. The cycles are 60 ms; 0, 250, 0, 0, 120, 40 ms; and 180, 0, 90, 0, 320 ms. All 54 hover items pass, and Item 90 is reported and repeated on all 6 pages. The probe on `main` fails it: 2 link items read `afterRelease: ["content"]` on one run.
 - Every existing test in the file passes unchanged.
-- The card's load run is in the PR: how many runs, and under what load.
+- The card's load run: "passes hover menus on links and buttons for each open and close delay" 20 times. That was 5 rounds of 4 copies at once, with 4 busy loops on the machine's 4 cores the whole time, and no OOM kill. All 20 passed (125 to 154 s each), with no `afterRelease: ["content"]` on any hover item. The card asked for several copies; 4 at once is the most the engineer's 3 GiB container fits.
