@@ -2,9 +2,15 @@
 // target, at most 10, it moves focus onto the target by Tab (so what focus shows is already
 // there), rests the real pointer on it and captures the page, presses the button down and
 // captures: did the press do something before release? Then it moves the pointer off the target,
-// to a point where nothing interactive is under it, releases the button there and captures again:
-// is the page as it was before the pointer came, or is what the press did still done? A press that changed something that stayed is made a second time from the page put
-// back, so a change a page timer made between two captures isn't taken for the press's.
+// to a point where nothing interactive is under it, releases the button there, moves it once more
+// (so the page sees it leave after a link's drag) and captures again: is the page as it was before
+// the pointer came, or is what the press did still done?
+//
+// A press whose change stayed is checked against the page itself. The page is put back, and the
+// same hover and moves are made with no press (the control), at the page age of the press, held
+// longer: what they change, hover menus and tooltips on their own delays or content a page timer
+// shows after load, isn't the press's. Then the press is made a second time, after the control and
+// so at another page age, and has to change something outside the control's places again.
 //
 // The targets: the step's target when it is a control the pointer activates (a button, link,
 // checkbox, tab, menu item, option, or an element with a click or pointer handler), else the ones
@@ -13,11 +19,14 @@
 // (`skip`, from executor/src/consequence.ts) are never pressed.
 //
 // What counts as a change: the tree (by semantic key, never focus, and only the nodes that didn't
-// change by themselves in a wait before the first press), a new URL or document, a popup, a submit
-// (the change-of-context watch, context.ts). A press whose change stayed puts the page back by
-// loading the URL it started on again; a page reached by a post, or with state from earlier steps,
-// may not come back that way. At the end the pointer goes to rest, focus goes back by Tab and the
-// scroll position is restored, and the page is checked: URL, tree, focus, scroll and every field's
+// change by themselves in a wait with no input), a new URL or document, a popup, a submit (the
+// change-of-context watch, context.ts). The wait comes once the page is `settleMs` old, at the
+// start and after each reload, so what a page shows on a timer after load is in the page compared.
+// A press whose change stayed puts the page back by loading the URL it started on again; a page
+// reached by a post, or with state from earlier steps, may not come back that way, so each reload's
+// tree, settled as at the start, is checked against the baseline (with up to `backMs` for what a
+// timer shows or hides later, a toast). At the end the pointer goes to rest, focus goes back by Tab
+// and the scroll position is restored, and the page is checked: URL, focus, scroll and every field's
 // value (a digest, never the value). A page that isn't back is an error, which the executor records
 // as a TestFailure (environment_error).
 //
@@ -46,15 +55,21 @@ export interface PointerCancelOptions {
   hoverMs?: number;
   /** How long the page gets to respond to the press, and to the release. */
   waitMs?: number;
-  /** The wait with no input before the first press, which tells what the page changes by itself. */
+  /** The wait with no input before the first press and after each reload, which tells what the page changes by itself. */
   quietMs?: number;
+  /** How old the page is, at least, before that wait: what a page shows on a timer after load is there by then. */
+  settleMs?: number;
+  /** How long, at most, the control waits to reach the page age at which the press it checks was made. */
+  alignMs?: number;
+  /** How long the final check waits, at most, for the tree to come back from what the page changes by itself after a load. */
+  backMs?: number;
   /** Where the snapshots after a press that changed something go; none are stored without it. */
   evidence?: EvidenceStore;
   /** Prefix of the evidence file names. */
   prefix?: string;
 }
 
-export const POINTER_CANCEL_DEFAULTS = { maxTargets: 10, hoverMs: 100, waitMs: CONTEXT_TIMING.dwellMs, quietMs: 500 } as const;
+export const POINTER_CANCEL_DEFAULTS = { maxTargets: 10, hoverMs: 100, waitMs: CONTEXT_TIMING.dwellMs, quietMs: 500, settleMs: 2000, alignMs: 5000, backMs: 3000 } as const;
 
 /** What the probe did, and the trees it read. */
 export interface PointerCancelRun {
@@ -127,6 +142,29 @@ export function changesOf(places: ReadonlySet<string>, noise: ReadonlySet<string
   return CHANGE_ORDER.filter((change) => found.has(change));
 }
 
+/**
+ * Every place where the tree changed over a run of captures: between each one and the first, and
+ * between each one and the next. A menu that opens and closes again in the run is in it. Pure.
+ */
+export function placesOver(trees: readonly A11ySnapshot[]): Set<string> {
+  const places = new Set<string>();
+  for (let index = 1; index < trees.length; index++) {
+    for (const place of changePlaces(trees[0]!, trees[index]!)) places.add(place);
+    for (const place of changePlaces(trees[index - 1]!, trees[index]!)) places.add(place);
+  }
+  return places;
+}
+
+// The viewport's corners and edge middles, as a page function's expression over `w` and `h`: where a
+// pointer at rest, or released off a target, is tried first.
+const EDGE_POINTS = "[[2, 2], [w - 3, 2], [2, h - 3], [w - 3, h - 3], [Math.floor(w / 2), h - 3], [w - 3, Math.floor(h / 2)], [2, Math.floor(h / 2)], [Math.floor(w / 2), 2]]";
+// What the pointer may not be released on: every control, by tag, attribute and role (the activated and set roles, and grid cells).
+const CONTROL_SELECTOR = [
+  "a[href]", "button", "input", "select", "textarea", "label", "summary", "option", "iframe", "[tabindex]", "[contenteditable]", "[draggable=true]",
+  "[onclick]", "[onmousedown]", "[onmouseup]", "[onpointerdown]", "[onpointerup]",
+  ...[...ACTIVATED_ROLES, ...SET_ROLES, "gridcell"].map((role) => `[role="${role}"]`),
+].join(",");
+
 // On the target: a point on it that is on top, the centre first, then points around it; and a point
 // off it, where nothing interactive is under the pointer (the page itself, or plain content around
 // the target), the viewport's corners and edges first, then points just outside the target's box.
@@ -144,8 +182,7 @@ const POINTS_FN = `function () {
       if (hitOn(x, y)) { on = [x, y]; break; }
     }
   }
-  const roles = ["button", "link", "checkbox", "radio", "switch", "tab", "menuitem", "menuitemcheckbox", "menuitemradio", "option", "treeitem", "textbox", "searchbox", "combobox", "listbox", "slider", "spinbutton", "scrollbar", "gridcell"];
-  const controls = "a[href],button,input,select,textarea,label,summary,option,iframe,[tabindex],[contenteditable],[draggable=true],[onclick],[onmousedown],[onmouseup],[onpointerdown],[onpointerup]," + roles.map((role) => '[role="' + role + '"]').join(",");
+  const controls = ${JSON.stringify(CONTROL_SELECTOR)};
   const free = (x, y) => {
     if (x < 0 || y < 0 || x >= w || y >= h) return false;
     const hit = document.elementFromPoint(x, y);
@@ -153,17 +190,16 @@ const POINTS_FN = `function () {
     if (hit === document.documentElement || hit === document.body) return true;
     return !hit.closest(controls) && !hit.isContentEditable;
   };
-  const points = [[2, 2], [w - 3, 2], [2, h - 3], [w - 3, h - 3], [Math.floor(w / 2), h - 3], [w - 3, Math.floor(h / 2)], [2, Math.floor(h / 2)], [Math.floor(w / 2), 2],
+  const points = [...${EDGE_POINTS},
     [r.left + r.width / 2, r.top - 24], [r.left + r.width / 2, r.bottom + 24], [r.left - 24, r.top + r.height / 2], [r.right + 24, r.top + r.height / 2]];
   const off = points.find(([x, y]) => free(x, y)) || null;
   return [on, off];
 }`;
 
-// A point where nothing interactive is under the pointer, for resting it: as POINTS_FN's off point, with no target.
+// A point where nothing interactive is under the pointer, for resting it: one of POINTS_FN's edge points with only the page under it.
 const REST_FN = `(() => {
   const w = innerWidth, h = innerHeight;
-  const points = [[2, 2], [w - 3, 2], [2, h - 3], [w - 3, h - 3], [Math.floor(w / 2), h - 3], [w - 3, Math.floor(h / 2)], [2, Math.floor(h / 2)], [Math.floor(w / 2), 2]];
-  for (const [x, y] of points) {
+  for (const [x, y] of ${EDGE_POINTS}) {
     const hit = document.elementFromPoint(x, y);
     if (!hit || hit === document.documentElement || hit === document.body) return [x, y];
   }
@@ -178,34 +214,65 @@ const STILL_ON_FN = (x: number, y: number) => `function () { const hit = documen
 
 type Point = [number, number];
 
+/** One press, as read: where the tree changed on the press and after the release, and what the context watch saw. */
+interface Press {
+  /** The page's age, in ms, when the pointer came onto the target. */
+  age: number;
+  onPlaces: Set<string>;
+  onContext: RawContextChange | undefined;
+  releasePlaces: Set<string>;
+  releaseContext: RawContextChange | undefined;
+  pressed: CapturedTree;
+  released: CapturedTree;
+}
+
+/** What the same hover and moves changed with no press: the tree's places and the context's changes. */
+interface Control {
+  places: Set<string>;
+  context: PointerChange[];
+}
+
 const scrollOf = (page: Page) => page.evaluate(() => [scrollX, scrollY] as Point);
+const ageOf = (page: Page) => page.evaluate(() => performance.now());
 
 /**
  * Runs the probe on the step's target `key`, from the page as it is. It never throws for a page that
  * isn't put back: `notBack` says what isn't, and observePointerCancel turns that into an error.
  */
 export async function pointerCancelProbe(page: Page, key: string, tree?: CapturedTree, options: PointerCancelOptions = {}): Promise<PointerCancelRun> {
-  const { maxTargets, hoverMs, waitMs, quietMs } = { ...POINTER_CANCEL_DEFAULTS, ...options };
+  const { maxTargets, hoverMs, waitMs, quietMs, settleMs, alignMs, backMs } = { ...POINTER_CANCEL_DEFAULTS, ...options };
   const skip = new Set(options.skip ?? []);
+  const noise = new Set<string>();
   const rest = async () => {
     const [x, y] = (await page.evaluate(REST_FN)) as Point;
     await page.mouse.move(x, y);
   };
+  /**
+   * The pointer at rest, the page at least `settleMs` old, then a wait with no input: the places it
+   * changes in that wait are noise, left out of every comparison from then on.
+   */
+  const settle = async () => {
+    await rest();
+    const young = settleMs - (await ageOf(page));
+    if (young > 0) await sleep(young);
+    const before = await captureTree(page);
+    const quiet = await watchContext(page);
+    let alone: RawContextChange | undefined;
+    try {
+      const mark = await quiet.mark();
+      await sleep(quietMs);
+      alone = await quiet.since(mark, null, false);
+    } finally {
+      await quiet.stop();
+    }
+    const after = await captureTree(page);
+    const places = changePlaces(before.snapshot, after.snapshot);
+    for (const place of places) noise.add(place);
+    return { after, places, alone };
+  };
 
   // The page at rest, and what it changes by itself in a wait with no input.
-  await rest();
-  const first = await captureTree(page);
-  const quiet = await watchContext(page);
-  let alone: RawContextChange | undefined;
-  try {
-    const mark = await quiet.mark();
-    await sleep(quietMs);
-    alone = await quiet.since(mark, null, false);
-  } finally {
-    await quiet.stop();
-  }
-  const baseline = await captureTree(page);
-  const noise = changePlaces(first.snapshot, baseline.snapshot);
+  const { after: baseline, places: changedFirst, alone } = await settle();
   const contextAlone = Boolean(alone && (alone.url || alone.newPages || alone.submitted));
   const startUrl = page.url();
   const startScroll = await scrollOf(page);
@@ -222,15 +289,35 @@ export async function pointerCancelProbe(page: Page, key: string, tree?: Capture
   const evidence: EvidenceRef[] = [];
   let current = baseline;
   let stored = 0;
+  let reloadedNotBack = false;
 
-  /** Loads the start URL again: the one way back from a change that stayed. */
+  /** Whether the tree is the baseline's, the noise aside. */
+  const contentBack = (now: CapturedTree) => [...changePlaces(baseline.snapshot, now.snapshot)].every((place) => noise.has(place));
+  /**
+   * Loads the start URL again, the one way back from a change that stayed, and lets it settle as at
+   * the start, so it is compared with the baseline at the same page age. Content a timer shows or
+   * hides later than that (a toast) gets up to `backMs` to match.
+   */
   const putBack = async () => {
     await page.goto(startUrl, { waitUntil: "load" }).catch(() => undefined);
-    await rest();
-    current = await captureTree(page);
+    current = (await settle()).after;
+    for (const until = Date.now() + backMs; !contentBack(current) && Date.now() < until;) {
+      await sleep(waitMs);
+      current = await captureTree(page);
+    }
+    if (!contentBack(current)) reloadedNotBack = true;
   };
-  /** One press on `on`, released at `off`, against the page at rest (`start`). */
-  const press = async (targetKey: string, on: Point, off: Point, start: CapturedTree, record: boolean) => {
+  /** Moves the pointer from on the target to `off`, as a press does. */
+  const leave = async (off: Point) => {
+    await page.mouse.move(...off, { steps: 5 });
+  };
+  /** Moves it once more by a pixel: after a link's drag the page sees the pointer leave only on the next move. */
+  const nudge = async (off: Point) => {
+    await page.mouse.move(off[0] + 1, off[1] + 1);
+  };
+  /** One press on `on`, released at `off`, against the page at rest (`start`). Null when the point isn't on the target once hovered. */
+  const press = async (targetKey: string, on: Point, off: Point, start: CapturedTree): Promise<Press | null> => {
+    const age = await ageOf(page);
     await page.mouse.move(...on);
     await sleep(hoverMs);
     const hovered = await captureTree(page);
@@ -243,23 +330,65 @@ export async function pointerCancelProbe(page: Page, key: string, tree?: Capture
       await page.mouse.down();
       await sleep(waitMs);
       const pressed = await captureTree(page);
-      const onPress = changesOf(changePlaces(hovered.snapshot, pressed.snapshot), noise, await watch.since(mark, null, false));
-      await page.mouse.move(...off, { steps: 5 });
+      const onContext = await watch.since(mark, null, false);
+      await leave(off);
       await page.mouse.up();
+      await nudge(off);
       await sleep(waitMs);
       const released = await captureTree(page);
-      const afterRelease = changesOf(changePlaces(start.snapshot, released.snapshot), noise, await watch.since(mark, null, false));
-      const refs: EvidenceRef[] = [];
-      if (record && options.evidence && onPress.length > 0) {
-        stored += 1;
-        const name = `${options.prefix ? `${options.prefix}-` : ""}pointer-cancel-${stored}`;
-        refs.push(await options.evidence.putSnapshot(`${name}-pressed.json`, pressed.snapshot));
-        refs.push(await options.evidence.putSnapshot(`${name}-released.json`, released.snapshot));
-      }
-      return { onPress, afterRelease, evidence: refs };
+      const releaseContext = await watch.since(mark, null, false);
+      return {
+        age,
+        onPlaces: changePlaces(hovered.snapshot, pressed.snapshot),
+        onContext,
+        releasePlaces: changePlaces(start.snapshot, released.snapshot),
+        releaseContext,
+        pressed,
+        released,
+      };
     } finally {
       await watch.stop();
     }
+  };
+  /**
+   * The control for a press made at page age `age`: the same hover and moves with no press, from the
+   * same page age when the page gets there within `alignMs`. It stays on the target for the press's
+   * whole window and longer, and waits as long off it, capturing as it goes, so a hover menu that
+   * opens or closes on its own delay, or content a timer shows, is seen whichever capture it falls in.
+   */
+  const control = async (on: Point, off: Point, age: number): Promise<Control> => {
+    const lead = age - (await ageOf(page));
+    if (lead > 0 && lead <= alignMs) await sleep(lead);
+    const trees = [(await captureTree(page)).snapshot];
+    const watch = await watchContext(page);
+    try {
+      const mark = await watch.mark();
+      await page.mouse.move(...on);
+      await sleep(hoverMs);
+      trees.push((await captureTree(page)).snapshot);
+      for (let wait = 0; wait < 2; wait++) {
+        await sleep(waitMs);
+        trees.push((await captureTree(page)).snapshot);
+      }
+      await leave(off);
+      await nudge(off);
+      for (let wait = 0; wait < 3; wait++) {
+        await sleep(waitMs);
+        trees.push((await captureTree(page)).snapshot);
+      }
+      return { places: placesOver(trees), context: changesOf(new Set(), new Set(), await watch.since(mark, null, false)) };
+    } finally {
+      await watch.stop();
+    }
+  };
+  /** What a press changed, leaving out the noise and what its control changed with no press. */
+  const changes = (run: Press, without?: Control) => {
+    const left = without ? new Set([...noise, ...without.places]) : noise;
+    const keep = (found: PointerChange[]) => found.filter((change) => !without?.context.includes(change));
+    return {
+      onPress: keep(changesOf(run.onPlaces, left, run.onContext)),
+      afterRelease: keep(changesOf(run.releasePlaces, left, run.releaseContext)),
+    };
   };
   /**
    * Gets `targetKey` ready to press on the page as it is now: focus on it by Tab when Tab reaches it,
@@ -287,6 +416,7 @@ export async function pointerCancelProbe(page: Page, key: string, tree?: Capture
     if (!off) return "no-rest-point";
     return { on, off, start: await captureTree(page) };
   };
+  const kept = (found: { onPress: PointerChange[]; afterRelease: PointerChange[] }) => found.onPress.length > 0 && found.afterRelease.length > 0;
 
   for (const targetKey of pressing) {
     const item = layoutItem(view, targetKey);
@@ -294,24 +424,40 @@ export async function pointerCancelProbe(page: Page, key: string, tree?: Capture
       skipped.push({ ...item, reason: "frame" });
       continue;
     }
-    const first = await ready(targetKey);
-    const once = typeof first === "string" ? first : ((await press(targetKey, first.on, first.off, first.start, true)) ?? "no-point");
+    const prepared = await ready(targetKey);
+    const once = typeof prepared === "string" ? prepared : ((await press(targetKey, prepared.on, prepared.off, prepared.start)) ?? "no-point");
     if (typeof once === "string") {
       skipped.push({ ...item, reason: once });
       await rest();
       continue;
     }
-    const target: PointerCancelTarget = { ...item, onPress: once.onPress, afterRelease: once.afterRelease, evidence: once.evidence };
-    evidence.push(...once.evidence);
-    if (once.afterRelease.length > 0) await putBack();
-    if (once.onPress.length > 0 && once.afterRelease.length > 0) {
-      // Made again from the page put back: a change a timer made doesn't happen twice.
+    let found = changes(once);
+    let repeated: boolean | undefined;
+    if (found.afterRelease.length > 0) {
+      await putBack();
+      // The control, from the page put back at the press's page age, then the press again, at a later one.
       const again = await ready(targetKey);
-      const second = typeof again === "string" ? null : await press(targetKey, again.on, again.off, again.start, false);
-      target.repeated = Boolean(second && second.onPress.length > 0 && second.afterRelease.length > 0);
-      if (second && second.afterRelease.length > 0) await putBack();
+      const alone = typeof again === "string" ? null : await control(again.on, again.off, once.age);
+      if (alone) found = changes(once, alone);
+      if (!alone) {
+        repeated = false;
+      } else if (kept(found)) {
+        const next = await ready(targetKey);
+        const second = typeof next === "string" ? null : await press(targetKey, next.on, next.off, next.start);
+        const secondFound = second ? changes(second, alone) : null;
+        repeated = Boolean(secondFound && kept(secondFound));
+        if (secondFound && secondFound.afterRelease.length > 0) await putBack();
+      }
     }
-    targets.push(target);
+    const refs: EvidenceRef[] = [];
+    if (options.evidence && found.onPress.length > 0) {
+      stored += 1;
+      const name = `${options.prefix ? `${options.prefix}-` : ""}pointer-cancel-${stored}`;
+      refs.push(await options.evidence.putSnapshot(`${name}-pressed.json`, once.pressed.snapshot));
+      refs.push(await options.evidence.putSnapshot(`${name}-released.json`, once.released.snapshot));
+    }
+    evidence.push(...refs);
+    targets.push({ ...item, ...found, ...(repeated === undefined ? {} : { repeated }), evidence: refs });
     await rest();
     current = await captureTree(page);
   }
@@ -328,7 +474,9 @@ export async function pointerCancelProbe(page: Page, key: string, tree?: Capture
   const valuesAfter = await fieldValueFacts(page, final, fields);
   const notBack: string[] = [];
   if (page.url() !== startUrl) notBack.push("the URL");
-  if ([...changePlaces(baseline.snapshot, final.snapshot)].some((place) => !noise.has(place))) notBack.push("the page's content");
+  // The tree is checked where a press could leave it changed: each press against the page it started
+  // from, and each reload against the baseline. Here, the page's own timeline since the start would read as not back.
+  if (reloadedNotBack) notBack.push("the page's content");
   if (focusTo === -1 || (await focusedBackendId(page)) !== focusTo) notBack.push("focus");
   if (nowScroll[0] !== startScroll[0] || nowScroll[1] !== startScroll[1]) notBack.push("the scroll position");
   if (![...valuesBefore].every(([field, before]) => valuesAfter.get(field)?.digest === before.digest)) notBack.push("the fields' values");
@@ -339,7 +487,7 @@ export async function pointerCancelProbe(page: Page, key: string, tree?: Capture
     targets,
     skipped,
     notTried: chosen.length - pressing.length,
-    changedAlone: { nodes: noise.size, context: contextAlone },
+    changedAlone: { nodes: changedFirst.size, context: contextAlone },
   };
   return { baseline, final, result, evidence, notBack };
 }

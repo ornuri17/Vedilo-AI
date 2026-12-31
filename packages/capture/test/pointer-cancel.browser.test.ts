@@ -134,6 +134,111 @@ describe("what a press does", () => {
   });
 });
 
+/** Each target's [name, onPress, afterRelease, repeated]. */
+const facts = (run: Awaited<ReturnType<typeof probe>>["run"]) => run.result.targets.map((target) => [target.name, target.onPress, target.afterRelease, target.repeated]);
+const KEPT = [["content"], ["content"], true];
+
+describe("what hovering does, or the page by itself, isn't the press's", () => {
+  // Menus that open a delay after the pointer enters and close a delay after it leaves, on links
+  // (which a press drags, so the page sees no leave until the pointer moves again after the release)
+  // and buttons, CSS :hover menus with a transition delay, and tooltips. Each page also has controls
+  // that do act on mousedown, under the same hover, which stay reported.
+  const OPEN = [150, 200, 250, 300, 500];
+  const CLOSE = [0, 200, 400, 600];
+  const menu = (tag: "a" | "button", open: number, close: number, index: number, down = false) => {
+    const attributes = tag === "a" ? `href="/p${index}"` : `type="button"`;
+    const press = down ? ` onmousedown="${say(`Pressed ${index}`)}"` : "";
+    return `<div class="m" data-open="${open}" data-close="${close}"><${tag} id="t${index}" ${attributes}${press}>Item ${index} ${open}/${close}</${tag}><div class="s" hidden>Submenu ${index}</div></div>`;
+  };
+  const MENUS = `<style>.m{position:relative;height:26px;width:240px}.s{position:absolute;left:300px;top:0}</style>`;
+  const MENU_SCRIPT = `<script>for (const m of document.querySelectorAll(".m")) {
+    let timer; const s = m.querySelector(".s");
+    m.addEventListener("mouseenter", () => { clearTimeout(timer); timer = setTimeout(() => { s.hidden = false; }, Number(m.dataset.open)); });
+    m.addEventListener("mouseleave", () => { clearTimeout(timer); timer = setTimeout(() => { s.hidden = true; }, Number(m.dataset.close)); });
+  }</script>`;
+  const pairs = OPEN.flatMap((open) => CLOSE.map((close) => [open, close] as const));
+
+  it("passes hover menus on links and buttons for each open and close delay, and still reports a press on mousedown", { timeout: 600_000 }, async () => {
+    const links = `${MENUS}${pairs.map(([open, close], index) => menu("a", open, close, index)).join("")}${menu("a", 250, 400, 90, true)}${MENU_SCRIPT}`;
+    const buttons = `${MENUS}${pairs.map(([open, close], index) => menu("button", open, close, index)).join("")}${menu("button", 250, 400, 90, true)}${MENU_SCRIPT}`;
+    const runs = await Promise.all([links, buttons].map((body) => withPage(body, async (page) => {
+      await page.waitForTimeout(1500);
+      return probe(page, "main", "", { maxTargets: 30 });
+    })));
+    for (const { run, status } of runs) {
+      // A pass is a press that kept nothing once the pointer was off and released.
+      expect(facts(run).map(([name, , afterRelease]) => [name, afterRelease])).toEqual([
+        ...pairs.map(([open, close], index) => [`Item ${index} ${open}/${close}`, []]),
+        ["Item 90 250/400", ["content"]],
+      ]);
+      expect(facts(run).at(-1)).toEqual(["Item 90 250/400", ...KEPT]);
+      expect(run.notBack).toEqual([]);
+      expect(status).toBe("Ready");
+    }
+  });
+
+  it("passes CSS :hover menus with a transition delay and tooltips on their own delays, and still reports a press on mousedown", { timeout: 300_000 }, async () => {
+    const css = (index: number, show: number, hide: number, tag: "a" | "button") =>
+      `<div class="c" style="--show:${show}ms;--hide:${hide}ms"><${tag} id="c${index}" ${tag === "a" ? `href="/c${index}"` : `type="button"`}>CSS ${index}</${tag}><div class="cs">Panel ${index}</div></div>`;
+    const tooltip = (index: number, open: number, close: number, down = false) =>
+      `<div class="tt" data-open="${open}" data-close="${close}"><button id="h${index}" type="button" aria-describedby="tip${index}"${down ? ` onmousedown="${say(`Pressed ${index}`)}"` : ""}>Tip ${index}</button><span id="tip${index}" role="tooltip" hidden>Tip text ${index}</span></div>`;
+    const body = `<style>.c,.tt{position:relative;height:26px;width:240px}.cs{position:absolute;left:300px;top:0;visibility:hidden;transition:visibility 0s var(--hide)}
+      .c:hover .cs{visibility:visible;transition-delay:var(--show)} [role=tooltip]{position:absolute;left:300px;top:0}</style>
+      ${css(1, 150, 300, "a")}${css(2, 150, 300, "button")}${css(3, 300, 600, "a")}${css(4, 300, 600, "button")}
+      ${tooltip(5, 300, 300)}${tooltip(6, 150, 400)}${tooltip(7, 500, 600)}${tooltip(8, 300, 300, true)}
+      <script>for (const t of document.querySelectorAll(".tt")) {
+        let timer; const tip = t.querySelector("[role=tooltip]");
+        t.addEventListener("mouseenter", () => { clearTimeout(timer); timer = setTimeout(() => { tip.hidden = false; }, Number(t.dataset.open)); });
+        t.addEventListener("mouseleave", () => { clearTimeout(timer); timer = setTimeout(() => { tip.hidden = true; }, Number(t.dataset.close)); });
+      }</script>`;
+    await withPage(body, async (page) => {
+      await page.waitForTimeout(1500);
+      const { run } = await probe(page);
+      expect(facts(run).map(([name, , afterRelease]) => [name, afterRelease])).toEqual([
+        ["CSS 1", []], ["CSS 2", []], ["CSS 3", []], ["CSS 4", []], ["Tip 5", []], ["Tip 6", []], ["Tip 7", []], ["Tip 8", ["content"]],
+      ]);
+      expect(facts(run)[7]).toEqual(["Tip 8", ...KEPT]);
+      expect(run.notBack).toEqual([]);
+    });
+  });
+
+  it("isn't misled by a banner or a toast a timer shows after load, whatever its delay and the page's age at the start", { timeout: 600_000 }, async () => {
+    // Send acts on mousedown; Save and Help act on click. The page is reloaded after Send, so Save and
+    // Help are pressed on a page a few seconds old, as its own timers run.
+    const controls = `<button id="send" type="button" onmousedown="${say("Sent")}">Send</button> <button id="save" type="button" onclick="${say("Saved")}">Save</button> <button id="help" type="button" onclick="${say("Help")}">Help</button>`;
+    const banner = (delay: number) => `<script>setTimeout(() => { const p = document.createElement("p"); p.textContent = "We use cookies"; document.body.append(p); }, ${delay});</script>`;
+    const toast = (delay: number) => `<div id="toast" hidden>Welcome back</div><script>setTimeout(() => { document.getElementById("toast").hidden = false; }, ${delay}); setTimeout(() => { document.getElementById("toast").hidden = true; }, ${delay + 2500});</script>`;
+    const cases = [0, 150, 300, 450, 600, 900, 1200, 1500].flatMap((delay, index) => [
+      { label: `banner ${delay}`, body: `${controls}${banner(delay)}`, startAfter: index % 2 === 0 ? 0 : 2000 },
+      { label: `toast ${delay}`, body: `${controls}${toast(delay)}`, startAfter: index % 2 === 0 ? 2000 : 0 },
+    ]);
+    const queue = [...cases];
+    const outcomes: [string, unknown, string[]][] = [];
+    await Promise.all(Array.from({ length: 4 }, async () => {
+      for (let next = queue.shift(); next; next = queue.shift()) {
+        const { label, body, startAfter } = next;
+        await withPage(body, async (page) => {
+          if (startAfter) await page.waitForTimeout(startAfter);
+          const { run } = await probe(page);
+          outcomes.push([label, facts(run), run.notBack]);
+        });
+      }
+    }));
+    const expected = [["Send", ...KEPT], ["Save", [], [], undefined], ["Help", [], [], undefined]];
+    expect(outcomes.sort(([a], [b]) => a.localeCompare(b))).toEqual(cases.map(({ label }) => [label, expected, []]).sort(([a], [b]) => String(a).localeCompare(String(b))));
+  });
+
+  it("finds the content not back when a reload doesn't undo what a press did: state kept outside the page", async () => {
+    const body = `<p id="cart">Cart: 0</p><button id="add" type="button" onmousedown="sessionStorage.setItem('cart', String(Number(sessionStorage.getItem('cart') || 0) + 1)); document.getElementById('cart').textContent = 'Cart: ' + sessionStorage.getItem('cart')">Add</button>
+      <script>document.getElementById("cart").textContent = "Cart: " + (sessionStorage.getItem("cart") || 0);</script>`;
+    await withPage(body, async (page) => {
+      const { run } = await probe(page, "button", "Add");
+      expect(facts(run)).toEqual([["Add", ["content"], ["content"], true]]);
+      expect(run.notBack).toEqual(["the page's content"]);
+    });
+  });
+});
+
 describe("which targets are pressed", () => {
   it("presses the controls inside a container, not fields, selects or sliders, and never a skipped one", async () => {
     const body = `<button id="a" type="button">Save</button><a id="b" href="/help">Help</a><label><input id="c" type="checkbox"> Remember me</label>

@@ -25,9 +25,12 @@ export interface PointerCancelTarget extends LayoutItem {
    */
   afterRelease: PointerChange[];
   /**
-   * Set when the press changed something that stayed changed after release: the page was put back,
-   * the same press was made again, and `repeated` says whether both changed something again. A change
-   * a page timer made between two captures doesn't happen twice.
+   * Set when the press changed something that stayed changed after release, and that the control
+   * didn't change too. The control is the same hover and moves with no press, made on the page put
+   * back at the press's page age. Both `onPress` and `afterRelease` leave out what the control changed
+   * (a hover menu on its own delay, content a timer shows after load). The press was then made again,
+   * after the control and so at a later page age, and `repeated` says whether it changed something
+   * the control didn't, both before and after release.
    */
   repeated?: boolean;
   /** Snapshots of the page right after the first press and after its release, when the press changed something. */
@@ -61,8 +64,9 @@ export interface PointerCancelProbe {
   notTried: number;
   /**
    * The page changed by itself in the wait before the first press, with no input: how many nodes
-   * changed (their changes are left out of every comparison), and whether the context changed too
-   * (a URL, a page, a submit, a navigation). Then no change of context counts as a press's.
+   * changed, and whether the context changed too (a URL, a page, a submit, a navigation). Then no
+   * change of context counts as a press's. What changes in that wait, and in the same wait after
+   * each reload, is left out of every comparison.
    */
   changedAlone: { nodes: number; context: boolean };
   /** Every target's evidence, in target order. */
