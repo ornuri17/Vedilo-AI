@@ -55,7 +55,8 @@ describe("the view facts before the wave 2 readers are built", () => {
     expect("languages" in facts).toBe(false);
   });
 
-  it("leave out listeners until card 8 builds readListeners", () => {
-    expect("listeners" in facts).toBe(false);
+  it("hold listeners since card 8 built readListeners (#198; its tests are in listeners.browser.test.ts)", () => {
+    expect(facts.listeners?.nodes.map((node) => [node.types, node.draggable])).toEqual([[["touchstart"], true]]);
+    expect(facts.listeners?.motion).toEqual({ devicemotion: 0, deviceorientation: 0, deviceorientationabsolute: 0 });
   });
 });
