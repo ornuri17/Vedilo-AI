@@ -47,7 +47,7 @@ Phase 1 proves the loop on Chrome's accessibility tree, phase 2 swaps in real NV
 | --- | --- | --- | --- |
 | 1. POC: tree analysis | Chrome accessibility tree, via CDP | Discovery, execution, judgment, reporting, knowledge base read path; monday.com sign-up | Benchmark thresholds met on fixtures, then adjudicated findings on monday.com sign-up |
 | 2. NVDA verification | NVDA on Windows cloud instances, speech logged as text | Same pipeline, plus checks on what was actually spoken | Phase 1 findings re-verified against real NVDA speech and navigation |
-| 3. Remediation | Customer codebase | Map each issue to its source, raise PRs, auto-merge at high confidence | Reuses the pattern already running at monday.com (about 30% auto-merge) |
+| 3. Remediation | Customer codebase | Map each issue to its source, raise PRs, auto-merge at high confidence | Reuses a remediation pattern that already runs elsewhere |
 
 ## System architecture
 
