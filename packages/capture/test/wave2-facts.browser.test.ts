@@ -45,8 +45,10 @@ describe("the view facts before the wave 2 readers are built", () => {
     expect(facts.linkContext?.links.map((link) => link.name)).toEqual(["the terms", "More", "More"]);
   });
 
-  it("leave out linkCues until card 3 builds readLinkCues", () => {
-    expect("linkCues" in facts).toBe(false);
+  it("hold linkCues, read by card 3's readLinkCues (#193; its tests are in link-cues.browser.test.ts)", () => {
+    expect(facts.linkCues?.links).toHaveLength(1);
+    expect(facts.linkCues?.linksNotRead).toBe(0);
+    expect(facts.linkCues?.linksNotJudged).toBe(0);
   });
 
   it("leave out languages until card 4 builds readLanguages", () => {
