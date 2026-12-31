@@ -55,7 +55,22 @@ async function runProbe(probe: ProbeName, risk: RiskClass, target?: TargetRef) {
 describe("an unbuilt wave 2 probe", () => {
   it("motion-watch (card 5) ends its flow in environment_error", () => runProbe("motion-watch", "read"));
 
-  it("character-keys (card 6) ends its flow in environment_error", () => runProbe("character-keys", "submit"));
+  it("character-keys (card 6, decision #197) runs in a page of its own from the opener and gives its result", { timeout: 60_000 }, async () => {
+    const flow: PlanFlow = { id: "keys", scenario: "initial-state", goal: "press character keys", dependsOn: [], allowedSensitiveActions: [], stop: { kind: "all-steps" }, steps: [{ id: "s1", intent: "press character keys", action: { type: "probe", probe: "character-keys" }, risk: "submit", pre: [], post: [], settleBudgetMs: 500, expect: [] }] };
+    const candidate: Plan = { format: "ally-ai.plan/v1", planId: "plan_keys_test", target: { url: `${APP}/`, classification: "form", confidence: 1 }, source: "reference-planner", createdAt: "2026-12-31T00:00:00Z", flows: [flow] };
+    const validation = validatePlan(candidate, rules);
+    if (!validation.ok) throw new Error(JSON.stringify(validation.issues));
+    const approval = { planHash: planHash(candidate), kind: "fixture" as const, approvedBy: "test", approvedAt: "2026-12-31T00:00:00Z", fingerprint: [] };
+    let opened = 0;
+    const counted = async () => { opened += 1; return open(); };
+    const run = await runPlan(validation.value, approval, { runId: "run_keys_test", open: counted, evidence: new MemoryEvidenceStore("run_keys_test"), environment: ENVIRONMENT, guards, allowFixtureApprovals: true });
+    expect(run.testFailures).toEqual([]);
+    expect(run.flows.map((entry) => [entry.flowId, entry.status])).toEqual([["keys", "completed"]]);
+    // The flow's own page, and the probe's fresh one.
+    expect(opened).toBe(2);
+    const probes = run.observations.flatMap((observation) => observation.browser.probes);
+    expect(probes).toEqual([expect.objectContaining({ kind: "character-keys", stopped: "done", shortcuts: [], unconfirmed: [], notPressed: [] })]);
+  });
 
   it("pointer-cancel (card 7) ends its flow in environment_error once its target resolves", () => runProbe("pointer-cancel", "submit", SAVE));
 

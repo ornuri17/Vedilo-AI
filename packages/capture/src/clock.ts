@@ -93,12 +93,13 @@ function capped(text: string, cap: number): string {
 }
 
 /** The URL without its fragment: a fragment change doesn't load anything. */
-function withoutFragment(url: string): string {
+export function withoutFragment(url: string): string {
   const at = url.indexOf("#");
   return at === -1 ? url : url.slice(0, at);
 }
 
-function originOf(url: string): string | undefined {
+/** The URL's origin, or undefined when it has none that parses. */
+export function originOf(url: string): string | undefined {
   try {
     return new URL(url).origin;
   } catch {
