@@ -81,12 +81,12 @@ describe("the tab walk's change-of-context windows (decision #207)", () => {
     // As the key goes down, before Tab moves focus: the page's own keydown listener, put on before
     // the walk's so it runs first, once, as a timer would. The move is the change of the stop the
     // walk was on (F3), and Tab went on from OK. As the key comes up, after Tab put focus on F4: the
-    // change is from F4, on the stop where focus is (OK), as for a field whose own focus handler
-    // moves focus on; the check puts its result on F4.
+    // stop is F4, where Tab put focus, and the move is its change, as for a field whose focus handler
+    // moves focus on a moment later (decision #219).
     const onF3 = `document.activeElement?.getAttribute("aria-label") === "F3"`;
     const cases = [
       { name: "as the key goes down on F3", script: `let done = false; window.addEventListener("keydown", (event) => { if (!done && event.key === "Tab" && ${onF3}) { done = true; ${moveTo(OK)} } }, true);`, change: "F3: F3 -> OK (not-reproduced)", from: "F3", visits: ["F1", "F2", "F3", "F4", "F5", "F6"] },
-      { name: "as the key comes up on F4", script: `document.querySelector('[aria-label="F4"]').addEventListener("keyup", () => { ${moveTo(OK)} }, { once: true });`, change: "OK: F4 -> OK (not-reproduced)", from: "F4", visits: ["F1", "F2", "F3", "OK", "F5", "F6"] },
+      { name: "as the key comes up on F4", script: `document.querySelector('[aria-label="F4"]').addEventListener("keyup", () => { ${moveTo(OK)} }, { once: true });`, change: "F4: F4 -> OK (not-reproduced)", from: "F4", visits: ["F1", "F2", "F3", "F4", "OK", "F5", "F6"] },
     ];
     const results = await Promise.all(cases.map((entry) => walk(`<main>${fields(6)}</main>${BANNER}<script>${entry.script}</script>`)));
     for (const [index, entry] of cases.entries()) {
