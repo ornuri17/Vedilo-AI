@@ -10,8 +10,9 @@
 // smoothly one per frame. The pictures are let go when the probe returns, with the cells' numbers
 // counted into flashes (flash-math.ts); only the peak's can go to evidence, when screenshots are on.
 //
-// It stops after 1 s when nothing changed on screen in that second (a frame comes only on a
-// change, so a still view sends one), and records for 10 s at most otherwise. Only the view is
+// It stops when nothing changed on screen in the STILL_MS after the first frame (a frame comes
+// only on a change, so a still view sends one), and records for 10 s at most otherwise. The wait
+// runs from the first frame, so a browser slow to send it isn't taken for a still view. Only the view is
 // recorded: what is scrolled away, and states the page wasn't put in, are not seen.
 
 import { createHash } from "node:crypto";
@@ -26,8 +27,13 @@ export type FlashesProbe = Extract<ProbeResult, { kind: "flashes" }>;
 
 /** The longest recording. */
 export const FLASH_RECORD_MAX_MS = 10_000;
-/** With no change on screen in this long from the start, the view is still and recording stops. */
-export const FLASH_RECORD_STILL_MS = 1_000;
+/**
+ * With no change on screen in this long after the first frame, the view is still and recording
+ * stops (decision 173-flash-rule). Every plan's first flow pays it on a still page, a site run on
+ * each page. A flash over three a second changes at least every 167 ms, and a page that animates
+ * sends a frame each time the browser draws.
+ */
+export const FLASH_RECORD_STILL_MS = 500;
 /** Frames are at most this wide, in device px. */
 export const FLASH_FRAME_MAX_WIDTH = 640;
 
@@ -136,7 +142,7 @@ export async function recordFlashes(page: Page, options: FlashRecordOptions = {}
   const maxMs = options.maxMs ?? FLASH_RECORD_MAX_MS;
   const stillMs = Math.min(options.stillMs ?? FLASH_RECORD_STILL_MS, maxMs);
   const store = options.evidence?.accepts?.("screenshot") === false ? undefined : options.evidence;
-  const decoder = await openDecoder(page);
+  let decoder: Awaited<ReturnType<typeof openDecoder>> | undefined;
   let cdp: CDPSession | undefined;
   try {
     cdp = await page.context().newCDPSession(page);
@@ -150,6 +156,8 @@ export async function recordFlashes(page: Page, options: FlashRecordOptions = {}
     let grid: FlashGrid | undefined;
     let view = { width: 0, height: 0 };
     let recording = true;
+    let firstFrame = () => {};
+    const first = new Promise<void>((resolve) => (firstFrame = resolve));
     const onFrame = (event: ScreencastFrameEvent) => {
       // Every frame is acknowledged at once, or Chromium sends no more.
       session.send("Page.screencastFrameAck", { sessionId: event.sessionId }).catch(() => undefined);
@@ -167,30 +175,34 @@ export async function recordFlashes(page: Page, options: FlashRecordOptions = {}
         pictureIndex.set(key, picture);
       }
       recorded.push({ time, picture });
+      if (recorded.length === 1) firstFrame();
     };
     session.on("Page.screencastFrame", onFrame);
     const started = Date.now();
     await session.send("Page.startScreencast", { format: "png", maxWidth: FLASH_FRAME_MAX_WIDTH, maxHeight: 8 * FLASH_FRAME_MAX_WIDTH, everyNthFrame: 1 });
-    await sleep(stillMs);
     // One frame comes as recording starts; a second only when something on screen changed.
+    await Promise.race([first, sleep(maxMs)]);
+    await sleep(Math.min(stillMs, Math.max(0, started + maxMs - Date.now())));
     const still = recorded.length <= 1;
-    if (!still) await sleep(maxMs - stillMs);
+    if (!still) await sleep(Math.max(0, started + maxMs - Date.now()));
     recording = false;
     const windowMs = Date.now() - started;
     await session.send("Page.stopScreencast").catch(() => undefined);
     session.off("Page.screencastFrame", onFrame);
 
-    // Measured one picture at a time, now that nothing records. A picture implies a grid.
+    // Measured one picture at a time, now that nothing records. One picture can't flash, so a still
+    // view opens no decoder. A picture implies a grid.
     const cellsOf: number[][] = [];
     const { columns, rows, cellWidth, cellHeight } = grid ?? flashGrid(1, 1);
-    for (const { png, viewWidth, viewHeight } of pictures) {
+    if (pictures.length > 1) decoder = await openDecoder(page);
+    for (const { png, viewWidth, viewHeight } of pictures.length > 1 ? pictures : []) {
       try {
-        cellsOf.push(await decoder.decode({ png, viewWidth, viewHeight, columns, rows, cellWidth, cellHeight }));
+        cellsOf.push(await decoder!.decode({ png, viewWidth, viewHeight, columns, rows, cellWidth, cellHeight }));
       } catch (error) {
         throw new Error(`a recorded frame couldn't be decoded: ${(error as Error).message}`);
       }
     }
-    const frames: FlashFrame[] = recorded.map(({ time, picture }) => ({ time, cells: cellsOf[picture]! }));
+    const frames: FlashFrame[] = pictures.length > 1 ? recorded.map(({ time, picture }) => ({ time, cells: cellsOf[picture]! })) : [];
 
     const order = frames.map((_, index) => index).sort((a, b) => frames[a]!.time - frames[b]!.time);
     const sorted = order.map((index) => frames[index]!);
@@ -210,7 +222,7 @@ export async function recordFlashes(page: Page, options: FlashRecordOptions = {}
     return {
       kind: "flashes",
       windowMs,
-      frames: sorted.length,
+      frames: recorded.length,
       stopped: still ? "static" : "limit",
       viewport: view.width > 0 ? view : (page.viewportSize() ?? view),
       general: measure ? summary(measure.general) : none,
@@ -219,7 +231,7 @@ export async function recordFlashes(page: Page, options: FlashRecordOptions = {}
     };
   } finally {
     await cdp?.detach().catch(() => undefined);
-    await decoder.close();
+    await decoder?.close();
   }
 }
 

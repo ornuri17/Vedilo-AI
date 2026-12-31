@@ -139,8 +139,10 @@ interface Transition {
  * falling behind: the change came after the last frame before it, which is its start, and a
  * frame's time may be off by up to the gap before it. Under load the browser drew a state late and
  * the next on time, so a 3 a second flash measured four in 0.95 s. The largest gap since the
- * previous change is the slack, and a second's flashes must fit with it added, so lost or late
- * frames can only lower a count, never raise it. Where no state repeats, frames came only on
+ * previous change is the slack. A second's flashes must fit with twice it added, as the frame
+ * that opens the second and the one that closes it may each be off, in opposite directions (on CI a
+ * single slack still let a 3 a second flash count four), so lost or late frames can only lower a
+ * count, never raise it. Where no state repeats, frames came only on
  * changes, so a frame's time is the change's, and gaps say nothing: no slack.
  */
 function timed(transitions: Transition[], times: number[], repeats: (index: number) => boolean): Transition[] {
@@ -238,7 +240,7 @@ function redTransitions(rgb: [number, number, number][], times: number[]): Trans
 
 /**
  * The most flashes in [start, start + 1 s): opposing transitions paired in order, each pair wholly
- * inside even with the largest slack of the transitions so far added. `paired` holds both
+ * inside even with twice the largest slack of the transitions so far added. `paired` holds both
  * transitions of each.
  */
 function flashesFrom(transitions: Transition[], start: number): { count: number; first?: Transition; paired: Transition[] } {
@@ -255,7 +257,7 @@ function flashesFrom(transitions: Transition[], start: number): { count: number;
     const a = transitions[index]!;
     const b = transitions[index + 1]!;
     slack = Math.max(slack, a.slack, b.slack);
-    if (b.end + slack - start >= 1 - EPSILON) break;
+    if (b.end + 2 * slack - start >= 1 - EPSILON) break;
     if (a.up !== b.up) {
       paired.push(a, b);
       index += 2;

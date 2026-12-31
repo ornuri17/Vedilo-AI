@@ -103,7 +103,7 @@ The entries above are abbreviated.
 
 `harness/` runs the agent's generic scenarios on every page: `npm run fixtures:run -- --viewport 1280x800 --out runs/<id>/results.json [--only <ids>] [--jobs 4]`. It runs four pages at a time, each in its own browser context, and lists them in fixture order (decision 145-fixture-pages-run-four-at-once). It enumerates the fixture directories, serves only their pages, discovers targets from each page's accessibility snapshot, and writes a results file for `npm run bench -- score`. It never reads `expected.json` and holds no per-fixture logic; `harness/test/generic.test.ts` fails if its source names a fixture, mentions `expected.json` or uses the expected-data loaders. Its scenarios, in order, each on a freshly loaded page:
 
-1. **initial-state:** the snapshot and reading stream, then the hover-content probe, then the flash-record probe, which records the view for 1 s, or for 10 s when something on screen changes. Elements presented as controls without a control's role are clicked with the pointer, each on a fresh page.
+1. **initial-state:** the snapshot and reading stream, then the hover-content probe, then the flash-record probe, which records the view until 0.5 s after its first frame, or for 10 s when something on screen changes. Elements presented as controls without a control's role are clicked with the pointer, each on a fresh page.
 2. **keyboard-traversal:** the tab sequence, focus styles and obscured focus.
 3. **fill-form:** every field in the main form reached with Tab and filled by purpose. Paste is probed first on password and one-time-code fields.
 4. **empty-submit, invalid-submit, valid-submit:**

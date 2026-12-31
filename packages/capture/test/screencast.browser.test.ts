@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Environment, EvidenceRef } from "@ally-ai/shared";
-import { FLASH_RECORD_MAX_MS, MemoryEvidenceStore, observeFlashes, recordFlashes, type EvidenceStore, type ObserveContext } from "../src/index.ts";
+import { FLASH_RECORD_MAX_MS, FLASH_RECORD_STILL_MS, MemoryEvidenceStore, observeFlashes, recordFlashes, type EvidenceStore, type ObserveContext } from "../src/index.ts";
 import { launch, openHtml } from "./helpers.ts";
 
 const ENVIRONMENT: Environment = { browser: "chromium", userAgent: "flash-test", viewport: { width: 1000, height: 700 }, locale: "en-US", timezone: "UTC", featureFlags: [] };
@@ -48,12 +48,13 @@ async function recorded(body: string, options: Parameters<typeof recordFlashes>[
 }
 
 describe("recordFlashes", () => {
-  it("stops after a second on a still view, and counts nothing", async () => {
+  it("stops soon after its first frame on a still view, and counts nothing", async () => {
     const probe = await recorded("<p>Nothing moves here</p>");
     expect(probe).toMatchObject({ kind: "flashes", stopped: "static", viewport: { width: 1000, height: 700 }, general: { worstPerSecond: 0, area: 0 }, red: { worstPerSecond: 0, area: 0 }, evidence: [] });
     expect(probe.frames).toBeLessThanOrEqual(1);
-    expect(probe.windowMs).toBeGreaterThanOrEqual(1000);
-    expect(probe.windowMs).toBeLessThan(1500);
+    // The still wait runs from the first frame (#173): at least that long, and far less than a second more.
+    expect(probe.windowMs).toBeGreaterThanOrEqual(FLASH_RECORD_STILL_MS);
+    expect(probe.windowMs).toBeLessThan(FLASH_RECORD_STILL_MS + 500);
   });
 
   it("counts a full-view black and white flash at 5 per second over the whole field", async () => {
