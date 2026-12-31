@@ -254,15 +254,19 @@ export async function recordFlashes(page: Page, options: FlashRecordOptions = {}
         asking = false;
       }
     };
+    // A still view's window ends with the wait it was still in, as before the check: the check times
+    // the browser, not the view, and how long it took would change the result's text from run to run.
+    let windowMs = 0;
     while (!still && recorded.length === 1 && left() > 0) {
       await sleep(Math.min(stillMs, left()));
+      windowMs = Date.now() - started;
       if (recorded.length > 1) break;
       slow = await isSlow();
       still = !slow && recorded.length === 1;
     }
     // A timer can fire a little early by this clock.
     while (!still && left() > 0) await sleep(left());
-    const windowMs = Date.now() - started;
+    if (!still) windowMs = Date.now() - started;
     if (!still) slow = await isSlow();
     recording = false;
     await session.send("Page.stopScreencast").catch(() => undefined);

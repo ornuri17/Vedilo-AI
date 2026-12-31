@@ -57,6 +57,34 @@ describe("recordFlashes", () => {
     expect(probe.windowMs).toBeLessThan(FLASH_RECORD_STILL_MS + 500);
   });
 
+  it("ends a still view's window with its still wait, not with the check of the browser after it", async () => {
+    // The check's main-thread round trip is held for 200 ms, under its limit, so the view is still
+    // all the same. Its window, which the 2.3.1 result's text reads, must not grow with the check.
+    const { page, close } = await openHtml(browser, "<p>Nothing moves here</p>");
+    try {
+      const context = page.context();
+      const open = context.newCDPSession.bind(context);
+      context.newCDPSession = async (target) => {
+        const session = await open(target);
+        const send = session.send.bind(session);
+        session.send = (async (method: string, params?: object) => {
+          if (method === "Runtime.getHeapUsage") await new Promise((resolve) => setTimeout(resolve, 200));
+          return send(method as never, params as never);
+        }) as typeof session.send;
+        return session;
+      };
+      const began = Date.now();
+      const probe = await recordFlashes(page);
+      const took = Date.now() - began;
+      expect(probe.stopped).toBe("static");
+      expect(took).toBeGreaterThanOrEqual(FLASH_RECORD_STILL_MS + 200);
+      expect(probe.windowMs).toBeGreaterThanOrEqual(FLASH_RECORD_STILL_MS);
+      expect(probe.windowMs).toBeLessThan(took - 150);
+    } finally {
+      await close();
+    }
+  });
+
   it("counts a full-view black and white flash at 5 per second over the whole field", async () => {
     const probe = await recorded(toggling(FULL, "#000", "#fff", 100), { maxMs: 2500 });
     expect(probe.stopped).toBe("limit");
