@@ -57,6 +57,34 @@ describe("recordFlashes", () => {
     expect(probe.windowMs).toBeLessThan(FLASH_RECORD_STILL_MS + 500);
   });
 
+  it("ends a still view's window with its still wait, not with the check of the browser after it", async () => {
+    // The check's main-thread round trip is held for 200 ms, under its limit, so the view is still
+    // all the same. Its window, which the 2.3.1 result's text reads, must not grow with the check.
+    const { page, close } = await openHtml(browser, "<p>Nothing moves here</p>");
+    try {
+      const context = page.context();
+      const open = context.newCDPSession.bind(context);
+      context.newCDPSession = async (target) => {
+        const session = await open(target);
+        const send = session.send.bind(session);
+        session.send = (async (method: string, params?: object) => {
+          if (method === "Runtime.getHeapUsage") await new Promise((resolve) => setTimeout(resolve, 200));
+          return send(method as never, params as never);
+        }) as typeof session.send;
+        return session;
+      };
+      const began = Date.now();
+      const probe = await recordFlashes(page);
+      const took = Date.now() - began;
+      expect(probe.stopped).toBe("static");
+      expect(took).toBeGreaterThanOrEqual(FLASH_RECORD_STILL_MS + 200);
+      expect(probe.windowMs).toBeGreaterThanOrEqual(FLASH_RECORD_STILL_MS);
+      expect(probe.windowMs).toBeLessThan(took - 150);
+    } finally {
+      await close();
+    }
+  });
+
   it("counts a full-view black and white flash at 5 per second over the whole field", async () => {
     const probe = await recorded(toggling(FULL, "#000", "#fff", 100), { maxMs: 2500 });
     expect(probe.stopped).toBe("limit");
@@ -185,12 +213,49 @@ const FIXTURES = fileURLToPath(new URL("../../../fixtures/", import.meta.url));
 const FIXTURE_IDS = readdirSync(FIXTURES).filter((name) => /^fx-\d{2}$/.test(name)).sort();
 const FIXTURE_ORIGIN = "http://fixtures.test";
 
+/**
+ * The 2.3.1 pages (#173): fx-45 five general flashes a second, fx-46 three, fx-47 four red, fx-48 six
+ * on a panel of a tenth of a field, and the most each makes. Every other page makes none: a flash
+ * there needs a look. fx-48 is `small`: covering under a quarter of a field, it can't breach at any
+ * count, so the probe never calls it unclear, and under load it may count three or fewer.
+ */
+const FLASHING: Record<string, { general: number; red: number; small?: true }> = { "fx-45": { general: 5, red: 0 }, "fx-46": { general: 3, red: 0 }, "fx-47": { general: 0, red: 4 }, "fx-48": { general: 6, red: 0, small: true } };
+
+type Outcome = { id: string; stopped?: string; general?: number; red?: number };
+const side = (count = 0) => (count > 3 ? "over 3" : count > 0 ? "1 to 3" : 0);
+
+/**
+ * Each page's counts by their side of three, and whether they are at most the page's. Several pages
+ * record at once here, so frames come late or not at all: a count may then be lower than the page's,
+ * but never higher, and never on the other side of three unless the probe says its frames couldn't
+ * tell (`unclear`, #222), which judges nothing.
+ */
+function seenOnTheirSide(outcomes: Outcome[]) {
+  return outcomes.map(({ id, stopped, general = 0, red = 0 }) => {
+    const most = FLASHING[id] ?? { general: 0, red: 0 };
+    const atMost = general <= most.general && red <= most.red;
+    if (stopped === "unclear") return { id, stopped, atMost };
+    return most.small ? { id, moved: stopped === "limit", atMost } : { id, moved: stopped === "limit", general: side(general), red: side(red), atMost };
+  });
+}
+
+function expectedSides(outcomes: Outcome[]) {
+  return outcomes.map(({ id, stopped }) => {
+    const page = FLASHING[id];
+    if (stopped === "unclear") return { id, stopped, atMost: true };
+    // A page that doesn't flash may still move, or be still.
+    if (page?.small) return { id, moved: true, atMost: true };
+    return { id, moved: page ? true : stopped === "limit", general: side(page?.general), red: side(page?.red), atMost: true };
+  });
+}
+
 async function openFixture(id: string): Promise<{ page: Page; close(): Promise<void> }> {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "en-US", timezoneId: "UTC" });
   const tab = await context.newPage();
   const html = readFileSync(join(FIXTURES, id, "index.html"));
   await tab.route(`${FIXTURE_ORIGIN}/**`, (route) => route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html }));
-  await tab.goto(`${FIXTURE_ORIGIN}/${id}/index.html`);
+  // Loading isn't what this test checks: under load a page can take over the 30 s default (#222).
+  await tab.goto(`${FIXTURE_ORIGIN}/${id}/index.html`, { timeout: 120_000 });
   return { page: tab, close: () => context.close() };
 }
 
@@ -217,16 +282,24 @@ describe("flash-record over every fixture page", () => {
     }));
     outcomes.sort((a, b) => a.id.localeCompare(b.id));
     expect(outcomes.filter((outcome) => outcome.error)).toEqual([]);
-    // Only the 2.3.1 pages flash (#173): fx-45 five general a second, fx-46 three, fx-47 four red,
-    // fx-48 six on a small panel. A flash anywhere else needs a look. Four pages record at once here,
-    // so a lost frame may cost a flash, but never adds one, and each stays on its side of three.
-    const flashing = outcomes.filter((outcome) => (outcome.general ?? 0) > 0 || (outcome.red ?? 0) > 0);
-    expect(flashing.map(({ id, stopped, general = 0, red = 0 }) => ({ id, stopped, general: general > 3 ? "over 3" : general > 0 ? "1 to 3" : 0, red: red > 3 ? "over 3" : red > 0 ? "1 to 3" : 0 }))).toEqual([
-      { id: "fx-45", stopped: "limit", general: "over 3", red: 0 },
-      { id: "fx-46", stopped: "limit", general: "1 to 3", red: 0 },
-      { id: "fx-47", stopped: "limit", general: 0, red: "over 3" },
-      { id: "fx-48", stopped: "limit", general: "over 3", red: 0 },
-    ]);
-    expect(flashing.every(({ id, general = 0, red = 0 }) => Math.max(general, red) <= { "fx-45": 5, "fx-46": 3, "fx-47": 4, "fx-48": 6 }[id]!)).toBe(true);
+    expect(seenOnTheirSide(outcomes)).toEqual(expectedSides(outcomes));
+  });
+
+  it("fails a page counted on the wrong side of three, and lets an unclear one through", () => {
+    const right = [{ id: "fx-01", stopped: "static", general: 0, red: 0 }, ...Object.entries(FLASHING).map(([id, { general, red }]) => ({ id, stopped: "limit", general, red }))];
+    expect(seenOnTheirSide(right)).toEqual(expectedSides(right));
+    // fx-47 counted 3 red, as on #212's run (#222), or fx-46 counted 4, or fx-01 a flash.
+    for (const wrong of [{ id: "fx-47", red: 3 }, { id: "fx-46", general: 4 }, { id: "fx-45", general: 3 }, { id: "fx-01", general: 1 }, { id: "fx-48", general: 7 }, { id: "fx-48", stopped: "static" }]) {
+      const outcomes = right.map((outcome) => (outcome.id === wrong.id ? { ...outcome, ...wrong } : outcome));
+      expect(seenOnTheirSide(outcomes)).not.toEqual(expectedSides(outcomes));
+    }
+    // fx-48 counted 3 decides nothing: its panel is a tenth of a field.
+    const small = right.map((outcome) => (outcome.id === "fx-48" ? { ...outcome, general: 3 } : outcome));
+    expect(seenOnTheirSide(small)).toEqual(expectedSides(small));
+    const unclear = right.map((outcome) => (outcome.id === "fx-47" ? { ...outcome, stopped: "unclear", red: 3 } : outcome));
+    expect(seenOnTheirSide(unclear)).toEqual(expectedSides(unclear));
+    // Not even an unclear recording counts more flashes than the page made.
+    const over = right.map((outcome) => (outcome.id === "fx-47" ? { ...outcome, stopped: "unclear", red: 5 } : outcome));
+    expect(seenOnTheirSide(over)).not.toEqual(expectedSides(over));
   });
 });

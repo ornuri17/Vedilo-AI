@@ -24,7 +24,7 @@ Every field is required. The loader rejects any key that isn't listed here.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `id` | `rule.<area>.<name>` | Stable identifier. Areas in use: `forms`, `controls`, `keyboard`, `focus`, `reading`, `auth`, `status`, `labels`, `hover`, `tables`, `flash`. |
+| `id` | `rule.<area>.<name>` | Stable identifier. Areas in use: `forms`, `controls`, `keyboard`, `focus`, `reading`, `auth`, `status`, `labels`, `hover`, `tables`, `flash`, `media`. |
 | `version` | positive integer | Matches the file name. |
 | `wcag` | list of criteria | Phase 1 criteria the rule judges (`packages/shared/src/scope.ts`). A finding may cite only these. |
 | `appliesWhen` | non-empty list | Situations that make the rule relevant. Discovery binds rules to steps only when these hold. |
@@ -105,3 +105,8 @@ The fixtures that exercise each rule are in `coverage.json`.
 | `rule.controls.state-exposed` | 4.1.2 |
 | `rule.tables.structure` | 1.3.1 |
 | `rule.flash.three-flashes` | 2.3.1 |
+| `rule.media.alternative-present` | 1.2.1 |
+| `rule.media.captions-present` | 1.2.2 |
+| `rule.media.description-or-alternative` | 1.2.3, 1.2.5 |
+| `rule.media.audio-description` | 1.2.5 |
+| `rule.media.live-captions` | 1.2.4 |

@@ -59,6 +59,13 @@ export const NEEDS: Record<string, readonly Need[]> = {
   "rule.tables.structure": ["view"],
   // Records the view's frames for up to 10 s.
   "rule.flash.three-flashes": ["recording"],
+  // Read from the view's media facts alone. Without Chromium's AudioVideoTracks launch flag, which
+  // audit can't set, a file's sound is often unknown and the rules read inconclusive (decision #172).
+  "rule.media.alternative-present": ["view"],
+  "rule.media.captions-present": ["view"],
+  "rule.media.description-or-alternative": ["view"],
+  "rule.media.audio-description": ["view"],
+  "rule.media.live-captions": ["view"],
 };
 
 /** Why a rule wasn't run, by its first unmet need. Plain words, for a CI log. */

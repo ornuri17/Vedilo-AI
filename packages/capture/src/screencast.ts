@@ -11,15 +11,17 @@
 // counted into flashes (flash-math.ts); only the peak's can go to evidence, when screenshots are on.
 //
 // It stops when nothing changed on screen in the STILL_MS after the first frame (a frame comes
-// only on a change, so a still view sends one), and records for 10 s at most otherwise. The wait
-// runs from the first frame, so a browser slow to send it isn't taken for a still view. Only the view is
-// recorded: what is scrolled away, and states the page wasn't put in, are not seen.
+// only on a change, so a still view sends one) and the browser then shows it is quick, and records
+// for 10 s at most otherwise. The wait runs from the first frame, and is waited again while the
+// browser is slow, so a browser slow to send frames isn't taken for a still view (decision #222). When the frames came too late or too far apart to count the flashes, it says so (`unclear`)
+// rather than give counts that may be below the page's. Only the view is recorded: what is scrolled
+// away, and states the page wasn't put in, are not seen.
 
 import { createHash } from "node:crypto";
 import type { BrowserContext, CDPSession, Page } from "playwright";
 import type { EvidenceRef, FlashSummary, ProbeResult } from "@ally-ai/shared";
 import type { EvidenceStore } from "./evidence.ts";
-import { flashGrid, measureFlashes, type FlashCount, type FlashFrame, type FlashGrid } from "./flash-math.ts";
+import { cannotTell, flashGrid, measureFlashes, type FlashCount, type FlashFrame, type FlashGrid } from "./flash-math.ts";
 import { nextStepId, stepObservation, type ObserveContext, type Observed } from "./observe.ts";
 import { captureTree } from "./snapshot.ts";
 
@@ -34,6 +36,20 @@ export const FLASH_RECORD_MAX_MS = 10_000;
  * sends a frame each time the browser draws.
  */
 export const FLASH_RECORD_STILL_MS = 500;
+/**
+ * A page whose main thread takes longer than this to answer, or a screencast that takes longer to
+ * send its first frame when started again, is too slow to trust its frames (decision #222): a view
+ * that changes over three times a second changes within 167 ms of the still wait's start, and its
+ * frame then comes within the still wait.
+ */
+export const FLASH_ANSWER_MAX_MS = 250;
+/**
+ * How long the slow check waits for the restarted screencast's frame. It waits this long everywhere,
+ * at the limit too, where no recording time is left: past FLASH_ANSWER_MAX_MS the browser is slow
+ * whether or not the frame comes, and waiting longer lets a late frame land while it is asked for,
+ * so the same picture shown again isn't kept as a change.
+ */
+export const FLASH_RESTART_WAIT_MS = FLASH_ANSWER_MAX_MS * 4;
 /** Frames are at most this wide, in device px. */
 export const FLASH_FRAME_MAX_WIDTH = 640;
 
@@ -128,6 +144,39 @@ async function openDecoder(page: Page): Promise<{ decode(input: DecodeInput): Pr
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/**
+ * How long the page's main thread takes to answer, in ms: it reads the page's heap size, which runs
+ * no script and draws nothing. The page's own animations and timers run on that thread, so while it
+ * is slow to answer, a view that changes may not have drawn its next frame yet. (A screenshot would
+ * time the drawing, but it makes the screencast send a frame of its own.)
+ */
+async function answerDelay(session: Pick<CDPSession, "send">): Promise<number> {
+  const asked = performance.now();
+  await session.send("Runtime.getHeapUsage").catch(() => undefined);
+  return performance.now() - asked;
+}
+
+/**
+ * Whether the browser is too slow to trust its frames (decision #222): the page's main thread takes
+ * over FLASH_ANSWER_MAX_MS to answer, or the screencast, stopped and started again, takes over that
+ * long to send a frame. A restart always sends a frame of the screen as it is. `nextFrame` resolves
+ * on the next frame received. The wait for it is FLASH_RESTART_WAIT_MS whatever the recording has
+ * left, so the frame is timed at the limit too.
+ */
+export async function slowToSend(
+  session: Pick<CDPSession, "send">,
+  nextFrame: () => Promise<void>,
+  screencast: Record<string, unknown>,
+): Promise<boolean> {
+  if ((await answerDelay(session)) > FLASH_ANSWER_MAX_MS) return true;
+  const asked = performance.now();
+  await session.send("Page.stopScreencast").catch(() => undefined);
+  const sent = Promise.race([nextFrame(), sleep(FLASH_RESTART_WAIT_MS)]);
+  await session.send("Page.startScreencast", screencast).catch(() => undefined);
+  await sent;
+  return performance.now() - asked > FLASH_ANSWER_MAX_MS;
+}
+
 function summary(count: FlashCount): FlashSummary {
   return {
     worstPerSecond: count.worstPerSecond,
@@ -156,8 +205,11 @@ export async function recordFlashes(page: Page, options: FlashRecordOptions = {}
     let grid: FlashGrid | undefined;
     let view = { width: 0, height: 0 };
     let recording = true;
-    let firstFrame = () => {};
-    const first = new Promise<void>((resolve) => (firstFrame = resolve));
+    // Called on every frame received while recording.
+    let frameReceived = () => {};
+    // True while the probe asks for a frame (see slowToSend): one showing the last picture again is
+    // no change on screen, so it isn't kept.
+    let asking = false;
     const onFrame = (event: ScreencastFrameEvent) => {
       // Every frame is acknowledged at once, or Chromium sends no more.
       session.send("Page.screencastFrameAck", { sessionId: event.sessionId }).catch(() => undefined);
@@ -174,19 +226,49 @@ export async function recordFlashes(page: Page, options: FlashRecordOptions = {}
         picture = pictures.push({ png: event.data, viewWidth: deviceWidth, viewHeight: deviceHeight }) - 1;
         pictureIndex.set(key, picture);
       }
-      recorded.push({ time, picture });
-      if (recorded.length === 1) firstFrame();
+      if (!(asking && picture === recorded[recorded.length - 1]?.picture)) recorded.push({ time, picture });
+      frameReceived();
     };
+    const nextFrame = () => new Promise<void>((resolve) => (frameReceived = resolve));
+    const screencast = { format: "png", maxWidth: FLASH_FRAME_MAX_WIDTH, maxHeight: 8 * FLASH_FRAME_MAX_WIDTH, everyNthFrame: 1 } as const;
     session.on("Page.screencastFrame", onFrame);
     const started = Date.now();
-    await session.send("Page.startScreencast", { format: "png", maxWidth: FLASH_FRAME_MAX_WIDTH, maxHeight: 8 * FLASH_FRAME_MAX_WIDTH, everyNthFrame: 1 });
-    // One frame comes as recording starts; a second only when something on screen changed.
-    await Promise.race([first, sleep(maxMs)]);
-    await sleep(Math.min(stillMs, Math.max(0, started + maxMs - Date.now())));
-    const still = recorded.length <= 1;
-    if (!still) await sleep(Math.max(0, started + maxMs - Date.now()));
+    const left = () => Math.max(0, started + maxMs - Date.now());
+    const firstFrame = Promise.race([nextFrame(), sleep(maxMs)]);
+    await session.send("Page.startScreencast", screencast);
+    // One frame comes as recording starts; a second only when something on screen changed. With no
+    // second one in the still wait, the view is still only if the browser then shows it is quick: the
+    // page's main thread, where its animations and timers run, answers quickly, and the screencast,
+    // started again, quickly sends the same picture. Under load either can lag, and a view that moves
+    // may not have sent its next frame yet, so it waits again, up to the limit (decision #222). At the
+    // limit, how slow it was decides whether frames far apart were the page or the machine. The
+    // check waits for the restarted frame there too, after the window is measured.
+    await firstFrame;
+    let still = false;
+    let slow = false;
+    const isSlow = async () => {
+      asking = true;
+      try {
+        return await slowToSend(session, nextFrame, screencast);
+      } finally {
+        asking = false;
+      }
+    };
+    // A still view's window ends with the wait it was still in, as before the check: the check times
+    // the browser, not the view, and how long it took would change the result's text from run to run.
+    let windowMs = 0;
+    while (!still && recorded.length === 1 && left() > 0) {
+      await sleep(Math.min(stillMs, left()));
+      windowMs = Date.now() - started;
+      if (recorded.length > 1) break;
+      slow = await isSlow();
+      still = !slow && recorded.length === 1;
+    }
+    // A timer can fire a little early by this clock.
+    while (!still && left() > 0) await sleep(left());
+    if (!still) windowMs = Date.now() - started;
+    if (!still) slow = await isSlow();
     recording = false;
-    const windowMs = Date.now() - started;
     await session.send("Page.stopScreencast").catch(() => undefined);
     session.off("Page.screencastFrame", onFrame);
 
@@ -207,6 +289,9 @@ export async function recordFlashes(page: Page, options: FlashRecordOptions = {}
     const order = frames.map((_, index) => index).sort((a, b) => frames[a]!.time - frames[b]!.time);
     const sorted = order.map((index) => frames[index]!);
     const measure = grid && sorted.length > 0 ? measureFlashes(grid, sorted) : undefined;
+    // Frames that can't count the flashes, or a browser that sent no second picture by the limit,
+    // or one picture while it was slow: a view that moves may not have drawn its changes.
+    const unclear = measure ? cannotTell(measure, slow) : !still && (recorded.length <= 1 || slow);
     const evidence: EvidenceRef[] = [];
     if (store && measure) {
       // The peak of the kind that covered more flashing together, else more apart, else the one with
@@ -223,7 +308,7 @@ export async function recordFlashes(page: Page, options: FlashRecordOptions = {}
       kind: "flashes",
       windowMs,
       frames: recorded.length,
-      stopped: still ? "static" : "limit",
+      stopped: still ? "static" : unclear ? "unclear" : "limit",
       viewport: view.width > 0 ? view : (page.viewportSize() ?? view),
       general: measure ? summary(measure.general) : none,
       red: measure ? summary(measure.red) : none,

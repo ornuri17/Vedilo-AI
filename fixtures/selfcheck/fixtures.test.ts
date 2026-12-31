@@ -163,7 +163,7 @@ describe("every fixture", () => {
 
   it("has a valid expected.json", () => {
     expect(issues).toEqual([]);
-    expect(fixtures).toHaveLength(48);
+    expect(fixtures).toHaveLength(52);
   });
 
   it("is served page-only: expected.json and other files are refused", async () => {
@@ -1450,4 +1450,159 @@ describe("flash fixtures (2.3.1, issue #173)", () => {
       });
     });
   }
+});
+
+describe("media fixtures (1.2.1 to 1.2.5, issue #179)", () => {
+  // Read from each page's own DOM with plain Playwright, not with capture's media facts. A file's
+  // audio and video tracks are listed only with Chromium's AudioVideoTracks feature, the flag the
+  // harness launches with, so these checks use a browser of their own with it.
+  let tracksOn: Browser;
+  beforeAll(async () => {
+    tracksOn = await chromium.launch({ args: ["--enable-blink-features=AudioVideoTracks"] });
+  });
+  afterAll(async () => {
+    await tracksOn?.close();
+  });
+
+  interface Clip {
+    tag: string;
+    src: string;
+    readyState: number;
+    duration: number;
+    audioTracks: number | null;
+    videoTracks: number | null;
+    stream: { audio: number; video: number } | null;
+    controls: boolean;
+    autoplay: boolean;
+    muted: boolean;
+    loop: boolean;
+    textTracks: { kind: string; src: string }[];
+    ariaReferences: string[];
+    /** The figure's children, and the links and buttons in it. */
+    figure: { children: string[]; actions: string[] };
+    mediaOnPage: number;
+  }
+
+  async function clipOf(id: string, run: (clip: Clip, page: Page) => Promise<void> | void) {
+    const context = await tracksOn.newContext({ viewport: VIEWPORTS[0]! });
+    const page = await context.newPage();
+    const problems: string[] = [];
+    page.on("pageerror", (error) => problems.push(`page error: ${error.message}`));
+    page.on("request", (request) => {
+      if (!request.url().startsWith(origin) && !request.url().startsWith("data:")) problems.push(`external request: ${request.url()}`);
+    });
+    try {
+      await page.goto(server.pageUrl(id));
+      // A file's tracks are known once its metadata has loaded; a stream's at once.
+      await page.waitForFunction(() => {
+        const media = document.getElementById("clip") as HTMLMediaElement;
+        return media.srcObject !== null || media.readyState >= HTMLMediaElement.HAVE_METADATA;
+      }, undefined, { timeout: 15_000 });
+      const clip = await page.evaluate((): Clip => {
+        const media = document.getElementById("clip") as HTMLMediaElement & { audioTracks?: { length: number }; videoTracks?: { length: number } };
+        const stream = media.srcObject instanceof MediaStream ? media.srcObject : null;
+        const figure = media.closest("figure")!;
+        return {
+          tag: media.localName,
+          src: media.getAttribute("src") ?? "",
+          readyState: media.readyState,
+          duration: media.duration,
+          audioTracks: media.audioTracks ? media.audioTracks.length : null,
+          videoTracks: media.videoTracks ? media.videoTracks.length : null,
+          stream: stream ? { audio: stream.getAudioTracks().length, video: stream.getVideoTracks().length } : null,
+          controls: media.controls,
+          autoplay: media.autoplay,
+          muted: media.muted,
+          loop: media.loop,
+          textTracks: Array.from(media.querySelectorAll("track")).map((track) => ({ kind: track.kind, src: track.getAttribute("src") ?? "" })),
+          ariaReferences: ["aria-describedby", "aria-details"].filter((name) => media.hasAttribute(name)),
+          figure: {
+            children: Array.from(figure.children).map((child) => child.localName),
+            actions: Array.from(figure.querySelectorAll("a[href], button, [role=link], [role=button]")).map((action) => action.textContent?.trim() ?? ""),
+          },
+          mediaOnPage: document.querySelectorAll("audio, video").length,
+        };
+      });
+      await run(clip, page);
+      expect(problems).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  }
+
+  /** What every media page shares: one element, in a figure, that waits for the user and isn't hidden from assistive technology. */
+  function expectPlain(clip: Clip) {
+    expect(clip.mediaOnPage).toBe(1);
+    expect({ controls: clip.controls, autoplay: clip.autoplay, muted: clip.muted, loop: clip.loop }).toEqual({ controls: false, autoplay: false, muted: false, loop: false });
+    expect(clip.ariaReferences).toEqual([]);
+  }
+
+  it("fx-49: the video in the figure has sound and a picture, a finite duration, no track and nothing else in its figure", () =>
+    clipOf("fx-49", (clip) => {
+      expectPlain(clip);
+      expect(clip.tag).toBe("video");
+      expect(clip.src.startsWith("data:video/webm;base64,")).toBe(true);
+      expect(clip.audioTracks).toBeGreaterThan(0);
+      expect(clip.videoTracks).toBeGreaterThan(0);
+      expect(Number.isFinite(clip.duration)).toBe(true);
+      expect(clip.textTracks).toEqual([]);
+      expect(clip.figure).toEqual({ children: ["video"], actions: [] });
+    }));
+
+  it("fx-50: the audio element in the figure has sound, no picture, a finite duration, no track and nothing else in its figure", () =>
+    clipOf("fx-50", (clip) => {
+      expectPlain(clip);
+      expect(clip.tag).toBe("audio");
+      expect(clip.src.startsWith("data:audio/webm;base64,")).toBe(true);
+      expect(clip.audioTracks).toBeGreaterThan(0);
+      expect(clip.videoTracks).toBe(0);
+      expect(Number.isFinite(clip.duration)).toBe(true);
+      expect(clip.textTracks).toEqual([]);
+      expect(clip.figure).toEqual({ children: ["audio"], actions: [] });
+    }));
+
+  it("fx-51: the video in the figure plays a stream with one audio and one video track, no track element and nothing else in its figure", () =>
+    clipOf("fx-51", (clip) => {
+      expectPlain(clip);
+      expect(clip.tag).toBe("video");
+      expect(clip.src).toBe("");
+      expect(clip.stream).toEqual({ audio: 1, video: 1 });
+      expect(clip.textTracks).toEqual([]);
+      expect(clip.figure).toEqual({ children: ["video"], actions: [] });
+    }));
+
+  it("fx-52: fx-49's clip with captions and descriptions tracks that have sources, and a link in its figure to a transcript on the page", async () => {
+    let fx49Src = "";
+    await clipOf("fx-49", (clip) => {
+      fx49Src = clip.src;
+    });
+    await clipOf("fx-52", async (clip, page) => {
+      expectPlain(clip);
+      expect(clip.src).toBe(fx49Src);
+      expect(clip.audioTracks).toBeGreaterThan(0);
+      expect(clip.videoTracks).toBeGreaterThan(0);
+      expect(clip.textTracks.map((track) => track.kind)).toEqual(["captions", "descriptions"]);
+      expect(clip.textTracks.every((track) => track.src.startsWith("data:text/vtt,"))).toBe(true);
+      expect(clip.figure).toEqual({ children: ["video", "figcaption"], actions: ["Read the transcript"] });
+      const transcript = await page.evaluate(() => {
+        const href = document.querySelector("figure a[href]")!.getAttribute("href")!;
+        return document.getElementById(href.slice(1))?.textContent?.trim() ?? null;
+      });
+      expect(transcript?.startsWith("Transcript:")).toBe(true);
+    });
+  });
+
+  for (const id of ["fx-49", "fx-50", "fx-51"]) {
+    it(`${id}: the Tab sequence is fx-01's: the media element is no Tab stop`, async () => {
+      await withFixture(id, async (page) => {
+        expect(await tabSequence(page, 9)).toEqual(["full-name", "email", "password", "tips", "open-terms", "Create account", "Privacy", "Help", "Contact"]);
+      });
+    });
+  }
+
+  it("fx-52: the transcript link is the one Tab stop added to fx-01's, after the form", async () => {
+    await withFixture("fx-52", async (page) => {
+      expect(await tabSequence(page, 10)).toEqual(["full-name", "email", "password", "tips", "open-terms", "Create account", "Read the transcript", "Privacy", "Help", "Contact"]);
+    });
+  });
 });
