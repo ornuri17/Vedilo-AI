@@ -2,11 +2,12 @@
 // input-change probe (3.2.2), on pages built in the test, one condition per page, and over the
 // benchmark fixture pages, read only: nothing in fixtures/ is edited.
 
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { fixturePageIds, lockedPageIds } from "../../shared/test/fixture-pages.ts";
 import type { A11ySnapshot, Environment, FocusStyle, ProbeResult } from "@ally-ai/shared";
 import { keyboardTraversal, MemoryEvidenceStore, observeInputChange, inputChangeProbe, type InputChangeProbe, type ObserveContext } from "../src/index.ts";
 import { launch, openHtml, ORIGIN } from "./helpers.ts";
@@ -331,7 +332,7 @@ describe("the input-change probe (3.2.2)", () => {
 });
 
 const FIXTURES = fileURLToPath(new URL("../../../fixtures/", import.meta.url));
-const FIXTURE_IDS = readdirSync(FIXTURES).filter((name) => /^fx-\d{2}$/.test(name)).sort();
+const FIXTURE_IDS = fixturePageIds();
 const FIXTURE_ORIGIN = "http://fixtures.test";
 
 async function openFixture(id: string): Promise<{ page: Page; close(): Promise<void> }> {
@@ -351,7 +352,7 @@ function summary(result: ProbeResult): string {
 }
 
 describe("the change-of-context record over the fixture pages", () => {
-  it("finds all 48", () => expect(FIXTURE_IDS).toHaveLength(48));
+  it("reads every locked page", () => expect(FIXTURE_IDS).toEqual(expect.arrayContaining(lockedPageIds())));
 
   it("records no change of context on any page, and the input-change probe runs and puts every page back", { timeout: 300_000 }, async () => {
     const outcomes: { id: string; error?: string; tab?: string; inputs?: string[] }[] = [];
