@@ -67,8 +67,12 @@ export function untestedReasons(probe: CharacterKeysProbe): string[] {
       break;
   }
   if (probe.unconfirmed.length > 0) reasons.push(`${keyList(probe.unconfirmed)} changed the page once, but not again when pressed on the page loaded again, or only as the page did with no key`);
-  if (probe.changesAlone && probe.stopped !== "other-page" && probe.stopped !== "editable-body") {
+  const pressedAny = probe.stopped !== "other-page" && probe.stopped !== "editable-body";
+  if (probe.changesAlone && pressedAny) {
     reasons.push("the page's content changes by itself, so a key that changes only content couldn't be told apart");
+  }
+  if (probe.ownChanges.length > 0 && pressedAny) {
+    reasons.push(`with no key pressed, the page ${probe.ownChanges.map(describeChange).join(", and ")}, so a key that did only the same couldn't be told apart`);
   }
   return reasons;
 }

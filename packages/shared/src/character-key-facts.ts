@@ -61,11 +61,16 @@ export interface CharacterKeysProbe {
    */
   unconfirmed: string[];
   /**
-   * The tree kept changing by itself after a load, with no key pressed, past the probe's wait for it to
-   * settle: a change of content alone can't be told from the page's own, so no `content` change is
-   * recorded for any key.
+   * The page changed its content by itself, with no key pressed: in the probe's watch after the first
+   * load (a countdown, a carousel), or past its wait for a load to settle. A change of content alone
+   * can't be told from the page's own, so no `content` change is recorded for any key.
    */
   changesAlone: boolean;
+  /**
+   * Changes other than content that the page made by itself in that watch (a dialog a timer shows, an
+   * address changed in place). A key's change that is the same as one of them isn't recorded.
+   */
+  ownChanges: CharacterKeyChange[];
   /** Where focus was when the probe stopped with focus-off-body: the element's role and scrubbed name. */
   focusedOn?: { role: string; name: string };
   evidence: EvidenceRef[];

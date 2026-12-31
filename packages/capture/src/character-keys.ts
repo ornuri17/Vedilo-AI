@@ -6,12 +6,15 @@
 // - a page or popup opened (closed at once), or a browser alert, confirm, prompt or leave dialog (dismissed);
 // - a dialog or alertdialog appeared in the tree;
 // - focus left the body for an element (a field, when it takes text);
-// - the tree changed otherwise (nodes added, removed or changed), unless the tree kept changing by
-//   itself after the load: then a change of content can't be told apart.
+// - the tree changed otherwise (nodes added, removed or changed), unless the page changes its
+//   content by itself: then a change of content can't be told apart.
 //
-// What the page does by itself after a load is never a key's. After every load the probe waits for
-// the page to settle (at least CONTEXT_TIMING.idleMs old, then quiet for a while) before a key, so a
-// banner a timer shows a moment after the load is part of the page the keys meet. A key that changed
+// What the page does by itself is never a key's. After every load the probe waits for the page to
+// settle (at least CONTEXT_TIMING.idleMs old, then quiet for a while) before a key, so a banner a
+// timer shows a moment after the load is part of the page the keys meet. Once, after the first load,
+// the page is watched with no key for CONTEXT_TIMING.idleMs: a change of content in that watch (a
+// countdown, a carousel) makes every change of content no key's (`changesAlone`), and any other
+// change in it (`ownChanges`) isn't a key's when a key makes it the same way. A key that changed
 // something is pressed once more on the page loaded again, at another age of the page than the first
 // press, and the probe watches the page with no key until then. A change counts only when the same
 // change happens again and wasn't seen with no key: a one-shot timer, at whatever delay, can't do
@@ -50,6 +53,11 @@ export const CHARACTER_KEY_DEFAULTS = {
   quietMs: 2 * CONTEXT_TIMING.dwellMs,
   /** How long the probe waits, at most, for a loaded page to be quiet. */
   maxSettleMs: 2 * CONTEXT_TIMING.idleMs,
+  /**
+   * How long the page is watched with no key once, after its first load settled. What it changes by
+   * itself then is never a key's: a repeating timer with a period up to this long ticks in it.
+   */
+  watchMs: CONTEXT_TIMING.idleMs,
   /** Keys that changed the page, at most, that the probe follows up (two loads each); the rest aren't pressed. */
   maxChanges: 8,
 } as const;
@@ -61,6 +69,7 @@ export interface CharacterKeyOptions {
   settleMs?: number;
   quietMs?: number;
   maxSettleMs?: number;
+  watchMs?: number;
   maxChanges?: number;
 }
 
@@ -171,11 +180,14 @@ export type CharacterKeysRun = Omit<CharacterKeysProbe, "evidence">;
  */
 export async function pressCharacterKeys(open: OpenFreshPage, options: CharacterKeyOptions & { pageUrl?: string } = {}): Promise<CharacterKeysRun> {
   const keys = options.keys ?? CHARACTER_KEYS;
-  const { waitMs, settleMs, quietMs, maxSettleMs, maxChanges } = { ...CHARACTER_KEY_DEFAULTS, ...definedOnly(options) };
+  const { waitMs, settleMs, quietMs, maxSettleMs, watchMs, maxChanges } = { ...CHARACTER_KEY_DEFAULTS, ...definedOnly(options) };
   const pressed: string[] = [];
   const shortcuts: CharacterKeyShortcut[] = [];
   const unconfirmed: string[] = [];
   let changesAlone = false;
+  /** Changes other than content that the page made by itself in the watch with no key, and what makes them the same. */
+  const ownChanges: CharacterKeyChange[] = [];
+  const own = new Set<string>();
   let focusedOn: CharacterKeysProbe["focusedOn"];
   const finish = (stopped: CharacterKeysStop): CharacterKeysRun => ({
     kind: "character-keys",
@@ -185,6 +197,7 @@ export async function pressCharacterKeys(open: OpenFreshPage, options: Character
     shortcuts,
     unconfirmed,
     changesAlone,
+    ownChanges,
     ...(focusedOn ? { focusedOn } : {}),
   });
 
@@ -228,12 +241,14 @@ export async function pressCharacterKeys(open: OpenFreshPage, options: Character
         }
         return { changes, after };
       };
-      /** A key's changes: no change of content on a page whose content changes by itself. */
-      const keyed = (seen: Seen) => (changesAlone ? seen.changes.filter((change) => change.kind !== "content") : seen.changes);
+      /** A change the page makes by itself: content on a page whose content changes by itself, or one of its own changes. */
+      const byItself = (change: CharacterKeyChange) => (change.kind === "content" ? changesAlone : own.has(sameAs(change)));
+      /** A key's changes, without those the page makes by itself. */
+      const keyed = (seen: Seen) => seen.changes.filter((change) => !byItself(change));
 
       /**
-       * Waits with no key until the page is at least `settleMs` old and nothing but focus changed for
-       * `quietMs`. Past `maxSettleMs`, a page whose content alone still changes is `changesAlone`; one
+       * Waits with no key until the page is at least `settleMs` old and nothing but focus, and what the
+       * page is known to change by itself, changed for `quietMs`. Past `maxSettleMs`, a page whose content alone still changes is `changesAlone`; one
        * that still opens a popup or a dialog or changes its address, or that loaded a document by itself, gives null.
        */
       const settle = async (): Promise<CapturedTree | null> => {
@@ -241,7 +256,7 @@ export async function pressCharacterKeys(open: OpenFreshPage, options: Character
         let contentAt = loadedAt;
         let otherAt = loadedAt;
         for (;;) {
-          const due = Math.max(loadedAt + settleMs, Math.max(changesAlone ? loadedAt : contentAt, otherAt) + quietMs);
+          const due = Math.max(loadedAt + settleMs, Math.max(contentAt, otherAt) + quietMs);
           const now = Date.now();
           if (now >= due) return tree;
           if (now >= loadedAt + maxSettleMs) {
@@ -255,8 +270,9 @@ export async function pressCharacterKeys(open: OpenFreshPage, options: Character
           if (!seen.after) return null;
           tree = seen.after;
           for (const change of seen.changes) {
+            if (change.kind === "focus" || byItself(change)) continue;
             if (change.kind === "content") contentAt = at;
-            else if (change.kind !== "focus") otherAt = at;
+            else otherAt = at;
           }
         }
       };
@@ -306,6 +322,21 @@ export async function pressCharacterKeys(open: OpenFreshPage, options: Character
       const settled = await settle();
       if (!settled) return finish("unsettled");
       let before = settled;
+      // Once, a long watch with no key: what the page changes by itself in it, a tick of a countdown
+      // or a carousel included, is never a key's, and sends no key to be followed up.
+      const watchEnd = Date.now() + watchMs;
+      while (Date.now() < watchEnd) {
+        const seen = await watch(before, Math.min(waitMs, watchEnd - Date.now()));
+        if (!seen.after) return finish("unsettled");
+        before = seen.after;
+        for (const change of seen.changes) {
+          if (change.kind === "content") changesAlone = true;
+          else if (change.kind !== "focus" && !own.has(sameAs(change))) {
+            own.add(sameAs(change));
+            ownChanges.push(change);
+          }
+        }
+      }
       for (const key of keys) {
         if (shortcuts.length + unconfirmed.length >= maxChanges) return finish("change-limit");
         if (await offBody(before)) return finish("focus-off-body");

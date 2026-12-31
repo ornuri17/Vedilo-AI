@@ -122,7 +122,7 @@ describe("character-keys on pages built in the test", () => {
     const spied = opener(`<h1>Editor</h1><dialog id="save" aria-label="Saved">Saved</dialog>
       ${onKey('if (event.ctrlKey && event.key === "s") save.show(); if (event.altKey && event.key === "g") location.href = "/elsewhere";')}`);
     const run = await pressCharacterKeys(spied.open);
-    expect(run).toEqual({ kind: "character-keys", stopped: "done", pressed: [...CHARACTER_KEYS], notPressed: [], shortcuts: [], unconfirmed: [], changesAlone: false });
+    expect(run).toEqual({ kind: "character-keys", stopped: "done", pressed: [...CHARACTER_KEYS], notPressed: [], shortcuts: [], unconfirmed: [], changesAlone: false, ownChanges: [] });
   });
 
   it("finds nothing on a page whose shortcut works only when its field has focus", { timeout: 60_000 }, async () => {
@@ -210,6 +210,37 @@ describe("character-keys on pages built in the test", () => {
       return run.stopped !== "done" || run.unconfirmed.length > 0 || run.changesAlone;
     });
     expect(wrong.map(({ delay, banner, shortcut, run }) => ({ delay, banner, shortcut, stopped: run.stopped, pressed: run.pressed, shortcuts: run.shortcuts, unconfirmed: run.unconfirmed }))).toEqual([]);
+  });
+
+  it("never credits a key with what a repeating timer changes, nor follows one up, and still reports a real shortcut", { timeout: 600_000 }, async () => {
+    // A countdown (a span's text) or a carousel (a paragraph swapped for another) that changes every
+    // `period` ms, and on half the pages a real shortcut near the end of the keys, o, that shows
+    // "Keyboard help". Whatever the period, no key is confirmed with the timer's change, none is left
+    // unconfirmed (no follow-up is spent on it), every key is pressed, and o is reported.
+    const tickers = {
+      countdown: `<p>Offer ends in <span id="left">900</span> s</p><script>setInterval(() => { left.textContent = String(Number(left.textContent) - 1); }, PERIOD);</script>`,
+      carousel: `<div id="slides"><p>Slide 0</p></div><script>let slide = 0; setInterval(() => { const next = document.createElement("p"); next.textContent = "Slide " + (++slide % 5); slides.replaceChildren(next); }, PERIOD);</script>`,
+    };
+    const help = `<div role="dialog" id="help" aria-label="Keyboard help" hidden>Shortcuts</div>${onKey('if (event.key === "o") help.hidden = false;')}`;
+    const keys = [..."abcdefghijklmnop"];
+    const periods = [300, 500, 600, 700, 800, 1000, 1200, 1500, 2000, 3000];
+    const cases = periods.flatMap((period) => (["countdown", "carousel"] as const).flatMap((ticker) => [true, false].map((shortcut) => ({ period, ticker, shortcut }))));
+    const outcomes: { period: number; ticker: string; shortcut: boolean; run: Awaited<ReturnType<typeof pressCharacterKeys>> }[] = [];
+    const queue = [...cases];
+    await Promise.all(Array.from({ length: 4 }, async () => {
+      for (let next = queue.shift(); next; next = queue.shift()) {
+        const page = `<h1>Shop</h1>${tickers[next.ticker].replace("PERIOD", String(next.period))}${next.shortcut ? help : ""}`;
+        outcomes.push({ ...next, run: await pressCharacterKeys(opener(page).open, { keys }) });
+      }
+    }));
+    expect(outcomes).toHaveLength(cases.length);
+    const wrong = outcomes.filter(({ shortcut, run }) => {
+      const reported = run.shortcuts.map((entry) => entry.key).join();
+      const helps = reported === "o" && run.shortcuts[0]!.changes.some((change) => change.kind === "dialog" && change.name === "Keyboard help");
+      const content = run.shortcuts.some((entry) => entry.changes.some((change) => change.kind === "content"));
+      return content || reported !== (shortcut ? "o" : "") || shortcut !== helps || run.stopped !== "done" || run.unconfirmed.length > 0 || !run.changesAlone;
+    });
+    expect(wrong.map(({ period, ticker, shortcut, run }) => ({ period, ticker, shortcut, stopped: run.stopped, pressed: run.pressed.length, shortcuts: run.shortcuts, unconfirmed: run.unconfirmed, changesAlone: run.changesAlone }))).toEqual([]);
   });
 
   it("goes through a beforeunload guard on its own loads, and counts a key that tries to leave", { timeout: 60_000 }, async () => {
@@ -309,14 +340,14 @@ describe("character-keys over every fixture page", () => {
   it("finds the fixtures", () => expect(FIXTURE_IDS.length).toBeGreaterThanOrEqual(29));
 
   it("presses every key on every page without a failure, and none changes anything", { timeout: 600_000 }, async () => {
-    const outcomes: { id: string; error?: string; stopped?: string; shortcuts?: string[]; unconfirmed?: string[]; changesAlone?: boolean; ms?: number }[] = [];
+    const outcomes: { id: string; error?: string; stopped?: string; shortcuts?: string[]; unconfirmed?: string[]; changesAlone?: boolean; ownChanges?: number; ms?: number }[] = [];
     const queue = [...FIXTURE_IDS];
     await Promise.all(Array.from({ length: 4 }, async () => {
       for (let id = queue.shift(); id; id = queue.shift()) {
         const started = Date.now();
         try {
           const run = await pressCharacterKeys(fixtureOpener(id));
-          outcomes.push({ id, stopped: run.stopped, shortcuts: run.shortcuts.map((shortcut) => shortcut.key), unconfirmed: run.unconfirmed, changesAlone: run.changesAlone, ms: Date.now() - started });
+          outcomes.push({ id, stopped: run.stopped, shortcuts: run.shortcuts.map((shortcut) => shortcut.key), unconfirmed: run.unconfirmed, changesAlone: run.changesAlone, ownChanges: run.ownChanges.length, ms: Date.now() - started });
         } catch (error) {
           outcomes.push({ id, error: (error as Error).message });
         }
@@ -326,6 +357,6 @@ describe("character-keys over every fixture page", () => {
     console.log(`character-keys run times (ms, four pages at once): ${outcomes.map((outcome) => `${outcome.id} ${outcome.ms}`).join(", ")}`);
     expect(outcomes.filter((outcome) => outcome.error)).toEqual([]);
     // No fixture has a character key shortcut today; a change here needs a look before the 2.1.4 rule lands.
-    expect(outcomes.filter((outcome) => outcome.stopped !== "done" || outcome.shortcuts!.length > 0 || outcome.unconfirmed!.length > 0 || outcome.changesAlone)).toEqual([]);
+    expect(outcomes.filter((outcome) => outcome.stopped !== "done" || outcome.shortcuts!.length > 0 || outcome.unconfirmed!.length > 0 || outcome.changesAlone || outcome.ownChanges! > 0)).toEqual([]);
   });
 });

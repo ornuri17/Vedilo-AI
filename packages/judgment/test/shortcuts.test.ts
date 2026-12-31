@@ -17,7 +17,7 @@ const EVIDENCE = [{ kind: "trace_step" as const, ref: "run_test/trace_step/f1-s1
 const KEYS = ["a", "g", "s", "/"];
 
 function probe(overrides: Partial<CharacterKeysProbe> = {}): CharacterKeysProbe {
-  return { kind: "character-keys", stopped: "done", pressed: KEYS, notPressed: [], shortcuts: [], unconfirmed: [], changesAlone: false, evidence: EVIDENCE, ...overrides };
+  return { kind: "character-keys", stopped: "done", pressed: KEYS, notPressed: [], shortcuts: [], unconfirmed: [], changesAlone: false, ownChanges: [], evidence: EVIDENCE, ...overrides };
 }
 function observe(...probes: CharacterKeysProbe[]): Observation {
   return fakeObservation({ scenario: "initial-state", after: fakeSnapshot([{ key: "h1", role: "heading", name: "Shop" }]), probes });
@@ -112,6 +112,11 @@ describe("inconclusive when the probe couldn't rule a shortcut out", () => {
 
   it("when the page's content changes by itself", () => {
     expect(only({ changesAlone: true })).toBe("no single character key was seen to change the page, but the page's content changes by itself, so a key that changes only content couldn't be told apart");
+  });
+
+  it("when the page made another change by itself, saying which", () => {
+    expect(only({ ownChanges: [{ kind: "dialog", role: "dialog", name: "Cookies" }, { kind: "navigation", sameOrigin: true, newDocument: false }] })).toBe('no single character key was seen to change the page, but with no key pressed, the page opened a dialog "Cookies", and changed the page\'s address in place, so a key that did only the same couldn\'t be told apart');
+    expect(untestedReasons(probe({ stopped: "other-page", pressed: [], notPressed: KEYS, ownChanges: [{ kind: "popup" }] }))).toHaveLength(1);
   });
 
   it("gives one per probe, whatever the number of reasons", () => {
