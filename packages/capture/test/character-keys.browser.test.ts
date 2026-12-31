@@ -1,0 +1,273 @@
+// The character-keys probe (decision #197) on pages built in the test: a key that opens a search
+// dialog, navigates, moves focus to a field, opens a popup or a browser alert, or shows a panel is
+// reported; a shortcut that needs Ctrl or Alt, or works only when a field has focus, is not. No key
+// ever reaches a field or widget, the page under test is never touched, and every fixture page runs
+// without a failure or a change.
+
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { Browser } from "playwright";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Environment } from "@ally-ai/shared";
+import { CHARACTER_KEYS, MemoryEvidenceStore, observeCharacterKeys, pressCharacterKeys, type FreshPage, type ObserveContext } from "../src/index.ts";
+import { launch, openHtml, ORIGIN } from "./helpers.ts";
+
+const ENVIRONMENT: Environment = { browser: "chromium", userAgent: "character-keys-test", viewport: { width: 1000, height: 700 }, locale: "en-US", timezone: "UTC", featureFlags: [] };
+
+let browser: Browser;
+beforeAll(async () => {
+  browser = await launch();
+});
+afterAll(async () => {
+  await browser?.close();
+});
+
+/**
+ * Counts, in sessionStorage (it outlives the probe's loads), every key that went down anywhere but
+ * the body and every input event: the probe must leave both at 0.
+ */
+const SPY = `<script>
+  const bump = (name) => { sessionStorage[name] = String(Number(sessionStorage[name] || 0) + 1); };
+  addEventListener("keydown", (event) => { if (event.target !== document.body) bump("offBody"); }, true);
+  addEventListener("input", () => bump("typed"), true);
+</script>`;
+
+interface Spied {
+  open: () => Promise<FreshPage>;
+  /** What the spy counted in each fresh page, read just before it was closed. */
+  counts: { offBody: number; typed: number; opened: number }[];
+}
+
+/** Opens `body` (with the spy) in a context of its own each time, as the run's opener does. */
+function opener(body: string): Spied {
+  const counts: Spied["counts"] = [];
+  const open = async (): Promise<FreshPage> => {
+    const fresh = await openHtml(browser, `${SPY}${body}`);
+    return {
+      page: fresh.page,
+      close: async () => {
+        const read = await fresh.page.evaluate(() => ({ offBody: Number(sessionStorage.offBody || 0), typed: Number(sessionStorage.typed || 0) })).catch(() => ({ offBody: -1, typed: -1 }));
+        counts.push({ ...read, opened: fresh.page.context().pages().length });
+        await fresh.close();
+      },
+    };
+  };
+  return { open, counts };
+}
+const onKey = (script: string) => `<script>addEventListener("keydown", (event) => { ${script} });</script>`;
+const FEW = { keys: ["a", "s", "g", "/", "x"] };
+
+describe("character-keys on pages built in the test", () => {
+  it("presses the lowercase letters, the digits and 12 punctuation keys", () => {
+    expect(CHARACTER_KEYS).toHaveLength(26 + 10 + 12);
+    expect(new Set(CHARACTER_KEYS).size).toBe(CHARACTER_KEYS.length);
+    expect(CHARACTER_KEYS.every((key) => key.length === 1 && key === key.toLowerCase())).toBe(true);
+  });
+
+  it("reports s opening a search dialog, and keeps its name scrubbed", { timeout: 60_000 }, async () => {
+    const spied = opener(`<h1>Shop</h1><dialog id="search" aria-label="Search someone@example.com"><input aria-label="Query"></dialog>
+      ${onKey('if (event.key === "s" && !event.ctrlKey && !event.altKey) search.show();')}`);
+    const run = await pressCharacterKeys(spied.open, FEW);
+    expect(run).toMatchObject({ kind: "character-keys", stopped: "done", pressed: FEW.keys, notPressed: [], unconfirmed: [], changesAlone: false });
+    expect(run.shortcuts.map((shortcut) => shortcut.key)).toEqual(["s"]);
+    expect(run.shortcuts[0]!.changes).toContainEqual({ kind: "dialog", role: "dialog", name: "Search [email]" });
+    expect(JSON.stringify(run)).not.toContain("someone@example.com");
+    // No key went down with focus off the body. The page's own keydown handler moved focus into the
+    // dialog's field, so the browser put that s there, once per press (the first, and the one made
+    // again): the probe can't stop that with trusted keys, and loads the page again after each.
+    expect(spied.counts).toEqual([{ offBody: 0, typed: 2, opened: 1 }]);
+  });
+
+  it("reports g navigating, on the same site, and keeps no URL", { timeout: 60_000 }, async () => {
+    const spied = opener(`<h1>Inbox</h1>${onKey('if (event.key === "g") location.href = "/go-to-labels?account=ada";')}`);
+    const run = await pressCharacterKeys(spied.open, FEW);
+    expect(run.shortcuts).toEqual([{ key: "g", changes: [{ kind: "navigation", sameOrigin: true, newDocument: true }] }]);
+    expect(run.stopped).toBe("done");
+    // The keys after g met the page as it loaded, not the page g went to.
+    expect(run.pressed).toEqual(FEW.keys);
+    expect(JSON.stringify(run)).not.toMatch(/capture\.test|labels|ada/);
+  });
+
+  it("reports / moving focus to a search field, and no later key reaches the field", { timeout: 60_000 }, async () => {
+    const spied = opener(`<label>Search <input id="q" type="search"></label>${onKey('if (event.key === "/" && event.target === document.body) { event.preventDefault(); q.focus(); }')}`);
+    const run = await pressCharacterKeys(spied.open);
+    expect(run.shortcuts).toEqual([{ key: "/", changes: [{ kind: "focus", role: "searchbox", name: "Search", field: true }] }]);
+    expect(run).toMatchObject({ stopped: "done", notPressed: [], unconfirmed: [] });
+    expect(run.pressed).toEqual(CHARACTER_KEYS);
+    expect(spied.counts).toEqual([{ offBody: 0, typed: 0, opened: 1 }]);
+  });
+
+  it("reports a key that opens a popup, and one that opens a browser alert, which it dismisses", { timeout: 60_000 }, async () => {
+    const spied = opener(`<p>Page</p>${onKey('if (event.key === "a") alert("Saved for someone@example.com"); if (event.key === "x") window.open("/help");')}`);
+    const run = await pressCharacterKeys(spied.open, FEW);
+    expect(run.shortcuts).toEqual([
+      { key: "a", changes: [{ kind: "native-dialog", type: "alert", message: "Saved for [email]" }] },
+      { key: "x", changes: [{ kind: "popup" }] },
+    ]);
+    // The popup was closed: only the page itself is open when the probe ends.
+    expect(spied.counts[0]!.opened).toBe(1);
+  });
+
+  it("reports a key that only shows a panel, as a change of content", { timeout: 60_000 }, async () => {
+    const spied = opener(`<p>Page</p><section id="panel" hidden><h2>Shortcuts</h2><p>Press ? for help</p></section>${onKey('if (event.key === "?") panel.hidden = false;')}`);
+    const run = await pressCharacterKeys(spied.open, { keys: ["?", "q"] });
+    expect(run.shortcuts).toHaveLength(1);
+    expect(run.shortcuts[0]!.key).toBe("?");
+    expect(run.shortcuts[0]!.changes).toEqual([expect.objectContaining({ kind: "content", removed: 0 })]);
+    expect((run.shortcuts[0]!.changes[0] as { added: number }).added).toBeGreaterThan(0);
+  });
+
+  it("finds nothing on a page whose shortcuts need Ctrl or Alt", { timeout: 60_000 }, async () => {
+    const spied = opener(`<h1>Editor</h1><dialog id="save" aria-label="Saved">Saved</dialog>
+      ${onKey('if (event.ctrlKey && event.key === "s") save.show(); if (event.altKey && event.key === "g") location.href = "/elsewhere";')}`);
+    const run = await pressCharacterKeys(spied.open);
+    expect(run).toEqual({ kind: "character-keys", stopped: "done", pressed: [...CHARACTER_KEYS], notPressed: [], shortcuts: [], unconfirmed: [], changesAlone: false });
+  });
+
+  it("finds nothing on a page whose shortcut works only when its field has focus", { timeout: 60_000 }, async () => {
+    const spied = opener(`<label>Notes <input id="notes"></label><dialog id="help" aria-label="Help">Help</dialog>
+      ${onKey('if (event.target === notes && event.key === "s") help.show();')}`);
+    const run = await pressCharacterKeys(spied.open);
+    expect(run).toMatchObject({ stopped: "done", shortcuts: [], unconfirmed: [], changesAlone: false });
+    expect(spied.counts).toEqual([{ offBody: 0, typed: 0, opened: 1 }]);
+  });
+
+  it("presses nothing when focus is on a field as the page loads, and says where it was", { timeout: 60_000 }, async () => {
+    const spied = opener(`<label>Email <input id="email" autofocus></label>${onKey('if (event.key === "s") document.title = "s";')}`);
+    const run = await pressCharacterKeys(spied.open, FEW);
+    expect(run).toMatchObject({ stopped: "focus-off-body", pressed: [], notPressed: FEW.keys, shortcuts: [], focusedOn: { role: "textbox", name: "Email" } });
+    expect(spied.counts).toEqual([{ offBody: 0, typed: 0, opened: 1 }]);
+  });
+
+  it("presses nothing when the body takes text", { timeout: 60_000 }, async () => {
+    const spied = opener(`<script>document.body.contentEditable = "true";</script><p>Write here</p>`);
+    const run = await pressCharacterKeys(spied.open, FEW);
+    expect(run).toMatchObject({ stopped: "editable-body", pressed: [], notPressed: FEW.keys });
+    expect(spied.counts).toEqual([{ offBody: 0, typed: 0, opened: 1 }]);
+  });
+
+  it("doesn't count a change that doesn't happen again on the page loaded again", { timeout: 60_000 }, async () => {
+    // The dialog shows on the first s of the session only, as a one-shot timer would.
+    const spied = opener(`<dialog id="once" aria-label="Welcome">Hi</dialog>${onKey('if (event.key === "s" && !sessionStorage.seen) { sessionStorage.seen = "1"; once.show(); }')}`);
+    const run = await pressCharacterKeys(spied.open, FEW);
+    expect(run).toMatchObject({ stopped: "done", shortcuts: [], unconfirmed: ["s"] });
+  });
+
+  it("doesn't count a change of content on a page that changes by itself, but still a dialog", { timeout: 60_000 }, async () => {
+    const spied = opener(`<p id="clock">0</p><p id="note" hidden>Note</p><dialog id="finder" aria-label="Find">Find</dialog>
+      <script>let ticks = 0; setInterval(() => { clock.textContent = String(++ticks); }, 50);</script>
+      ${onKey('if (event.key === "n") note.hidden = false; if (event.key === "f") finder.show();')}`);
+    const run = await pressCharacterKeys(spied.open, { keys: ["n", "f"] });
+    expect(run.changesAlone).toBe(true);
+    expect(run.shortcuts.map((shortcut) => shortcut.key)).toEqual(["f"]);
+    expect(run.shortcuts[0]!.changes).toContainEqual({ kind: "dialog", role: "dialog", name: "Find" });
+    expect(run.shortcuts[0]!.changes.some((change) => change.kind === "content")).toBe(false);
+    expect(run.unconfirmed).toEqual([]);
+  });
+
+  it("stops at the most changes it follows up, and lists the keys it didn't press", { timeout: 60_000 }, async () => {
+    const spied = opener(`<p id="last">-</p>${onKey('last.textContent = "Pressed " + event.key;')}`);
+    const run = await pressCharacterKeys(spied.open, { keys: ["a", "b", "c", "d"], maxChanges: 2 });
+    expect(run).toMatchObject({ stopped: "change-limit", pressed: ["a", "b"], notPressed: ["c", "d"] });
+    expect(run.shortcuts.map((shortcut) => shortcut.key)).toEqual(["a", "b"]);
+  });
+
+  it("closes the fresh context whatever happens", { timeout: 60_000 }, async () => {
+    let closed = 0;
+    const open = async (): Promise<FreshPage> => {
+      const fresh = await openHtml(browser, "<p>Page</p>");
+      return { page: fresh.page, close: async () => { closed += 1; await fresh.close(); } };
+    };
+    await pressCharacterKeys(open, { keys: ["a"] });
+    expect(closed).toBe(1);
+    const failing = async (): Promise<FreshPage> => {
+      const fresh = await open();
+      await fresh.page.close();
+      return fresh;
+    };
+    await expect(pressCharacterKeys(failing, { keys: ["a"] })).rejects.toThrow();
+    expect(closed).toBe(2);
+  });
+
+  it("never touches the page under test: no key reaches it, and its fields and pages stay as they were", { timeout: 60_000 }, async () => {
+    const body = `<label>Notes <input id="notes" value="Typed by the test"></label><dialog id="search" aria-label="Search">Search</dialog>
+      <script>window.keys = 0; addEventListener("keydown", () => { window.keys += 1; }, true);</script>${onKey('if (event.key === "s") search.show();')}`;
+    const original = await openHtml(browser, body);
+    try {
+      const pagesBefore = original.page.context().pages().length;
+      const evidence = new MemoryEvidenceStore("run_keys");
+      const context: ObserveContext = { runId: "run_keys", flowId: "f1", scenario: "initial-state", evidence, environment: ENVIRONMENT, steps: 0 };
+      const observed = await observeCharacterKeys(original.page, context, opener(body).open, FEW);
+      const [probe] = observed.observation.browser.probes;
+      expect(probe).toMatchObject({ kind: "character-keys", stopped: "done", shortcuts: [{ key: "s" }], evidence: [{ kind: "trace_step", ref: "run_keys/trace_step/f1-s1-character-keys.json" }] });
+      expect(observed.observation.browser.evidence.map((ref) => ref.ref)).toEqual(["run_keys/tree_diff/f1-s1-after.json", "run_keys/trace_step/f1-s1-character-keys.json"]);
+      expect(observed.observation.context.stepId).toBe("s1");
+      // The record keeps no URL; the step's own snapshot is the page under test's, as for every probe.
+      expect(String(evidence.items.get("run_keys/trace_step/f1-s1-character-keys.json"))).not.toContain("capture.test");
+
+      const state = await original.page.evaluate(() => ({ keys: (window as unknown as { keys: number }).keys, value: (document.getElementById("notes") as HTMLInputElement).value, open: (document.getElementById("search") as HTMLDialogElement).open }));
+      expect(state).toEqual({ keys: 0, value: "Typed by the test", open: false });
+      expect(original.page.context().pages().length).toBe(pagesBefore);
+    } finally {
+      await original.close();
+    }
+  });
+
+  it("presses nothing when the page under test isn't the one the opener loads", { timeout: 60_000 }, async () => {
+    const body = `<p>Step</p>${onKey('if (event.key === "s") document.title = "changed";')}`;
+    const spied = opener(body);
+    const original = await openHtml(browser, body);
+    try {
+      await original.page.goto(`${ORIGIN}/next`);
+      const context: ObserveContext = { runId: "run_keys", flowId: "f1", scenario: "initial-state", evidence: new MemoryEvidenceStore("run_keys"), environment: ENVIRONMENT, steps: 0 };
+      const observed = await observeCharacterKeys(original.page, context, spied.open, FEW);
+      expect(observed.observation.browser.probes).toEqual([expect.objectContaining({ kind: "character-keys", stopped: "other-page", pressed: [], notPressed: FEW.keys })]);
+      expect(spied.counts).toHaveLength(1);
+    } finally {
+      await original.close();
+    }
+  });
+});
+
+const FIXTURES = fileURLToPath(new URL("../../../fixtures/", import.meta.url));
+const FIXTURE_IDS = readdirSync(FIXTURES).filter((name) => /^fx-\d{2}$/.test(name)).sort();
+const FIXTURE_ORIGIN = "http://fixtures.test";
+
+function fixtureOpener(id: string) {
+  return async (): Promise<FreshPage> => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "en-US", timezoneId: "UTC" });
+    const tab = await context.newPage();
+    const html = readFileSync(join(FIXTURES, id, "index.html"));
+    // Read only: the fixture page is served as it is, and any other request is refused.
+    await context.route("**/*", (route) => (route.request().url().startsWith(`${FIXTURE_ORIGIN}/${id}/`) ? route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html }) : route.abort()));
+    await tab.goto(`${FIXTURE_ORIGIN}/${id}/index.html`);
+    return { page: tab, close: () => context.close() };
+  };
+}
+
+describe("character-keys over every fixture page", () => {
+  // At least the 29 locked ones; no exact count, so a fixture added on main is checked, not a failure.
+  it("finds the fixtures", () => expect(FIXTURE_IDS.length).toBeGreaterThanOrEqual(29));
+
+  it("presses every key on every page without a failure, and none changes anything", { timeout: 600_000 }, async () => {
+    const outcomes: { id: string; error?: string; stopped?: string; shortcuts?: string[]; unconfirmed?: string[]; changesAlone?: boolean; ms?: number }[] = [];
+    const queue = [...FIXTURE_IDS];
+    await Promise.all(Array.from({ length: 4 }, async () => {
+      for (let id = queue.shift(); id; id = queue.shift()) {
+        const started = Date.now();
+        try {
+          const run = await pressCharacterKeys(fixtureOpener(id));
+          outcomes.push({ id, stopped: run.stopped, shortcuts: run.shortcuts.map((shortcut) => shortcut.key), unconfirmed: run.unconfirmed, changesAlone: run.changesAlone, ms: Date.now() - started });
+        } catch (error) {
+          outcomes.push({ id, error: (error as Error).message });
+        }
+      }
+    }));
+    outcomes.sort((a, b) => a.id.localeCompare(b.id));
+    console.log(`character-keys run times (ms, four pages at once): ${outcomes.map((outcome) => `${outcome.id} ${outcome.ms}`).join(", ")}`);
+    expect(outcomes.filter((outcome) => outcome.error)).toEqual([]);
+    // No fixture has a character key shortcut today; a change here needs a look before the 2.1.4 rule lands.
+    expect(outcomes.filter((outcome) => outcome.stopped !== "done" || outcome.shortcuts!.length > 0 || outcome.unconfirmed!.length > 0 || outcome.changesAlone)).toEqual([]);
+  });
+});
