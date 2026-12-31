@@ -2,16 +2,19 @@
 // 2.5.7; decision #190, wave 2 card 8; decision #198). Reads only:
 // - the window's own listeners, one DOMDebugger.getEventListeners call: the device motion and
 //   orientation counts, and the gesture events it listens for;
+// - the device motion and orientation listeners of every frame's window (frameMotionListeners);
 // - every node's gesture listeners, one getEventListeners call on the document with depth -1 and
 //   pierce (so open and closed shadow roots, and same-process frames, which are counted, not read);
 // - the elements with draggable="true" in the top document and its open shadow roots, one evaluate.
+//   It lists MAX_DRAGGABLE of them and counts all; past that, the nodes with listeners are asked
+//   whether they are draggable, so a draggable node is either kept or counted.
 // Each node is keyed by the tree. A node the tree leaves out (a plain div) is kept with `near`: its
 // first child in the tree, else its nearest ancestor in the tree, from one getPartialAXTree call.
 // At most MAX_LISTENER_NODES nodes are kept, in tree order; the rest are counted. Only event types,
 // keys and roles leave the page, never a handler's source or the page's text.
 
 import type { CDPSession, Page } from "playwright";
-import { GESTURE_EVENT_TYPES, MOTION_EVENT_TYPES, type GestureEventType, type ListenerNode, type ListenersFacts, type MotionListenerCounts } from "@ally-ai/shared";
+import { GESTURE_EVENT_TYPES, MOTION_EVENT_TYPES, type FrameMotionListeners, type GestureEventType, type ListenerNode, type ListenersFacts, type MotionListenerCounts } from "@ally-ai/shared";
 import { cdpSession, release } from "./cdp.ts";
 import type { CapturedTree } from "./snapshot.ts";
 
@@ -41,32 +44,98 @@ export function motionCounts(listeners: CdpListener[]): MotionListenerCounts {
   return counts;
 }
 
-async function objectFor(cdp: CDPSession, expression: string, group: string): Promise<string | undefined> {
-  const { result } = await cdp.send("Runtime.evaluate", { expression, objectGroup: group, returnByValue: false });
+async function objectFor(cdp: CDPSession, expression: string, group: string, contextId?: number): Promise<string | undefined> {
+  const { result } = await cdp.send("Runtime.evaluate", { expression, objectGroup: group, returnByValue: false, ...(contextId === undefined ? {} : { contextId }) });
   return result.objectId;
 }
 
-/** The window's own listeners. */
-export async function windowListeners(cdp: CDPSession, group: string): Promise<CdpListener[]> {
-  const objectId = await objectFor(cdp, "window", group);
+/**
+ * The window's own listeners: the top window's, or with `contextId` the window of that context's
+ * frame. `window` can't be replaced by page script. It must be the frame's default context: an
+ * isolated world's window shows none of the page's listeners.
+ */
+export async function windowListeners(cdp: CDPSession, group: string, contextId?: number): Promise<CdpListener[]> {
+  const objectId = await objectFor(cdp, "window", group, contextId);
   if (!objectId) throw new Error("listener facts: the window couldn't be read");
   return (await cdp.send("DOMDebugger.getEventListeners", { objectId, depth: 0 })).listeners;
 }
 
+interface FrameTreeNode {
+  frame: { id: string };
+  childFrames?: FrameTreeNode[];
+}
+const frameIds = (tree: FrameTreeNode): string[] => [tree.frame.id, ...(tree.childFrames ?? []).flatMap(frameIds)];
+
+/**
+ * The device motion and orientation listeners of the windows of `page`'s frames, at every depth.
+ * The page's session holds its same-process frames, and each out-of-process frame has a session of
+ * its own (Playwright refuses one for a same-process frame). Each is a new session, opened for this
+ * read and closed after it: it enables Runtime to learn each frame's default context, and reads only.
+ * A frame whose window can't be read is in `frames` and not in `read`.
+ */
+export async function frameMotionListeners(page: Page): Promise<FrameMotionListeners> {
+  const main = page.mainFrame();
+  const children = page.frames().filter((frame) => frame !== main);
+  const motion = motionCounts([]);
+  if (children.length === 0) return { frames: 0, read: 0, motion };
+  const read = new Set<string>();
+  let mainId: string | undefined;
+  for (const frame of [main, ...children]) {
+    const cdp = await page.context().newCDPSession(frame).catch(() => undefined);
+    if (!cdp) continue;
+    try {
+      const contexts = new Map<string, number>();
+      cdp.on("Runtime.executionContextCreated", ({ context }) => {
+        const aux = context.auxData as { frameId?: string; isDefault?: boolean } | undefined;
+        if (aux?.isDefault && aux.frameId) contexts.set(aux.frameId, context.id);
+      });
+      await cdp.send("Runtime.enable"); // reports every existing context before it returns
+      const { frameTree } = await cdp.send("Page.getFrameTree");
+      if (frame === main) mainId = frameTree.frame.id;
+      for (const frameId of frameIds(frameTree)) {
+        const contextId = contexts.get(frameId);
+        if (frameId === mainId || read.has(frameId) || contextId === undefined) continue;
+        const listeners = await windowListeners(cdp, "ally-frame-motion", contextId).catch(() => undefined);
+        if (!listeners) continue;
+        read.add(frameId);
+        const counts = motionCounts(listeners);
+        for (const type of MOTION_EVENT_TYPES) motion[type] += counts[type];
+      }
+    } finally {
+      await cdp.detach().catch(() => undefined);
+    }
+  }
+  // A frame that came between the two lists is read and counted; one that went is counted, unread.
+  return { frames: Math.max(children.length, read.size), read: read.size, motion };
+}
+
 /**
  * Runs in the page: the document, its body, and up to `max` elements with draggable="true" in the top
- * document and its open shadow roots, in tree order. Reads attributes only.
+ * document and its open shadow roots, in tree order, and how many there are in all. Reads attributes only.
  */
-function draggableInPage(max: number): unknown[] {
+function draggableInPage(max: number): { total: number; nodes: unknown[] } {
   const out: Element[] = [];
+  let total = 0;
   const visit = (root: Document | ShadowRoot) => {
     for (const element of Array.from(root.querySelectorAll("*"))) {
-      if (out.length < max && (element.getAttribute("draggable") ?? "").trim().toLowerCase() === "true") out.push(element);
+      if ((element.getAttribute("draggable") ?? "").trim().toLowerCase() === "true" && ++total <= max) out.push(element);
       if (element.shadowRoot) visit(element.shadowRoot);
     }
   };
   visit(document);
-  return [document, document.body, ...out];
+  return { total, nodes: [document, document.body, ...out] };
+}
+
+/** Runs in the page on one node: whether draggableInPage counts it (draggable="true", in the top document or its open shadow roots). */
+function countedDraggableInPage(this: Node): boolean {
+  if (this.nodeType !== 1 || ((this as Element).getAttribute("draggable") ?? "").trim().toLowerCase() !== "true") return false;
+  let root = this.getRootNode();
+  while (root.nodeType === 11) {
+    if ((root as ShadowRoot).mode !== "open") return false;
+    root = (root as ShadowRoot).host.getRootNode();
+  }
+  const view = (root as Document).defaultView;
+  return view !== null && view === view.top;
 }
 
 /** Runs in the page on one node: whether it is in the top document, not in a frame's. Works from any frame's realm. */
@@ -79,12 +148,17 @@ function inTopDocumentInPage(this: Node): boolean {
 const inPageSource = (fn: (...args: never[]) => unknown) => `function (...args) { const __name = (target) => target; return (${fn.toString()}).apply(this, args); }`;
 const DRAGGABLE_SOURCE = inPageSource(draggableInPage);
 const IN_TOP_SOURCE = inPageSource(inTopDocumentInPage);
+const COUNTED_DRAGGABLE_SOURCE = inPageSource(countedDraggableInPage);
 
-/** The backend ids of the document, the body and the draggable elements. */
-async function draggableIds(cdp: CDPSession, group: string): Promise<{ document?: number; body?: number; draggable: number[] }> {
+/** The backend ids of the document, the body and the listed draggable elements, and how many draggable elements there are. */
+async function draggableIds(cdp: CDPSession, group: string): Promise<{ document?: number; body?: number; draggable: number[]; total: number }> {
   const { result, exceptionDetails } = await cdp.send("Runtime.evaluate", { expression: `(${DRAGGABLE_SOURCE})(${MAX_DRAGGABLE})`, objectGroup: group, returnByValue: false });
   if (exceptionDetails || !result.objectId) throw new Error(`listener facts failed in the page: ${exceptionDetails?.exception?.description ?? exceptionDetails?.text ?? "no result"}`);
-  const { result: items } = await cdp.send("Runtime.getProperties", { objectId: result.objectId, ownProperties: true });
+  const { result: fields } = await cdp.send("Runtime.getProperties", { objectId: result.objectId, ownProperties: true });
+  const total = fields.find((field) => field.name === "total")?.value?.value;
+  const nodesId = fields.find((field) => field.name === "nodes")?.value?.objectId;
+  if (typeof total !== "number" || !nodesId) throw new Error("listener facts: the draggable elements couldn't be read");
+  const { result: items } = await cdp.send("Runtime.getProperties", { objectId: nodesId, ownProperties: true });
   const ids = new Map<number, number>();
   await Promise.all(
     items.map(async (item) => {
@@ -94,16 +168,16 @@ async function draggableIds(cdp: CDPSession, group: string): Promise<{ document?
     }),
   );
   const draggable = [...ids].filter(([index]) => index >= 2).sort((a, b) => a[0] - b[0]).map(([, id]) => id);
-  return { document: ids.get(0), body: ids.get(1), draggable };
+  return { document: ids.get(0), body: ids.get(1), draggable, total };
 }
 
-/** Which of `backendIds` are in the top document, asked of each node in its own realm. A node that went away isn't. */
-async function inTopDocument(cdp: CDPSession, backendIds: number[], group: string): Promise<Set<number>> {
+/** Which of `backendIds` the in-page function `source` says yes to, asked of each node in its own realm. A node that went away is a no. */
+async function nodesWhere(cdp: CDPSession, backendIds: number[], source: string, group: string): Promise<Set<number>> {
   const flags = await Promise.all(
     backendIds.map(async (backendNodeId) => {
       const { object } = await cdp.send("DOM.resolveNode", { backendNodeId, objectGroup: group }).catch(() => ({ object: { objectId: undefined } }));
       if (!object.objectId) return false;
-      const { result } = await cdp.send("Runtime.callFunctionOn", { functionDeclaration: IN_TOP_SOURCE, objectId: object.objectId, returnByValue: true }).catch(() => ({ result: { value: false } }));
+      const { result } = await cdp.send("Runtime.callFunctionOn", { functionDeclaration: source, objectId: object.objectId, returnByValue: true }).catch(() => ({ result: { value: false } }));
       return result.value === true;
     }),
   );
@@ -156,6 +230,18 @@ export async function readListeners(page: Page, tree: CapturedTree): Promise<Lis
     }
     for (const id of ids.draggable) entryFor(id).draggable = true;
 
+    // Past MAX_DRAGGABLE the page only counted. A node with listeners is asked whether it is one of
+    // them; the others aren't kept, and are counted. With MAX_DRAGGABLE draggable nodes before them
+    // in the page, they are past the first MAX_LISTENER_NODES in tree order anyway.
+    let draggableNotListed = 0;
+    const pastCap = ids.total - Math.min(ids.total, MAX_DRAGGABLE);
+    if (pastCap > 0) {
+      const listed = new Set(ids.draggable);
+      const draggableWithListeners = await nodesWhere(cdp, [...byNode.keys()].filter((id) => !listed.has(id)), COUNTED_DRAGGABLE_SOURCE, group);
+      for (const id of draggableWithListeners) byNode.get(id)!.draggable = true;
+      draggableNotListed = pastCap - draggableWithListeners.size;
+    }
+
     // A keyed node is in the top document. Of the others, a node in a frame's document isn't read (as
     // for the rest of the view facts) and is counted; the rest are placed by their nearest tree node.
     const treeIndex = new Map(tree.snapshot.order.map((key, index) => [key, index]));
@@ -169,7 +255,7 @@ export async function readListeners(page: Page, tree: CapturedTree): Promise<Lis
       else unkeyed.push(id);
     }
     const looked = unkeyed.sort((a, b) => a - b).slice(0, MAX_LISTENER_NODES);
-    const top = await inTopDocument(cdp, looked, group);
+    const top = await nodesWhere(cdp, looked, IN_TOP_SOURCE, group);
     const inFrames = looked.filter((id) => !top.has(id)).length;
     const placed = await Promise.all(
       looked.filter((id) => top.has(id)).map(async (id) => {
@@ -184,9 +270,10 @@ export async function readListeners(page: Page, tree: CapturedTree): Promise<Lis
     const nodes = all.slice(0, MAX_LISTENER_NODES).map((entry) => entry.node);
     return {
       motion: motionCounts(onWindow),
+      frameMotion: await frameMotionListeners(page),
       windowTypes: gestureTypes(onWindow),
       nodes,
-      nodesNotRead: byNode.size - inFrames - nodes.length,
+      nodesNotRead: byNode.size + draggableNotListed - inFrames - nodes.length,
       nodesInFrames: inFrames,
     };
   } finally {

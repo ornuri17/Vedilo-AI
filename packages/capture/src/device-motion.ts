@@ -16,10 +16,10 @@
 // counts and a scrubbed diff; no URL is kept.
 
 import type { Browser, CDPSession, Page } from "playwright";
-import { MOTION_SENSORS, type A11ySnapshot, type DeviceMotionChanges, type DeviceMotionProbe, type MotionListenerCounts, type MotionSensor, type TreeDiff } from "@ally-ai/shared";
+import { MOTION_SENSORS, type A11ySnapshot, type DeviceMotionChanges, type DeviceMotionProbe, type FrameMotionListeners, type MotionListenerCounts, type MotionSensor, type TreeDiff } from "@ally-ai/shared";
 import { cdpSession, release } from "./cdp.ts";
 import { diffSnapshots } from "./diff.ts";
-import { motionCounts, windowListeners } from "./listeners.ts";
+import { frameMotionListeners, motionCounts, windowListeners } from "./listeners.ts";
 import { nextStepId, stepObservation, type ObserveContext, type Observed } from "./observe.ts";
 import { scrubJson } from "./scrub.ts";
 import { captureTree } from "./snapshot.ts";
@@ -112,9 +112,23 @@ async function sensorsInUse(cdp: CDPSession): Promise<MotionSensor[]> {
   return out;
 }
 
-/** The sensor permissions' states for the page's origin, as the page under test sees them. Reads only. */
-export function permissionStates(page: Page): Promise<PermissionState[]> {
-  return page.evaluate((names) => Promise.all(names.map((name) => navigator.permissions.query({ name: name as PermissionName }).then((status) => status.state as PermissionState))), [...SENSOR_PERMISSIONS]);
+/**
+ * The sensor permissions' states for the page's origin, read in an isolated world of the page's main
+ * frame: the page's own script can replace `navigator.permissions.query` in its world, not in that
+ * one. Reads only.
+ */
+export async function permissionStates(page: Page): Promise<PermissionState[]> {
+  const cdp = await cdpSession(page);
+  const { frameTree } = await cdp.send("Page.getFrameTree");
+  const { executionContextId } = await cdp.send("Page.createIsolatedWorld", { frameId: frameTree.frame.id, worldName: "ally-permissions" });
+  const expression = `Promise.all(${JSON.stringify(SENSOR_PERMISSIONS)}.map((name) => navigator.permissions.query({ name }).then((status) => status.state)))`;
+  const { result, exceptionDetails } = await cdp.send("Runtime.evaluate", { expression, contextId: executionContextId, awaitPromise: true, returnByValue: true });
+  const states = result.value as unknown;
+  const known = (state: unknown): state is PermissionState => state === "granted" || state === "denied" || state === "prompt";
+  if (exceptionDetails || !Array.isArray(states) || states.length !== SENSOR_PERMISSIONS.length || !states.every(known)) {
+    throw new Error(`the device-motion probe couldn't read the sensor permissions: ${exceptionDetails?.exception?.description ?? exceptionDetails?.text ?? JSON.stringify(states)}`);
+  }
+  return states;
 }
 
 /**
@@ -182,10 +196,10 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * the motion there. The page under test is read only for its permissions. Throws when a reading or a
  * permission isn't put back.
  */
-export async function emulateMotion(page: Page, listeners: MotionListenerCounts, options: DeviceMotionOptions = {}): Promise<DeviceMotionProbe> {
+export async function emulateMotion(page: Page, listeners: MotionListenerCounts, frameMotion: FrameMotionListeners, options: DeviceMotionOptions = {}): Promise<DeviceMotionProbe> {
   const { stepMs, loadQuietMs, afterMs, loadTimeoutMs } = { ...DEFAULTS, ...options };
   const url = page.url();
-  const base = { kind: "device-motion" as const, listeners, sensorsUsed: [] as MotionSensor[], evidence: [] };
+  const base = { kind: "device-motion" as const, listeners, frameMotion, sensorsUsed: [] as MotionSensor[], evidence: [] };
   const origin = URL.canParse(url) ? new URL(url).origin : "null";
   if (origin === "null") return { ...base, outcome: "not-loaded" };
 
@@ -251,18 +265,19 @@ export async function motionListeners(page: Page): Promise<MotionListenerCounts>
 
 /**
  * The device-motion plan probe (risk submit: a shake may submit or undo). With no motion listener on
- * the window it sends nothing. The step's view is the page under test as it is; the probe's record,
+ * the top window it sends nothing; its frames' windows are read and recorded for the check. The step's view is the page under test as it is; the probe's record,
  * scrubbed, is its evidence.
  */
 export async function observeDeviceMotion(page: Page, context: ObserveContext, options: DeviceMotionOptions = {}): Promise<Observed> {
   const stepId = nextStepId(context);
   const prefix = `${context.flowId}-${stepId}`;
   const listeners = await motionListeners(page);
+  const frameMotion = await frameMotionListeners(page);
   const listening = Object.values(listeners).some((count) => count > 0);
-  const probe: DeviceMotionProbe = listening ? await emulateMotion(page, listeners, options) : { kind: "device-motion", listeners, outcome: "no-listener", sensorsUsed: [], evidence: [] };
+  const probe: DeviceMotionProbe = listening ? await emulateMotion(page, listeners, frameMotion, options) : { kind: "device-motion", listeners, frameMotion, outcome: "no-listener", sensorsUsed: [], evidence: [] };
   if (listening) {
     const { outcome, sensorsUsed, changes, diff } = probe;
-    probe.evidence = [await context.evidence.putJson("tree_diff", `${prefix}-device-motion.json`, { listeners, outcome, sensorsUsed, changes, diff })];
+    probe.evidence = [await context.evidence.putJson("tree_diff", `${prefix}-device-motion.json`, { listeners, frameMotion, outcome, sensorsUsed, changes, diff })];
   }
   const tree = await captureTree(page);
   const evidence = [await context.evidence.putSnapshot(`${prefix}-after.json`, tree.snapshot), ...probe.evidence];

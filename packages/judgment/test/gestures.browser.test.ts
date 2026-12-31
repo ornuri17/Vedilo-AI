@@ -51,6 +51,7 @@ async function withPage<T>(url: string, body: string | null, use: (page: Page) =
   }
 }
 
+const NONE = { devicemotion: 0, deviceorientation: 0, deviceorientationabsolute: 0 };
 const doc = (body: string) => `<!doctype html><html lang="en"><head><title>Gestures</title></head><body><main>${body}</main></body></html>`;
 const verdicts = (observations: Observation[]) => motionActuation.run(observations, RULE).map((entry) => entry.verdict);
 
@@ -76,6 +77,20 @@ describe("2.5.4 on built pages", () => {
       const results = motionActuation.run([facts, probed], RULE);
       expect(results.map((entry) => entry.verdict)).toEqual(["inconclusive"]);
       expect(results[0]!.observed).toContain("changed the page");
+    });
+  });
+
+  it("is inconclusive, never a pass, on a page whose only motion listener is in a frame (shake to undo in a frame)", async () => {
+    const framed = doc(`<p>Top</p><iframe title="Editor" srcdoc="<p id=out>Draft saved</p><script>addEventListener('devicemotion', () => {})</script>"></iframe>`);
+    await withPage(`${ORIGIN}/`, framed, async (page) => {
+      await page.waitForTimeout(200);
+      const facts = (await observeViewFacts(page, contextFor("frame"), { resampleMs: 0 })).observation;
+      const probed = (await observeDeviceMotion(page, contextFor("frame"), FAST)).observation;
+      for (const observation of [facts, probed]) {
+        const [entry, ...rest] = motionActuation.run([observation], RULE);
+        expect(rest).toEqual([]);
+        expect(entry).toMatchObject({ verdict: "inconclusive", observed: "the window has no devicemotion, deviceorientation or deviceorientationabsolute listener, but the windows of its frames have 1 devicemotion listener, and no motion was sent to them" });
+      }
     });
   });
 
@@ -120,9 +135,12 @@ describe("2.5.4 over every fixture page, read only", () => {
     for (const [id, json] of first) {
       const { listeners, probe, results, gestures, dragging } = JSON.parse(json);
       expect(results.map((entry: { verdict: string }) => entry.verdict), id).toEqual(["pass", "pass"]);
-      expect(probe, id).toEqual([{ kind: "device-motion", listeners: { devicemotion: 0, deviceorientation: 0, deviceorientationabsolute: 0 }, outcome: "no-listener", sensorsUsed: [], evidence: [] }]);
+      // Every frame's window is read (fx-34 and fx-35 have frames), and none listens for motion.
+      const { frames } = listeners.frameMotion;
+      const frameMotion = { frames, read: frames, motion: NONE };
+      expect(probe, id).toEqual([{ kind: "device-motion", listeners: NONE, frameMotion, outcome: "no-listener", sensorsUsed: [], evidence: [] }]);
       // No fixture listens for a gesture, a drag or motion, or marks anything draggable.
-      expect({ listeners, gestures, dragging }, id).toEqual({ listeners: { motion: { devicemotion: 0, deviceorientation: 0, deviceorientationabsolute: 0 }, windowTypes: [], nodes: [], nodesNotRead: 0, nodesInFrames: 0 }, gestures: [], dragging: [] });
+      expect({ listeners, gestures, dragging }, id).toEqual({ listeners: { motion: NONE, frameMotion, windowTypes: [], nodes: [], nodesNotRead: 0, nodesInFrames: 0 }, gestures: [], dragging: [] });
     }
     for (const [id, json] of first) expect(await fixtureResults(id), id).toBe(json);
   });

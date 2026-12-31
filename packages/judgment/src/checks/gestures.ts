@@ -6,7 +6,10 @@
 // Code can see whether the page listens for device motion and whether an emulated shake and tilt
 // changes it. It can't see whether the same function has a control, or whether responding to motion
 // can be turned off, so the check never fails. Per page:
-// - the window has no device motion or orientation listener: pass;
+// - neither the window nor any of its frames' windows has a device motion or orientation listener,
+//   and every frame's window was read: pass;
+// - the window has none, but a frame's window does, or one couldn't be read: inconclusive (the
+//   motion is sent only when the top window listens);
 // - the emulated motion changed the page: inconclusive, for a person to check for another way to do
 //   it and a way to turn it off;
 // - the page listens but the motion changed nothing the tree shows, didn't reach it, or wasn't sent
@@ -14,7 +17,7 @@
 // The candidates give no verdict: whether a one-pointer way, or a way without dragging, exists is
 // for a person or the model.
 
-import type { GestureEventType, ListenerNode, ListenersFacts, MotionEventType, MotionListenerCounts, Observation, ProbeResult } from "@ally-ai/shared";
+import type { FrameMotionListeners, GestureEventType, ListenerNode, ListenersFacts, MotionEventType, MotionListenerCounts, ProbeResult } from "@ally-ai/shared";
 import { probesOf } from "../judge.ts";
 import type { Check, CheckResult } from "../types.ts";
 import { factsPagesOf, result } from "./util.ts";
@@ -46,12 +49,24 @@ function changeWords(probe: DeviceMotionProbe): string {
   return parts.join(", ");
 }
 
+const NO_LISTENER = "the window has no devicemotion, deviceorientation or deviceorientationabsolute listener";
+
+/** A window with no motion listener: pass only when every frame's window was read and none listens. */
+function withoutTopListener(frames: FrameMotionListeners): { verdict: "pass" | "inconclusive"; observed: string } {
+  const untested = [
+    ...(listening(frames.motion) ? [`the windows of its frames have ${listenerWords(frames.motion)}, and no motion was sent to them`] : []),
+    ...(frames.read < frames.frames ? [`${frames.frames - frames.read} of its ${frames.frames} frame(s) couldn't be read, so whether their windows listen isn't known`] : []),
+  ];
+  if (untested.length > 0) return { verdict: "inconclusive", observed: `${NO_LISTENER}, but ${untested.join("; ")}` };
+  return { verdict: "pass", observed: frames.frames > 0 ? `${NO_LISTENER}, nor do the windows of its ${frames.frames} frame(s)` : NO_LISTENER };
+}
+
 /** What the probe found, as a verdict and its observed text. */
 function fromProbe(probe: DeviceMotionProbe): { verdict: "pass" | "inconclusive"; observed: string } {
   const heard = listening(probe.listeners) ? `the window has ${listenerWords(probe.listeners)}` : "";
   switch (probe.outcome) {
     case "no-listener":
-      return { verdict: "pass", observed: "the window has no devicemotion, deviceorientation or deviceorientationabsolute listener" };
+      return withoutTopListener(probe.frameMotion);
     case "changed":
       return { verdict: "inconclusive", observed: `${heard}, and shaking and tilting the device through the browser's motion sensors changed the page (in a fresh tab at its URL: ${changeWords(probe)}, past what changed by itself while still); ${ASK_A_PERSON}` };
     case "unchanged":
@@ -63,12 +78,11 @@ function fromProbe(probe: DeviceMotionProbe): { verdict: "pass" | "inconclusive"
   }
 }
 
-/** The frames the step's view holds, which the window listeners don't cover. */
-const frameAssumption = (observation: Observation) => {
-  const frames = observation.browser.after.frames?.length ?? 0;
-  return frames > 0 ? [`the page's ${frames} frame(s) have windows of their own, whose motion listeners weren't read`] : [];
-};
-const SENSOR_API = "motion read through the Generic Sensor API (an Accelerometer or Gyroscope object), or user motion seen by a camera, isn't seen";
+/** What a pass can't see (decision #198). */
+const PASS_ASSUMPTIONS = [
+  "motion read through the Generic Sensor API (an Accelerometer or Gyroscope object), or user motion seen by a camera, isn't seen",
+  "a one-time ({ once: true }) motion listener that the browser's first, empty motion event used up before the read isn't seen, nor a listener the page adds only once a reading comes",
+];
 
 /** rule.input.motion-actuation v1 (2.5.4): a page that responds to device motion is left to a person; one that doesn't listen passes. */
 export const motionActuation: Check = {
@@ -84,7 +98,7 @@ export const motionActuation: Check = {
       if (!probe || probed.has(url)) continue;
       probed.add(url);
       const { verdict, observed } = fromProbe(probe);
-      const assumptions = verdict === "pass" ? [...frameAssumption(observation), SENSOR_API] : [];
+      const assumptions = verdict === "pass" ? PASS_ASSUMPTIONS : [];
       out.push(result(this, rule, { observation, strength: "browser_interaction", verdict, observed, assumptions, evidence: probe.evidence }));
     }
     // A page with view facts and no probe: the facts say whether it listens.
@@ -93,7 +107,8 @@ export const motionActuation: Check = {
       if (listening(facts.motion)) {
         out.push(result(this, rule, { observation, strength: "dom", verdict: "inconclusive", observed: `the window has ${listenerWords(facts.motion)}, and no device-motion probe ran on this page to see what motion does` }));
       } else {
-        out.push(result(this, rule, { observation, strength: "dom", verdict: "pass", observed: "the window has no devicemotion, deviceorientation or deviceorientationabsolute listener", assumptions: [...frameAssumption(observation), SENSOR_API] }));
+        const { verdict, observed } = withoutTopListener(facts.frameMotion);
+        out.push(result(this, rule, { observation, strength: "dom", verdict, observed, assumptions: verdict === "pass" ? PASS_ASSUMPTIONS : [] }));
       }
     }
     return out;

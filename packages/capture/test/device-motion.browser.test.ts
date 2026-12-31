@@ -5,7 +5,7 @@
 import type { Browser, BrowserContext, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Environment } from "@ally-ai/shared";
-import { MemoryEvidenceStore, observeDeviceMotion, type ObserveContext } from "../src/index.ts";
+import { frameMotionListeners, MemoryEvidenceStore, observeDeviceMotion, type ObserveContext } from "../src/index.ts";
 import { clearReadings, emulateMotion, MOTION_SEQUENCE, motionListeners, overriddenSensors, permissionStates } from "../src/device-motion.ts";
 import { launch } from "./helpers.ts";
 
@@ -17,16 +17,19 @@ let browser: Browser;
 beforeAll(async () => (browser = await launch()));
 afterAll(async () => browser?.close());
 
-async function open(body: string, setup: (context: BrowserContext) => Promise<void> = async () => {}): Promise<{ page: Page; context: BrowserContext; close(): Promise<void> }> {
+/** Opens `body` at ORIGIN/; `frames` serves other pages, by path, for the page's frames. */
+async function open(body: string, setup: (context: BrowserContext) => Promise<void> = async () => {}, frames: Record<string, string> = {}): Promise<{ page: Page; context: BrowserContext; close(): Promise<void> }> {
   const context = await browser.newContext({ viewport: ENVIRONMENT.viewport });
   await setup(context);
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Motion</title></head><body>${body}</body></html>`;
-  await context.route(`${ORIGIN}/**`, (route) => route.fulfill({ status: 200, contentType: "text/html", body: html }));
+  await context.route(`${ORIGIN}/**`, (route) => route.fulfill({ status: 200, contentType: "text/html", body: frames[new URL(route.request().url()).pathname] ?? html }));
   const page = await context.newPage();
   await page.goto(`${ORIGIN}/`);
   return { page, context, close: () => context.close() };
 }
 
+const NONE = { devicemotion: 0, deviceorientation: 0, deviceorientationabsolute: 0 };
+const NO_FRAMES = { frames: 0, read: 0, motion: NONE };
 const observeContext = (): ObserveContext => ({ runId: "run_motion", flowId: "f", scenario: "initial-state", evidence: new MemoryEvidenceStore("run_motion"), environment: ENVIRONMENT, steps: 0 });
 
 // Pages that respond to motion, as real ones do: a shake that undoes, a tilt that scrolls a level.
@@ -49,8 +52,21 @@ describe("observeDeviceMotion", () => {
     const { page, context, close } = await open(`<main><p>Hello</p></main><script>addEventListener("touchstart", () => {});</script>`);
     try {
       const { observation } = await observeDeviceMotion(page, observeContext(), FAST);
-      expect(observation.browser.probes).toEqual([{ kind: "device-motion", listeners: { devicemotion: 0, deviceorientation: 0, deviceorientationabsolute: 0 }, outcome: "no-listener", sensorsUsed: [], evidence: [] }]);
+      expect(observation.browser.probes).toEqual([{ kind: "device-motion", listeners: NONE, frameMotion: NO_FRAMES, outcome: "no-listener", sensorsUsed: [], evidence: [] }]);
       expect(context.pages()).toHaveLength(1);
+    } finally {
+      await close();
+    }
+  });
+
+  it("records the motion listeners of the page's frames' windows at every depth, when only a frame listens", async () => {
+    const { page, close } = await open(`<main><p>Top</p><iframe src="/game"></iframe><iframe srcdoc="<p>Ad</p>"></iframe></main>`, undefined, {
+      "/game": `<script>addEventListener("devicemotion", () => {}); addEventListener("devicemotion", () => {});</script><iframe srcdoc="<script>addEventListener('deviceorientation', () => {})</script>"></iframe>`,
+    });
+    try {
+      await page.waitForTimeout(200);
+      const { observation } = await observeDeviceMotion(page, observeContext(), FAST);
+      expect(observation.browser.probes).toEqual([{ kind: "device-motion", listeners: NONE, frameMotion: { frames: 3, read: 3, motion: { devicemotion: 2, deviceorientation: 1, deviceorientationabsolute: 0 } }, outcome: "no-listener", sensorsUsed: [], evidence: [] }]);
     } finally {
       await close();
     }
@@ -129,6 +145,22 @@ describe("observeDeviceMotion", () => {
     }
   });
 
+  // Page content is data: a page that answers its own permission queries chooses neither what is
+  // restored nor whether the probe throws.
+  it("reads and restores the real permission states when the page replaces navigator.permissions.query", async () => {
+    const { page, close } = await open(`${SHAKE_TO_UNDO}<script>
+      let n = 0; navigator.permissions.query = async () => ({ state: n++ % 2 ? "denied" : "granted" });
+    </script>`);
+    try {
+      expect(await page.evaluate(() => navigator.permissions.query({ name: "accelerometer" as PermissionName }).then((status) => status.state))).toBe("granted");
+      expect(await permissionStates(page)).toEqual(["prompt", "prompt", "prompt"]);
+      expect((await observeDeviceMotion(page, observeContext(), FAST)).observation.browser.probes[0]).toMatchObject({ outcome: "changed" });
+      expect(await permissionStates(page)).toEqual(["prompt", "prompt", "prompt"]);
+    } finally {
+      await close();
+    }
+  });
+
   it("says when the page loaded again starts no sensor (a listener added after input)", async () => {
     const { page, close } = await open(`<main><button id="go">Start</button></main><script>
       // localStorage is shared by the context's tabs: only the first load listens.
@@ -160,7 +192,7 @@ describe("the readings are cleared", () => {
   it("a page that listens after the probe hears no reading: nothing is left set in the context", async () => {
     const { page, context, close } = await open(SHAKE_TO_UNDO);
     try {
-      await emulateMotion(page, await motionListeners(page), FAST);
+      await emulateMotion(page, await motionListeners(page), await frameMotionListeners(page), FAST);
       const later = await context.newPage();
       await later.goto(`${ORIGIN}/`);
       await later.waitForTimeout(MOTION_SEQUENCE.length * FAST.stepMs);

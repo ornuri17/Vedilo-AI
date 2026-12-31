@@ -68,6 +68,6 @@ describe("an unbuilt wave 2 probe", () => {
     const approval = { planHash: planHash(candidate), kind: "fixture" as const, approvedBy: "test", approvedAt: "2026-12-30T00:00:00Z", fingerprint: [] };
     const run = await runPlan(validation.value, approval, { runId: "run_motion_test", open, evidence: new MemoryEvidenceStore("run_motion_test"), environment: ENVIRONMENT, guards, allowFixtureApprovals: true });
     expect(run.flows.map((entry) => [entry.flowId, entry.status])).toEqual([["motion", "completed"]]);
-    expect(run.observations.flatMap((observation) => observation.browser.probes)).toEqual([{ kind: "device-motion", listeners: { devicemotion: 0, deviceorientation: 0, deviceorientationabsolute: 0 }, outcome: "no-listener", sensorsUsed: [], evidence: [] }]);
+    expect(run.observations.flatMap((observation) => observation.browser.probes)).toEqual([{ kind: "device-motion", listeners: { devicemotion: 0, deviceorientation: 0, deviceorientationabsolute: 0 }, frameMotion: { frames: 0, read: 0, motion: { devicemotion: 0, deviceorientation: 0, deviceorientationabsolute: 0 } }, outcome: "no-listener", sensorsUsed: [], evidence: [] }]);
   });
 });

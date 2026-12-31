@@ -14,11 +14,12 @@ const RULE: Rule = {
 };
 
 const NONE = { devicemotion: 0, deviceorientation: 0, deviceorientationabsolute: 0 };
-const facts = (fields: Partial<ListenersFacts> = {}): ListenersFacts => ({ motion: NONE, windowTypes: [], nodes: [], nodesNotRead: 0, nodesInFrames: 0, ...fields });
-const probe = (fields: Partial<DeviceMotionProbe>): DeviceMotionProbe => ({ kind: "device-motion", listeners: { ...NONE, devicemotion: 1 }, outcome: "unchanged", sensorsUsed: ["accelerometer"], evidence: [{ kind: "tree_diff", uri: "memory://motion.json" } as never], ...fields });
+const NO_FRAMES = { frames: 0, read: 0, motion: NONE };
+const facts = (fields: Partial<ListenersFacts> = {}): ListenersFacts => ({ motion: NONE, frameMotion: NO_FRAMES, windowTypes: [], nodes: [], nodesNotRead: 0, nodesInFrames: 0, ...fields });
+const probe = (fields: Partial<DeviceMotionProbe>): DeviceMotionProbe => ({ kind: "device-motion", listeners: { ...NONE, devicemotion: 1 }, frameMotion: NO_FRAMES, outcome: "unchanged", sensorsUsed: ["accelerometer"], evidence: [{ kind: "tree_diff", uri: "memory://motion.json" } as never], ...fields });
 
-function observation({ listeners, probes = [], url = "https://motion.test/", frames }: { listeners?: ListenersFacts; probes?: DeviceMotionProbe[]; url?: string; frames?: number } = {}): Observation {
-  const after = { url, nodes: {}, order: [], ...(frames ? { frames: Array.from({ length: frames }, () => ({ url: "https://ads.test/", read: false, reason: "hidden" })) } : {}) };
+function observation({ listeners, probes = [], url = "https://motion.test/" }: { listeners?: ListenersFacts; probes?: DeviceMotionProbe[]; url?: string } = {}): Observation {
+  const after = { url, nodes: {}, order: [] };
   return { browser: { after, probes, evidence: [], ...(listeners ? { facts: { listeners } } : {}) } } as unknown as Observation;
 }
 
@@ -35,11 +36,25 @@ describe("motionActuation (2.5.4)", () => {
     const [entry, ...rest] = motionActuation.run([observation({ listeners: facts({ windowTypes: ["touchstart"] }) })], RULE);
     expect(rest).toEqual([]);
     expect(entry).toMatchObject({ verdict: "pass", strength: "dom", observed: "the window has no devicemotion, deviceorientation or deviceorientationabsolute listener" });
-    expect(entry!.assumptions).toEqual([expect.stringContaining("Generic Sensor API")]);
+    expect(entry!.assumptions).toEqual([expect.stringContaining("Generic Sensor API"), expect.stringContaining("{ once: true }")]);
   });
 
-  it("names the frames whose windows weren't read on a pass", () => {
-    expect(motionActuation.run([observation({ listeners: facts(), frames: 2 })], RULE)[0]!.assumptions[0]).toBe("the page's 2 frame(s) have windows of their own, whose motion listeners weren't read");
+  // A page doesn't pass while a frame's window listens or went unread, from the facts or from the probe.
+  const NO_LISTENER = "the window has no devicemotion, deviceorientation or deviceorientationabsolute listener";
+  it.each<[string, { frames: number; read: number; motion: typeof NONE }, "pass" | "inconclusive", string]>([
+    ["every frame read, none listens", { frames: 2, read: 2, motion: NONE }, "pass", `${NO_LISTENER}, nor do the windows of its 2 frame(s)`],
+    ["a frame listens", { frames: 2, read: 2, motion: { ...NONE, devicemotion: 1 } }, "inconclusive", `${NO_LISTENER}, but the windows of its frames have 1 devicemotion listener, and no motion was sent to them`],
+    ["a frame wasn't read", { frames: 3, read: 2, motion: NONE }, "inconclusive", `${NO_LISTENER}, but 1 of its 3 frame(s) couldn't be read, so whether their windows listen isn't known`],
+    ["no frame was read", { frames: 1, read: 0, motion: NONE }, "inconclusive", `${NO_LISTENER}, but 1 of its 1 frame(s) couldn't be read, so whether their windows listen isn't known`],
+    ["frames listen and one wasn't read", { frames: 2, read: 1, motion: { ...NONE, deviceorientation: 2 } }, "inconclusive", `${NO_LISTENER}, but the windows of its frames have 2 deviceorientation listeners, and no motion was sent to them; 1 of its 2 frame(s) couldn't be read, so whether their windows listen isn't known`],
+  ])("judges the frames' windows when the top window doesn't listen: %s", (_, frameMotion, verdict, observed) => {
+    const fromFacts = motionActuation.run([observation({ listeners: facts({ frameMotion }) })], RULE);
+    const fromProbe = motionActuation.run([observation({ probes: [probe({ listeners: NONE, frameMotion, outcome: "no-listener", sensorsUsed: [], evidence: [] })] })], RULE);
+    for (const [entry, ...rest] of [fromFacts, fromProbe]) {
+      expect(rest).toEqual([]);
+      expect(entry).toMatchObject({ verdict, observed });
+      expect(entry!.assumptions).toHaveLength(verdict === "pass" ? 2 : 0);
+    }
   });
 
   it("passes from the probe when it found no listener", () => {

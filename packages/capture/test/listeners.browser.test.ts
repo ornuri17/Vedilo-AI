@@ -1,6 +1,7 @@
 // The listener facts (decision #198) on pages built here: each listener kind on the window, the
-// document, the body and elements, draggable, elements the tree leaves out, shadow roots, frames, the
-// 500-node cap, and common page patterns that must list nothing they don't have.
+// document, the body and elements, draggable, elements the tree leaves out, shadow roots, frames and
+// their windows, the 500-node cap and the draggable cap, and common page patterns that must list
+// nothing they don't have.
 
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -12,6 +13,10 @@ import { keyOf, launch, openHtml } from "./helpers.ts";
 let browser: Browser;
 beforeAll(async () => (browser = await launch()));
 afterAll(async () => browser?.close());
+
+const NONE = { devicemotion: 0, deviceorientation: 0, deviceorientationabsolute: 0 };
+const NO_FRAMES = { frames: 0, read: 0, motion: NONE };
+const EMPTY: ListenersFacts = { motion: NONE, frameMotion: NO_FRAMES, windowTypes: [], nodes: [], nodesNotRead: 0, nodesInFrames: 0 };
 
 /** The page's listener facts and its tree, read once the page has run `waitMs`. */
 async function read(body: string, waitMs = 0): Promise<{ facts: ListenersFacts; keyOf: (role: string, name: string) => string; parentOf: (key: string) => string | undefined }> {
@@ -30,20 +35,23 @@ async function read(body: string, waitMs = 0): Promise<{ facts: ListenersFacts; 
 const listen = (selector: string, ...types: string[]) => `document.querySelectorAll(${JSON.stringify(selector)}).forEach((el) => { ${types.map((type) => `el.addEventListener("${type}", () => {});`).join(" ")} });`;
 
 describe("readListeners", () => {
+  // Plain listeners only: on a secure origin Chromium sends one empty motion event soon after the
+  // first listener, which would use up a { once: true } one at a time this test can't know.
   it("counts the window's device motion and orientation listeners, and its gesture listeners", async () => {
     const { facts } = await read(`<p>Tilt to play</p><script>
-      addEventListener("devicemotion", () => {}); addEventListener("devicemotion", () => {}, { once: true });
+      addEventListener("devicemotion", () => {}); addEventListener("devicemotion", () => {}, { capture: true });
       window.ondeviceorientation = () => {}; addEventListener("deviceorientationabsolute", () => {});
       addEventListener("touchstart", () => {}, { passive: true }); addEventListener("wheel", () => {}); addEventListener("click", () => {});
     </script>`);
     expect(facts.motion).toEqual({ devicemotion: 2, deviceorientation: 1, deviceorientationabsolute: 1 });
     expect(facts.windowTypes).toEqual(["touchstart", "wheel"]);
     expect(facts.nodes).toEqual([]);
+    expect(facts.frameMotion).toEqual(NO_FRAMES);
   });
 
   it("gives all zeros and no node on a page with no listener", async () => {
     const { facts } = await read(`<main><h1>Hello</h1><button>Save</button><a href="/a">More</a><img src="/x.png" alt="x"></main>`);
-    expect(facts).toEqual({ motion: { devicemotion: 0, deviceorientation: 0, deviceorientationabsolute: 0 }, windowTypes: [], nodes: [], nodesNotRead: 0, nodesInFrames: 0 });
+    expect(facts).toEqual(EMPTY);
   });
 
   it("lists the document, the body and keyed elements in tree order, with their gesture types in a fixed order", async () => {
@@ -85,6 +93,14 @@ describe("readListeners", () => {
     ]);
     expect(facts.nodesInFrames).toBe(1);
     expect(facts.nodesNotRead).toBe(0);
+    expect(facts.frameMotion).toEqual({ frames: 1, read: 1, motion: NONE });
+  });
+
+  it("sums the motion listeners of every frame's window, nested ones too, and not the top window's", async () => {
+    const inner = `<script>addEventListener('deviceorientation', () => {})</script>`;
+    const { facts } = await read(`<main><iframe srcdoc="<iframe srcdoc=&quot;${inner}&quot;></iframe><script>addEventListener('devicemotion', () => {}); addEventListener('devicemotion', () => {})</script>"></iframe><iframe srcdoc="<p>Ad</p>"></iframe></main><script>addEventListener("deviceorientationabsolute", () => {});</script>`, 300);
+    expect(facts.motion).toEqual({ ...NONE, deviceorientationabsolute: 1 });
+    expect(facts.frameMotion).toEqual({ frames: 3, read: 3, motion: { devicemotion: 2, deviceorientation: 1, deviceorientationabsolute: 0 } });
   });
 
   it(`keeps at most ${MAX_LISTENER_NODES} nodes in tree order and counts the rest, over thousands of elements`, async () => {
@@ -98,6 +114,25 @@ describe("readListeners", () => {
     expect(facts.nodes.at(-1)!.key).toBe(keyOf("button", `Item ${MAX_LISTENER_NODES - 1}`));
   });
 
+  // Past the 1,000 draggable elements the page lists, each one is still kept or counted: the plain ones,
+  // and those with listeners, which are kept as draggable once asked.
+  it.each([
+    ["1,200 draggable buttons", 1200, 0, 0, 700],
+    ["1,200 draggable buttons, 50 past the cap with listeners, and 100 plain buttons with listeners", 1200, 50, 100, 800],
+    ["3,000 draggable buttons", 3000, 0, 0, 2500],
+  ])("counts every draggable element past the cap: %s", async (_, draggable, draggableListened, plainListened, notRead) => {
+    const buttons = Array.from({ length: draggable }, (_, index) => `<button draggable="true">D${index}</button>`).join("") + Array.from({ length: plainListened }, (_, index) => `<button class="plain">P${index}</button>`).join("");
+    const { facts } = await read(`<main>${buttons}</main><script>
+      const dragged = document.querySelectorAll("[draggable]");
+      for (let index = 1100; index < 1100 + ${draggableListened}; index += 1) dragged[index].addEventListener("pointerdown", () => {});
+      document.querySelectorAll(".plain").forEach((el) => el.addEventListener("pointerdown", () => {}));
+    </script>`);
+    expect(facts.nodes).toHaveLength(MAX_LISTENER_NODES);
+    expect(facts.nodes.every((node) => node.draggable)).toBe(true);
+    expect(facts.nodesNotRead).toBe(notRead);
+    expect(facts.nodes.length + facts.nodesNotRead).toBe(draggable + plainListened);
+  });
+
   // Common page patterns: none of them has a gesture, drag or motion listener, so nothing is listed.
   it.each([
     ["a cookie banner shown after load", `<main><p>Text</p></main><script>setTimeout(() => { const d = document.createElement("div"); d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "Cookies"); d.innerHTML = "<button>Accept</button>"; d.querySelector("button").addEventListener("click", () => d.remove()); document.body.append(d); }, 50);</script>`],
@@ -109,7 +144,7 @@ describe("readListeners", () => {
     ["thousands of click listeners", `<main>${Array.from({ length: 2000 }, (_, index) => `<button>B${index}</button>`).join("")}</main><script>document.querySelectorAll("button").forEach((el) => el.addEventListener("click", () => {}));</script>`],
   ])("lists nothing on %s", async (_, body) => {
     const { facts } = await read(body, 200);
-    expect(facts).toEqual({ motion: { devicemotion: 0, deviceorientation: 0, deviceorientationabsolute: 0 }, windowTypes: [], nodes: [], nodesNotRead: 0, nodesInFrames: 0 });
+    expect(facts).toEqual(EMPTY);
   });
 
   it("reads a draggable list built after load, and gives the same facts on a second read", async () => {
