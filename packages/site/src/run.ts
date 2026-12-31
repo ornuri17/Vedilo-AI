@@ -17,7 +17,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser, type BrowserContext, type Route } from "playwright";
-import { captureTree, LocalEvidenceStore, MemoryEvidenceStore, pageIdFor, resolveTarget, scrubText, type EvidenceStore } from "@ally-ai/capture";
+import { captureTree, LocalEvidenceStore, MEDIA_LAUNCH_ARGS, MemoryEvidenceStore, pageIdFor, resolveTarget, scrubText, type EvidenceStore } from "@ally-ai/capture";
 import { discoverPlan, planFromEntries, universalPatterns, type Discovery } from "@ally-ai/discovery";
 import { runPlan, type PageSession, type PlanRun } from "@ally-ai/executor";
 import { CHECKS, defaultModelPort, judge, judgeSite, NOT_TESTED, type Check, type ModelPort } from "@ally-ai/judgment";
@@ -136,7 +136,7 @@ export async function runSite(startUrl: string, options: SiteRunOptions = {}): P
   const viewport = options.viewport ?? DEFAULT_VIEWPORT;
   const timeout = options.navigationTimeoutMs ?? DEFAULT_NAVIGATION_TIMEOUT_MS;
 
-  const browser = options.browser ?? (await chromium.launch());
+  const browser = options.browser ?? (await chromium.launch({ args: [...MEDIA_LAUNCH_ARGS] }));
   let created = false;
   try {
     if (out !== undefined) {

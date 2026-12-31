@@ -1,0 +1,54 @@
+{
+  "fixture": "fx-52",
+  "title": "Correct alternative: the video below the form has captions and descriptions tracks, and a link to a transcript on the page",
+  "kind": "correct",
+  "page": "index.html",
+  "defects": [],
+  "passes": [
+    {
+      "id": "fx-52.p1",
+      "wcag": "1.2.2",
+      "rule": "rule.media.captions-present",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "fx-49's video with a captions track (srclang en, a data: WebVTT source). 1.2.2 is a no-pass criterion, so it reads not_tested, needing a person, never pass."
+    },
+    {
+      "id": "fx-52.p2",
+      "wcag": "1.2.3",
+      "rule": "rule.media.description-or-alternative",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The video has a descriptions track, and its figure links to a transcript below it. Reads not_tested, needing a person."
+    },
+    {
+      "id": "fx-52.p3",
+      "wcag": "1.2.5",
+      "rule": "rule.media.description-or-alternative",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The descriptions track under 1.2.5 too. Reads not_tested, needing a person."
+    },
+    {
+      "id": "fx-52.p4",
+      "wcag": "1.2.5",
+      "rule": "rule.media.audio-description",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "An alternative (the transcript link) is near the video and it has a descriptions track, so rule.media.audio-description reads not_tested, needing a person, never Suspected."
+    }
+  ],
+  "testFailures": []
+}

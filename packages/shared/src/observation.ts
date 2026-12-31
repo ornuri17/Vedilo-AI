@@ -320,14 +320,18 @@ export type ProbeResult =
    * red flash definitions. Only numbers are kept. `evidence` holds the two frames either side of the
    * peak's first change, and only when the evidence store keeps screenshots; otherwise it is empty.
    * - windowMs: how long it recorded; frames: the frames the screencast sent, one per change on screen;
-   * - stopped: `static` when nothing changed on screen in the first second, `limit` at the 10 s cap;
+   * - stopped: `static` when nothing changed on screen in the still wait after the first frame (0.5 s)
+   *   and the browser then drew a frame quickly, `limit` at the 10 s cap, `unclear` at the cap when the
+   *   frames came too late or too far apart to tell whether a second held more than three flashes
+   *   over more than a quarter of a field (decision #222), so the counts may be
+   *   below the page's;
    * - viewport: the recorded view, in CSS px (only the view is recorded, not what is scrolled away).
    */
   | {
       kind: "flashes";
       windowMs: number;
       frames: number;
-      stopped: "static" | "limit";
+      stopped: "static" | "limit" | "unclear";
       viewport: { width: number; height: number };
       general: FlashSummary;
       red: FlashSummary;

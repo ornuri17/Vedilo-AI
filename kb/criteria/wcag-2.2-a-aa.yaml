@@ -8,7 +8,7 @@
 #   allyCan: flag    Ally can at most flag it; a person must check it (personReason, lookAt).
 # A new rule also edits this list and bumps `version`; so does any other change to it.
 format: ally-ai.criteria/v1
-version: 4
+version: 5
 criteria:
   - id: "1.1.1"
     title: Non-text Content
@@ -21,7 +21,7 @@ criteria:
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/audio-only-and-video-only-prerecorded
     allyCan: flag
-    rules: []
+    rules: [rule.media.alternative-present]
     personReason: Whether a transcript or alternative conveys the same information is a person's judgement, and it may sit on another page.
     lookAt: Each audio-only or video-only element, and any transcript or text alternative beside it or linked from it.
   - id: "1.2.2"
@@ -29,7 +29,7 @@ criteria:
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/captions-prerecorded
     allyCan: flag
-    rules: []
+    rules: [rule.media.captions-present]
     personReason: Speech-to-text can show that speech exists and roughly match, but whether captions are accurate, name speakers and include sounds is a person's.
     lookAt: Each prerecorded video with sound, its caption tracks, and any captions shown in the picture.
   - id: "1.2.3"
@@ -37,7 +37,7 @@ criteria:
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/audio-description-or-media-alternative-prerecorded
     allyCan: flag
-    rules: []
+    rules: [rule.media.description-or-alternative]
     personReason: Whether an audio description or media alternative carries what is shown needs a person; frames can only flag things shown and never said.
     lookAt: Each prerecorded video, its audio description track, and any text alternative to the media.
   - id: "1.2.4"
@@ -45,7 +45,7 @@ criteria:
     level: AA
     url: https://www.w3.org/WAI/WCAG22/Understanding/captions-live
     allyCan: flag
-    rules: []
+    rules: [rule.media.live-captions]
     personReason: Live captions can only be judged during the live event, not from a recording.
     lookAt: Each live audio or video stream, and its caption control or caption track.
   - id: "1.2.5"
@@ -53,7 +53,7 @@ criteria:
     level: AA
     url: https://www.w3.org/WAI/WCAG22/Understanding/audio-description-prerecorded
     allyCan: flag
-    rules: []
+    rules: [rule.media.description-or-alternative, rule.media.audio-description]
     personReason: The quality of an audio description is a person's judgement.
     lookAt: Each prerecorded video, and its audio description track or described version.
   - id: "1.3.1"

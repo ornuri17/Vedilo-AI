@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright";
 import { fixtureIds, RESULTS_FORMAT, startFixtureServer } from "@ally-ai/benchmark";
-import { contextOptionsFor, LocalEvidenceStore } from "@ally-ai/capture";
+import { contextOptionsFor, LocalEvidenceStore, MEDIA_LAUNCH_ARGS } from "@ally-ai/capture";
 import { addLedgers, CHECKS, defaultModelPort, judge, NOT_TESTED, type LedgerSnapshot } from "@ally-ai/judgment";
 import { loadRules, loadSeverity } from "@ally-ai/kb";
 import type { Environment } from "@ally-ai/shared";
@@ -71,7 +71,9 @@ const only = values.only ? new Set(values.only.split(",").map((id) => id.trim())
 const pages = fixtureIds(FIXTURES_DIR).filter((id) => !only || only.has(id));
 
 const server = await startFixtureServer(FIXTURES_DIR);
-const browser = await chromium.launch();
+// MEDIA_LAUNCH_ARGS lets Chromium list a file's audio and video tracks, so the media facts can tell
+// whether a video has sound (decision #172). Without it a video with no sound reads unknown.
+const browser = await chromium.launch({ args: [...MEDIA_LAUNCH_ARGS] });
 const environment: Environment = { browser: `chromium ${browser.version()}`, userAgent: "", viewport, locale: "en-US", timezone: "UTC", featureFlags: [], ...(state ? { state } : {}) };
 let runs: { entry: unknown; ledger: LedgerSnapshot }[];
 try {

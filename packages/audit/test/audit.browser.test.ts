@@ -108,7 +108,11 @@ describe("what audit reports", () => {
     const page = await openPage(FORM);
     const result = await audit(page, at("case-3"));
     await page.context().close();
-    const run = new Set(["rule.forms.label-present", "rule.controls.accessible-name", "rule.forms.input-purpose", "rule.reading.meaningful-sequence", "rule.forms.instructions-reachable", "rule.tables.structure"]);
+    const run = new Set([
+      "rule.forms.label-present", "rule.controls.accessible-name", "rule.forms.input-purpose", "rule.reading.meaningful-sequence", "rule.forms.instructions-reachable", "rule.tables.structure",
+      // The media rules (#179) need only the view; on a page with no media they give no result.
+      "rule.media.alternative-present", "rule.media.captions-present", "rule.media.description-or-alternative", "rule.media.audio-description", "rule.media.live-captions",
+    ]);
     // Only rules that ran have an outcome other than not_tested.
     for (const entry of result.coverage) {
       if (entry.outcome !== "not_tested") expect(run.has(entry.ruleId), `${entry.ruleId} has outcome ${entry.outcome}`).toBe(true);
@@ -161,7 +165,8 @@ describe("what audit reports", () => {
     expect(Object.keys(counts)).not.toContain("pass");
     // 2.3.1 has its rule now (#173), so it no longer needs a person; audit never records the view,
     // so here it is among those not tested in this run.
-    expect(counts["needs a person"]).toBe(7);
+    // 1.2.1 to 1.2.5 have their rules now (#179); this page has no media, so they are not tested either.
+    expect(counts["needs a person"]).toBe(2);
     expect(counts["not built yet"]).toBe(30);
   });
 });

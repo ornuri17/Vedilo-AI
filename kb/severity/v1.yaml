@@ -26,6 +26,11 @@ defaults:
   rule.controls.state-exposed: serious
   rule.tables.structure: moderate
   rule.flash.three-flashes: critical
+  rule.media.alternative-present: serious
+  rule.media.captions-present: serious
+  rule.media.description-or-alternative: serious
+  rule.media.audio-description: moderate
+  rule.media.live-captions: serious
 # A finding whose defect stops a keyboard user completing the flow is raised to this severity.
 escalations:
   blocksKeyboardCompletion: critical

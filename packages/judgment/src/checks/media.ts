@@ -1,7 +1,6 @@
 // Checks over the media alternatives in the view facts (decision #172), one per media rule of card L8:
 // 1.2.1 alternative present, 1.2.2 captions present, 1.2.3 and 1.2.5 description or alternative,
-// 1.2.5 audio description and 1.2.4 live captions. They are exported as MEDIA_CHECKS but are not in
-// CHECKS: judge() throws for a check whose rule isn't loaded, and the rule files land in card L8.
+// 1.2.5 audio description and 1.2.4 live captions, in CHECKS since their rules are in kb/rules (#179).
 //
 // Code sees only what is absent, never whether an alternative is good, so a failure is at most
 // suspected. Each element is judged on its own:
