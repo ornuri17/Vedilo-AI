@@ -27,7 +27,7 @@
 
 import type { Page, Request } from "playwright";
 import type { ContextChange } from "@vedilo/shared";
-import { cdpSession, release, resolveNodes } from "./cdp.ts";
+import { cdpSession, release, resolveNodes, watchOpenedPages } from "./cdp.ts";
 import { focusedBackendId } from "./focus.ts";
 import { captureTree, type CapturedTree } from "./snapshot.ts";
 
@@ -217,32 +217,19 @@ export async function watchContext(page: Page): Promise<ContextWatch> {
     log = undefined;
   }
   const navigations: { origin: string; post: boolean }[] = [];
-  // Pages opened, counted two ways. Playwright's popup event closes each one, but it can come
-  // hundreds of milliseconds after window.open on a busy machine. The page's own Page.windowOpen
-  // event comes on this session before the reply to any call made after window.open ran, so a
-  // count read after a call to the page (`counts`) includes every page opened before it.
-  let popups = 0;
-  let windowOpens = 0;
-  const opened = () => Math.max(popups, windowOpens);
   const onRequest = (request: Request) => {
     if (request.isNavigationRequest() && request.frame() === page.mainFrame()) navigations.push({ origin: originOf(request.url()), post: request.method() === "POST" });
   };
-  const onPopup = (popup: Page) => {
-    popups += 1;
-    popup.close().catch(() => undefined);
-  };
-  const onWindowOpen = () => {
-    windowOpens += 1;
-  };
   page.on("request", onRequest);
-  page.on("popup", onPopup);
-  cdp.on("Page.windowOpen", onWindowOpen);
-  await cdp.send("Page.enable").catch(() => undefined);
+  // Pages opened, closed as they open. A count read after a call to the page (`counts`, or the log
+  // reads, which are such calls) includes every page opened before it.
+  const pages = await watchOpenedPages(page, cdp);
+  const opened = pages.opened;
 
   // The log's counts, after a call to the page that also brings in every event sent before it.
   const counts = async (): Promise<[number, number] | null> => {
     if (!log) {
-      await cdp.send("Runtime.evaluate", { expression: "0" }).catch(() => undefined);
+      await pages.flush();
       return null;
     }
     try {
@@ -376,8 +363,7 @@ export async function watchContext(page: Page): Promise<ContextWatch> {
     },
     async stop() {
       page.off("request", onRequest);
-      page.off("popup", onPopup);
-      cdp.off("Page.windowOpen", onWindowOpen);
+      pages.stop();
       if (log) await cdp.send("Runtime.callFunctionOn", { functionDeclaration: "function () { this.stop(); }", objectId: log }).catch(() => undefined);
       await release(cdp, group);
     },

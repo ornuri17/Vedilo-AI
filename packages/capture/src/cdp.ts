@@ -58,3 +58,46 @@ export async function callOn<T>(cdp: CDPSession, backendId: number, fn: string):
     await release(cdp, group);
   }
 }
+
+/** The pages a page opens, from `watchOpenedPages`. */
+export interface OpenedPages {
+  /** Pages opened so far: the larger of the two counts. */
+  opened(): number;
+  /** A call to the page on `cdp`: its reply comes after every event the page sent before it. */
+  flush(): Promise<void>;
+  stop(): void;
+}
+
+/**
+ * Counts the pages `page` opens, and closes each one. They are counted two ways. Playwright's popup
+ * event closes each one, but it can come hundreds of milliseconds after window.open on a busy
+ * machine, in a later probe window (decisions #96, #266). The page's own `Page.windowOpen` comes on
+ * `cdp` before the reply to any call made after window.open ran, so a count read after a call to
+ * the page (`flush`, or any other call on `cdp`) includes every page opened before it. The count is
+ * the larger of the two: a late popup event adds nothing.
+ */
+export async function watchOpenedPages(page: Page, cdp: CDPSession): Promise<OpenedPages> {
+  let popups = 0;
+  let windowOpens = 0;
+  const onPopup = (popup: Page) => {
+    popups += 1;
+    popup.close().catch(() => undefined);
+  };
+  const onWindowOpen = () => {
+    windowOpens += 1;
+  };
+  page.on("popup", onPopup);
+  cdp.on("Page.windowOpen", onWindowOpen);
+  // After the listener, so no event sent once it is enabled is missed.
+  await cdp.send("Page.enable").catch(() => undefined);
+  return {
+    opened: () => Math.max(popups, windowOpens),
+    flush: async () => {
+      await cdp.send("Runtime.evaluate", { expression: "0" }).catch(() => undefined);
+    },
+    stop: () => {
+      page.off("popup", onPopup);
+      cdp.off("Page.windowOpen", onWindowOpen);
+    },
+  };
+}

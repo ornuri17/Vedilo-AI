@@ -30,9 +30,9 @@
 // another page than the one the opener loads (the flow moved on), nothing is pressed and the result
 // says so (`other-page`). Input is trusted only: page.keyboard. Page functions only read.
 
-import type { CDPSession, Dialog, Page, Request } from "playwright";
+import type { Dialog, Page, Request } from "playwright";
 import type { A11ySnapshot, CharacterKeyChange, CharacterKeyShortcut, CharacterKeysProbe, CharacterKeysStop } from "@vedilo/shared";
-import { cdpSession } from "./cdp.ts";
+import { cdpSession, watchOpenedPages, type OpenedPages } from "./cdp.ts";
 import { originOf, withoutFragment, type FreshPage, type OpenFreshPage } from "./clock.ts";
 import { CONTEXT_TIMING, sleep } from "./context.ts";
 import { diffSnapshots, hasStateChange } from "./diff.ts";
@@ -90,41 +90,28 @@ const sameAs = (change: CharacterKeyChange) => (change.kind === "content" ? "con
 const EDITABLE_BODY = "Boolean(document.body && document.body.isContentEditable) || document.designMode === 'on'";
 
 /**
- * What the page did besides its tree, logged by Playwright's events and the page's own CDP
- * `Page.windowOpen` (no in-page listener).
+ * What the page did besides its tree, logged by Playwright's events and, for pages opened,
+ * `watchOpenedPages` (no in-page listener).
  *
- * Pages opened are counted both ways, as in `watchContext` (decision #96). Playwright's popup event
- * closes each one, but on a busy machine it can come after the key's wait, in a later window, where
- * the popup reads as the page's own or as another key's (decision #266). `Page.windowOpen` comes on
- * the probe's session before the reply to any call made after `window.open` ran, and each window
+ * On a busy machine Playwright's popup event can come after the key's wait, in a later window,
+ * where the popup would read as the page's own or as another key's (decision #266). Each window
  * calls `flush` before it reads the count, so a page opened in a window is counted in that window.
- * The count is the larger of the two: a late popup event adds nothing.
  */
 class PageEvents {
   navigations: { sameOrigin: boolean }[] = [];
-  private popups = 0;
-  private windowOpens = 0;
   natives: CharacterKeyChange[] = [];
   /** While the probe loads the page again: a leave dialog then is the probe's own, and is accepted. */
   reloading = false;
   private readonly onRequest: (request: Request) => void;
-  private readonly onPopup: (popup: Page) => void;
-  private readonly onWindowOpen = () => {
-    this.windowOpens += 1;
-  };
   private readonly onDialog: (dialog: Dialog) => void;
   private readonly page: Page;
-  private readonly cdp: CDPSession;
+  private readonly pages: OpenedPages;
 
-  private constructor(page: Page, cdp: CDPSession, origin: string | undefined) {
+  private constructor(page: Page, pages: OpenedPages, origin: string | undefined) {
     this.page = page;
-    this.cdp = cdp;
+    this.pages = pages;
     this.onRequest = (request) => {
       if (request.isNavigationRequest() && request.frame() === page.mainFrame()) this.navigations.push({ sameOrigin: originOf(request.url()) === origin });
-    };
-    this.onPopup = (popup) => {
-      this.popups += 1;
-      popup.close().catch(() => undefined);
     };
     this.onDialog = (dialog) => {
       if (this.reloading && dialog.type() === "beforeunload") {
@@ -135,26 +122,22 @@ class PageEvents {
       dialog.dismiss().catch(() => undefined);
     };
     page.on("request", this.onRequest);
-    page.on("popup", this.onPopup);
     page.on("dialog", this.onDialog);
-    cdp.on("Page.windowOpen", this.onWindowOpen);
   }
 
   static async start(page: Page, origin: string | undefined): Promise<PageEvents> {
-    const cdp = await cdpSession(page);
-    const events = new PageEvents(page, cdp, origin);
-    await cdp.send("Page.enable").catch(() => undefined);
-    return events;
+    const pages = await watchOpenedPages(page, await cdpSession(page));
+    return new PageEvents(page, pages, origin);
   }
 
   /** Pages opened so far. */
   get opened(): number {
-    return Math.max(this.popups, this.windowOpens);
+    return this.pages.opened();
   }
 
-  /** A call to the page: its reply comes after every event the page sent before it. */
-  async flush(): Promise<void> {
-    await this.cdp.send("Runtime.evaluate", { expression: "0" }).catch(() => undefined);
+  /** Brings in every event the page sent before now. */
+  flush(): Promise<void> {
+    return this.pages.flush();
   }
 
   mark() {
@@ -163,9 +146,8 @@ class PageEvents {
 
   stop() {
     this.page.off("request", this.onRequest);
-    this.page.off("popup", this.onPopup);
     this.page.off("dialog", this.onDialog);
-    this.cdp.off("Page.windowOpen", this.onWindowOpen);
+    this.pages.stop();
   }
 }
 type Mark = ReturnType<PageEvents["mark"]>;
