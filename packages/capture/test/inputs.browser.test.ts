@@ -351,7 +351,7 @@ function summary(result: ProbeResult): string {
 }
 
 describe("the change-of-context record over the fixture pages", () => {
-  it("finds all 48", () => expect(FIXTURE_IDS).toHaveLength(48));
+  it("finds all 52", () => expect(FIXTURE_IDS).toHaveLength(52));
 
   it("records no change of context on any page, and the input-change probe runs and puts every page back", { timeout: 300_000 }, async () => {
     const outcomes: { id: string; error?: string; tab?: string; inputs?: string[] }[] = [];

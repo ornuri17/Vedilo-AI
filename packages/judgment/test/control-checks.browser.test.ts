@@ -1,5 +1,5 @@
 // The 2.5.8 and 2.5.3 checks (decision #95) end to end: pages built in the test from card #95's
-// acceptance criteria, read by the real view-facts probe. Then the 48 benchmark fixture pages, read
+// acceptance criteria, read by the real view-facts probe. Then the 52 benchmark fixture pages, read
 // only (nothing in fixtures/ is edited): neither check fires on any, and two runs give byte-identical
 // results. The rules aren't in kb/rules yet, so they are defined here.
 
@@ -144,8 +144,8 @@ async function fixtureResults(id: string): Promise<string> {
   }
 }
 
-describe("the control checks over the 48 fixture pages", () => {
-  it("finds all 48", () => expect(FIXTURE_IDS).toHaveLength(48));
+describe("the control checks over the 52 fixture pages", () => {
+  it("finds all 52", () => expect(FIXTURE_IDS).toHaveLength(52));
 
   it("fails none of them, is inconclusive on none, and gives byte-identical results on a second run", { timeout: 180_000 }, async () => {
     const first = new Map<string, string>();

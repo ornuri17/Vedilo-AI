@@ -318,6 +318,59 @@
         "fx-28.p1"
       ]
     },
+    "rule.media.alternative-present": {
+      "fixtures": [
+        "fx-50"
+      ],
+      "defects": [
+        "fx-50.d1"
+      ],
+      "passes": []
+    },
+    "rule.media.audio-description": {
+      "fixtures": [
+        "fx-52"
+      ],
+      "defects": [],
+      "passes": [
+        "fx-52.p4"
+      ]
+    },
+    "rule.media.captions-present": {
+      "fixtures": [
+        "fx-49",
+        "fx-52"
+      ],
+      "defects": [
+        "fx-49.d1"
+      ],
+      "passes": [
+        "fx-52.p1"
+      ]
+    },
+    "rule.media.description-or-alternative": {
+      "fixtures": [
+        "fx-49",
+        "fx-52"
+      ],
+      "defects": [
+        "fx-49.d2",
+        "fx-49.d3"
+      ],
+      "passes": [
+        "fx-52.p2",
+        "fx-52.p3"
+      ]
+    },
+    "rule.media.live-captions": {
+      "fixtures": [
+        "fx-51"
+      ],
+      "defects": [
+        "fx-51.d1"
+      ],
+      "passes": []
+    },
     "rule.reading.meaningful-sequence": {
       "fixtures": [
         "fx-10"

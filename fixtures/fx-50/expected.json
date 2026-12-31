@@ -1,0 +1,23 @@
+{
+  "fixture": "fx-50",
+  "title": "An audio element below the form plays a tone, with no transcript or anything near it",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-50.d1",
+      "wcag": "1.2.1",
+      "verdict": "suspected_failure",
+      "rule": "rule.media.alternative-present",
+      "severity": "serious",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The audio element in a figure below the form plays a 1 s clip that has sound and no picture. Its figure holds no link or button, it has no aria-describedby or aria-details and no text track, so nothing may lead to a transcript."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

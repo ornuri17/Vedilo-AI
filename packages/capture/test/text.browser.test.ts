@@ -204,7 +204,7 @@ function summary(result: ProbeResult): string {
 }
 
 describe("text probes over the fixture pages", () => {
-  it("finds all 48", () => expect(FIXTURE_IDS).toHaveLength(48));
+  it("finds all 52", () => expect(FIXTURE_IDS).toHaveLength(52));
 
   it("run on every page without a failure, reach each state, and put each page back", { timeout: 300_000 }, async () => {
     const outcomes: { id: string; error?: string; results: string[] }[] = [];

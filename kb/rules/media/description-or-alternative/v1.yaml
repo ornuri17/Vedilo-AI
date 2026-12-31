@@ -1,0 +1,37 @@
+id: rule.media.description-or-alternative
+version: 1
+wcag: ["1.2.3", "1.2.5"]
+appliesWhen:
+  - the view's top document holds a video element that plays prerecorded video with sound
+preconditions:
+  - the view facts read the element after its metadata loaded, so whether it has sound and a picture is known; a file's sound is known only with Chromium's AudioVideoTracks feature or once audio was decoded
+  - the element has something to play and is not a live stream
+requiredEvidence:
+  suspected_failure:
+    - the element plays prerecorded video with sound
+    - and it has no descriptions track with a source
+    - "and nothing near it may lead to an audio description or a media alternative: no link or button in its section (the nearest figure, section, article, aside, nav, main, header, footer, details, dialog or landmark, else the page) and no aria-describedby or aria-details target"
+  pass:
+    - the element has a descriptions track with a source; 1.2.3 and 1.2.5 are no-pass criteria, so this is reported as not_tested, needing a person, never as a pass (decision 0054)
+acceptedImplementations:
+  - a descriptions track on the video
+  - a link or button beside the video to a described version or a full text alternative
+  - a text alternative tied to the video with aria-describedby or aria-details (1.2.3 only; for 1.2.5, rule.media.audio-description)
+  - a video whose sound already says all it shows, which a person checks
+notThisRule:
+  - an alternative that is present, a text one, with no audio description (rule.media.audio-description, 1.2.5), so one defect gives one finding
+  - captions (rule.media.captions-present, 1.2.2)
+  - an alternative for audio-only or video-only content (rule.media.alternative-present, 1.2.1)
+  - captions for a live stream (rule.media.live-captions, 1.2.4)
+inconclusiveWhen:
+  - a candidate is near the video (a link or button in its section, or an aria-describedby or aria-details target); it may lead to a description or an alternative, and only a person can tell whether it does
+  - whether the video has sound or a picture is unknown
+  - the video looks decorative (hidden from assistive technology, or muted on a loop with autoplay and no controls)
+  - the page has more audio and video elements than the probe reads (20)
+limitations:
+  - a descriptions track is seen, never read or heard; whether a description or alternative carries what is shown is a person's judgement, so a descriptions track reads as needing a person, never as a pass, and this rule is capped at suspected
+  - a description mixed into the video's own soundtrack isn't seen, and neither is a video whose sound already says all it shows
+  - a text alternative written out beside the video, with no link, button or ARIA reference, isn't seen
+  - only the top document is read; media in a frame (an embedded player) or a shadow root isn't seen
+  - an element with nothing to play, such as a player that sets its source only on a click, gets no result at all
+minEvidenceStrength: dom

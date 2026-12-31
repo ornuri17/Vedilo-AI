@@ -71,7 +71,9 @@ const only = values.only ? new Set(values.only.split(",").map((id) => id.trim())
 const pages = fixtureIds(FIXTURES_DIR).filter((id) => !only || only.has(id));
 
 const server = await startFixtureServer(FIXTURES_DIR);
-const browser = await chromium.launch();
+// AudioVideoTracks lets Chromium list a file's audio and video tracks, so the media facts can tell
+// whether a video has sound (decision #172). Without it a video with no sound reads unknown.
+const browser = await chromium.launch({ args: ["--enable-blink-features=AudioVideoTracks"] });
 const environment: Environment = { browser: `chromium ${browser.version()}`, userAgent: "", viewport, locale: "en-US", timezone: "UTC", featureFlags: [], ...(state ? { state } : {}) };
 let runs: { entry: unknown; ledger: LedgerSnapshot }[];
 try {

@@ -1,7 +1,9 @@
 // The media and refresh checks (decision #172) end to end: pages built in the test from card #172's
-// conditions, read by the real view-facts probe. Then the 48 benchmark fixture pages, read only
-// (nothing in fixtures/ is edited): none has media or a meta refresh, no check gives a result, and
-// two runs give byte-identical facts. The rules aren't in kb/rules yet, so they are defined here.
+// conditions, read by the real view-facts probe. Then the 48 benchmark fixture pages from before the
+// media fixtures, read only (nothing in fixtures/ is edited): none has media or a meta refresh, no
+// check gives a result, and two runs give byte-identical facts. Then the media fixtures fx-49 to
+// fx-52 (#179), read with the harness's launch flag. Rules are defined here, so the checks are tested
+// apart from the rule files.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -112,12 +114,15 @@ describe("2.2.1 meta refresh on built pages", () => {
 });
 
 const FIXTURES = fileURLToPath(new URL("../../../fixtures/", import.meta.url));
-const FIXTURE_IDS = readdirSync(FIXTURES).filter((name) => /^fx-\d{2}$/.test(name)).sort();
+const ALL_FIXTURE_IDS = readdirSync(FIXTURES).filter((name) => /^fx-\d{2}$/.test(name)).sort();
+/** The media fixtures (#179); every page before them has no media. */
+const MEDIA_FIXTURES = ["fx-49", "fx-50", "fx-51", "fx-52"];
+const FIXTURE_IDS = ALL_FIXTURE_IDS.filter((id) => !MEDIA_FIXTURES.includes(id));
 const FIXTURE_ORIGIN = "http://fixtures.test";
 
 /** The media and refresh facts, and every result of the media and refresh checks, on one fixture, as JSON. */
-async function fixtureResults(id: string): Promise<string> {
-  const context = await browser.newContext({ viewport: ENVIRONMENT.viewport, locale: "en-US", timezoneId: "UTC" });
+async function fixtureResults(id: string, on = browser): Promise<string> {
+  const context = await on.newContext({ viewport: ENVIRONMENT.viewport, locale: "en-US", timezoneId: "UTC" });
   const page = await context.newPage();
   const html = readFileSync(join(FIXTURES, id, "index.html"));
   await page.route(`${FIXTURE_ORIGIN}/**`, (route) => route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html }));
@@ -133,7 +138,10 @@ async function fixtureResults(id: string): Promise<string> {
 }
 
 describe("the media and refresh checks over the 48 fixture pages", () => {
-  it("finds all 48", () => expect(FIXTURE_IDS).toHaveLength(48));
+  it("finds all 48, and the 4 media fixtures after them", () => {
+    expect(FIXTURE_IDS).toHaveLength(48);
+    expect(ALL_FIXTURE_IDS.slice(48)).toEqual(MEDIA_FIXTURES);
+  });
 
   it("finds no media or meta refresh, gives no result, and reads the same on a second run", { timeout: 180_000 }, async () => {
     const first = new Map<string, string>();
@@ -141,5 +149,20 @@ describe("the media and refresh checks over the 48 fixture pages", () => {
     // Anything here needs a look before the rules land (decision 0007 if a frozen fixture fails one).
     for (const [id, json] of first) expect(JSON.parse(json), id).toEqual({ media: { elements: [], elementsNotRead: 0 }, refresh: { ignored: 0 }, playback: [], results: [] });
     for (const [id, json] of first) expect(await fixtureResults(id), id).toBe(json);
+  });
+});
+
+describe("the media checks on the media fixtures (#179)", () => {
+  /** Each check's verdicts on one fixture, read with the AudioVideoTracks flag, as the harness launches. */
+  const verdictsOn = async (id: string) => {
+    const { results } = JSON.parse(await fixtureResults(id, tracksOn)) as { results: { rule: string; verdict: string }[] };
+    return results.map((entry) => `${entry.rule} ${entry.verdict}`);
+  };
+
+  it("finds each seeded defect once, as suspected, and reads the correct page's tracks as passes only", { timeout: 60_000 }, async () => {
+    expect(await verdictsOn("fx-49")).toEqual(["rule.media.captions-present suspected_failure", "rule.media.description-or-alternative suspected_failure"]);
+    expect(await verdictsOn("fx-50")).toEqual(["rule.media.alternative-present suspected_failure"]);
+    expect(await verdictsOn("fx-51")).toEqual(["rule.media.live-captions suspected_failure"]);
+    expect(await verdictsOn("fx-52")).toEqual(["rule.media.captions-present pass", "rule.media.description-or-alternative pass", "rule.media.audio-description pass"]);
   });
 });

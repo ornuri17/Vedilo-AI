@@ -10,10 +10,15 @@ The core invariant applies throughout: the agent decides where and when to test,
 
 ## WCAG scope
 
-Phase 1 covers 18 WCAG 2.2 AA criteria: the 16 chosen for sign-up flows, 1.4.13 (issue #145), the first added toward every A and AA criterion, and 2.3.1 (issue #173), the first that Ally can only flag. Each one has a cap on the strongest verdict tree evidence can support, and anything above that cap needs a person or phase 2. A criterion marked *flagged only* never reads pass: a clean check on it reads not tested, with what was checked, and a person decides (decision 0054).
+Phase 1 covers 23 WCAG 2.2 AA criteria: the 16 chosen for sign-up flows, 1.4.13 (issue #145), the first added toward every A and AA criterion, 2.3.1 (issue #173), the first that Ally can only flag, and 1.2.1 to 1.2.5 (issue #179), media alternatives, captions and descriptions, which Ally can only flag too. Each one has a cap on the strongest verdict tree evidence can support, and anything above that cap needs a person or phase 2. A criterion marked *flagged only* never reads pass: a clean check on it reads not tested, with what was checked, and a person decides (decision 0054).
 
 | Criterion | Level | Phase 1 method | Highest phase 1 verdict |
 | --- | --- | --- | --- |
+| 1.2.1 Audio-only and Video-only (Prerecorded) | A | Each audio and video element read from the page: prerecorded audio-only or video-only content with no link, button, ARIA reference or text track near it that may lead to an alternative | Suspected, flagged only: whether a transcript or alternative says the same is a person's |
+| 1.2.2 Captions (Prerecorded) | A | Each prerecorded video with sound read from the page: no captions track, and nothing near it that may lead to captions | Suspected, flagged only: whether captions are accurate and complete is a person's |
+| 1.2.3 Audio Description or Media Alternative (Prerecorded) | A | Each prerecorded video with sound read from the page: no descriptions track, and nothing near it that may lead to a description or an alternative | Suspected, flagged only: whether a description or alternative carries what is shown is a person's |
+| 1.2.4 Captions (Live) | AA | Each live stream with sound and a picture read from the page: no captions track, and nothing near it that may turn captions on | Suspected, flagged only: live captions can only be judged during the event |
+| 1.2.5 Audio Description (Prerecorded) | AA | Each prerecorded video with sound read from the page: no descriptions track, and nothing near it, or only text tied by an ARIA reference | Suspected, flagged only: whether a description is good enough is a person's |
 | 1.3.1 Info and Relationships | A | Labels, groups and error associations exposed in the tree | Confirmed |
 | 1.3.2 Meaningful Sequence | A | Reading stream compared with visual order | Suspected |
 | 1.3.5 Identify Input Purpose | AA | `autocomplete` tokens on fields matching a listed purpose | Confirmed |
@@ -33,7 +38,7 @@ Phase 1 covers 18 WCAG 2.2 AA criteria: the 16 chosen for sign-up flows, 1.4.13 
 | 4.1.2 Name, Role, Value | A | Every interactive element exposes name, role and state | Confirmed |
 | 4.1.3 Status Messages | AA | Role or live region on genuine status messages | Suspected |
 
-**Out of phase 1:** contrast, reflow, text resize, media and other criteria your existing static tools already cover, plus anything that needs assistive-technology evidence to decide.
+**Out of phase 1:** contrast, reflow, text resize and other criteria your existing static tools already cover, plus anything that needs assistive-technology evidence to decide.
 
 ## Rule format
 
