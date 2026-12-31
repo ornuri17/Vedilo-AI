@@ -80,6 +80,31 @@ describe("clock-advance on pages built in the test", () => {
     expect(probe).toEqual({ kind: "time-limit", stopped: "limit", elapsedMs: 20 * HOUR, sinceMs: 20 * HOUR, changes: [], evidence: [] });
   });
 
+  it("pauses the clock when every pause reaches the page after its margin has passed, as on a loaded runner (#212)", { timeout: 60_000 }, async () => {
+    // Each pause is held back 500 ms in Node after its target is taken, past the 250 ms margin, so
+    // the page's flowing clock is beyond the first target when the command arrives.
+    let pauses = 0;
+    const slowPause = (body: string) => async (): Promise<FreshPage> => {
+      const fresh = await openHtml(browser, body);
+      const clock = fresh.page.context().clock;
+      const pauseAt = clock.pauseAt.bind(clock);
+      clock.pauseAt = async (time) => {
+        const until = Date.now() + 500;
+        while (Date.now() < until);
+        pauses += 1;
+        return pauseAt(time);
+      };
+      return fresh;
+    };
+    const plain = await advanceClock(slowPause(`<h1>Plain page</h1><label>Name <input value="Ada"></label>`));
+    expect(plain).toEqual({ kind: "time-limit", stopped: "limit", elapsedMs: 20 * HOUR, sinceMs: 20 * HOUR, changes: [], evidence: [] });
+    // The first pause found its target behind the page's clock, and the second didn't.
+    expect(pauses).toBe(2);
+
+    const redirect = await advanceClock(slowPause(`<h1>Your basket</h1>${later(2 * MINUTE, 'location.href = "/timed-out";')}`));
+    expect(redirect).toMatchObject({ stopped: "change", elapsedMs: 5 * MINUTE, sinceMs: 1 * MINUTE, changes: [{ kind: "navigation", sameOrigin: true }] });
+  });
+
   it("ignores a timer that only changes text, and stops at 20 hours: a timer at 20.5 h is never reached", { timeout: 60_000 }, async () => {
     const page = `<p id="clock">0</p><div role="dialog" aria-label="Late" id="late" hidden>Late</div>
       <script>let ticks = 0; setInterval(() => { clock.textContent = String(++ticks); }, 1000);</script>
