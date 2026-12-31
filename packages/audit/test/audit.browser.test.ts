@@ -159,7 +159,9 @@ describe("what audit reports", () => {
     expect(total).toBe(55);
     expect(Object.values(counts).reduce((sum, n) => sum + n, 0)).toBe(55);
     expect(Object.keys(counts)).not.toContain("pass");
-    expect(counts["needs a person"]).toBe(8);
+    // 2.3.1 has its rule now (#173), so it no longer needs a person; audit never records the view,
+    // so here it is among those not tested in this run.
+    expect(counts["needs a person"]).toBe(7);
     expect(counts["not built yet"]).toBe(30);
   });
 });

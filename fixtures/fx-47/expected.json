@@ -1,0 +1,23 @@
+{
+  "fixture": "fx-47",
+  "title": "A panel beside the form flashes between saturated red and a grey of the same luminance four times a second",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-47.d1",
+      "wcag": "2.3.1",
+      "verdict": "confirmed_failure",
+      "rule": "rule.flash.three-flashes",
+      "severity": "critical",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The 360 by 280 px panel switches between #ff0000 and #7f7f7f every 125 ms: four red flashes a second over more than a whole field. The two colours have the same relative luminance (0.21), so it is a red flash and not a general one."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

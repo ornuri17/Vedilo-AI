@@ -242,6 +242,21 @@ describe("the repo's own list", () => {
     expect(ledger.counts).toEqual({ ...countStatuses(statuses), "not tested in this run": 0 });
     expect(ledger.counts["needs a person"]).toBe(list.list.criteria.filter((criterion) => criterion.allyCan === "flag" && criterion.rules.length === 0).length);
   });
+
+  it("shows 2.3.1 as flagged only with its person's reason after a breach, and as needing a person after a clean recording, never settled (issue #173)", () => {
+    const rules = loadRules(join(ROOT, "kb", "rules")).registry;
+    const list = loadCriteria(join(ROOT, "kb", "criteria"));
+    if (!list.ok) throw new Error(JSON.stringify(list.issues));
+    const statuses = criterionStatuses(list.list, rules);
+    const flash = list.list.criteria.find((criterion) => criterion.id === "2.3.1")!;
+    if (flash.allyCan !== "flag") throw new Error("2.3.1 is a flag criterion");
+    expect(statuses.find((entry) => entry.criterion.id === "2.3.1")?.status).toBe("flagged only");
+    const rowAfter = (entry: CoverageEntry) => buildLedger({ version: list.list.version, statuses }, [entry]).rows.find((row) => row.id === "2.3.1")!;
+    const ruleId = "rule.flash.three-flashes";
+    expect(rowAfter(coverage({ wcag: "2.3.1", ruleId, outcome: "confirmed_failure" }))).toMatchObject({ status: "flagged only", reason: flash.personReason, lookAt: flash.lookAt });
+    const clean = coverage({ wcag: "2.3.1", ruleId, outcome: "not_tested", reasonCode: "needs_person", reason: "recorded the view for 10.0 s (600 frames): at most 3 general and 0 red flashes in any one second" });
+    expect(rowAfter(clean)).toMatchObject({ status: "needs a person", reason: flash.personReason, lookAt: flash.lookAt });
+  });
 });
 
 describe("ledgerInputFrom", () => {

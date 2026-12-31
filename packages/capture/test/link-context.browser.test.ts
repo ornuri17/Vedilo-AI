@@ -2,11 +2,12 @@
 // it reads: the card's conditions end to end, and the benchmark fixture pages, read only (nothing in
 // fixtures/ is edited). The rule isn't in kb/rules yet, so it is defined here.
 
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { fixturePageIds, lockedPageIds } from "../../shared/test/fixture-pages.ts";
 import type { Environment, LinkContextEntry, LinkContextFacts, Observation, Rule } from "@ally-ai/shared";
 import { linkPurpose } from "../../judgment/src/checks/link-purpose.ts";
 import { captureTree, MAX_LINKS, MemoryEvidenceStore, observeViewFacts, readLinkContext, sentenceAround, type ObserveContext } from "../src/index.ts";
@@ -214,7 +215,7 @@ describe("2.4.4 on built pages, end to end", () => {
 });
 
 const FIXTURES = fileURLToPath(new URL("../../../fixtures/", import.meta.url));
-const FIXTURE_IDS = readdirSync(FIXTURES).filter((name) => /^fx-\d{2}$/.test(name)).sort();
+const FIXTURE_IDS = fixturePageIds();
 const FIXTURE_ORIGIN = "http://fixtures.test";
 
 /** The link context facts and every 2.4.4 result on one fixture, as JSON, and the reader's time in ms. */
@@ -238,7 +239,7 @@ async function fixtureRun(id: string): Promise<{ json: string; ms: number }> {
 }
 
 describe(`the 2.4.4 check over the ${FIXTURE_IDS.length} fixture pages`, () => {
-  it("finds all 43", () => expect(FIXTURE_IDS).toHaveLength(43));
+  it("reads every locked page", () => expect(FIXTURE_IDS).toEqual(expect.arrayContaining(lockedPageIds())));
 
   it("reports no failure on any, keeps no URL, and reads the same on a second run", { timeout: 300_000 }, async () => {
     const first = new Map<string, { json: string; ms: number }>();

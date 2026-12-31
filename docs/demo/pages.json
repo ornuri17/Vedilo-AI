@@ -1,0 +1,94 @@
+{
+  "format": "ally-ai.demo-pages/v1",
+  "pages": [
+    {
+      "fixture": "fx-06",
+      "name": "The button that isn't one",
+      "story": "The page looks finished. But “Create account” is a plain box with a click handler, so it only works with a mouse.",
+      "show": "empty-submit",
+      "means": "Someone who can't use a mouse fills in the whole form and can never send it.",
+      "expect": {
+        "confirmed": 2,
+        "suspected": 0
+      }
+    },
+    {
+      "fixture": "fx-13",
+      "name": "The cookie banner",
+      "story": "Every control works. But the cookie banner sits on top of whatever the keyboard reaches at the bottom of the form.",
+      "show": "keyboard-traversal",
+      "means": "A keyboard user loses sight of where they are on six controls, the submit button included.",
+      "expect": {
+        "confirmed": 6,
+        "suspected": 0
+      }
+    },
+    {
+      "fixture": "fx-07",
+      "name": "The dialog with no way out",
+      "story": "The terms open in a dialog. With a mouse you can close it. With a keyboard you can't leave.",
+      "show": "open-dialog-1",
+      "means": "A keyboard user who opens the terms is stuck. Only reloading the page gets them out, and it loses what they typed.",
+      "expect": {
+        "confirmed": 1,
+        "suspected": 0
+      }
+    },
+    {
+      "fixture": "fx-04",
+      "name": "The error nobody hears",
+      "story": "The error messages are on the screen, but nothing connects them to the fields they are about.",
+      "show": "empty-submit",
+      "means": "A screen reader user lands on a field and isn't told what is wrong with it, or how to put it right.",
+      "expect": {
+        "confirmed": 3,
+        "suspected": 0
+      }
+    },
+    {
+      "fixture": "fx-19",
+      "name": "The error that doesn't help",
+      "story": "Every error just says “Invalid input”. Whether that helps a person fix the field is a question of meaning, so here a model is asked.",
+      "show": "empty-submit",
+      "means": "The person knows something is wrong with all three fields, and nothing about what to change.",
+      "expect": {
+        "confirmed": 0,
+        "suspected": 3
+      }
+    },
+    {
+      "fixture": "fx-16",
+      "name": "The CAPTCHA",
+      "story": "A CAPTCHA stands before the submit button. The test never tries to get past one. It stops and says so.",
+      "show": "keyboard-traversal",
+      "means": "Nothing after the CAPTCHA was tested, and the report says so. It counts as a blocked test, never as a clean result.",
+      "expect": {
+        "confirmed": 0,
+        "suspected": 0,
+        "stopped": "captcha"
+      }
+    },
+    {
+      "fixture": "fx-01",
+      "name": "The accessible one",
+      "story": "The same form with nothing wrong. A tool that cries wolf here is no use to anyone.",
+      "show": "keyboard-traversal",
+      "means": "Nothing to fix in what was tested. The report still doesn't call it a pass, because most criteria need more than this.",
+      "expect": {
+        "confirmed": 0,
+        "suspected": 0
+      }
+    },
+    {
+      "fixture": "fx-45",
+      "name": "The flashing panel",
+      "story": "A panel beside the form flashes black and white five times a second. The test can count that. But a clean result would only cover what it saw played.",
+      "show": "initial-state",
+      "means": "Flashing like this can trigger seizures in some people. The test records the panel for ten seconds and counts the flashes.",
+      "expect": {
+        "confirmed": 1,
+        "suspected": 0
+      }
+    }
+  ]
+}

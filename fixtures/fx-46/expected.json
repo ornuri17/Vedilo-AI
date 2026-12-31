@@ -1,0 +1,21 @@
+{
+  "fixture": "fx-46",
+  "title": "Correct alternative: a panel beside the form flashes black and white three times a second",
+  "kind": "correct",
+  "page": "index.html",
+  "defects": [],
+  "passes": [
+    {
+      "id": "fx-46.p1",
+      "wcag": "2.3.1",
+      "rule": "rule.flash.three-flashes",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The same panel switches between black and white every 166.7 ms: three flashes a second, which 2.3.1 allows (no more than three in any one second). It reads not_tested with the window recorded, never pass."
+    }
+  ],
+  "testFailures": []
+}
