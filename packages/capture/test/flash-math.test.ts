@@ -441,11 +441,10 @@ describe("fx-47 and fx-46 at every timing the frames come in (#249)", () => {
   // each timing below at four phases, and a still page. A frame stamped `time` shows the page as it
   // was at `drawn(time)`: later than its stamp when the page's thread stood still.
   type Timing = { name: string; times: number[]; drawn?: (time: number) => number; slow?: boolean };
-  const wobble = (index: number) => ((index * 7919) % 101) / 50.5 - 1;
   /** Frames every `gap` s on average, up to `jitter` of it either way, from 0 to 10 s. */
   const frameTimes = (gap: number, jitter = 0.3) => {
     const times: number[] = [];
-    for (let index = 0, time = 0.003; time < 10; index += 1, time += gap * (1 + jitter * wobble(index))) times.push(time);
+    for (let index = 0, time = 0.003; time < 10; index += 1, time += gap * (1 + jitter * wobbleOf(index))) times.push(time);
     return times;
   };
   const ms = (seconds: number) => `${Math.round(seconds * 1000)} ms`;
@@ -513,6 +512,42 @@ describe("fx-47 and fx-46 at every timing the frames come in (#249)", () => {
     expect(told.length).toBeGreaterThan(20);
     expect(told.flatMap((timing) => PHASES.map((phase) => ({ timing: timing.name, phase, unclear: recordAt("fx-46", timing, phase).unclear }))).filter(({ unclear }) => unclear)).toEqual([]);
   });
+
+  // A flash that fades, four a second (a cosine, as an eased animation or an opacity pulse), seen
+  // through the sparse frames of a browser the probe finds slow: frames at random gaps in each range,
+  // 20 phases each. Every frame differs, so no frame repeats though most of the flash is lost; only
+  // a cell switching between two pictures has frames that are its changes (review of PR #261).
+  const SPARSE_GAPS: [number, number][] = [[0.15, 0.3], [0.2, 0.45], [0.3, 0.5], [0.35, 0.45], [0.4, 0.6], [0.25, 0.7]];
+  const SMOOTH: Record<string, (weight: number) => Rgb> = {
+    "grey, 0 to 1 luminance": (weight) => grey(weight),
+    "grey of fx-47's luminance to red": (weight) => [0.212 + 0.788 * weight, 0.212 * (1 - weight), 0.212 * (1 - weight)],
+  };
+  /** Frame times from 0 to 10 s at gaps from `low` to `high` s, the same for the same seed. */
+  const sparseTimes = ([low, high]: [number, number], seed: number) => {
+    const times: number[] = [];
+    let state = seed * 2654435761 + 1;
+    const random = () => ((state = (Math.imul(state, 1103515245) + 12345) >>> 0) / 2 ** 32);
+    for (let time = 0.003 + random() * high; time < 10; time += low + (high - low) * random()) times.push(time);
+    return times;
+  };
+
+  it("never counts a smooth four-a-second flash three or fewer through sparse frames from a slow browser, nor fx-47", () => {
+    const pictures: Record<string, { at: (time: number) => Rgb; red: boolean }> = {
+      ...Object.fromEntries(Object.entries(SMOOTH).map(([name, colour]) => [`smooth ${name}`, { at: (time: number) => colour((1 - Math.cos(2 * Math.PI * 4 * time)) / 2), red: name.includes("red") }])),
+      "fx-47": { at: (time: number) => PICTURES["fx-47"][Math.floor(time * 8) % 2]!, red: true },
+    };
+    const cases = Object.entries(pictures).flatMap(([page, { at, red }]) => SPARSE_GAPS.flatMap((gaps) => Array.from({ length: 20 }, (_, phase) => {
+      const times = sparseTimes(gaps, phase + 1);
+      const measure = measureFlashes(QUARTERS, times.map((time) => ({ time: 100 + time, cells: Array.from({ length: 4 }, () => at(time + phase / 80)).flat() })));
+      const kind = red ? measure.red : measure.general;
+      return { page, gaps: gaps.join(" to "), phase, counted: Math.max(kind.worstPerSecond, kind.together.perSecond), unclear: cannotTell(measure, true), noFlash: !showsAFlash(times.map((time) => at(time + phase / 80)), times, red) };
+    })));
+    expect(cases.length).toBe(360);
+    // Sparse frames of the red fade that miss its ends show no red change of over 0.2 in (u', v')
+    // within a second, so no flash at all: on main too (the PR's Debt seen line).
+    expect(cases.filter(({ noFlash }) => noFlash).length).toBe(16);
+    expect(cases.filter(({ counted, unclear, noFlash }) => !noFlash && counted <= 3 && !unclear)).toEqual([]);
+  });
 });
 
 describe("frames recorded while the page's thread stood still (#249)", () => {
@@ -564,6 +599,24 @@ describe("a recording on a slow machine (#249)", () => {
     expect({ slow: cannotTell(measure, true), quick: cannotTell(measure, false) }).toEqual({ slow: true, quick: false });
   });
 });
+
+/**
+ * Whether frames of one colour show it change at least twice by enough for a flash: for red, to or
+ * from a saturated red by over 0.2 in (u', v') from a frame less than a second before on the other
+ * side; for general flashes, any two different pictures (the pages here change by far more than 0.1).
+ */
+function showsAFlash(colours: Rgb[], times: number[], red: boolean): boolean {
+  if (!red) return new Set(colours.map((colour) => colour.join())).size > 1;
+  const isRed = colours.map((colour) => isSaturatedRed(...colour));
+  const uv = colours.map((colour) => chromaticity(...colour));
+  let [inRed, changes] = [isRed[0]!, 0];
+  for (let index = 1; index < colours.length; index += 1) {
+    if (isRed[index] === inRed) continue;
+    const far = colours.some((_, before) => before < index && times[index]! - times[before]! <= 1 && isRed[before] === inRed && Math.hypot(uv[index]!.u - uv[before]!.u, uv[index]!.v - uv[before]!.v) > 0.2);
+    if (far) [inRed, changes] = [!inRed, changes + 1];
+  }
+  return changes >= 2;
+}
 
 /** -1 to 1, the same for the same index. */
 function wobbleOf(index: number): number {

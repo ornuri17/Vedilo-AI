@@ -111,7 +111,8 @@ export interface FlashCount {
   unclearArea: number;
   /**
    * The largest share (0 to 1) of any field covered by cells with at least two changes, enough for a
-   * flash, but whose frames give no rate (see steadiness): too few changes, or too few seen.
+   * flash, but whose frames give no rate (see steadiness): too few changes, too few seen, or frames that never repeat a
+   * state of a cell with more than two.
    */
   unratedArea: number;
 }
@@ -341,15 +342,19 @@ function seenTimes(times: number[]): Float64Array {
  * (`rated`) only with as many changes as one second over the threshold has, and enough of them
  * seen for one of the readings: fewer say nothing about a rate. Where frames came only on changes
  * (the series never repeats a state, so no transition has slack), a gap is the time between two
- * changes, not a lost frame, so all of the time is seen.
+ * changes, not a lost frame, so all of the time is seen. But a series that never repeats shows
+ * that only when it switches between two pictures (`twoStates`), as a step flash or a box that
+ * moves between two places does: each frame is then a change. A cell that fades smoothly differs
+ * at every frame however far apart they come, so its lack of repeats says nothing about lost
+ * frames, and gives it no rate.
  */
-function steadiness(transitions: Transition[], times: number[], seen: Float64Array): { perSecond: number; sparse: boolean; rated: boolean } {
+function steadiness(transitions: Transition[], times: number[], seen: Float64Array, twoStates: boolean): { perSecond: number; sparse: boolean; rated: boolean } {
   const enough = 2 * (MAX_FLASHES_PER_SECOND + 1);
   const first = transitions[0]?.to ?? 0;
   const last = transitions[transitions.length - 1]?.to ?? 0;
   const span = times[last]! - times[first]!;
   if (transitions.length < enough || span <= 0) return { perSecond: 0, sparse: false, rated: false };
-  if (transitions[0]!.slack === 0) return { perSecond: (transitions.length - 1) / span / 2, sparse: false, rated: true };
+  if (transitions[0]!.slack === 0) return { perSecond: (transitions.length - 1) / span / 2, sparse: false, rated: twoStates };
   let changes = 0;
   for (let index = 1; index < transitions.length; index += 1) if (seenGap(times, transitions[index]!.to)) changes += 1;
   const time = seen[last]! - seen[first]!;
@@ -605,7 +610,7 @@ function changesIn(transitions: Transition[], start: number): boolean {
   return low < transitions.length && transitions[low]!.start < start + 1 - EPSILON;
 }
 
-function countKind(grid: FlashGrid, frames: FlashFrame[], kind: FlashKind, transitionsByCell: Transition[][], seen: Float64Array): FlashCount {
+function countKind(grid: FlashGrid, frames: FlashFrame[], kind: FlashKind, transitionsByCell: Transition[][], seen: Float64Array, twoStates: Uint8Array): FlashCount {
   const t0 = frames[0]?.time ?? 0;
   const times = frames.map((frame) => frame.time);
   const cellCount = grid.columns * grid.rows;
@@ -659,7 +664,7 @@ function countKind(grid: FlashGrid, frames: FlashFrame[], kind: FlashKind, trans
     for (const cell of cells) marked[cell] = 1;
     return fieldShares(placements, summedArea(grid, (cell) => (marked[cell] ? cellAreas[cell]! : 0))).reduce((most, value) => Math.max(most, value), 0);
   };
-  const steady = active.map(({ cell, transitions }) => ({ cell, ...steadiness(transitions, times, seen) }));
+  const steady = active.map(({ cell, transitions }) => ({ cell, ...steadiness(transitions, times, seen, twoStates[cell] === 1) }));
   const unratedArea = mostOfField(steady.filter(({ rated }) => !rated).map(({ cell }) => cell));
   const unclearArea = mostOfField(steady.filter(({ perSecond, sparse }) => sparse || perSecond > STEADY_UNCLEAR_PER_SECOND).map(({ cell }) => cell));
   const peak = togetherAt ?? areaAt ?? worstAt;
@@ -670,10 +675,11 @@ function countKind(grid: FlashGrid, frames: FlashFrame[], kind: FlashKind, trans
  * True when the frames can't tell whether the recording stays under the threshold (decisions
  * 222-flash-count-under-load and #249): no kind is over it (together or apart), but cells over more
  * than a quarter of a field changed in a way the frames can't count (`unclearArea`), or, with a
- * page found `slow` to answer, changed too few times for their frames to give a rate
- * (`unratedArea`) while frames came too far apart for over half the recording. A cell whose frames
- * give a rate is judged by it, slow or not: frames that came only on its changes, 400 ms apart on a
- * slow machine, are its changes (#249). A count over the threshold stands as it is: a late or lost
+ * page found `slow` to answer, changed in a way whose frames give no rate (`unratedArea`) while
+ * frames came too far apart for over half the recording. A cell whose frames give a rate is judged
+ * by it, slow or not: frames that came only on the changes of a cell switching between two
+ * pictures, 400 ms apart on a slow machine, are its changes (#249). A fade seen through frames that
+ * far apart is not. A count over the threshold stands as it is: a late or lost
  * frame can only lower it.
  */
 export function cannotTell(measure: FlashMeasure, slow: boolean): boolean {
@@ -693,6 +699,9 @@ export function measureFlashes(grid: FlashGrid, frames: FlashFrame[]): FlashMeas
   const red: FlashKind = { channels: 3, signal: frames.map((frame) => Float64Array.from(frame.cells)), transitions: (series, at) => redTransitions(Array.from({ length: series.length / 3 }, (_, frame) => [series[frame * 3]!, series[frame * 3 + 1]!, series[frame * 3 + 2]!]), at) };
   const generalByCell: Transition[][] = [];
   const redByCell: Transition[][] = [];
+  // 1 for a cell whose frames show it in at most two exact colours (see steadiness): the frames are
+  // lossless, and the same picture decodes to the same cells.
+  const twoStates = new Uint8Array(cellCount);
   for (let cell = 0; cell < cellCount; cell += 1) {
     // A cell that never changes has no transition.
     const still = frames.every((frame) => [0, 1, 2].every((channel) => Math.abs(frame.cells[cell * 3 + channel]! - frames[0]!.cells[cell * 3 + channel]!) < 1e-6));
@@ -702,10 +711,13 @@ export function measureFlashes(grid: FlashGrid, frames: FlashFrame[]): FlashMeas
       continue;
     }
     const rgb = frames.map((frame) => [frame.cells[cell * 3]!, frame.cells[cell * 3 + 1]!, frame.cells[cell * 3 + 2]!] as [number, number, number]);
+    const colours = new Set<string>();
+    for (let frame = 0; frame < rgb.length && colours.size <= 2; frame += 1) colours.add(rgb[frame]!.join());
+    twoStates[cell] = colours.size <= 2 ? 1 : 0;
     generalByCell.push(generalTransitions(luminance.map((values) => values[cell]!), times));
     redByCell.push(redTransitions(rgb, times));
   }
   const seen = seenTimes(times);
   const span = times.length > 1 ? times[times.length - 1]! - times[0]! : 0;
-  return { general: countKind(grid, frames, general, generalByCell, seen), red: countKind(grid, frames, red, redByCell, seen), seen: span > 0 ? seen[seen.length - 1]! / span : 1 };
+  return { general: countKind(grid, frames, general, generalByCell, seen, twoStates), red: countKind(grid, frames, red, redByCell, seen, twoStates), seen: span > 0 ? seen[seen.length - 1]! / span : 1 };
 }
