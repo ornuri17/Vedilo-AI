@@ -1,11 +1,12 @@
 // The hover and focus probe (1.4.13) on pages built in the test, one condition per page, and over
 // the benchmark fixture pages, read only: nothing in fixtures/ is edited.
 
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { fixturePageIds, lockedPageIds } from "../../shared/test/fixture-pages.ts";
 import type { Environment } from "@ally-ai/shared";
 import { captureTree, focusedBackendId, hoverProbe, MemoryEvidenceStore, observeHover, type HoverOptions, type ObserveContext } from "../src/index.ts";
 import { keyOf, launch, openHtml } from "./helpers.ts";
@@ -333,7 +334,7 @@ describe("hover probe, putting the page back", () => {
 });
 
 const FIXTURES = fileURLToPath(new URL("../../../fixtures/", import.meta.url));
-const FIXTURE_IDS = readdirSync(FIXTURES).filter((name) => /^fx-\d{2}$/.test(name)).sort();
+const FIXTURE_IDS = fixturePageIds();
 const FIXTURE_ORIGIN = "http://fixtures.test";
 
 async function openFixture(id: string): Promise<{ page: Page; close(): Promise<void> }> {
@@ -346,7 +347,7 @@ async function openFixture(id: string): Promise<{ page: Page; close(): Promise<v
 }
 
 describe("hover probe over the fixture pages", () => {
-  it("finds all 48", () => expect(FIXTURE_IDS).toHaveLength(48));
+  it("reads every locked page", () => expect(FIXTURE_IDS).toEqual(expect.arrayContaining(lockedPageIds())));
 
   it("runs on every page at the default waits without a failure, and puts each page back", { timeout: 600_000 }, async () => {
     const outcomes: { id: string; error?: string; results: string[] }[] = [];
