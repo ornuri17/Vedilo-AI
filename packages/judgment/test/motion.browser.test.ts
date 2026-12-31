@@ -1,7 +1,8 @@
 // The 2.2.2 check (decision #195) end to end: pages built in the test from card #195's acceptance
 // criteria, read by the real view-facts probe and the real 5.5 s motion watch. Then every benchmark
-// fixture page, read only (nothing in fixtures/ is edited): the check gives nothing on any of them and
-// each page is left as it was. The rule isn't in kb/rules yet, so it is defined here.
+// fixture page, read only (nothing in fixtures/ is edited): the check suspects none, gives nothing on a
+// page that doesn't move (read from the page itself), at most inconclusive on one that does, and each
+// page is left as it was. The rule isn't in kb/rules yet, so it is defined here.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -152,8 +153,8 @@ describe("the check over the fixture pages", () => {
   // At least the 43 locked when this test was written; no exact count, so a page added on main is checked, not a failure.
   it("finds the fixtures", () => expect(FIXTURE_IDS).toEqual(expect.arrayContaining(Array.from({ length: 43 }, (_, index) => `fx-${String(index + 1).padStart(2, "0")}`))));
 
-  it("gives nothing on any, and leaves each page as it was", { timeout: 300_000 }, async () => {
-    const outcomes: { id: string; verdicts: string[]; unchanged: boolean; ms: number }[] = [];
+  it("suspects no page, gives nothing on a page that doesn't move, and leaves each page as it was", { timeout: 300_000 }, async () => {
+    const outcomes: { id: string; verdicts: string[]; moves: boolean; unchanged: boolean; ms: number }[] = [];
     const queue = [...FIXTURE_IDS];
     await Promise.all(
       Array.from({ length: AT_ONCE }, async () => {
@@ -166,17 +167,28 @@ describe("the check over the fixture pages", () => {
             const facts = (await observeViewFacts(page, context)).observation;
             const started = Date.now();
             const motion = (await observeMotion(page, context)).observation;
-            outcomes.push({ id, verdicts: verdictsOf([facts, motion]), unchanged: (await html()) === before, ms: Date.now() - started });
+            // Whether the page moves by itself, read here from the page, not by the probe: an animation that runs
+            // forever or more than 5 s, a marquee, or a looping autoplay video.
+            const moves = await page.evaluate(() =>
+              document.getAnimations().some((animation) => animation.playState === "running" && Number(animation.effect?.getComputedTiming().endTime ?? 0) > 5_000) ||
+              document.querySelector("marquee, video[autoplay][loop]") !== null,
+            );
+            outcomes.push({ id, verdicts: verdictsOf([facts, motion]), moves, unchanged: (await html()) === before, ms: Date.now() - started });
           } finally {
             await close();
           }
         }
       }),
     );
-    // A result here needs a look before the rule lands (decision 0007: a new fixture, never an edit).
-    expect(outcomes.flatMap((outcome) => outcome.verdicts.map((verdict) => `${outcome.id} ${verdict}`))).toEqual([]);
+    // A result here needs a look before the rule lands (decision 0007: a new fixture, never an edit). A page that
+    // moves with a control near it (fx-44 to fx-48 flash or fade with a Pause animation button) is inconclusive.
+    const results = outcomes.flatMap((outcome) => outcome.verdicts.map((verdict) => ({ id: outcome.id, moves: outcome.moves, verdict })));
+    expect(results.filter((entry) => entry.verdict.startsWith("suspected_failure")).map((entry) => `${entry.id} ${entry.verdict}`)).toEqual([]);
+    expect(results.filter((entry) => !entry.moves).map((entry) => `${entry.id} ${entry.verdict}`)).toEqual([]);
+    expect(results.filter((entry) => !entry.verdict.startsWith("inconclusive")).map((entry) => `${entry.id} ${entry.verdict}`)).toEqual([]);
     expect(outcomes.filter((outcome) => !outcome.unchanged).map((outcome) => outcome.id)).toEqual([]);
-    // Every page in the folder was watched, whatever their number.
+    // The flash pages move (so the read above can find motion), and every page in the folder was watched, whatever their number.
+    expect(outcomes.filter((outcome) => outcome.moves).map((outcome) => outcome.id)).toEqual(expect.arrayContaining(["fx-44", "fx-45", "fx-46", "fx-47", "fx-48"]));
     expect(outcomes.map((outcome) => outcome.id).sort()).toEqual(FIXTURE_IDS);
   });
 });
