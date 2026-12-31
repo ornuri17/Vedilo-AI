@@ -74,6 +74,11 @@ describe("audit(page) against the harness, initial views at 1280x800", () => {
       "rule.forms.input-purpose",
       "rule.forms.instructions-reachable",
       "rule.forms.label-present",
+      "rule.media.alternative-present",
+      "rule.media.audio-description",
+      "rule.media.captions-present",
+      "rule.media.description-or-alternative",
+      "rule.media.live-captions",
       "rule.reading.meaningful-sequence",
       "rule.tables.structure",
     ]);
