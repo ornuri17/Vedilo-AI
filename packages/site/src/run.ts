@@ -110,6 +110,16 @@ export function checkStartUrl(text: string): { ok: true; url: URL } | { ok: fals
   return { ok: true, url };
 }
 
+/**
+ * The run id of a run that is given none: `site-` and the UTC time to the second, as
+ * `site-2026-12-31-14-30-05`. It goes into every plan id, and a plan may hold no run of six digits
+ * (validatePlan's secret check), so the parts are split by dashes: the longest run is the year's
+ * four. Ids sort by time, as the folders under runs/ named after them do (decision #232).
+ */
+export function defaultRunId(now: Date = new Date()): string {
+  return `site-${now.toISOString().slice(0, 19).replace(/[T:]/g, "-")}`;
+}
+
 /** The test of one fetched page, and what judging it gave. */
 interface PageOutcome {
   test: PageTest;
@@ -132,7 +142,7 @@ export async function runSite(startUrl: string, options: SiteRunOptions = {}): P
   const out = options.out === undefined ? undefined : resolve(options.out);
   if (out !== undefined && existsSync(out)) throw new Error(`runSite: ${out} already exists, and a run folder is never overwritten`);
   const knowledge = options.knowledge ?? loadSiteKnowledge();
-  const runId = options.runId ?? `site-${new Date().toISOString().replace(/[^0-9]/g, "").slice(0, 14)}`;
+  const runId = options.runId ?? defaultRunId();
   const viewport = options.viewport ?? DEFAULT_VIEWPORT;
   const timeout = options.navigationTimeoutMs ?? DEFAULT_NAVIGATION_TIMEOUT_MS;
 
