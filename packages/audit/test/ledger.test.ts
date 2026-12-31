@@ -24,6 +24,9 @@ describe("knowledge()", () => {
   });
 });
 
+/** "1 needs a person", "2 need a person" */
+const person = (count: number) => `${count} ${count === 1 ? "needs" : "need"} a person`;
+
 describe("the audit result", () => {
   it("adds the ledger counts to a clean result's message, after No failures found", () => {
     const { rules } = knowledge();
@@ -33,7 +36,7 @@ describe("the audit result", () => {
     expect(result.state).toBe("no_failures");
     expect(result.ledger).toEqual({ criteriaVersion: knowledge().criteria.version, total: 55, counts, testedIn: expect.any(Object) });
     expect(result.message).toBe(
-      `No failures found. This is not a pass: 0 checks were inconclusive and 0 criteria were not tested; of the 55 criteria, ${counts.settled} are settled by Vedilo, ${counts["flagged only"]} are flagged only, ${counts["needs a person"]} need a person and ${counts["not built yet"]} are not built yet.`,
+      `No failures found. This is not a pass: 0 checks were inconclusive and 0 criteria were not tested; of the 55 criteria, ${counts.settled} are settled by Vedilo, ${counts["flagged only"]} are flagged only, ${person(counts["needs a person"])} and ${counts["not built yet"]} are not built yet.`,
     );
     expect(Object.keys(result.ledger.counts)).toEqual([...LEDGER_STATUSES]);
     expect(Object.keys(result.ledger.counts)).not.toContain("pass");
@@ -42,10 +45,10 @@ describe("the audit result", () => {
   it("counts a criterion whose rules weren't run as not tested in this run", () => {
     const result = buildResult({ ...call, coverage: [tested("1.3.1", "rule.forms.label-present")], notTested: [{ ruleId: "rule.focus.order", ruleVersion: 1, criteria: ["2.4.3"], reason: "needs keyboard steps" }] });
     const before = countStatuses(knowledge().criteria.statuses);
-    // The flagged only criterion (2.3.1) wasn't run either.
+    // The flagged only criteria (1.2.1 to 1.2.5, 2.2.1 and 2.3.1) weren't run either.
     const notRun = before.settled - 1 + before["flagged only"];
     expect(result.ledger.counts).toEqual({ ...before, settled: 1, "flagged only": 0, "not tested in this run": notRun });
-    expect(result.message).toContain(`; of the 55 criteria, 1 is settled by Vedilo, ${before["needs a person"]} need a person, ${before["not built yet"]} are not built yet and ${notRun} were not tested in this run.`);
+    expect(result.message).toContain(`; of the 55 criteria, 1 is settled by Vedilo, ${person(before["needs a person"])}, ${before["not built yet"]} are not built yet and ${notRun} were not tested in this run.`);
   });
 
   it("keeps the failures-found message and still counts the ledger", () => {

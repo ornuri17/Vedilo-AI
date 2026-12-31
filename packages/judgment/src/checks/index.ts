@@ -12,13 +12,15 @@ import { contentOnHover } from "./hover.ts";
 import { KEYBOARD_CHECKS } from "./keyboard.ts";
 import { MEDIA_CHECKS } from "./media.ts";
 import { READING_CHECKS } from "./reading.ts";
+import { REFRESH_CHECKS } from "./refresh.ts";
 import { STATUS_CHECKS } from "./status.ts";
+import { TIMING_CHECKS } from "./timing.ts";
 import { WIDGET_CHECKS } from "./widgets.ts";
 
 export const CHECKS: Check[] = [
   ...FORMS_CHECKS, ...CONTROLS_CHECKS, ...KEYBOARD_CHECKS, ...FOCUS_CHECKS, ...READING_CHECKS, ...AUTH_CHECKS, ...STATUS_CHECKS,
   ...ERROR_SUGGESTION_CHECKS, ...DESCRIPTIVE_CHECKS, contentOnHover, ...WIDGET_CHECKS, ...FLASH_CHECKS,
-  ...MEDIA_CHECKS,
+  ...MEDIA_CHECKS, ...REFRESH_CHECKS, ...TIMING_CHECKS,
 ];
 
 /** The checks that never ask a model: for tests on inline pages, which have no recorded answers. */
@@ -39,10 +41,8 @@ export { FLASH_CHECKS, threeFlashes } from "./flash.ts";
 export { SCREEN_CHECKS, reflow, orientation } from "./layout.ts";
 // Exported but not in CHECKS until their rules are in kb/rules (decision #144).
 export { TEXT_CHECKS, textResize, textSpacing } from "./text.ts";
-// Exported but not in CHECKS until its rule is in kb/rules (decision #103).
 export { TIMING_CHECKS, pageTimer, PAGE_TIMER_PROMPT_VERSION } from "./timing.ts";
 export { MEDIA_CHECKS, alternativePresent, captionsPresent, descriptionOrAlternative, audioDescription, liveCaptions } from "./media.ts";
-// Exported but not in CHECKS until its rule is in kb/rules (decision #172: card L7).
 export { REFRESH_CHECKS, metaRefresh, TWENTY_HOURS_S } from "./refresh.ts";
 // Exported but not in CHECKS until its rule is in kb/rules (decision #104).
 export { ERROR_PREVENTION_CHECKS, errorPrevention, ERROR_PREVENTION_PROMPT_VERSION } from "./error-prevention.ts";

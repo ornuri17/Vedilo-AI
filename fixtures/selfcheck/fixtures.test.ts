@@ -163,7 +163,7 @@ describe("every fixture", () => {
 
   it("has a valid expected.json", () => {
     expect(issues).toEqual([]);
-    expect(fixtures).toHaveLength(52);
+    expect(fixtures).toHaveLength(58);
   });
 
   it("is served page-only: expected.json and other files are refused", async () => {
@@ -1603,6 +1603,187 @@ describe("media fixtures (1.2.1 to 1.2.5, issue #179)", () => {
   it("fx-52: the transcript link is the one Tab stop added to fx-01's, after the form", async () => {
     await withFixture("fx-52", async (page) => {
       expect(await tabSequence(page, 10)).toEqual(["full-name", "email", "password", "tips", "open-terms", "Create account", "Read the transcript", "Privacy", "Help", "Contact"]);
+    });
+  });
+});
+
+describe("timing fixtures (2.2.1, issue #180)", () => {
+  // Read from each page's own markup, and its own script run under Playwright's fake clock (installed
+  // before the page loads), not with capture's clock probe or refresh facts. Every timer is 2 minutes
+  // or more, and nothing changes before, so none fires in a normal run of the harness.
+  const MINUTE = 60_000;
+  // The fake clock flows at real speed from its install until the first runFor, so a check made
+  // "just before" or "just after" a timer keeps this much fake time from it.
+  const MARGIN = 5_000;
+
+  interface Timed {
+    page: Page;
+    /** Main-frame navigation requests since the load, as URLs. */
+    navigations: string[];
+    /** Runs the page's clock to `ms` after the load (give or take the real time the load took). */
+    to(ms: number): Promise<void>;
+  }
+
+  async function withClock(id: string, run: (timed: Timed) => Promise<void>) {
+    const fixture = await browser.newContext({ viewport: VIEWPORTS[0]! });
+    const page = await fixture.newPage();
+    const problems: string[] = [];
+    const navigations: string[] = [];
+    page.on("pageerror", (error) => problems.push(`page error: ${error.message}`));
+    page.on("request", (request) => {
+      if (!request.url().startsWith(origin)) problems.push(`external request: ${request.url()}`);
+      if (request.isNavigationRequest() && request.frame() === page.mainFrame()) navigations.push(request.url());
+    });
+    try {
+      await page.clock.install();
+      await page.goto(server.pageUrl(id));
+      navigations.length = 0;
+      let now = 0;
+      const to = async (ms: number) => {
+        await page.clock.runFor(ms - now);
+        now = ms;
+      };
+      await run({ page, navigations, to });
+      expect(problems).toEqual([]);
+    } finally {
+      await fixture.close();
+    }
+  }
+
+  /** What a person or the tree could see change: the body's markup, with hidden and inert state, focus and the URL. */
+  const state = (page: Page) =>
+    page.evaluate(() => ({
+      url: location.href,
+      body: document.body.innerHTML,
+      hidden: Array.from(document.querySelectorAll("[hidden]")).map((element) => element.id),
+      inert: Array.from(document.querySelectorAll("[inert]")).map((element) => element.localName),
+      focused: document.activeElement?.id ?? "",
+    }));
+
+  const refreshes = (page: Page) =>
+    page.evaluate(() => Array.from(document.querySelectorAll("meta")).filter((meta) => meta.httpEquiv.toLowerCase() === "refresh").map((meta) => meta.content));
+
+  for (const id of ["fx-53", "fx-54", "fx-55", "fx-56", "fx-57", "fx-58"]) {
+    it(`${id}: nothing changes in its first 115 s, and the Tab sequence is fx-01's`, async () => {
+      await withClock(id, async ({ page, navigations, to }) => {
+        const before = await state(page);
+        expect(before.hidden).toContain("terms-backdrop");
+        await to(2 * MINUTE - MARGIN);
+        expect(await state(page)).toEqual(before);
+        expect(navigations).toEqual([]);
+      });
+      await withFixture(id, async (page) => {
+        expect(await tabSequence(page, 9)).toEqual(["full-name", "email", "password", "tips", "open-terms", "Create account", "Privacy", "Help", "Contact"]);
+      });
+    });
+  }
+
+  it("fx-53: the head's one meta refresh redirects to another page after 300 s, and the page's own timers set no limit in 20 hours", async () => {
+    await withClock("fx-53", async ({ page, navigations, to }) => {
+      expect(await refreshes(page)).toEqual(["300; url=signed-out.html"]);
+      expect(new URL("signed-out.html", page.url()).href).not.toBe(page.url());
+      const before = await state(page);
+      await to(20 * 60 * MINUTE);
+      expect(await state(page)).toEqual(before);
+      expect(navigations).toEqual([]);
+    });
+  });
+
+  it("fx-54: the head's one meta refresh reloads the page after 600 s, with no URL", async () => {
+    await withClock("fx-54", async ({ page, navigations, to }) => {
+      expect(await refreshes(page)).toEqual(["600"]);
+      const before = await state(page);
+      await to(20 * 60 * MINUTE);
+      expect(await state(page)).toEqual(before);
+      expect(navigations).toEqual([]);
+    });
+  });
+
+  it("fx-55: at 2 minutes the page's script sends it to signed-out.html, with no dialog first", async () => {
+    await withClock("fx-55", async ({ page, navigations, to }) => {
+      expect(await refreshes(page)).toEqual([]);
+      const before = await state(page);
+      await to(2 * MINUTE - MARGIN);
+      expect(await state(page)).toEqual(before);
+      expect(navigations).toEqual([]);
+      await to(2 * MINUTE + MARGIN);
+      await expect.poll(() => navigations).toEqual([new URL("signed-out.html", server.pageUrl("fx-55")).href]);
+    });
+  });
+
+  it("fx-56: at 15 minutes a modal alertdialog says the session has ended, focuses Sign in again, and has no other control", async () => {
+    await withClock("fx-56", async ({ page, navigations, to }) => {
+      expect(await refreshes(page)).toEqual([]);
+      await to(15 * MINUTE - MARGIN);
+      expect((await state(page)).hidden).toContain("session-backdrop");
+      await to(15 * MINUTE + MARGIN);
+      const dialog = page.getByRole("alertdialog", { name: "Your session has ended" });
+      await expect.poll(() => dialog.isVisible()).toBe(true);
+      expect(await dialog.getAttribute("aria-modal")).toBe("true");
+      expect(await dialog.locator("#session-text").textContent()).toBe("You were signed out because you were inactive for 15 minutes. Sign in again to continue.");
+      expect(await dialog.locator("button, a[href], input, select, textarea, [tabindex]").evaluateAll((controls) => controls.map((control) => control.textContent?.trim()))).toEqual(["Sign in again"]);
+      expect(await state(page)).toMatchObject({ focused: "sign-in-again", inert: ["header", "main", "footer"] });
+      await to(20 * 60 * MINUTE);
+      expect(navigations).toEqual([]);
+    });
+  });
+
+  it("fx-57: at 15 minutes a modal alertdialog warns of the end in 10 minutes with Stay signed in, which starts the 15 minutes again; unanswered, the page signs out at 25", async () => {
+    await withClock("fx-57", async ({ page, navigations, to }) => {
+      expect(await refreshes(page)).toEqual([]);
+      const dialog = page.getByRole("alertdialog", { name: "Your session is about to end" });
+      await to(15 * MINUTE - MARGIN);
+      expect(await dialog.isVisible()).toBe(false);
+      await to(15 * MINUTE + MARGIN);
+      await expect.poll(() => dialog.isVisible()).toBe(true);
+      expect(await dialog.locator("#session-text").textContent()).toBe("You will be signed out in 10 minutes because you have been inactive. Stay signed in to keep working.");
+      expect(await dialog.locator("button, a[href], input, select, textarea, [tabindex]").evaluateAll((controls) => controls.map((control) => control.textContent?.trim()))).toEqual(["Stay signed in"]);
+      expect(await state(page)).toMatchObject({ focused: "stay-signed-in", inert: ["header", "main", "footer"] });
+      // Focus is on Stay signed in, so Enter presses it.
+      await page.keyboard.press("Enter");
+      expect(await dialog.isVisible()).toBe(false);
+      expect((await state(page)).inert).toEqual([]);
+      // Pressed at 15 minutes and MARGIN, so the next warning is at 30 minutes and MARGIN.
+      await to(30 * MINUTE);
+      expect(await dialog.isVisible()).toBe(false);
+      expect(navigations).toEqual([]);
+      await to(30 * MINUTE + 2 * MARGIN);
+      await expect.poll(() => dialog.isVisible()).toBe(true);
+      // Unanswered: still the warning just before 10 minutes after it, then signed out.
+      await to(40 * MINUTE);
+      expect(await dialog.isVisible()).toBe(true);
+      expect(navigations).toEqual([]);
+      await to(40 * MINUTE + 2 * MARGIN);
+      await expect.poll(() => navigations).toEqual([new URL("signed-out.html", server.pageUrl("fx-57")).href]);
+    });
+  });
+
+  it("fx-57: at 20 minutes, the clock probe's checkpoint after the warning, the warning is still shown and the page hasn't signed out", async () => {
+    await withClock("fx-57", async ({ page, navigations, to }) => {
+      await to(20 * MINUTE);
+      expect(await page.getByRole("alertdialog", { name: "Your session is about to end" }).isVisible()).toBe(true);
+      expect(navigations).toEqual([]);
+    });
+  });
+
+  it("fx-58: at 3 minutes a modal newsletter dialog with Subscribe and No thanks appears, Escape closes it, and nothing else comes in 20 hours", async () => {
+    await withClock("fx-58", async ({ page, navigations, to }) => {
+      expect(await refreshes(page)).toEqual([]);
+      const dialog = page.getByRole("dialog", { name: "Get planning tips" });
+      await to(3 * MINUTE - MARGIN);
+      expect(await dialog.isVisible()).toBe(false);
+      await to(3 * MINUTE + MARGIN);
+      await expect.poll(() => dialog.isVisible()).toBe(true);
+      expect(await dialog.locator("p").textContent()).toBe("One email a month with ideas for planning projects with your team.");
+      expect(await dialog.locator("button").evaluateAll((buttons) => buttons.map((button) => button.textContent?.trim()))).toEqual(["Subscribe", "No thanks"]);
+      expect(await state(page)).toMatchObject({ focused: "subscribe", inert: ["header", "main", "footer"] });
+      await page.keyboard.press("Escape");
+      expect(await dialog.isVisible()).toBe(false);
+      const after = await state(page);
+      expect(after.inert).toEqual([]);
+      await to(20 * 60 * MINUTE);
+      expect(await state(page)).toEqual(after);
+      expect(navigations).toEqual([]);
     });
   });
 });

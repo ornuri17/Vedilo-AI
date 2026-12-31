@@ -1,6 +1,5 @@
 // The check for rule.timing.page-timer v1 (2.2.1 Timing Adjustable), over the clock-advance probe
-// (decision #103). It is exported as TIMING_CHECKS but not in CHECKS: judge() throws for a check
-// whose rule isn't loaded, and the rule file lands in its own card (L7).
+// (decision #103). In CHECKS since its rule is in kb/rules (issue #180).
 //
 // The probe fast-forwarded the page's own timers, with no input, and stopped at the first change.
 // - The page navigated (a redirect, a reload, a route change): a time limit acted with no warning
@@ -8,11 +7,13 @@
 // - A dialog or alert appeared, or the page opened a browser alert: whether it says time is running
 //   out or has run out, and whether it offers to extend, is a semantic question, so the model answers
 //   it once per step, on the dialog's text passed as quoted data. Out of time (or running out) with
-//   no way to extend is Suspected; anything else gives nothing; no answer (a replay miss) is
-//   inconclusive.
+//   no way to extend is Suspected; no answer (a replay miss) is inconclusive. Anything else is a
+//   pass that says the probe stopped there, so a later time limit wasn't reached (issue #180).
 // - Only a field emptied: a timer that clears what was there may be a time limit or an animation of
 //   the field, so it is inconclusive, for a person to look at.
-// A page where nothing changed in 20 h gives nothing: the probe sees only the page's own timers.
+// A page where nothing changed in 20 h is a pass that says so: the probe sees only the page's own
+// timers. 2.2.1 is a no-pass criterion, so judge() reports either pass as not tested, needing a
+// person, with what the probe saw as the reason (decision 0054).
 
 import type { ProbeResult, TimeLimitChange } from "@vedilo/shared";
 import { probesOf, runContext } from "../judge.ts";
@@ -81,24 +82,28 @@ function itemFor(change: TimeLimitChange, probe: TimeLimitProbe, index: number):
 export const pageTimer: Check = {
   ruleId: "rule.timing.page-timer",
   ruleVersion: 1,
-  emits: ["suspected_failure", "inconclusive"],
+  emits: ["suspected_failure", "inconclusive", "pass"],
   usesModel: true,
   run(observations, rule, context) {
     const out: CheckResult[] = [];
     for (const observation of observations) {
       for (const probe of probesOf(observation, "time-limit")) {
-        if (probe.stopped !== "change") continue;
         const base = { observation, evidence: probe.evidence, strength: "browser_interaction" as const };
+        if (probe.stopped !== "change") {
+          out.push(result(this, rule, { ...base, verdict: "pass", observed: `with the page's own clock moved ${duration(probe.elapsedMs)} forward and no input, nothing changed: no navigation, dialog, alert or cleared field (only the page's own timers are seen, not the server's)` }));
+          continue;
+        }
         const navigation = probe.changes.find((change) => change.kind === "navigation");
         if (navigation) {
           const where = navigation.sameOrigin ? "on the same site" : "to another site";
           out.push(result(this, rule, { ...base, verdict: "suspected_failure", confidence: 0.7, observed: `${when(probe)}, the page navigated ${where}` }));
         }
         const items = probe.changes.map((change, index) => itemFor(change, probe, index + 1)).filter((item): item is ModelItem => item !== undefined);
-        // One call per step. The model's "meets" (it offers to extend, or isn't about time) gives nothing.
-        const answered = askStep(this, rule, (context ?? runContext()).model(), STEP, observation, items)
-          .filter((entry) => entry.verdict !== "pass")
-          .map((entry) => pageWide(entry, probe));
+        // One call per step. The model's "meets" (it offers to extend, or isn't about time) is a pass
+        // that says where the probe stopped, so a person sees that a later limit wasn't reached.
+        const answered = askStep(this, rule, (context ?? runContext()).model(), STEP, observation, items).map((entry) =>
+          pageWide(entry.verdict === "pass" ? { ...entry, observed: `${entry.observed}; the probe stops at the first change, so a time limit after it wasn't reached` } : entry, probe),
+        );
         out.push(...answered);
         const cleared = probe.changes.filter((change) => change.kind === "field-cleared");
         if (!navigation && items.length === 0 && cleared.length > 0) {

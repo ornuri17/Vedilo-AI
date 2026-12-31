@@ -4401,6 +4401,375 @@
           "findingIds": []
         }
       ]
+    },
+    {
+      "fixture": "fx-53",
+      "flows": [
+        {
+          "flowId": "fx-53-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-53-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-53-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-53-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-53-f1",
+          "runId": "run_flipped",
+          "flowId": "fx-53-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.timing.meta-refresh",
+            "version": 1
+          },
+          "wcag": [
+            "2.2.1"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "expected": "the meta refresh acts at once (a delay of 0 s), which is no time limit, or after 20 hours or more, the criterion's own exception",
+          "observed": "The head has <meta http-equiv=\"refresh\" content=\"300; url=signed-out.html\">: a redirect after 5 minutes that the user can't turn off, adjust or extend (W3C failure F40). The page's own timers set no limit, so the clock probe sees no change.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-53/fx-53-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "only the top document's meta elements are read; a meta refresh in a frame, and an HTTP Refresh header, aren't seen",
+            "a meta refresh that fired before the view facts were read has already moved the page, and the page it landed on is read instead",
+            "the criterion's other exceptions, a real-time event or a limit that is essential to the activity, are a person's judgement; a meta refresh is rarely either, but a confirmed finding still states this",
+            "the redirect's target URL is never kept, only whether it is on the page's origin"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "2.2.1",
+          "ruleId": "rule.timing.meta-refresh",
+          "scenario": "initial-state",
+          "outcome": "confirmed_failure",
+          "findingIds": [
+            "fx-53-f1"
+          ]
+        },
+        {
+          "wcag": "2.2.1",
+          "ruleId": "rule.timing.page-timer",
+          "scenario": "initial-state",
+          "outcome": "pass",
+          "findingIds": []
+        }
+      ]
+    },
+    {
+      "fixture": "fx-54",
+      "flows": [
+        {
+          "flowId": "fx-54-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-54-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-54-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-54-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-54-f1",
+          "runId": "run_flipped",
+          "flowId": "fx-54-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.timing.meta-refresh",
+            "version": 1
+          },
+          "wcag": [
+            "2.2.1"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "expected": "the meta refresh acts at once (a delay of 0 s), which is no time limit, or after 20 hours or more, the criterion's own exception",
+          "observed": "The head has <meta http-equiv=\"refresh\" content=\"600\">: the page reloads after 10 minutes, losing what was typed, and the user can't turn it off, adjust or extend it (W3C failure F41).",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-54/fx-54-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "only the top document's meta elements are read; a meta refresh in a frame, and an HTTP Refresh header, aren't seen",
+            "a meta refresh that fired before the view facts were read has already moved the page, and the page it landed on is read instead",
+            "the criterion's other exceptions, a real-time event or a limit that is essential to the activity, are a person's judgement; a meta refresh is rarely either, but a confirmed finding still states this",
+            "the redirect's target URL is never kept, only whether it is on the page's origin"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "2.2.1",
+          "ruleId": "rule.timing.meta-refresh",
+          "scenario": "initial-state",
+          "outcome": "confirmed_failure",
+          "findingIds": [
+            "fx-54-f1"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-55",
+      "flows": [
+        {
+          "flowId": "fx-55-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-55-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-55-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-55-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-55-f1",
+          "runId": "run_flipped",
+          "flowId": "fx-55-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.timing.page-timer",
+            "version": 1
+          },
+          "wcag": [
+            "2.2.1"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "expected": "nothing changed in 20 hours of the page's own timers, or what appeared is a dialog the model read as offering to extend the time or as not about a time limit",
+          "observed": "A setTimeout of 2 minutes calls location.assign(\"signed-out.html\"), with no warning and no way to turn it off or extend it. The clock probe sees the navigation at its 5-minute checkpoint. Suspected: a server or an essential limit could explain it.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-55/fx-55-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "only the page's own timers are seen; a server's session timers and a signed-in session's expiry aren't, and a page that waits for the server to say the time ran out reads as nothing changed",
+            "the probe stops at the first change, so a time limit that comes after a dialog not about time (a newsletter offer) isn't reached; the result then names the dialog and reads as needing a person",
+            "the checkpoints fire each due timer once, so a countdown that adds up the ticks of an interval may never reach its end in 20 hours, and a warning and the expiry it warns of that both fall between two checkpoints are seen as the later state only",
+            "the probe types nothing, so a timer that clears only what a person typed isn't seen",
+            "only the page a flow starts on is measured; a page reached by a link, a submit or a client-side route isn't",
+            "whether a limit is essential or part of a real-time event, the criterion's exceptions, is a person's judgement, so this rule is capped at suspected",
+            "the dialog's key is the fresh page's, so a finding cites no element; the probe's record, with the dialog's name, text and controls scrubbed and no URL, is its evidence"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "2.2.1",
+          "ruleId": "rule.timing.page-timer",
+          "scenario": "initial-state",
+          "outcome": "suspected_failure",
+          "findingIds": [
+            "fx-55-f1"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-56",
+      "flows": [
+        {
+          "flowId": "fx-56-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-56-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-56-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-56-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-56-f1",
+          "runId": "run_flipped",
+          "flowId": "fx-56-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.timing.page-timer",
+            "version": 1
+          },
+          "wcag": [
+            "2.2.1"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "expected": "nothing changed in 20 hours of the page's own timers, or what appeared is a dialog the model read as offering to extend the time or as not about a time limit",
+          "observed": "A setTimeout of 15 minutes shows an alertdialog, Your session has ended, whose only control is Sign in again: no warning came first and nothing extends the time. The clock probe sees it at its 20-minute checkpoint and the model reads it as out of time with no way to extend.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-56/fx-56-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "only the page's own timers are seen; a server's session timers and a signed-in session's expiry aren't, and a page that waits for the server to say the time ran out reads as nothing changed",
+            "the probe stops at the first change, so a time limit that comes after a dialog not about time (a newsletter offer) isn't reached; the result then names the dialog and reads as needing a person",
+            "the checkpoints fire each due timer once, so a countdown that adds up the ticks of an interval may never reach its end in 20 hours, and a warning and the expiry it warns of that both fall between two checkpoints are seen as the later state only",
+            "the probe types nothing, so a timer that clears only what a person typed isn't seen",
+            "only the page a flow starts on is measured; a page reached by a link, a submit or a client-side route isn't",
+            "whether a limit is essential or part of a real-time event, the criterion's exceptions, is a person's judgement, so this rule is capped at suspected",
+            "the dialog's key is the fresh page's, so a finding cites no element; the probe's record, with the dialog's name, text and controls scrubbed and no URL, is its evidence"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "2.2.1",
+          "ruleId": "rule.timing.page-timer",
+          "scenario": "initial-state",
+          "outcome": "suspected_failure",
+          "findingIds": [
+            "fx-56-f1"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-57",
+      "flows": [
+        {
+          "flowId": "fx-57-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-57-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-57-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-57-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "2.2.1",
+          "ruleId": "rule.timing.page-timer",
+          "scenario": "initial-state",
+          "outcome": "pass",
+          "findingIds": []
+        }
+      ]
+    },
+    {
+      "fixture": "fx-58",
+      "flows": [
+        {
+          "flowId": "fx-58-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-58-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-58-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-58-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "2.2.1",
+          "ruleId": "rule.timing.page-timer",
+          "scenario": "initial-state",
+          "outcome": "pass",
+          "findingIds": []
+        }
+      ]
     }
   ]
 }

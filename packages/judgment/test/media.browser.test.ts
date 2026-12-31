@@ -118,7 +118,9 @@ const FIXTURES = fileURLToPath(new URL("../../../fixtures/", import.meta.url));
 const ALL_FIXTURE_IDS = fixturePageIds();
 /** The media fixtures (#179); every other page has no media. */
 const MEDIA_FIXTURES = ["fx-49", "fx-50", "fx-51", "fx-52"];
-const FIXTURE_IDS = ALL_FIXTURE_IDS.filter((id) => !MEDIA_FIXTURES.includes(id));
+/** The meta refresh fixtures (#180); every other page has none. */
+const REFRESH_FIXTURES = ["fx-53", "fx-54"];
+const FIXTURE_IDS = ALL_FIXTURE_IDS.filter((id) => !MEDIA_FIXTURES.includes(id) && !REFRESH_FIXTURES.includes(id));
 const FIXTURE_ORIGIN = "http://fixtures.test";
 
 /** The media and refresh facts, and every result of the media and refresh checks, on one fixture, as JSON. */
@@ -138,10 +140,10 @@ async function fixtureResults(id: string, on = browser): Promise<string> {
   }
 }
 
-describe(`the media and refresh checks over the ${FIXTURE_IDS.length} fixture pages without media`, () => {
-  it("reads every locked page, the media fixtures in the block below", () => {
-    expect(ALL_FIXTURE_IDS).toEqual(expect.arrayContaining([...lockedPageIds(), ...MEDIA_FIXTURES]));
-    expect(FIXTURE_IDS).toHaveLength(ALL_FIXTURE_IDS.length - MEDIA_FIXTURES.length);
+describe(`the media and refresh checks over the ${FIXTURE_IDS.length} fixture pages without media or a meta refresh`, () => {
+  it("reads every locked page, the media and refresh fixtures in the blocks below", () => {
+    expect(ALL_FIXTURE_IDS).toEqual(expect.arrayContaining([...lockedPageIds(), ...MEDIA_FIXTURES, ...REFRESH_FIXTURES]));
+    expect(FIXTURE_IDS).toHaveLength(ALL_FIXTURE_IDS.length - MEDIA_FIXTURES.length - REFRESH_FIXTURES.length);
   });
 
   it("finds no media or meta refresh, gives no result, and reads the same on a second run", { timeout: 180_000 }, async () => {
@@ -165,5 +167,18 @@ describe("the media checks on the media fixtures (#179)", () => {
     expect(await verdictsOn("fx-50")).toEqual(["rule.media.alternative-present suspected_failure"]);
     expect(await verdictsOn("fx-51")).toEqual(["rule.media.live-captions suspected_failure"]);
     expect(await verdictsOn("fx-52")).toEqual(["rule.media.captions-present pass", "rule.media.description-or-alternative pass", "rule.media.audio-description pass"]);
+  });
+});
+
+describe("the meta refresh check on the refresh fixtures (#180)", () => {
+  it("reads fx-53's redirect after 300 s and fx-54's reload after 600 s, keeps no URL, and confirms each once", { timeout: 60_000 }, async () => {
+    const fx53 = JSON.parse(await fixtureResults("fx-53"));
+    expect(fx53.refresh).toEqual({ meta: { delaySeconds: 300, kind: "redirect", sameOrigin: true }, ignored: 0 });
+    expect(fx53.results).toEqual([{ rule: "rule.timing.meta-refresh", verdict: "confirmed_failure", observed: "a meta refresh redirects to another page of the same origin after 300 s (5 minutes), a time limit the user can't turn off, adjust or extend (W3C failure F40)" }]);
+    const fx54 = JSON.parse(await fixtureResults("fx-54"));
+    expect(fx54.refresh).toEqual({ meta: { delaySeconds: 600, kind: "reload", sameOrigin: true }, ignored: 0 });
+    expect(fx54.results).toEqual([{ rule: "rule.timing.meta-refresh", verdict: "confirmed_failure", observed: "a meta refresh reloads the page after 600 s (10 minutes), a time limit the user can't turn off, adjust or extend (W3C failure F41)" }]);
+    for (const json of [fx53, fx54].map((entry) => JSON.stringify(entry))) expect(json).not.toContain("signed-out");
+    expect({ media: fx53.media, playback: fx53.playback }).toEqual({ media: { elements: [], elementsNotRead: 0 }, playback: [] });
   });
 });

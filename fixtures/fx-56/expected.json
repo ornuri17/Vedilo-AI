@@ -1,0 +1,23 @@
+{
+  "fixture": "fx-56",
+  "title": "After 15 minutes a \"Your session has ended\" alert dialog appears, with only Sign in again",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-56.d1",
+      "wcag": "2.2.1",
+      "verdict": "suspected_failure",
+      "rule": "rule.timing.page-timer",
+      "severity": "serious",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "A setTimeout of 15 minutes shows an alertdialog, Your session has ended, whose only control is Sign in again: no warning came first and nothing extends the time. The clock probe sees it at its 20-minute checkpoint and the model reads it as out of time with no way to extend."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

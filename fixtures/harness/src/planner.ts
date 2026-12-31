@@ -31,6 +31,8 @@ const SCENARIO_RULES: Record<Scenario, string[]> = {
     "rule.media.description-or-alternative",
     "rule.media.audio-description",
     "rule.media.live-captions",
+    "rule.timing.meta-refresh",
+    "rule.timing.page-timer",
   ],
   "keyboard-traversal": ["rule.keyboard.operable", "rule.focus.order", "rule.focus.visible", "rule.focus.not-obscured", "rule.keyboard.widget-keys", "rule.controls.state-exposed"],
   "fill-form": ["rule.keyboard.operable", "rule.auth.paste-allowed"],
@@ -89,14 +91,17 @@ export function planFor(snapshot: A11ySnapshot, options: PlannerOptions): Plan {
 
   // 1. initial-state: the view as loaded, then the pointer and Tab onto its elements for content that
   //    appears on hover or focus (1.4.13), then the view recorded for flashes (2.3.1), then the view's
-  //    facts read, whose media facts 1.2.1 to 1.2.5 are judged from, then each element presented as
-  //    a control without a control's role, activated with the pointer on a fresh page.
+  //    facts read, whose media and meta refresh facts 1.2.1 to 1.2.5 and 2.2.1 are judged from, then
+  //    the page loaded again with a fake clock whose timers are moved forward (2.2.1), then each
+  //    element presented as a control without a control's role, activated with the pointer on a
+  //    fresh page.
   flows.push(
     flow("initial-state", "initial-state", "Read the view as loaded", [
       step("s1", "initial-state", { intent: "Read the view and its reading order", action: { type: "probe", probe: "browse-walk" }, risk: "read" }),
       step("s2", "initial-state", { intent: "Hover and Tab onto elements, and test content that appears", action: { type: "probe", probe: "hover-content" }, risk: "read" }),
       step("s3", "initial-state", { intent: "Record the view for flashes", action: { type: "probe", probe: "flash-record" }, risk: "read" }),
       step("s4", "initial-state", { intent: "Read the view's media and its alternatives", action: { type: "probe", probe: "view-facts" }, risk: "read" }),
+      step("s5", "initial-state", { intent: "Load the page again with a fake clock and move its own timers forward", action: { type: "probe", probe: "clock-advance" }, risk: "read" }),
     ]),
   );
   roleExposedCandidates(snapshot)
