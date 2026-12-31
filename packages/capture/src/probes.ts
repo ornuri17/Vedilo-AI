@@ -406,13 +406,18 @@ export async function keyboardTraversal(
       await page.keyboard.press("Tab");
       const at = Date.now();
       presses++;
-      const backendId = await focusedBackendId(page);
-      await finishPending(backendId);
+      // Where focus is now, and the stop: where the Tab put focus, once the page's handlers for focus
+      // landing there had run. The two differ when a page timer, even one of 0 ms, moved focus on
+      // before this read; the move is then the stop's change, as it is when the timer comes later
+      // (decision #219).
+      const now = await watch.mark();
+      await finishPending(now.active);
+      const backendId = (await watch.heldAfterKey(mark)) ?? now.active;
       if (backendId === null && watch.navigatedSince(mark)) {
         await endWith(mark);
         break;
       }
-      if (open && (await movedBeforePress(open, backendId))) continue;
+      if (open && (await movedBeforePress(open, now.active))) continue;
       if (navigated) break; // making the change again loaded a new document
       if (backendId === null) {
         // Focus landed on an element and was taken off it again, to the page itself: a stop with that change.
@@ -453,8 +458,16 @@ export async function keyboardTraversal(
       stops.push(stop);
       watched = { stop, mark, landed: backendId, at, before };
       if (inFrame) continue;
+      // A focused sample is one only while the stop has focus from before its style is read to after
+      // its shot. When focus moved off it in between, or before (a timer), the walk keeps no focused
+      // shot, so the record says the two states couldn't be compared rather than show the stop unfocused twice.
       const focused = await styleSample(page, backendId);
-      if (focused) pending = { key, backendId, focused, shot: await clipShot(page, focused) };
+      if (focused) {
+        const shot = await clipShot(page, focused);
+        const after = await watch.mark();
+        const held = now.active === backendId && after.active === backendId && after.focus === now.focus;
+        pending = { key, backendId, focused, shot: held ? shot : null };
+      }
       const cover = await obscured(page, tree, key, backendId);
       if (cover) obscuredProbes.push(cover);
     }

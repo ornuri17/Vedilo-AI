@@ -113,11 +113,14 @@ describe("making a change of context again leaves the walk's other records as th
   const button = (name: string, extra = "") => `<button type="button" ${extra}>${name}</button>`;
   const around = (middle: string) => `${OUTLINE}<main>${button("Before")}${middle}${button("Last", 'id="last"')}</main>`;
   const guard = (target: string) => `<div tabindex="0" onfocus="document.getElementById('${target}').focus()"></div>`;
-  const cases: { name: string; body: string; unconfirmed?: string; outlined?: string[]; maxStops?: number }[] = [
+  // `stops`: the stops that get a focus-style record, by name, in both walks. A stop is where Tab put
+  // focus once the page's focus handlers had run: a move they make at once goes to the stop after
+  // it, a move a timer makes is the stop's change, also at 0 ms on a busy machine (decision #219).
+  const cases: { name: string; body: string; unconfirmed?: string; outlined?: string[]; maxStops?: number; stops?: string[] }[] = [
     { name: "a popup on focus", body: around(button("Opens", `onfocus="${popup}"`)), outlined: ["Opens"] },
     { name: "a submit in place on focus", body: `${OUTLINE}<main><form onsubmit="event.preventDefault()">${button("Before")}${button("Sends", 'onfocus="this.form.requestSubmit()"')}${button("Last")}</form></main>`, outlined: ["Sends"] },
-    { name: "focus moved on at once", body: around(button("Moves", `onfocus="${toLast}"`)) },
-    ...[0, 100, 200].map((ms) => ({ name: `focus moved on after ${ms} ms`, body: around(button("Moves", `onfocus="setTimeout(() => ${toLast}, ${ms})"`)) })),
+    { name: "focus moved on at once", body: around(button("Moves", `onfocus="${toLast}"`)), stops: ["Before", "Last"] },
+    ...[0, 100, 200].map((ms) => ({ name: `focus moved on after ${ms} ms`, body: around(button("Moves", `onfocus="setTimeout(() => ${toLast}, ${ms})"`)), stops: ["Before", "Moves"] })),
     {
       // The walk comes into the trap from the link behind it, so Tab can't get back there to make
       // the first guard's move again; later guard moves start inside the trap and are made again.
@@ -136,8 +139,9 @@ describe("making a change of context again leaves the walk's other records as th
    * By stop name: each focus-style record's unfocused sample, and its [styleChanged, screenshotChanged];
    * and the walk's unconfirmed reasons.
    */
-  const walk = (body: string, replayChanges: boolean, maxStops?: number) =>
+  const walk = (body: string, replayChanges: boolean, maxStops?: number, beforeWalk?: (page: Page) => void) =>
     withPage(body, async (page) => {
+      beforeWalk?.(page);
       const { focusStyles, sequence, tree } = await keyboardTraversal(page, { replayChanges, ...(maxStops ? { maxStops } : {}) });
       const nameOf = (key: string) => tree.snapshot.nodes[key]?.name.trim() || key;
       const unfocused: Record<string, FocusStyle[]> = {};
@@ -155,6 +159,7 @@ describe("making a change of context again leaves the walk's other records as th
       // Every stop gets as many records, each with the same unfocused sample: the replay never
       // samples a stop that has focus, and the walk takes the same path.
       expect(replayed.unfocused, entry.name).toEqual(plain.unfocused);
+      if (entry.stops) expect(Object.keys(plain.unfocused), entry.name).toEqual(entry.stops);
       expect(replayed.unconfirmed, entry.name).toEqual(entry.unconfirmed ? [entry.unconfirmed] : []);
       // A stop that keeps focus has its whole record right, with and without the replay. (On a stop
       // whose own handler moves focus a moment later, the focused sample, taken before any replay,
@@ -162,6 +167,33 @@ describe("making a change of context again leaves the walk's other records as th
       for (const name of entry.outlined ?? []) {
         for (const run of [plain, replayed]) expect(run.changed[name], `${entry.name}: ${name}`).toEqual([[true, true]]);
       }
+    }
+  });
+
+  it("names the stop where Tab put focus when the page moves focus on before the walk reads it, and keeps no focused sample of it", async () => {
+    // The page moves focus right after the Tab that lands on Moves, before the walk reads where
+    // focus is: what a 0 ms timer does on an idle machine, made at that point every time. Only
+    // the page's own script moves focus; the press is still Playwright's.
+    const moveAfterTabOnto = (page: Page) => {
+      const press = page.keyboard.press.bind(page.keyboard);
+      let moved = false;
+      page.keyboard.press = async (key, options) => {
+        await press(key, options);
+        if (!moved && key === "Tab" && (await page.evaluate(() => document.activeElement?.textContent ?? null)) === "Moves") {
+          moved = true;
+          await page.evaluate(() => document.getElementById("last")!.focus());
+        }
+      };
+    };
+    const body = around(button("Moves"));
+    for (const replayChanges of [false, true]) {
+      const run = await walk(body, replayChanges, undefined, moveAfterTabOnto);
+      // The move is made once, so the replay doesn't make it again, and that walk goes on from Moves to Last.
+      expect(Object.keys(run.unfocused), `replay ${replayChanges}`).toEqual(replayChanges ? ["Before", "Moves", "Last"] : ["Before", "Moves"]);
+      // Moves lost focus before its focused sample: the record can't compare the two states.
+      expect(run.changed.Moves, `replay ${replayChanges}`).toEqual([[false, null]]);
+      expect(run.changed.Before, `replay ${replayChanges}`).toEqual([[true, true]]);
+      expect(run.unconfirmed, `replay ${replayChanges}`).toEqual(replayChanges ? ["not-reproduced"] : []);
     }
   });
 });

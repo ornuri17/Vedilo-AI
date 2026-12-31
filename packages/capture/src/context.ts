@@ -15,12 +15,14 @@
 // pressed to see whether the page changes the context by itself (`actsAlone`). A one-shot timer
 // doesn't fire twice, and a repeating one fires in the wait.
 //
-// The in-page part is three listeners on window (focus, submit and keydown, in the capture phase, so
-// they run before the page's own) that only push to a log held by the probe through a remote object:
-// no global is set, nothing is dispatched, and the page's own handlers run as before. A page that
-// loads a new document loses the log; the Playwright-side part still records the navigation. The
-// keydown entries say where focus was as each key went down, so a press's window starts at its key
-// and the window before it can be closed there (decision #207).
+// The in-page part is listeners on window (focus, submit and keydown, in the capture phase, so
+// they run before the page's own, and focusin, in the bubble phase, so it runs after them) that only
+// push to a log held by the probe through a remote object: no global is set, nothing is dispatched,
+// and the page's own handlers run as before. A page that loads a new document loses the log; the
+// Playwright-side part still records the navigation. The keydown entries say where focus was as each
+// key went down, so a press's window starts at its key and the window before it can be closed there
+// (decision #207). The focusin entries are the elements that still had focus once the page's handlers
+// for focus landing there had run: where a key put focus, whatever a timer does after (decision #219).
 
 import type { Page, Request } from "playwright";
 import type { ContextChange } from "@ally-ai/shared";
@@ -29,18 +31,21 @@ import { focusedBackendId } from "./focus.ts";
 import { captureTree, type CapturedTree } from "./snapshot.ts";
 
 const INSTALL = `(() => {
-  const log = { focus: [], submits: 0, keys: [] };
+  const log = { focus: [], submits: 0, keys: [], held: [] };
   log.active = () => { const element = document.activeElement; return element && element !== document.body ? element : null; };
   const onFocus = (event) => { if (event.target && event.target.nodeType === 1) log.focus.push(event.target); };
   const onSubmit = () => { log.submits += 1; };
-  const onKey = () => { log.keys.push({ at: log.focus.length, active: log.active() }); };
+  const onKey = () => { log.keys.push({ at: log.focus.length, held: log.held.length, active: log.active() }); };
+  const onFocusIn = (event) => { if (event.target && event.target === log.active()) log.held.push(event.target); };
   window.addEventListener("focus", onFocus, true);
   window.addEventListener("submit", onSubmit, true);
   window.addEventListener("keydown", onKey, true);
+  window.addEventListener("focusin", onFocusIn);
   log.stop = () => {
     window.removeEventListener("focus", onFocus, true);
     window.removeEventListener("submit", onSubmit, true);
     window.removeEventListener("keydown", onKey, true);
+    window.removeEventListener("focusin", onFocusIn);
   };
   return log;
 })()`;
@@ -73,6 +78,14 @@ const KEY_DOWN = `function (keysAt, expected) {
   if (!key) return null;
   const moved = key.active !== expected && !(key.active && expected && expected.contains(key.active));
   return [moved, key.active];
+}`;
+
+// arguments: the mark's key count. Returns [held]: the first element that still had focus after the
+// page handled focus landing there, since the first key after the mark went down (null for none).
+// Null when the top document got no key since the mark.
+const HELD = `function (keysAt) {
+  const key = this.keys[keysAt];
+  return key ? [this.held[key.held] ?? null] : null;
 }`;
 
 export interface WatchMark {
@@ -122,6 +135,15 @@ export interface ContextWatch {
    * or the document went away) or there is no in-page log.
    */
   keyDown(mark: WatchMark): Promise<{ moved: boolean; focused: number | null } | undefined>;
+  /**
+   * The element the first key after `mark` put focus on: the first one that still had focus once
+   * the page's own handlers for focus landing there (focus and focusin) had run. A move those
+   * handlers make at once is the key's, so focus is where it went; a move made later (a timer, even
+   * of 0 ms) is not, whenever it comes. Undefined when no element held focus (focus went to the
+   * document or into a frame), the top document got no key since the mark, the page stopped the
+   * focusin, or there is no in-page log: then only a read of the focused element can tell.
+   */
+  heldAfterKey(mark: WatchMark): Promise<number | undefined>;
   /**
    * Whether the page changed the context by itself in `ms` with no key pressed: a focus event, a
    * popup, a submit, a navigation or a new URL. It waits on the first call only; later calls give
@@ -314,6 +336,15 @@ export async function watchContext(page: Page): Promise<ContextWatch> {
         if (!Array.isArray(read)) return undefined;
         const [moved, focused] = read as [boolean, number | null];
         return { moved, focused };
+      } catch {
+        return undefined; // a new document
+      }
+    },
+    async heldAfterKey(mark) {
+      try {
+        const read = await callLog(HELD, [{ value: mark.keys }]);
+        if (!Array.isArray(read) || read[0] === null) return undefined;
+        return read[0] as number;
       } catch {
         return undefined; // a new document
       }
