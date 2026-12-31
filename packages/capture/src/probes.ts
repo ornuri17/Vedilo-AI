@@ -300,6 +300,10 @@ export async function keyboardTraversal(
   // The change-of-context watch (decision #96): each stop is checked right before the next Tab, at
   // least `dwellMs` after focus landed there, and gets a contextChange only when focus landing there
   // changed the context. A change the document survived is tested by making the Tab press again.
+  // A stop's window runs from the key going down for the Tab that put focus there to the key going
+  // down for the next one (decision #207): the check right before the next Tab ends it as far as it
+  // can, the next Tab starts from the mark that check took, and a focus move between the two (a page
+  // timer) is found from where focus was when the next key went down, and is put on the stop.
   const watch = await watchContext(page);
   const focusable = Object.values(tree.snapshot.nodes).filter((node) => node.states.focusable).length;
   type Stop = TabSequence["stops"][number];
@@ -359,14 +363,28 @@ export async function keyboardTraversal(
     }
     stop.contextChange = change;
   };
-  const checkWatched = async () => {
-    if (!watched) return;
+  // Checks the watched stop. Returns it with the mark its check ended at, for the next Tab to start
+  // from, while it has no change: a change after that mark is still the stop's.
+  type Open = { stop: Stop; landed: number; before: number | null; end: WatchMark };
+  const checkWatched = async (): Promise<Open | undefined> => {
+    if (!watched) return undefined;
     const { stop, mark, landed, at, before } = watched;
     watched = null;
     const wait = dwellMs - (Date.now() - at);
     if (wait > 0) await sleep(wait);
-    const raw = await watch.since(mark, landed);
+    const { change: raw, end } = await watch.close(mark, landed);
     if (raw) await record(stop, raw, before);
+    return end && !stop.contextChange ? { stop, landed, before, end } : undefined;
+  };
+  // Whether focus had moved off the open stop when the Tab after it went down: then that Tab went on
+  // from somewhere else, and the move is the stop's change. Once the change is made again, focus is
+  // back on the stop (or where the replay left it), and the walk goes on from there instead of from
+  // `landedAt`, where that Tab put it.
+  const movedBeforePress = async (open: Open, landedAt: number | null): Promise<boolean> => {
+    const key = await watch.keyDown(open.end);
+    if (!key?.moved) return false;
+    await record(open.stop, { focus: { from: open.landed, to: key.focused } }, open.before);
+    return open.stop.contextChange !== undefined && (await focusedBackendId(page)) !== landedAt;
   };
   // A Tab that loaded a new document before the probe could read where focus went (Chromium holds
   // the key press until the new document is in, and the old one takes its elements with it): the
@@ -381,10 +399,10 @@ export async function keyboardTraversal(
   let presses = 0;
   try {
     while (presses < maxStops) {
-      await checkWatched();
+      const open = await checkWatched();
       if (navigated) break; // a new document: the rest of the walk would be on another page
-      const before = await focusedBackendId(page);
-      const mark = await watch.mark();
+      const mark = open?.end ?? (await watch.mark());
+      const before = mark.active;
       await page.keyboard.press("Tab");
       const at = Date.now();
       presses++;
@@ -394,6 +412,8 @@ export async function keyboardTraversal(
         await endWith(mark);
         break;
       }
+      if (open && (await movedBeforePress(open, backendId))) continue;
+      if (navigated) break; // making the change again loaded a new document
       if (backendId === null) {
         // Focus landed on an element and was taken off it again, to the page itself: a stop with that change.
         const raw = await watch.since(mark, null);
