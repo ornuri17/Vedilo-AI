@@ -93,6 +93,8 @@ const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElemen
 const PARTS={'initial-state':'Look at the page and hover over things','initial-state-pointer':'Click what looks like a button','keyboard-traversal':'Walk through the page with Tab','fill-form':'Fill in the form by keyboard','empty-submit':'Send the form empty','invalid-submit':'Send it with bad values','valid-submit':'Send it filled in correctly','open-dialog':'Open a dialog and try to leave it','dialog-focus':'Check that focus follows the dialog'};
 const KEYS={'ControlOrMeta+A':'Select all','ControlOrMeta+V':'Paste','Backspace':'Clear'};
 const VERDICT={confirmed_failure:'Confirmed',suspected_failure:'Suspected, a person decides'};
+const STOP={captcha:'a CAPTCHA',sso:'a single sign-on page'};
+const wall=t=>STOP[t.reason];
 const EVID={tree_diff:'accessibility tree before and after',trace_step:'log of the step',screenshot:'pictures',computed_style:'styles',reading_stream:'reading order'};
 let index,run,flow,at=0,timer,urls={},turn=0;
 const film=$('film');
@@ -113,12 +115,13 @@ function draw(){
  now.append(dl);
  const last=at===ev.length-1,end=$('end'),mine=run.findings.filter(f=>f.flow===flow.id);
  const stop=run.testFailures.find(t=>t.flowId===flow.id);
+ const blocked=new Set(run.testFailures.map(t=>t.flowId)).size;
  end.hidden=!(hit.length||last);
- end.textContent=hit.length&&!last?`Problem: ${say(hit[0])}`:stop?`${NAME} stopped here: a CAPTCHA. It never tries to pass one.`:mine.length?`Found here: ${say(mine[0])}${mine.length>1?` And ${mine.length-1} more like it.`:''}`:'Nothing wrong found in this part.';
+ end.textContent=hit.length&&!last?`Problem: ${say(hit[0])}`:stop?(wall(stop)?`${NAME} stopped here, at ${wall(stop)}. It never tries to get past one.`:`${NAME} stopped here: ${stop.detail}.`):mine.length?`Found here: ${say(mine[0])}${mine.length>1?` And ${mine.length-1} more like it.`:''}`:blocked?`${NAME} ${wall(run.testFailures[0])?`found ${wall(run.testFailures[0])}, so it only looked at the page`:'was stopped'}. ${blocked} of the ${run.flows.length} parts of this test were not run.`:'Nothing wrong found in this part.';
  $('seek').max=ev.length-1;$('seek').value=at;$('seek').setAttribute('aria-valuetext',`Step ${at+1} of ${ev.length}: ${verb(e)}`);
  [...$('strip').children].forEach((i,n)=>i.className=(n<at?'done ':n===at?'at ':'')+(/Enter|click/.test(ev[n].label+ev[n].input)?'enter ':'')+(hits(ev[n]).length?'hit':''));
 }
-const say=f=>{const o=f.observed.split('; the model said')[0];return o.replace(/generic "/g,'the box "').replace(/^./,c=>c.toUpperCase())+(/[.!?”"]$/.test(o)?'':'.')};
+const say=f=>{const o=f.observed.split('; the model said')[0];return o.replace(/generic "/g,'the box "').replace(/^./,c=>c.toUpperCase())+(/[.!?][”"]?$/.test(o)?'':'.')};
 function stopPlay(){clearTimeout(timer);timer=0;$('go').textContent='Play'}
 function play(){if(at>=flow.events.length-1)at=0;$('go').textContent='Pause';const tick=()=>{draw();if(at>=flow.events.length-1)return stopPlay();const e=flow.events[at+1];timer=setTimeout(()=>{at++;tick()},hits(flow.events[at]).length?1500:e.input==='move'?260:flow.events.length>20?520:800)};tick()}
 function openFlow(id,auto){stopPlay();flow=run.flows.find(f=>f.id===id&&f.events.length)||run.flows.find(f=>f.events.length);$('flow').value=flow.id;at=0;$('strip').replaceChildren(...flow.events.map(()=>el('i')));draw();if(auto&&!matchMedia('(prefers-reduced-motion:reduce)').matches)play()}
@@ -133,7 +136,7 @@ async function openPage(fx,auto){
 }
 function results(){
  const c=run.summary.confirmed,s=run.summary.suspected,stopped=run.testFailures[0];
- $('count').textContent=c+s?[c&&`${c} confirmed`,s&&`${s} suspected`].filter(Boolean).join(', '):stopped?'Stopped by a CAPTCHA':'No problems found';
+ $('count').textContent=c+s?[c&&`${c} confirmed`,s&&`${s} suspected`].filter(Boolean).join(', '):stopped?`Stopped${wall(stopped)?` by ${wall(stopped)}`:' before the end'}`:'No problems found';
  $('means').textContent=run.means;
  $('after').textContent=`${run.summary.criteriaTested} criteria tested in this run, ${run.flows.reduce((n,f)=>n+f.events.filter(e=>!/start|result/.test(e.input)).length,0)} real key presses and pointer moves.`;
  const groups=[...Map.groupBy?Map.groupBy(run.findings,f=>f.rule.id+f.verdict).values():Object.values(run.findings.reduce((a,f)=>((a[f.rule.id+f.verdict]??=[]).push(f),a),{}))];
