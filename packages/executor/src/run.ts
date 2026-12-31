@@ -473,7 +473,7 @@ async function act(page: Page, context: ObserveContext, flow: PlanFlow, step: Pl
           // Null when the opener's page isn't this one (the flow moved on): the step is then skipped with that reason.
           return observeClock(page, context, open);
         case "motion-watch":
-          // Watches the view for 5.5 s; sends no input. Not built yet (decision #190, card 5): it throws, so environment_error.
+          // Watches the view for 5.5 s for what moves or updates by itself; sends no input (decision #195, card 5).
           return observeMotion(page, context);
         case "character-keys":
           // Presses character keys with focus on the body, in a page of its own from the run's opener (submit risk). Card 6.

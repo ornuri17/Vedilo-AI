@@ -1,6 +1,10 @@
 # CI: the checks the merge gate requires (spec "Autonomy and merging" in ornuri17/nuri-agents).
-# The benchmark job is CLAUDE.md's rule that every change passes the full fixture suite
+# The fixture suite is CLAUDE.md's rule that every change passes the full fixture suite
 # with zero regressions against the recorded baseline.
+#
+# The work is split over jobs that run side by side, each well under 30 minutes, and each long step
+# has its own limit, so a stuck step fails with its name (decision 237-ci-step-limits). The gate
+# requires the check `test`: the last job, which passes only when every job the change needs passed.
 name: CI
 
 on:
@@ -21,15 +25,18 @@ permissions:
   pull-requests: read # to find the PR a commit merged
 
 jobs:
-  # No `paths-ignore`: the merge gate needs a check on every commit, so the job always runs and
-  # decides itself what the change needs.
-  test:
+  # No `paths-ignore`: the merge gate needs a check on every commit, so the jobs always run and
+  # this one decides what the change needs.
+  plan:
     runs-on: ubuntu-latest
-    # Main's full run took 23 minutes with 35 fixtures, and PR #176's run with 43 passed 30
-    # (decision 161-ci-time-limit). The limit only stops a stuck run; a green run takes no longer.
-    timeout-minutes: 45
+    timeout-minutes: 5
+    outputs:
+      tree: ${{ steps.needs.outputs.tree }}
+      tests: ${{ steps.needs.outputs.tests }}
+      browser: ${{ steps.needs.outputs.browser }}
     steps:
       - uses: actions/checkout@v6
+        timeout-minutes: 3
         with:
           fetch-depth: 2 # the first parent is the base: main before the merge, or the PR's base
       # A merge often puts on main exactly the files its PR's run tested. A PR's green run leaves an
@@ -38,6 +45,7 @@ jobs:
       # Any doubt (no artifact, one from another PR's run or a run that isn't green, an API error) tests.
       - name: Decide what this change needs
         id: needs
+        timeout-minutes: 3
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -69,32 +77,69 @@ jobs:
           echo "tests=$tests" >> "$GITHUB_OUTPUT"
           echo "browser=$browser" >> "$GITHUB_OUTPUT"
           echo "::notice title=What runs::tests: $tests, browser tests and fixture suite: $browser, green PR run of the same content: ${found:-none}"
+
+  # Typecheck, unit tests and the rules check, then (when the change needs the browser) the parity
+  # files and the fixture suite, scored. The four parity files run together in this job's one vitest
+  # run, so the totals check in packages/audit/test/parity.ts sees all four (decision 237-ci-step-limits).
+  checks:
+    needs: plan
+    if: needs.plan.outputs.tests == 'true'
+    runs-on: ubuntu-latest
+    # Normal: about 17 minutes, setup 3, parity 7, fixture suite 6.
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        timeout-minutes: 3
       - uses: actions/setup-node@v6
-        if: steps.needs.outputs.tests == 'true'
+        timeout-minutes: 5
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-        if: steps.needs.outputs.tests == 'true'
+        timeout-minutes: 10
       # The tests launch Chromium headless, so its headless build is all they need.
       - run: npx playwright install --with-deps --only-shell chromium
-        if: steps.needs.outputs.browser == 'true'
+        if: needs.plan.outputs.browser == 'true'
+        timeout-minutes: 10
       - run: npm run typecheck
-        if: steps.needs.outputs.tests == 'true'
+        timeout-minutes: 5
       - run: npm test
-        if: steps.needs.outputs.tests == 'true'
-      # Several test files at a time: they mostly wait for pages to settle. Each file has its own
-      # Chromium and its own server on a free port.
-      - run: npm run test:browser -- --fileParallelism --maxWorkers=4
-        if: steps.needs.outputs.browser == 'true'
+        timeout-minutes: 10
       - name: Validate rules and fixtures
-        if: steps.needs.outputs.tests == 'true'
+        timeout-minutes: 5
         run: npm run bench -- validate
+      - name: Run the parity files together
+        if: needs.plan.outputs.browser == 'true'
+        timeout-minutes: 15
+        run: npm run test:browser -- packages/audit/test/parity- --fileParallelism --maxWorkers=4
+      # Each parity file leaves its counts in a folder named after the vitest run; the file that finds
+      # every file's counts there checks the totals. All of them in one folder shows that check ran.
+      - name: Check that the parity totals ran over every parity file
+        if: needs.plan.outputs.browser == 'true'
+        timeout-minutes: 2
+        run: |
+          node --input-type=module -e '
+            import { readdirSync, readFileSync } from "node:fs";
+            import { tmpdir } from "node:os";
+            import { join } from "node:path";
+            const files = readdirSync("packages/audit/test").filter((name) => /^parity-\d+\.browser\.test\.ts$/.test(name)).length;
+            const runs = readdirSync(tmpdir()).filter((name) => name.startsWith("vedilo-parity-")).map((name) => join(tmpdir(), name));
+            const ledgers = (dir) => readdirSync(dir).filter((name) => /^shard-\d+\.json$/.test(name)).map((name) => JSON.parse(readFileSync(join(dir, name), "utf8")));
+            const full = runs.map(ledgers).filter((found) => found.length === files);
+            if (files === 0 || full.length !== 1) {
+              console.log(`::error title=Parity totals::expected one vitest run with all ${files} parity files, found ${full.length} of ${runs.length} runs`);
+              process.exit(1);
+            }
+            const sum = (key) => full[0].reduce((total, ledger) => total + ledger[key], 0);
+            console.log(`::notice title=Parity totals::checked over ${files} parity files: ${full[0].flatMap((ledger) => ledger.ids).length} fixtures, ${sum("compared")} initial-view findings, ${sum("steps")} keyboard submits, ${sum("findings")} step findings, ${sum("outcomes")} step outcomes compared`);
+          '
       # One run per state, side by side: the two desktop sizes, and small-320 (issue #146). Each runs
       # only the fixtures whose expected.json declares its state, a list the benchmark prints, so the
       # harness never reads expected data and a frozen fixture is never scored at a state it wasn't made for.
+      # Each page has the harness's own limit (--page-limit, 300 s), so a stuck page is named.
       - name: Run the fixture suite in each state, side by side
-        if: steps.needs.outputs.browser == 'true'
+        if: needs.plan.outputs.browser == 'true'
+        timeout-minutes: 15
         run: |
           pids=()
           for state in desktop-1280 desktop-1440 small-320; do
@@ -109,7 +154,8 @@ jobs:
       # come from the base branch, not from the PR's own checkout. A base from before the
       # milestone 4 baseline (the PR that adds it, decision 0022) has only the milestone 3 one.
       - name: Take the baseline and targets from the base branch
-        if: steps.needs.outputs.browser == 'true'
+        if: needs.plan.outputs.browser == 'true'
+        timeout-minutes: 3
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
@@ -127,16 +173,76 @@ jobs:
             cp packages/benchmark/targets.json "$RUNNER_TEMP/targets.json"
           fi
       - name: Score against the baseline (fails on a missed target or any regression)
-        if: steps.needs.outputs.browser == 'true'
+        if: needs.plan.outputs.browser == 'true'
+        timeout-minutes: 5
         run: npm run bench -- score runs/ci-desktop-1280/results.json runs/ci-desktop-1440/results.json runs/ci-small-320/results.json --baseline "$RUNNER_TEMP/baseline.json" --targets "$RUNNER_TEMP/targets.json"
+
+  # The other browser tests, in two halves of vitest's own split by file. The parity files run in
+  # `checks`, so their totals check sees all four.
+  browser:
+    needs: plan
+    if: needs.plan.outputs.browser == 'true'
+    name: browser tests (${{ matrix.shard }}/2)
+    runs-on: ubuntu-latest
+    # Normal: about 16 minutes, setup 3, tests 13.
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false # each half's failures are worth seeing in the same run
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v6
+        timeout-minutes: 3
+      - uses: actions/setup-node@v6
+        timeout-minutes: 5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        timeout-minutes: 10
+      - run: npx playwright install --with-deps --only-shell chromium
+        timeout-minutes: 10
+      # Several test files at a time: they mostly wait for pages to settle. Each file has its own
+      # Chromium and its own server on a free port.
+      - name: Run the browser tests, half ${{ matrix.shard }} of 2
+        timeout-minutes: 25
+        run: npm run test:browser -- --shard=${{ matrix.shard }}/2 --exclude 'packages/audit/test/parity-*.browser.test.ts' --fileParallelism --maxWorkers=4
+
+  # The check the merge gate requires. A job that the change needs and that didn't pass (failed, ran
+  # out of time, was cancelled, or was skipped because one before it failed) fails this one; a job
+  # the change doesn't need is skipped and counts as passed.
+  test:
+    needs: [plan, checks, browser]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job this change needs passed
+        env:
+          TESTS: ${{ needs.plan.outputs.tests }}
+          BROWSER: ${{ needs.plan.outputs.browser }}
+          PLAN_RESULT: ${{ needs.plan.result }}
+          CHECKS_RESULT: ${{ needs.checks.result }}
+          BROWSER_RESULT: ${{ needs.browser.result }}
+        run: |
+          code=0
+          expect() {
+            if [ "$3" = true ]; then want=success; else want=skipped; fi
+            if [ "$2" != "$want" ]; then echo "::error title=$1::the $1 job ended $2, and this change needs it to be $want"; code=1; fi
+          }
+          expect plan "$PLAN_RESULT" true
+          expect checks "$CHECKS_RESULT" "$TESTS"
+          expect browser "$BROWSER_RESULT" "$BROWSER"
+          exit "$code"
       - name: Note the tested content
         if: github.event_name == 'pull_request'
         run: echo "$GITHUB_SHA" > "$RUNNER_TEMP/tested.txt"
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'pull_request'
         continue-on-error: true
+        timeout-minutes: 3
         with:
-          name: tested-${{ steps.needs.outputs.tree }}
+          name: tested-${{ needs.plan.outputs.tree }}
           path: ${{ runner.temp }}/tested.txt
           retention-days: 3
           overwrite: true

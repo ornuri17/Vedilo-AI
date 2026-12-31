@@ -2,9 +2,10 @@
 // npm run discover -- approve --dir <run folder> --answers <answers.json> [--by <name>]
 //
 // `plan` opens the page, perceives it, runs discovery with the pattern entries in kb/patterns and
-// writes proposal.json, snapshot.json and screenshot.png into a new folder. It exits 0 when the
-// proposal is written, whatever it holds (a plan, a question or a reason), and 2 when the URL isn't
-// loopback, the folder exists or the page can't be captured.
+// writes proposal.json, snapshot.json, screenshot.png and approve.html (the page a person approves
+// on, decision #200) into a new folder. It exits 0 when the proposal is written, whatever it holds
+// (a plan, a question or a reason), and 2 when the URL isn't loopback, the folder exists or the
+// page can't be captured.
 //
 // `approve` reads the folder's proposal and the person's answers. It exits 0 when it wrote
 // approved-plan.json and approval.json, 1 when the answer to the match question was "no" (no
@@ -22,6 +23,7 @@ import { loadGuards, loadPatterns, loadRules, loadSeverity, type PatternEntry, t
 import { ledgerInputFrom } from "@vedilo/reporting";
 import type { PlanLimits } from "@vedilo/shared";
 import { approve, APPROVAL_FILE, APPROVED_PLAN_FILE, EXAMPLES_FILE } from "./approve.ts";
+import { PAGE_FILE } from "./page.ts";
 import { planView, PROPOSAL_FILE } from "./plan.ts";
 import { HTML_FILE, REPORT_FILE, runApproved, type RunKnowledge } from "./run.ts";
 
@@ -98,7 +100,7 @@ export async function main(
         : discovery.kind === "question"
           ? `a question, not a plan: ${discovery.question}`
           : `no plan: ${discovery.reason}`;
-    output.out(`Wrote ${join(result.dir, PROPOSAL_FILE)}: ${holds}`);
+    output.out(`Wrote ${join(result.dir, PROPOSAL_FILE)}: ${holds}. Open ${join(result.dir, PAGE_FILE)} to approve it.`);
     return EXIT.done;
   }
 

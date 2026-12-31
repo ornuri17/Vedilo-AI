@@ -1,5 +1,6 @@
 // npm run fixtures:run -- [--viewport 1280x800 | --state <id>] [--out runs/<id>/results.json]
 //                         [--only id,id] [--planner discovery|reference] [--jobs 4]
+//                         [--page-limit 300]
 //
 // Runs the generic harness on every page in the fixture suite, judges the observations with the
 // checks (the model pass replays its cassettes by default) and writes a milestone 1 results file.
@@ -15,18 +16,21 @@
 // the state gets an environment_error test failure (state.ts). Which fixtures a state is scored on
 // comes from `npm run bench -- states-for <id>`, passed here with --only, so the harness still never
 // reads what any page is expected to contain.
+// --page-limit is the most seconds one page may take (limit.ts). A page past it is stopped and named by
+// fixture id and state; the other pages go on, and the run then exits non-zero without a results file.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { chromium } from "playwright";
+import { chromium, type BrowserContext } from "playwright";
 import { fixtureIds, RESULTS_FORMAT, startFixtureServer } from "@vedilo/benchmark";
 import { contextOptionsFor, LocalEvidenceStore, MEDIA_LAUNCH_ARGS } from "@vedilo/capture";
 import { addLedgers, CHECKS, defaultModelPort, judge, NOT_TESTED, type LedgerSnapshot } from "@vedilo/judgment";
 import { loadRules, loadSeverity } from "@vedilo/kb";
 import type { Environment } from "@vedilo/shared";
-import { DEFAULT_JOBS, mapPool } from "./pool.ts";
+import { DEFAULT_PAGE_LIMIT_S, mapPagesWithLimit, type PageLimitError } from "./limit.ts";
+import { DEFAULT_JOBS } from "./pool.ts";
 import { writeRunMeta } from "./run-meta.ts";
 import { DEFAULT_PLANNER, PLANNERS, runPage, type Planner } from "./run.ts";
 import { enterState, stateArg, stateFailureEntry, StateNotReachedError } from "./state.ts";
@@ -43,6 +47,7 @@ const { values } = parseArgs({
     only: { type: "string" },
     planner: { type: "string", default: DEFAULT_PLANNER },
     jobs: { type: "string", default: String(DEFAULT_JOBS) },
+    "page-limit": { type: "string", default: String(DEFAULT_PAGE_LIMIT_S) },
   },
 });
 
@@ -58,6 +63,9 @@ if (!(PLANNERS as readonly string[]).includes(values.planner ?? "")) throw new E
 const planner = values.planner as Planner;
 if (!/^[1-9]\d*$/.test(values.jobs ?? "")) throw new Error(`--jobs must be a whole number of at least 1, not ${values.jobs}`);
 const jobs = Number(values.jobs);
+const pageLimitArg = values["page-limit"] ?? "";
+if (!/^\d+(\.\d+)?$/.test(pageLimitArg) || Number(pageLimitArg) <= 0) throw new Error(`--page-limit must be a number of seconds above 0, not ${pageLimitArg}`);
+const pageLimitMs = Number(pageLimitArg) * 1000;
 const outFile = resolve(values.out ?? join(ROOT, "runs", `run-${state?.id ?? viewportArg}`, "results.json"));
 const runId = basename(dirname(outFile)).replace(/[^A-Za-z0-9._-]/g, "-");
 
@@ -75,21 +83,35 @@ const server = await startFixtureServer(FIXTURES_DIR);
 // whether a video has sound (decision #172). Without it a video with no sound reads unknown.
 const browser = await chromium.launch({ args: [...MEDIA_LAUNCH_ARGS] });
 const environment: Environment = { browser: `chromium ${browser.version()}`, userAgent: "", viewport, locale: "en-US", timezone: "UTC", featureFlags: [], ...(state ? { state } : {}) };
-let runs: { entry: unknown; ledger: LedgerSnapshot }[];
+let runs: ({ entry: unknown; ledger: LedgerSnapshot } | undefined)[];
+let stopped: PageLimitError[];
+const reportStopped = (error: PageLimitError) => {
+  console.error(error.message);
+  // An annotation on the CI run, so the stopped page shows on the run's summary and not only in its log.
+  if (process.env.GITHUB_ACTIONS === "true") console.log(`::error title=Page limit::${error.message}`);
+};
 try {
-  runs = await mapPool(pages, jobs, async (id) => {
+  ({ results: runs, stopped } = await mapPagesWithLimit(pages, { jobs, at: state?.id ?? viewportArg, limitMs: pageLimitMs, onStopped: reportStopped }, async (id, signal) => {
     const started = Date.now();
+    // A page stopped at the limit has its contexts closed, so its probes end instead of running on.
     const open = async () => {
-      const context = await browser.newContext({ ...contextOptions, locale: "en-US", timezoneId: "UTC" });
+      signal.throwIfAborted();
+      const context: BrowserContext = await browser.newContext({ ...contextOptions, locale: "en-US", timezoneId: "UTC" });
+      const closeOnStop = () => void context.close().catch(() => undefined);
+      signal.addEventListener("abort", closeOnStop, { once: true });
+      const close = () => {
+        signal.removeEventListener("abort", closeOnStop);
+        return context.close();
+      };
       try {
         await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: server.origin });
         const page = await context.newPage();
         if (!environment.userAgent) environment.userAgent = await page.evaluate(() => navigator.userAgent);
         await page.goto(server.pageUrl(id));
         if (state) await enterState(page, state);
-        return { page, close: () => context.close() };
+        return { page, close };
       } catch (error) {
-        await context.close().catch(() => undefined);
+        await close().catch(() => undefined);
         throw error;
       }
     };
@@ -113,14 +135,20 @@ try {
     const failures = findings.filter((finding) => finding.verdict === "confirmed_failure" || finding.verdict === "suspected_failure").length;
     console.log(`${id}: ${pageRun.observations.length} observations, ${failures} failure findings, ${pageRun.testFailures.length} test failures (${((Date.now() - started) / 1000).toFixed(1)} s)`);
     return { entry: { fixture: id, flows: pageRun.flows, findings, testFailures: pageRun.testFailures, coverage }, ledger: model.ledger() };
-  });
+  }));
 } finally {
   await browser.close();
   await server.close();
 }
+if (stopped.length > 0) {
+  // No results file: a run that is missing pages must not be scored as if they had no findings.
+  console.error(`${stopped.length} of ${pages.length} pages ran past the ${pageLimitMs / 1000} s page limit: ${stopped.map((error) => error.fixture).join(", ")}. No results file was written.`);
+  // Exit now: a stopped page's own timers may still be pending, and nothing is left to wait for.
+  process.exit(1);
+}
 const finishedAt = new Date();
-const entries = runs.map((run) => run.entry);
-const ledgers = runs.map((run) => run.ledger);
+const entries = runs.map((run) => run!.entry);
+const ledgers = runs.map((run) => run!.ledger);
 
 mkdirSync(dirname(outFile), { recursive: true });
 writeFileSync(outFile, `${JSON.stringify({ format: RESULTS_FORMAT, runId, ...(state ? { state: state.id } : {}), fixtures: entries }, null, 2)}\n`);
