@@ -4,7 +4,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { parse } from "yaml";
-import { CAP_LIFTING_STRENGTH, getPhase1Criterion, meetsStrength, type Rule, type RuleLookup } from "@ally-ai/shared";
+import { CAP_LIFTING_STRENGTH, getPhase1Criterion, meetsStrength, type Rule, type RuleLookup } from "@vedilo/shared";
 import { RULE_ID_PATTERN, ruleSchema } from "./schema.ts";
 
 export interface RuleRegistry extends RuleLookup {

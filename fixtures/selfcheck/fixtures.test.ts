@@ -5,8 +5,8 @@
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { loadFixtures, sameElement, startFixtureServer, type ExpectedElement, type FixtureServer } from "@ally-ai/benchmark";
-import { captureStep, captureTree, resolveTarget, type CapturedTree } from "@ally-ai/capture";
+import { loadFixtures, sameElement, startFixtureServer, type ExpectedElement, type FixtureServer } from "@vedilo/benchmark";
+import { captureStep, captureTree, resolveTarget, type CapturedTree } from "@vedilo/capture";
 
 const FIXTURES_DIR = fileURLToPath(new URL("..", import.meta.url));
 const VIEWPORTS = [

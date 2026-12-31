@@ -17,7 +17,7 @@ import {
   type CriterionStatus,
   type CriterionStatusRow,
   type Phase1Criterion,
-} from "@ally-ai/shared";
+} from "@vedilo/shared";
 import type { RuleRegistry } from "./load.ts";
 import { RULE_ID_PATTERN } from "./schema.ts";
 
@@ -41,9 +41,9 @@ const criterionBase = {
 };
 
 // Strict on both sides: a settle criterion can't carry a person's reason, and a flag criterion must.
-const criterionSchema = z.discriminatedUnion("allyCan", [
-  z.strictObject({ ...criterionBase, allyCan: z.literal("settle") }),
-  z.strictObject({ ...criterionBase, allyCan: z.literal("flag"), personReason: oneLine, lookAt: oneLine }),
+const criterionSchema = z.discriminatedUnion("vediloCan", [
+  z.strictObject({ ...criterionBase, vediloCan: z.literal("settle") }),
+  z.strictObject({ ...criterionBase, vediloCan: z.literal("flag"), personReason: oneLine, lookAt: oneLine }),
 ]);
 
 export const criteriaListSchema = z.strictObject({
@@ -144,8 +144,8 @@ export function checkCriteria(list: CriteriaList, registry: RuleRegistry, phase1
       problems.push(`${entry.id}: the list's level ${criterion.level} differs from PHASE1_CRITERIA's ${entry.level}`);
     }
     // A flag criterion never reads pass, and only noPass makes judgment hold to that (decision 0054).
-    if (criterion.allyCan === "flag" && entry.noPass !== true) problems.push(`${entry.id}: allyCan is flag in the list, but PHASE1_CRITERIA doesn't set noPass`);
-    if (criterion.allyCan === "settle" && entry.noPass === true) problems.push(`${entry.id}: PHASE1_CRITERIA sets noPass, but allyCan is settle in the list`);
+    if (criterion.vediloCan === "flag" && entry.noPass !== true) problems.push(`${entry.id}: vediloCan is flag in the list, but PHASE1_CRITERIA doesn't set noPass`);
+    if (criterion.vediloCan === "settle" && entry.noPass === true) problems.push(`${entry.id}: PHASE1_CRITERIA sets noPass, but vediloCan is settle in the list`);
   }
 
   // Judgment turns a pass into not_tested only when every criterion of the rule is no-pass, so a
@@ -162,8 +162,8 @@ export function checkCriteria(list: CriteriaList, registry: RuleRegistry, phase1
 }
 
 function statusOf(criterion: Criterion, hasRule: boolean): CriterionStatus {
-  if (hasRule) return criterion.allyCan === "settle" ? "settled" : "flagged only";
-  return criterion.allyCan === "flag" ? "needs a person" : "not built yet";
+  if (hasRule) return criterion.vediloCan === "settle" ? "settled" : "flagged only";
+  return criterion.vediloCan === "flag" ? "needs a person" : "not built yet";
 }
 
 /**

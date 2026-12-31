@@ -4,7 +4,7 @@
 // packages/capture/test/link-context.browser.test.ts.
 
 import { describe, expect, it } from "vitest";
-import type { LinkContext, LinkContextEntry, LinkContextFacts, Observation, Rule } from "@ally-ai/shared";
+import type { LinkContext, LinkContextEntry, LinkContextFacts, Observation, Rule } from "@vedilo/shared";
 import { CHECKS } from "../src/index.ts";
 import { contextRelation, LINK_PURPOSE_CHECKS, linkPurpose, targetRelation } from "../src/checks/link-purpose.ts";
 import { fakeObservation, fakeSnapshot } from "./fakes.ts";

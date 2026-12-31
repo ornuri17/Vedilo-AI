@@ -3,9 +3,9 @@
 // reference planner uses it to build plans, and the executor uses it to resolve view-level steps
 // (fill-view, submit-view) on views that appear only after an earlier step.
 
-import type { A11yNode, A11ySnapshot, TargetRef } from "@ally-ai/shared";
-import { targetRefFor } from "@ally-ai/capture";
-import { roleExposedCandidates } from "@ally-ai/judgment";
+import type { A11yNode, A11ySnapshot, TargetRef } from "@vedilo/shared";
+import { targetRefFor } from "@vedilo/capture";
+import { roleExposedCandidates } from "@vedilo/judgment";
 
 const FIELD_ROLES = new Set(["textbox", "searchbox", "combobox", "spinbutton", "checkbox", "radio"]);
 const TEXT_ENTRY_ROLES = new Set(["textbox", "searchbox"]);

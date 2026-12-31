@@ -1,5 +1,5 @@
 {
-  "name": "@ally-ai/executor",
+  "name": "@vedilo/executor",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -7,9 +7,9 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@ally-ai/capture": "*",
-    "@ally-ai/discovery": "*",
-    "@ally-ai/kb": "*",
-    "@ally-ai/shared": "*"
+    "@vedilo/capture": "*",
+    "@vedilo/discovery": "*",
+    "@vedilo/kb": "*",
+    "@vedilo/shared": "*"
   }
 }

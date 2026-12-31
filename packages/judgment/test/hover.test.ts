@@ -1,8 +1,8 @@
 // The 1.4.13 check on hand-built hover-content probes, judged against its rule in kb/rules.
 
 import { describe, expect, it } from "vitest";
-import type { SeverityMap } from "@ally-ai/kb";
-import type { ProbeResult } from "@ally-ai/shared";
+import type { SeverityMap } from "@vedilo/kb";
+import type { ProbeResult } from "@vedilo/shared";
 import { CHECKS, contentOnHover, judge } from "../src/index.ts";
 import { fakeObservation, fakeSnapshot, rules } from "./fakes.ts";
 

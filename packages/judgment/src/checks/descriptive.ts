@@ -9,7 +9,7 @@
 // does_not_meet line, the pass line is its meets line and QUESTION. The inconclusiveWhen line is the
 // cannot_tell line, and code enforces it for links whose targets weren't recorded (capUncomparable).
 
-import type { A11yNode, A11ySnapshot } from "@ally-ai/shared";
+import type { A11yNode, A11ySnapshot } from "@vedilo/shared";
 import { askStep, type ModelItem, type ModelStep } from "../model/check.ts";
 import { defaultGuards } from "../model/default.ts";
 import { runContext } from "../judge.ts";

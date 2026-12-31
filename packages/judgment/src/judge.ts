@@ -14,8 +14,8 @@ import {
   type ProbeResult,
   type RuleLookup,
   type ValidFinding,
-} from "@ally-ai/shared";
-import type { SeverityMap } from "@ally-ai/kb";
+} from "@vedilo/shared";
+import type { SeverityMap } from "@vedilo/kb";
 import { defaultModelPort } from "./model/default.ts";
 import type { ModelPort } from "./model/types.ts";
 import type { Check, CheckResult, ResultVerdict, RunContext } from "./types.ts";
@@ -34,7 +34,7 @@ export interface JudgeInput {
   checks: Check[];
   rules: RuleLookup;
   severity: SeverityMap;
-  /** The model port of this run (a run is one `judge` call). Defaults to the port ALLY_JUDGMENT_MODEL selects, made on first use. */
+  /** The model port of this run (a run is one `judge` call). Defaults to the port VEDILO_JUDGMENT_MODEL selects, made on first use. */
   model?: ModelPort;
   /** Rules judged later (the LLM pass), reported as not_tested. */
   notTested?: { ruleId: string; criteria: string[] }[];

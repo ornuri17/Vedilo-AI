@@ -2,7 +2,7 @@
 // edge. The rule isn't in kb/rules yet, so it is defined here, and the check isn't in CHECKS.
 
 import { describe, expect, it } from "vitest";
-import type { LanguageAttributeFacts, LanguagesFacts, Observation, Rule } from "@ally-ai/shared";
+import type { LanguageAttributeFacts, LanguagesFacts, Observation, Rule } from "@vedilo/shared";
 import { CHECKS } from "../src/checks/index.ts";
 import { judgeLanguagePart, LANGUAGE_CHECKS, languageParts } from "../src/checks/language-parts.ts";
 

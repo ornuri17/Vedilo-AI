@@ -5,7 +5,7 @@ import { deflateSync, crc32 } from "node:zlib";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { REPORT_FORMAT, STANDING_LINE, reportSchema, type Report, type ReportFinding } from "@ally-ai/reporting";
+import { REPORT_FORMAT, STANDING_LINE, reportSchema, type Report, type ReportFinding } from "@vedilo/reporting";
 import { VENDOR_FORMAT, type VendorIssue, type VendorIssues } from "../src/schema.ts";
 
 export const SEED = "0f".repeat(32);
@@ -15,7 +15,7 @@ export const RUN_ID = "run-1";
 export const AUDIT_RUN_ID = "audit_20261228120000_3f9a1b2c";
 
 export function tempDir(): string {
-  return mkdtempSync(join(tmpdir(), "ally-adjudication-"));
+  return mkdtempSync(join(tmpdir(), "vedilo-adjudication-"));
 }
 
 export function finding(overrides: Partial<ReportFinding> = {}): ReportFinding {

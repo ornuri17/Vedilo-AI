@@ -1,8 +1,8 @@
 // Hand-built snapshots and observations for pure unit tests of the judgment pipeline.
 
 import { fileURLToPath } from "node:url";
-import type { A11yNode, A11ySnapshot, EvidenceRef, Observation, ProbeResult } from "@ally-ai/shared";
-import { loadRules, loadSeverity } from "@ally-ai/kb";
+import type { A11yNode, A11ySnapshot, EvidenceRef, Observation, ProbeResult } from "@vedilo/shared";
+import { loadRules, loadSeverity } from "@vedilo/kb";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 export const rules = loadRules(`${ROOT}kb/rules`).registry;

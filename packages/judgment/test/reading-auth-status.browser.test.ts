@@ -3,7 +3,7 @@
 
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { captureTree, observeActivation, observeFill, observeView } from "@ally-ai/capture";
+import { captureTree, observeActivation, observeFill, observeView } from "@vedilo/capture";
 import { pasteAllowed } from "../src/checks/auth.ts";
 import { meaningfulSequence } from "../src/checks/reading.ts";
 import { messageAnnounced } from "../src/checks/status.ts";

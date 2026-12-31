@@ -15,7 +15,7 @@
 // tree diff are kept.
 
 import type { Clock, Dialog, Page, Request } from "playwright";
-import type { A11ySnapshot, ProbeResult, TimeLimitChange, TreeDiff } from "@ally-ai/shared";
+import type { A11ySnapshot, ProbeResult, TimeLimitChange, TreeDiff } from "@vedilo/shared";
 import { diffSnapshots, subtreeText } from "./diff.ts";
 import { nextStepId, stepObservation, type ObserveContext, type Observed } from "./observe.ts";
 import { scrubJson, scrubText } from "./scrub.ts";

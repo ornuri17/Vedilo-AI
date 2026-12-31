@@ -2,7 +2,7 @@
 
 Date: 2026-12-28 · Status: Agent-decided (engineer, issue #46, feature A "Later, not v1: card 6"; technical plan in #22)
 
-**Decision.** `audit(page, options)` and `auditStep(page, act, options)` take `model: "claude-code"`. It meets the `model` need for that call, so `rule.labels.descriptive` (2.4.6) and, in `auditStep`, `rule.forms.error-suggestion` (3.3.3) run. Without it nothing changes: the port is never made, nothing is sent, and the two rules stay `not_tested`. `packages/audit/src/model.ts` builds the port with `createModelPort` in `record` mode, `createCliProvider` and `limitsFromGuard(defaultGuards().model)` from `@ally-ai/judgment`, with its `CassetteStore` at `<report folder>/cassettes/`. Nothing in `packages/judgment/` changed.
+**Decision.** `audit(page, options)` and `auditStep(page, act, options)` take `model: "claude-code"`. It meets the `model` need for that call, so `rule.labels.descriptive` (2.4.6) and, in `auditStep`, `rule.forms.error-suggestion` (3.3.3) run. Without it nothing changes: the port is never made, nothing is sent, and the two rules stay `not_tested`. `packages/audit/src/model.ts` builds the port with `createModelPort` in `record` mode, `createCliProvider` and `limitsFromGuard(defaultGuards().model)` from `@vedilo/judgment`, with its `CassetteStore` at `<report folder>/cassettes/`. Nothing in `packages/judgment/` changed.
 
 ## Choices
 

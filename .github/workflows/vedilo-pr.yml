@@ -1,5 +1,5 @@
-# Ally AI on this repository's own pull requests: the action at the root (action.yml) run on the
-# sample in docs/examples/sample/, the same way docs/examples/ally-pr.yml runs it on a team's tests.
+# Vedilo on this repository's own pull requests: the action at the root (action.yml) run on the
+# sample in docs/examples/sample/, the same way docs/examples/vedilo-pr.yml runs it on a team's tests.
 # It is proof that the action works, not a gate (decision 0029):
 # - Not a required check. The paths filter means it doesn't run on every commit, and the merge gate
 #   needs a check on every commit (see the ci.yml header). The required checks stay in ci.yml.
@@ -7,7 +7,7 @@
 #   audit find one. A base without the sample is "No baseline yet" and passes.
 # Never `pull_request_target`: the action runs the pull request's code, and that event would hand
 # it a token that can write to this repository.
-name: Ally AI pull request check
+name: Vedilo pull request check
 
 on:
   pull_request:
@@ -16,11 +16,11 @@ on:
       - packages/reporting/**
       - action.yml
       - docs/examples/**
-      - .github/workflows/ally-pr.yml
+      - .github/workflows/vedilo-pr.yml
 
 # One group per pull request: a new push cancels the older run.
 concurrency:
-  group: ally-pr-${{ github.event.pull_request.number }}
+  group: vedilo-pr-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 permissions:
@@ -28,7 +28,7 @@ permissions:
   pull-requests: write # the one comment the action updates on each push
 
 jobs:
-  ally:
+  vedilo:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

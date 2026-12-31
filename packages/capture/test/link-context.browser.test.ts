@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fixturePageIds, lockedPageIds } from "../../shared/test/fixture-pages.ts";
-import type { Environment, LinkContextEntry, LinkContextFacts, Observation, Rule } from "@ally-ai/shared";
+import type { Environment, LinkContextEntry, LinkContextFacts, Observation, Rule } from "@vedilo/shared";
 import { linkPurpose } from "../../judgment/src/checks/link-purpose.ts";
 import { captureTree, MAX_LINKS, MemoryEvidenceStore, observeViewFacts, readLinkContext, sentenceAround, type ObserveContext } from "../src/index.ts";
 import { launch, openHtml } from "./helpers.ts";

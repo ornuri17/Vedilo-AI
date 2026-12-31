@@ -9,7 +9,7 @@
 import { readFileSync } from "node:fs";
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { MediaElementFacts, ViewFacts } from "@ally-ai/shared";
+import type { MediaElementFacts, ViewFacts } from "@vedilo/shared";
 import { captureTree, MEDIA_LAUNCH_ARGS, readViewFacts } from "../src/index.ts";
 import { keyOf, launch, toneWav } from "./helpers.ts";
 

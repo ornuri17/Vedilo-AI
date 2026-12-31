@@ -1,7 +1,7 @@
 // The report scrubs everything it writes, again, even though its inputs were scrubbed when they
 // were captured: a report leaves the machine (an attachment, a ticket), so it gets its own pass.
 
-import { scrubText } from "@ally-ai/capture";
+import { scrubText } from "@vedilo/capture";
 
 // A secret-looking label followed by `:` or `=` and a value. Prose such as "the password field"
 // has neither and stays. "Password: required" does match and is masked, which costs a little

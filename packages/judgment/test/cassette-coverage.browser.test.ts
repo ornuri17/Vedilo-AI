@@ -1,7 +1,7 @@
 // Lists every model answer the benchmark fixtures need and the repository doesn't hold, at both
 // viewports. It runs the same pipeline as `npm run fixtures:run` in replay, so a missing cassette,
 // a stale one (the prompt or the question builder changed) or an invalid one fails here with the
-// fixture, viewport and key. Record what it lists with `ALLY_JUDGMENT_MODEL=record npm run
+// fixture, viewport and key. Record what it lists with `VEDILO_JUDGMENT_MODEL=record npm run
 // fixtures:run -- --viewport <v>` (decisions 0012 and 0013), never by hand. Pages run a few at a
 // time, as fixtures:run runs them (fixtures/harness/src/pool.ts).
 
@@ -10,10 +10,10 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { fixtureIds, startFixtureServer, type FixtureServer } from "@ally-ai/benchmark";
-import { MemoryEvidenceStore } from "@ally-ai/capture";
-import { loadGuards } from "@ally-ai/kb";
-import type { Environment } from "@ally-ai/shared";
+import { fixtureIds, startFixtureServer, type FixtureServer } from "@vedilo/benchmark";
+import { MemoryEvidenceStore } from "@vedilo/capture";
+import { loadGuards } from "@vedilo/kb";
+import type { Environment } from "@vedilo/shared";
 import { DEFAULT_JOBS, mapPool } from "../../../fixtures/harness/src/pool.ts";
 import { runPage } from "../../../fixtures/harness/src/run.ts";
 import { judge, limitsFromGuard, createModelPort, MODEL_FREE_CHECKS, CHECKS, type ModelError, type ModelPort } from "../src/index.ts";

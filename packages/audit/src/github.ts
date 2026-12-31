@@ -10,7 +10,7 @@
 // too: this is where it leaves the machine.
 
 import { appendFileSync, readFileSync } from "node:fs";
-import { scrubReportText } from "@ally-ai/reporting";
+import { scrubReportText } from "@vedilo/reporting";
 import { capText, PR_MARKER } from "./pr-text.ts";
 import { scrubDocument } from "./scrub.ts";
 
@@ -108,7 +108,7 @@ function client(api: string, token: string, fetcher: Fetch) {
         accept: "application/vnd.github+json",
         authorization: `Bearer ${token}`,
         "x-github-api-version": "2022-11-28",
-        "user-agent": "ally-ai",
+        "user-agent": "vedilo",
         ...(body === undefined ? {} : { "content-type": "application/json" }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -164,7 +164,7 @@ function writeSummary(path: string | undefined, text: string, reason: string): P
 }
 
 /**
- * Publishes the text as the pull request's one Ally AI comment, or to the job summary when it can't
+ * Publishes the text as the pull request's one Vedilo comment, or to the job summary when it can't
  * (a fork's pull request, a 403, no token, any other API failure). Throws only when neither works.
  */
 export async function publish(text: string, options: PublishOptions = {}): Promise<Published> {

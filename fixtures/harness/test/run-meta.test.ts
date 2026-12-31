@@ -6,8 +6,8 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { LedgerSnapshot } from "@ally-ai/judgment";
-import { buildReport, readRun, RESULTS_FORMAT, runMetaSchema } from "@ally-ai/reporting";
+import type { LedgerSnapshot } from "@vedilo/judgment";
+import { buildReport, readRun, RESULTS_FORMAT, runMetaSchema } from "@vedilo/reporting";
 import { RUN_META_FILE, runMeta, writeRunMeta, type RunRecord } from "../src/run-meta.ts";
 
 const ENVIRONMENT = { browser: "chromium 140.0.7339.16", userAgent: "Mozilla/5.0 HeadlessChrome/140.0.7339.16", viewport: { width: 390, height: 844 }, locale: "en-US", timezone: "UTC", featureFlags: [] };
@@ -63,7 +63,7 @@ describe("runMeta", () => {
 
 describe("writeRunMeta", () => {
   it("writes run-meta.json beside results.json, and the report shows what it records", () => {
-    const dir = mkdtempSync(join(tmpdir(), "ally-run-meta-"));
+    const dir = mkdtempSync(join(tmpdir(), "vedilo-run-meta-"));
     writeFileSync(join(dir, "results.json"), `${JSON.stringify({ format: RESULTS_FORMAT, runId: "run-390x844", fixtures: [] })}\n`);
     const file = writeRunMeta(dir, record({ ledgers: [ledger({ calls: 1, replayed: 1, inputTokens: 10, outputTokens: 5, costUsd: 0.25 })] }));
     expect(file).toBe(join(dir, RUN_META_FILE));

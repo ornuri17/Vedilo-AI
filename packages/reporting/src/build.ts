@@ -1,7 +1,7 @@
 // Builds the report from a run. Deterministic: the same inputs give the same bytes. The builder
 // copies what the run recorded and never adds a verdict, a fix or a judgment of its own.
 
-import { PHASE1_CRITERIA, getPhase1Criterion, type EvidenceRef, type Finding } from "@ally-ai/shared";
+import { PHASE1_CRITERIA, getPhase1Criterion, type EvidenceRef, type Finding } from "@vedilo/shared";
 import { buildLedger, ledgerClause, type LedgerInput } from "./ledger.ts";
 import type { FixtureInput, RunInput } from "./read.ts";
 import { REPORT_FORMAT, STANDING_LINE, reportSchema, type Report, type ReportFinding } from "./schema.ts";

@@ -4,7 +4,7 @@
 
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { ViewFacts } from "@ally-ai/shared";
+import type { ViewFacts } from "@vedilo/shared";
 import { readViewFacts } from "../src/index.ts";
 import { launch, openHtml } from "./helpers.ts";
 

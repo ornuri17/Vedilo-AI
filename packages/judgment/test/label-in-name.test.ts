@@ -2,7 +2,7 @@
 // test defines it here, and the check is kept out of CHECKS.
 
 import { describe, expect, it } from "vitest";
-import type { ControlFacts, Observation, Rule, VisibleLabelFacts } from "@ally-ai/shared";
+import type { ControlFacts, Observation, Rule, VisibleLabelFacts } from "@vedilo/shared";
 import { CHECKS, judge } from "../src/index.ts";
 import { LABEL_CHECKS, labelInName, labelWords, nameContains } from "../src/checks/label-in-name.ts";
 import { fakeObservation, fakeSnapshot, rules } from "./fakes.ts";

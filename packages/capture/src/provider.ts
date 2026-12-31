@@ -2,7 +2,7 @@
 // the helpers that turn one step into before-and-after evidence.
 
 import type { Page } from "playwright";
-import type { A11ySnapshot, Environment, SettleResult, TreeDiff, Utterance } from "@ally-ai/shared";
+import type { A11ySnapshot, Environment, SettleResult, TreeDiff, Utterance } from "@vedilo/shared";
 import { diffSnapshots } from "./diff.ts";
 import { armSettle, disarmSettle, waitForSettle } from "./settle.ts";
 import { captureTree, type CapturedTree } from "./snapshot.ts";

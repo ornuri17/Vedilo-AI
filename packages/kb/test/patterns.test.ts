@@ -48,7 +48,7 @@ const dirs: string[] = [];
 afterEach(() => dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })));
 
 function patternsDir(files: Record<string, string>): string {
-  const dir = mkdtempSync(join(tmpdir(), "ally-patterns-"));
+  const dir = mkdtempSync(join(tmpdir(), "vedilo-patterns-"));
   dirs.push(dir);
   for (const [path, content] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
@@ -104,7 +104,7 @@ describe("loadPatterns", () => {
   });
 
   it("refuses a missing directory", () => {
-    const result = loadPatterns(join(tmpdir(), "ally-patterns-none", "kb/patterns"), rules);
+    const result = loadPatterns(join(tmpdir(), "vedilo-patterns-none", "kb/patterns"), rules);
     expect(result).toMatchObject({ ok: false, issues: [expect.stringMatching(/missing$/)] });
   });
 

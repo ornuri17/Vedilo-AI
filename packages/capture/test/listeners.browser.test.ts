@@ -5,7 +5,7 @@
 
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { ListenersFacts } from "@ally-ai/shared";
+import type { ListenersFacts } from "@vedilo/shared";
 import { captureTree, readListeners } from "../src/index.ts";
 import { MAX_LISTENER_NODES } from "../src/listeners.ts";
 import { keyOf, launch, openHtml } from "./helpers.ts";

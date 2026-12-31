@@ -34,7 +34,7 @@ describe("the CLI provider, against a fake claude process", () => {
     ]);
     expect(call.stdin).toBe("PROMPT TEXT");
     expect(call.cwdFiles).toEqual([]);
-    expect(call.cwd).toMatch(/ally-model-/);
+    expect(call.cwd).toMatch(/vedilo-model-/);
     expect(existsSync(call.cwd)).toBe(false); // removed afterwards
   });
 

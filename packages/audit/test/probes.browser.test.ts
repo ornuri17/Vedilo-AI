@@ -17,7 +17,7 @@ const SECRET = "Hunter2-S3cret-qx7";
 let browser: Browser;
 let root: string;
 beforeAll(async () => {
-  root = mkdtempSync(join(tmpdir(), "ally-probes-"));
+  root = mkdtempSync(join(tmpdir(), "vedilo-probes-"));
   browser = await chromium.launch();
 });
 afterAll(async () => {

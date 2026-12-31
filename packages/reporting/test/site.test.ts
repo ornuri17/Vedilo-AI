@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import type { CriterionStatusRow } from "@ally-ai/shared";
+import type { CriterionStatusRow } from "@vedilo/shared";
 import {
   CLEAN_RESULT,
   InputError,
@@ -334,7 +334,7 @@ describe("agnostic", () => {
     for (const file of sources(src)) {
       const code = readFileSync(file, "utf8");
       expect(code).not.toMatch(/monday/i);
-      expect(code).not.toMatch(/from "(@ally-ai\/site|[^"]*packages\/site)/);
+      expect(code).not.toMatch(/from "(@vedilo\/site|[^"]*packages\/site)/);
     }
   });
 });

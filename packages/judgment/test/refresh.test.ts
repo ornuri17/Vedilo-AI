@@ -2,7 +2,7 @@
 // L7), so the test defines it here, and the check is exported but kept out of CHECKS.
 
 import { describe, expect, it } from "vitest";
-import type { MetaRefreshFacts, Observation, RefreshFacts, Rule } from "@ally-ai/shared";
+import type { MetaRefreshFacts, Observation, RefreshFacts, Rule } from "@vedilo/shared";
 import { CHECKS } from "../src/index.ts";
 import { metaRefresh, REFRESH_CHECKS, TWENTY_HOURS_S } from "../src/checks/refresh.ts";
 import { fakeObservation, fakeSnapshot } from "./fakes.ts";

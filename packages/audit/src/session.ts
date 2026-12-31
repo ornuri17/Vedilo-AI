@@ -6,9 +6,9 @@
 
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
-import { LocalEvidenceStore, MemoryEvidenceStore, type EvidenceStore } from "@ally-ai/capture";
-import type { ModelPort, ModelProvider } from "@ally-ai/judgment";
-import type { Environment } from "@ally-ai/shared";
+import { LocalEvidenceStore, MemoryEvidenceStore, type EvidenceStore } from "@vedilo/capture";
+import type { ModelPort, ModelProvider } from "@vedilo/judgment";
+import type { Environment } from "@vedilo/shared";
 import { runModel, type ModelCost, type RunModel } from "./model.ts";
 import type { AuditResult } from "./result.ts";
 import { screenshotGate, scrubbingStore } from "./scrub.ts";

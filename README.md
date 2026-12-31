@@ -1,8 +1,8 @@
-# Ally AI
+# Vedilo
 
 An autonomous accessibility testing agent. Give it a product URL; it explores the product the way a keyboard and screen-reader user would and reports WCAG 2.2 AA issues, each with a verdict, the evidence behind it and the rule it was judged by.
 
-Ally AI is the product. It is built by Or's agent team, [Nuri's Agents](https://github.com/ornuri17/nuri-agents): the builder agents (PM, tech lead, designer, engineer, reviewers and the rest) plan, write and review it. Market, competitor and customer questions are about Ally AI, not about the agents.
+Vedilo is the product. It is built by Or's agent team, [Nuri's Agents](https://github.com/ornuri17/nuri-agents): the builder agents (PM, tech lead, designer, engineer, reviewers and the rest) plan, write and review it. Market, competitor and customer questions are about Vedilo, not about the agents.
 
 - **What it does today:** [docs/product-tour.md](docs/product-tour.md)
 - **How it works today:** [docs/architecture.md](docs/architecture.md)
@@ -27,11 +27,11 @@ Status: milestones 1 to 3 are done. Milestone 4 (LLM judgment and reporting) is 
 | `packages/approval` | The `discover` command: `plan` a page, `approve` the plan, `run` exactly what was approved |
 | `packages/executor` | The constrained executor: runs approved plans under guards and writes a trace per step ([README](packages/executor/README.md), [decision 0009](docs/decisions/0009-plans-and-guards.md)) |
 | `packages/reporting` | The report in JSON and HTML, for a page or a site, and the comparison of two reports |
-| `packages/audit` | `audit(page)` and `auditStep(page, action)` for a team's own Playwright tests, and the `ally-ai` command ([README](packages/audit/README.md)). `action.yml` runs it on pull requests |
+| `packages/audit` | `audit(page)` and `auditStep(page, action)` for a team's own Playwright tests, and the `vedilo` command ([README](packages/audit/README.md)). `action.yml` runs it on pull requests |
 | `packages/site` | Crawls a site on this machine, groups its pages by layout, tests them and compares them |
-| `packages/adjudication` | A blind review of Ally's findings beside a person's audit ([README](packages/adjudication/README.md)) |
+| `packages/adjudication` | A blind review of Vedilo's findings beside a person's audit ([README](packages/adjudication/README.md)) |
 | `kb/rules` | The 24 versioned rules: the only place that decides what counts as a failure ([format](kb/rules/README.md)), plus the derived rule-to-fixture index `coverage.json` |
-| `kb/criteria` | All 55 WCAG 2.2 A and AA criteria and what Ally can do about each |
+| `kb/criteria` | All 55 WCAG 2.2 A and AA criteria and what Vedilo can do about each |
 | `kb/patterns`, `kb/guards` | Kinds of page with the tests each gets, and the limits every run keeps |
 | `kb/severity` | The versioned severity map: a default per rule and the keyboard-blocking escalation ([README](kb/severity/README.md)) |
 | `fixtures` | 48 locked benchmark pages with `expected.json` and Chromium self-checks, the reference planner, and the harness that runs its plans through the executor ([index](fixtures/README.md)) |

@@ -80,7 +80,7 @@ export function parseRobots(text: string, agent: string = CRAWLER_AGENT): Parsed
   return { rules: ownGroupFound ? own : star, sitemaps };
 }
 
-/** The product token at the start of a user-agent value: "ally-ai/1.0" names "ally-ai". */
+/** The product token at the start of a user-agent value: "vedilo/1.0" names "vedilo". */
 function productToken(name: string): string {
   return /^[a-z_-]+/.exec(name)?.[0] ?? name;
 }

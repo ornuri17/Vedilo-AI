@@ -17,7 +17,7 @@
 // The candidates give no verdict: whether a one-pointer way, or a way without dragging, exists is
 // for a person or the model.
 
-import type { FrameMotionListeners, GestureEventType, ListenerNode, ListenersFacts, MotionEventType, MotionListenerCounts, ProbeResult } from "@ally-ai/shared";
+import type { FrameMotionListeners, GestureEventType, ListenerNode, ListenersFacts, MotionEventType, MotionListenerCounts, ProbeResult } from "@vedilo/shared";
 import { probesOf } from "../judge.ts";
 import type { Check, CheckResult } from "../types.ts";
 import { factsPagesOf, result } from "./util.ts";

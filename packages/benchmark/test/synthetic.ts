@@ -2,8 +2,8 @@
 // an agent that agrees with every expected.json would write; the other builders break it in known
 // ways. test/data/generate.ts writes them to test/data/results for the CLI.
 
-import type { CoverageEntry, Finding, RunStateId, TestFailure } from "@ally-ai/shared";
-import type { RuleRegistry } from "@ally-ai/kb";
+import type { CoverageEntry, Finding, RunStateId, TestFailure } from "@vedilo/shared";
+import type { RuleRegistry } from "@vedilo/kb";
 import { fixtureInState, type ExpectedDefect, type ExpectedElement, type ExpectedFixture } from "../src/expected.ts";
 import { RESULTS_FORMAT, type Flow } from "../src/results.ts";
 import type { Scenario } from "../src/scenarios.ts";

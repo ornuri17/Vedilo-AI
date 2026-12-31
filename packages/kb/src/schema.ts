@@ -2,7 +2,7 @@
 // misspelled key is an error, so a rule can never carry a field the loader silently ignores.
 
 import { z } from "zod";
-import { EVIDENCE_STRENGTHS, isPhase1Criterion, type Rule } from "@ally-ai/shared";
+import { EVIDENCE_STRENGTHS, isPhase1Criterion, type Rule } from "@vedilo/shared";
 
 const nonEmptyString = z.string().refine((value) => value.trim().length > 0, "must not be empty");
 const conditions = z.array(nonEmptyString).min(1, "list at least one condition");

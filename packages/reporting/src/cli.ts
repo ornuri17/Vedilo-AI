@@ -9,7 +9,7 @@ import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { loadRules, type RuleRegistry } from "@ally-ai/kb";
+import { loadRules, type RuleRegistry } from "@vedilo/kb";
 import { buildReport } from "./build.ts";
 import { HTML_FILE, SITE_HTML_FILE, renderHtml, renderSiteHtml } from "./html.ts";
 import { ledgerSummary } from "./ledger.ts";

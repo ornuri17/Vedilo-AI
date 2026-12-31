@@ -3,7 +3,7 @@
 // The body is read up to a byte cap and the rest is never read.
 
 /** The token robots.txt groups are matched against, and the User-Agent of the crawl's own requests. */
-export const CRAWLER_AGENT = "Ally-AI";
+export const CRAWLER_AGENT = "Vedilo";
 
 const MAX_REDIRECTS = 5;
 const DEFAULT_TIMEOUT_MS = 10_000;

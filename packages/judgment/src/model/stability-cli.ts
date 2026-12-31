@@ -1,4 +1,4 @@
-// npm run judge:stability -w @ally-ai/judgment -- --requests <file> [--samples <n>] [--out <file>]
+// npm run judge:stability -w @vedilo/judgment -- --requests <file> [--samples <n>] [--out <file>]
 // Builds the stability table from the cassettes and the stability record that
 // `judge:record --repeat` wrote. Reads files only: it never calls a model.
 

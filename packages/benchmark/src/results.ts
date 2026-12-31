@@ -4,7 +4,7 @@
 
 import { readFileSync } from "node:fs";
 import { z } from "zod";
-import { RUN_STATE_IDS, validateRunOutput, type CoverageEntry, type RuleLookup, type RunStateId, type TestFailure, type ValidFinding } from "@ally-ai/shared";
+import { RUN_STATE_IDS, validateRunOutput, type CoverageEntry, type RuleLookup, type RunStateId, type TestFailure, type ValidFinding } from "@vedilo/shared";
 import { scoredIn, type ExpectedFixture } from "./expected.ts";
 import { SCENARIOS, type Scenario } from "./scenarios.ts";
 

@@ -18,7 +18,7 @@
 // - A valid tag: pass.
 // Inconclusives and passes are folded to one result per page, naming how many and the first.
 
-import type { CutText, LanguageAttributeFacts } from "@ally-ai/shared";
+import type { CutText, LanguageAttributeFacts } from "@vedilo/shared";
 import type { Check, CheckResult, ResultVerdict } from "../types.ts";
 import { isValidLanguageTag } from "./page.ts";
 import { factsPagesOf, ordinal, result } from "./util.ts";

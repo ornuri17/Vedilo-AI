@@ -1,4 +1,4 @@
-// .github/workflows/ally-pr.yml, the action run on this repository's own sample, read as text (no
+// .github/workflows/vedilo-pr.yml, the action run on this repository's own sample, read as text (no
 // YAML dependency): it runs on pull_request only, with read contents and write pull requests, keeps
 // no credentials in .git/config, uses the action from the checkout, cancels the older run of a pull
 // request, and its command runs a sample that exists and that the main test suites don't pick up.
@@ -8,7 +8,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
-const yml = readFileSync(join(ROOT, ".github/workflows/ally-pr.yml"), "utf8");
+const yml = readFileSync(join(ROOT, ".github/workflows/vedilo-pr.yml"), "utf8");
 /** The workflow without its comments, so a warning in the header can't satisfy or fail a check. */
 const body = yml.replace(/^\s*#.*$/gm, "").replace(/ #.*$/gm, "");
 
@@ -19,7 +19,7 @@ function command(): string {
   return value!.trim();
 }
 
-describe(".github/workflows/ally-pr.yml", () => {
+describe(".github/workflows/vedilo-pr.yml", () => {
   it("runs on pull_request only, never pull_request_target, filtered to the action's paths", () => {
     expect(body).not.toContain("pull_request_target");
     expect(body).toMatch(/^on:\n {2}pull_request:\n {4}paths:\n/m);

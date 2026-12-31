@@ -1,4 +1,4 @@
-// The criteria list (format ally-ai.criteria/v1): every WCAG 2.2 A and AA criterion, what Ally can
+// The criteria list (format ally-ai.criteria/v1): every WCAG 2.2 A and AA criterion, what Vedilo can
 // do for it and which rules cover it. packages/kb loads and checks the file; shared holds the shape.
 // The list decides nothing about what counts as a failure: that stays with the rules in kb/rules.
 
@@ -6,9 +6,9 @@ import type { FailureVerdict } from "./types.ts";
 
 export const CRITERIA_FORMAT = "ally-ai.criteria/v1";
 
-/** settle: rules can give a verdict. flag: Ally can at most point a person at it. */
-export const ALLY_CAN = ["settle", "flag"] as const;
-export type AllyCan = (typeof ALLY_CAN)[number];
+/** settle: rules can give a verdict. flag: Vedilo can at most point a person at it. */
+export const VEDILO_CAN = ["settle", "flag"] as const;
+export type VediloCan = (typeof VEDILO_CAN)[number];
 
 export const CRITERION_LEVELS = ["A", "AA"] as const;
 export type CriterionLevel = (typeof CRITERION_LEVELS)[number];
@@ -25,11 +25,11 @@ interface CriterionBase {
 }
 
 export interface SettleCriterion extends CriterionBase {
-  allyCan: "settle";
+  vediloCan: "settle";
 }
 
 export interface FlagCriterion extends CriterionBase {
-  allyCan: "flag";
+  vediloCan: "flag";
   /** One line: why a person decides this criterion. */
   personReason: string;
   /** One line: what the person looks at. */

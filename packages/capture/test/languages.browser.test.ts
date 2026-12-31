@@ -4,7 +4,7 @@
 
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { LanguageAttributeFacts, LanguagesFacts } from "@ally-ai/shared";
+import type { LanguageAttributeFacts, LanguagesFacts } from "@vedilo/shared";
 import { captureTree, readLanguages } from "../src/index.ts";
 import { MAX_LANGUAGES } from "../src/languages.ts";
 import { launch, openHtml } from "./helpers.ts";

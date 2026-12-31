@@ -1,16 +1,16 @@
-# @ally-ai/judgment
+# @vedilo/judgment
 
 The deterministic half of judgment (architecture brief, "Judgment"; decision 0006). It turns a run's observations into findings and coverage. It never decides what counts as a failure: each check implements one versioned rule from `kb/rules/`, and every finding goes through `validateFinding` before it leaves.
 
 ```ts
-import { CHECKS, NOT_TESTED, judge } from "@ally-ai/judgment";
+import { CHECKS, NOT_TESTED, judge } from "@vedilo/judgment";
 const { findings, coverage, results } = judge({ runId, observations, checks: CHECKS, rules, severity, notTested: NOT_TESTED });
 ```
 
 - **A check** (`src/checks/`) declares the rule id and version it implements and the verdicts it may emit. `judge` throws if a check emits a verdict it didn't declare, cites a criterion outside its rule, or emits a failure verdict its rule doesn't define. A unit test checks every check's declared verdicts against its rule's `requiredEvidence`.
 - **Applies or not.** When a rule's `appliesWhen` or `preconditions` don't hold, the check returns nothing. When they hold but the evidence doesn't settle the verdict, it returns `inconclusive`, never a guess.
 - **Folding, coverage, severity and validation** are in `src/judge.ts` and decision 0006.
-- **The model port** (`src/model/`, decision 0010) is how the LLM pass asks a model: a synchronous port with record and replay, a request key, cassettes under `cassettes/`, a ledger and a guard (`kb/guards/model`). `ALLY_JUDGMENT_MODEL` is `replay` (default, never spawns), `record` or `off`. `npm run judge:record -w @ally-ai/judgment -- --requests <log>` records the requests a fixture run logged (`ALLY_JUDGMENT_REQUEST_LOG`); `--repeat <n>` measures stability and `--check` diffs live answers against the cassettes.
+- **The model port** (`src/model/`, decision 0010) is how the LLM pass asks a model: a synchronous port with record and replay, a request key, cassettes under `cassettes/`, a ledger and a guard (`kb/guards/model`). `VEDILO_JUDGMENT_MODEL` is `replay` (default, never spawns), `record` or `off`. `npm run judge:record -w @vedilo/judgment -- --requests <log>` records the requests a fixture run logged (`VEDILO_JUDGMENT_REQUEST_LOG`); `--repeat <n>` measures stability and `--check` diffs live answers against the cassettes.
 - **A check that asks a model** (`usesModel: true`) builds items and calls `askStep` (`src/model/check.ts`, decision 0012): one port call per step, the model's words mapped in code to pass, suspected and inconclusive, never confirmed, a fixed confidence, and the model id, prompt version and cassette key in `assumptions`. `judge` gives it a port through `JudgeInput.model` (default: the env port). Tests on inline pages use `MODEL_FREE_CHECKS`.
 - **Not tested.** Every rule has a check now, so `NOT_TESTED` is empty. A rule added before its check goes there and is reported as `not_tested` coverage.
 

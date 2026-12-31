@@ -1,7 +1,7 @@
 // Compares two snapshots by semantic key. Because keys survive re-renders, a page that rebuilds
 // its whole DOM still diffs as "these errors appeared", not "everything was replaced".
 
-import type { A11yNode, A11ySnapshot, TreeDiff } from "@ally-ai/shared";
+import type { A11yNode, A11ySnapshot, TreeDiff } from "@vedilo/shared";
 
 const STATE_NAMES = ["focused", "focusable", "disabled", "invalid", "required", "checked", "expanded", "busy", "modal", "editable", "readonly"] as const;
 

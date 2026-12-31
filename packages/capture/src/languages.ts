@@ -7,7 +7,7 @@
 // the element first and an ancestor only while none nearer is in the tree. Reads only.
 
 import type { Page } from "playwright";
-import type { CutText, LanguageAttributeFacts, LanguagesFacts } from "@ally-ai/shared";
+import type { CutText, LanguageAttributeFacts, LanguagesFacts } from "@vedilo/shared";
 import { cdpSession, release } from "./cdp.ts";
 import { scrubText } from "./scrub.ts";
 import type { CapturedTree } from "./snapshot.ts";
@@ -126,7 +126,7 @@ function cutValue(value: string | null): CutText | null {
 /** Reads the view's language attributes below <html>, keyed by `tree`, the view's tree. */
 export async function readLanguages(page: Page, tree: CapturedTree): Promise<LanguagesFacts | undefined> {
   const cdp = await cdpSession(page);
-  const group = `ally-languages-${Math.random().toString(36).slice(2)}`;
+  const group = `vedilo-languages-${Math.random().toString(36).slice(2)}`;
   try {
     const { result, exceptionDetails } = await cdp.send("Runtime.evaluate", {
       expression: `(${IN_PAGE_SOURCE})(${JSON.stringify({ maxElements: MAX_LANGUAGES, maxAncestors: MAX_ANCESTORS })})`,

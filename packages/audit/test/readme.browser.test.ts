@@ -10,7 +10,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { reportSchema } from "@ally-ai/reporting";
+import { reportSchema } from "@vedilo/reporting";
 
 const PACKAGE = resolve(import.meta.dirname, "..");
 const REPO = resolve(PACKAGE, "../..");
@@ -34,7 +34,7 @@ beforeAll(async () => {
   server = createServer((_request, response) => response.writeHead(200, { "content-type": "text/html" }).end(SIGN_UP));
   await new Promise<void>((listening) => server.listen(0, "127.0.0.1", listening));
   url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/sign-up`;
-  cwd = mkdtempSync(join(tmpdir(), "ally-readme-"));
+  cwd = mkdtempSync(join(tmpdir(), "vedilo-readme-"));
 });
 afterAll(async () => {
   await new Promise((closed) => server?.close(closed));
@@ -47,7 +47,7 @@ it("runs the README example as written, and its check command reads the folder t
   expect(example).toBeDefined();
   expect(example!.trim().split("\n").length).toBeLessThanOrEqual(12);
 
-  // In the package, so @ally-ai/audit resolves as it does for a test in this workspace. The report
+  // In the package, so @vedilo/audit resolves as it does for a test in this workspace. The report
   // folder goes under the process's working directory, a temp folder.
   const script = join(PACKAGE, `.readme-example-${randomUUID().slice(0, 8)}.ts`);
   writeFileSync(script, example!);
@@ -62,8 +62,8 @@ it("runs the README example as written, and its check command reads the folder t
   expect(result.stdout).toMatch(/failures found: [1-9]\d* confirmed/);
   expect(result.code).not.toBe(0);
   expect(result.stderr).toMatch(/confirmed accessibility failure/);
-  const folder = join(cwd, "ally-ai-report", "sign-up-form");
-  expect(result.stderr).toContain(join("ally-ai-report", "sign-up-form", "report.html"));
+  const folder = join(cwd, "vedilo-report", "sign-up-form");
+  expect(result.stderr).toContain(join("vedilo-report", "sign-up-form", "report.html"));
   const report = reportSchema.parse(JSON.parse(readFileSync(join(folder, "report.json"), "utf8")));
   expect(report.summary.confirmed).toBeGreaterThan(0);
   // The example's email was filled in the page and is scrubbed from everything written.
@@ -72,8 +72,8 @@ it("runs the README example as written, and its check command reads the folder t
   // The README's check command, with the folder the example wrote.
   const [command] = blocks(readme, "sh");
   const words = command!.trim().split(/\s+/);
-  expect(words.slice(0, 5)).toEqual(["npm", "run", "ally-ai", "--", "check"]);
-  expect(words[5]).toBe("ally-ai-report/sign-up-form");
+  expect(words.slice(0, 5)).toEqual(["npm", "run", "vedilo", "--", "check"]);
+  expect(words[5]).toBe("vedilo-report/sign-up-form");
   expect(existsSync(join(cwd, words[5]!))).toBe(true);
   // Typed in the folder the example ran in; --prefix finds this repo from there.
   const checked = await run("npm", ["--prefix", REPO, "--silent", ...words.slice(1)], { cwd });

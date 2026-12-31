@@ -1,21 +1,21 @@
-// docs/examples/ally-watch.yml, the sample nightly workflow, read as text (no YAML dependency): it
+// docs/examples/vedilo-watch.yml, the sample nightly workflow, read as text (no YAML dependency): it
 // runs on a schedule and by hand only, reads contents and nothing more, restores and saves the
 // history in the Actions cache, adds tonight's run under a name the scrubber leaves alone and that
 // sorts in time order, keeps only the last N runs (its shell runs here on a temp folder), runs
-// `ally-ai watch` as USAGE spells it, tees the output to a file and the job summary, and uploads
+// `vedilo watch` as USAGE spells it, tees the output to a file and the job summary, and uploads
 // tonight's run. It is a sample only: nothing of it is under .github/workflows/.
 
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { compareNames } from "@ally-ai/reporting";
+import { compareNames } from "@vedilo/reporting";
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_LAST, USAGE } from "../src/cli.ts";
 import { scrubDocument } from "../src/scrub.ts";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
-const yml = readFileSync(join(ROOT, "docs/examples/ally-watch.yml"), "utf8");
+const yml = readFileSync(join(ROOT, "docs/examples/vedilo-watch.yml"), "utf8");
 /** The workflow without its comments, so a note in a comment can't satisfy or fail a check. */
 const body = yml.replace(/^\s*#.*$/gm, "").replace(/ #.*$/gm, "");
 
@@ -59,7 +59,7 @@ const tests = step(/name: Run the tests that call audit\(\)/);
 const add = step(/name: Add tonight's run/);
 const prune = step(/name: Keep only the last runs/);
 const save = step(/uses: actions\/cache\/save@/);
-const watch = step(/name: Ally AI watch/);
+const watch = step(/name: Vedilo watch/);
 const upload = step(/uses: actions\/upload-artifact@/);
 
 const temps: string[] = [];
@@ -67,12 +67,12 @@ afterEach(() => {
   for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "ally-watch-workflow-"));
+  const dir = mkdtempSync(join(tmpdir(), "vedilo-watch-workflow-"));
   temps.push(dir);
   return dir;
 }
 
-describe("docs/examples/ally-watch.yml", () => {
+describe("docs/examples/vedilo-watch.yml", () => {
   it("runs on a schedule and by hand, on nothing else", () => {
     const on = body.match(/^on:\n((?: {2,}.+\n)+)/m)?.[1];
     expect(on, "the on: block").toBeDefined();
@@ -98,11 +98,11 @@ describe("docs/examples/ally-watch.yml", () => {
     const runs = "${{ env.RUNS_FOLDER }}";
     expect(restore).toMatch(/uses: actions\/cache\/restore@v4\n/);
     expect(restore).toContain(`\n  path: ${runs}\n`);
-    expect(restore).toContain("\n  key: ally-ai-runs-${{ github.run_id }}\n");
-    expect(restore).toMatch(/\n {2}restore-keys: ally-ai-runs-\n/);
+    expect(restore).toContain("\n  key: vedilo-runs-${{ github.run_id }}\n");
+    expect(restore).toMatch(/\n {2}restore-keys: vedilo-runs-\n/);
     expect(save).toMatch(/uses: actions\/cache\/save@v4\n/);
     expect(save).toContain(`\n  path: ${runs}\n`);
-    expect(save).toContain("\n  key: ally-ai-runs-${{ github.run_id }}\n");
+    expect(save).toContain("\n  key: vedilo-runs-${{ github.run_id }}\n");
     // Saved even when a later or earlier step fails, so one bad night doesn't drop the history.
     expect(save).toMatch(/^if: always\(\)$/m);
     expect(position(restore)).toBeLessThan(position(tests));
@@ -113,7 +113,7 @@ describe("docs/examples/ally-watch.yml", () => {
   });
 
   it("adds tonight's report folder as one run, and stops when the tests wrote none", () => {
-    expect(env("REPORT_FOLDER")).toBe("ally-ai-report");
+    expect(env("REPORT_FOLDER")).toBe("vedilo-report");
     expect(add).toMatch(/^id: tonight$/m);
     const text = script(add);
     expect(text).toContain('cp -R "$REPORT_FOLDER" "$RUNS_FOLDER/$name"');
@@ -122,14 +122,14 @@ describe("docs/examples/ally-watch.yml", () => {
     const dir = tempDir();
     const output = join(dir, "output");
     const run = (cwd: string) =>
-      execFileSync("bash", ["-eo", "pipefail", "-c", text], { cwd, env: { PATH: process.env.PATH, REPORT_FOLDER: "ally-ai-report", RUNS_FOLDER: "ally-ai-runs", GITHUB_OUTPUT: output }, stdio: "pipe" });
+      execFileSync("bash", ["-eo", "pipefail", "-c", text], { cwd, env: { PATH: process.env.PATH, REPORT_FOLDER: "vedilo-report", RUNS_FOLDER: "vedilo-runs", GITHUB_OUTPUT: output }, stdio: "pipe" });
     expect(() => run(dir)).toThrow();
-    expect(existsSync(join(dir, "ally-ai-runs"))).toBe(false);
+    expect(existsSync(join(dir, "vedilo-runs"))).toBe(false);
 
-    mkdirSync(join(dir, "ally-ai-report", "sign-up"), { recursive: true });
+    mkdirSync(join(dir, "vedilo-report", "sign-up"), { recursive: true });
     run(dir);
-    const [name] = readdirSync(join(dir, "ally-ai-runs"));
-    expect(existsSync(join(dir, "ally-ai-runs", name!, "sign-up"))).toBe(true);
+    const [name] = readdirSync(join(dir, "vedilo-runs"));
+    expect(existsSync(join(dir, "vedilo-runs", name!, "sign-up"))).toBe(true);
     expect(readFileSync(output, "utf8")).toBe(`name=${name}\n`);
   });
 
@@ -153,54 +153,54 @@ describe("docs/examples/ally-watch.yml", () => {
     expect(Number(last)).toBe(DEFAULT_LAST);
     const text = script(prune);
     const run = (cwd: string, keep: number) =>
-      execFileSync("bash", ["-eo", "pipefail", "-c", text], { cwd, env: { PATH: process.env.PATH, RUNS_FOLDER: "ally-ai-runs", LAST: String(keep) }, stdio: "pipe" });
+      execFileSync("bash", ["-eo", "pipefail", "-c", text], { cwd, env: { PATH: process.env.PATH, RUNS_FOLDER: "vedilo-runs", LAST: String(keep) }, stdio: "pipe" });
 
     const dir = tempDir();
     const names = Array.from({ length: 10 }, (_, index) => `2026-12-${String(index + 1).padStart(2, "0")}T03-17-00Z`);
-    for (const name of [...names].reverse()) mkdirSync(join(dir, "ally-ai-runs", name, "sign-up"), { recursive: true });
+    for (const name of [...names].reverse()) mkdirSync(join(dir, "vedilo-runs", name, "sign-up"), { recursive: true });
     run(dir, 7);
-    expect(readdirSync(join(dir, "ally-ai-runs")).sort()).toEqual(names.slice(-7));
+    expect(readdirSync(join(dir, "vedilo-runs")).sort()).toEqual(names.slice(-7));
     run(dir, 20); // fewer runs than LAST: nothing goes
-    expect(readdirSync(join(dir, "ally-ai-runs"))).toHaveLength(7);
+    expect(readdirSync(join(dir, "vedilo-runs"))).toHaveLength(7);
     run(dir, 1);
-    expect(readdirSync(join(dir, "ally-ai-runs"))).toEqual([names.at(-1)]);
+    expect(readdirSync(join(dir, "vedilo-runs"))).toEqual([names.at(-1)]);
   });
 
-  it("runs ally-ai watch as USAGE spells it, on the runs folder with --last LAST", () => {
+  it("runs vedilo watch as USAGE spells it, on the runs folder with --last LAST", () => {
     const usage = USAGE.split("\n").find((line) => line.includes(" watch "))!;
     const spelled = usage.replace(/^usage:/, "").trim().split(/\s+\(/)[0]!.split(/\s+/);
-    expect(spelled).toEqual(["npm", "run", "ally-ai", "--", "watch", "<runs-folder>", "[--last", "<n>]"]);
+    expect(spelled).toEqual(["npm", "run", "vedilo", "--", "watch", "<runs-folder>", "[--last", "<n>]"]);
 
     const line = watch.match(/^run: (.+)$/m)?.[1];
     expect(line, "the watch step's run line").toBeDefined();
     const [command, ...pipe] = line!.split(" | ");
-    // --silent is npm's own flag: it keeps npm's "> ally-ai ..." header out of the Markdown.
+    // --silent is npm's own flag: it keeps npm's "> vedilo ..." header out of the Markdown.
     const words = command!.trim().split(/\s+/);
     expect(words.slice(0, 3)).toEqual(["npm", "run", "--silent"]);
     const scriptWords = [...words.slice(0, 2), ...words.slice(3)];
     expect(scriptWords.slice(0, 5)).toEqual(spelled.slice(0, 5));
     expect(scriptWords.slice(5)).toEqual(['"$RUNS_FOLDER"', "--last", '"$LAST"']);
     expect(spelled.slice(6)).toEqual(["[--last", "<n>]"]);
-    expect(env("RUNS_FOLDER")).toBe("ally-ai-runs");
+    expect(env("RUNS_FOLDER")).toBe("vedilo-runs");
 
     // A pipe hides watch's exit code unless the shell has pipefail, which `shell: bash` turns on.
     expect(watch).toMatch(/^shell: bash$/m);
-    expect(pipe).toEqual(['tee -a "$GITHUB_STEP_SUMMARY" ally-ai-watch.md']);
+    expect(pipe).toEqual(['tee -a "$GITHUB_STEP_SUMMARY" vedilo-watch.md']);
     expect(watch).not.toMatch(/^(if|continue-on-error):/m);
   });
 
   it("uploads tonight's run and the watch text, whenever tonight's run was added", () => {
     expect(upload).toMatch(/uses: actions\/upload-artifact@v4\n/);
     expect(upload).toMatch(/^if: always\(\) && steps\.tonight\.outcome == 'success'$/m);
-    expect(upload).toContain("\n  name: ally-ai-run-${{ steps.tonight.outputs.name }}\n");
-    expect(upload).toMatch(/\n {2}path: \|\n {4}\$\{\{ env\.RUNS_FOLDER \}\}\/\$\{\{ steps\.tonight\.outputs\.name \}\}\n {4}ally-ai-watch\.md\n/);
+    expect(upload).toContain("\n  name: vedilo-run-${{ steps.tonight.outputs.name }}\n");
+    expect(upload).toMatch(/\n {2}path: \|\n {4}\$\{\{ env\.RUNS_FOLDER \}\}\/\$\{\{ steps\.tonight\.outputs\.name \}\}\n {4}vedilo-watch\.md\n/);
     expect(position(watch)).toBeLessThan(position(upload));
   });
 
   it("is a sample only: nothing of it is under .github/workflows/", () => {
     const dir = join(ROOT, ".github/workflows");
     const names = existsSync(dir) ? readdirSync(dir) : [];
-    expect(names.filter((name) => name.startsWith("ally-watch"))).toEqual([]);
+    expect(names.filter((name) => name.startsWith("vedilo-watch"))).toEqual([]);
     expect(yml.split("\n")[0]).toMatch(/^# A sample, not a workflow of this repository/);
   });
 
@@ -208,7 +208,7 @@ describe("docs/examples/ally-watch.yml", () => {
     const readme = readFileSync(join(ROOT, "packages/audit/README.md"), "utf8");
     const section = readme.match(/^## Nightly watch\n([\s\S]*?)(?=^## |(?![\s\S]))/m)?.[1];
     expect(section, "a Nightly watch section").toBeDefined();
-    expect(section).toContain("docs/examples/ally-watch.yml");
+    expect(section).toContain("docs/examples/vedilo-watch.yml");
     expect(section).toContain("No baseline yet");
     expect(section).toMatch(/flaky/i);
     expect(section).toContain("<runs-folder>");

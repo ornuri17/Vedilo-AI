@@ -1,7 +1,7 @@
-// `ally-ai watch` on runs audit(page) really wrote: a benchmark fixture page, served from fixtures/
+// `vedilo watch` on runs audit(page) really wrote: a benchmark fixture page, served from fixtures/
 // and never edited, and a copy of it in a temp folder with the email field's label taken away. Six
 // nights, clean, broken, broken, clean, broken, clean, each copied into the runs folder as a night's
-// ally-ai-report/ would be, with `npm run ally-ai -- watch` after each one: no baseline, then the
+// vedilo-report/ would be, with `npm run vedilo -- watch` after each one: no baseline, then the
 // field's findings new (exit 1), still open, and flaky once they go away after a clean night before
 // them (two flips, decision 0052; exit 0). The last two nights alone (--last 2) show them fixed. The
 // trend counts them on the broken nights only.
@@ -13,8 +13,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, type Browser } from "playwright";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { startFixtureServer, type FixtureServer } from "@ally-ai/benchmark";
-import { findingKey, reportSchema, type Report } from "@ally-ai/reporting";
+import { startFixtureServer, type FixtureServer } from "@vedilo/benchmark";
+import { findingKey, reportSchema, type Report } from "@vedilo/reporting";
 import { audit } from "../src/index.ts";
 import { EXIT, NO_BASELINE } from "../src/cli.ts";
 
@@ -32,13 +32,13 @@ let browser: Browser;
 let original: FixtureServer;
 let changed: FixtureServer;
 let temp: string;
-/** Where each night's ally-ai-report/ is written, before it is copied into the runs folder. */
+/** Where each night's vedilo-report/ is written, before it is copied into the runs folder. */
 let nights: string;
 let runs: string;
 const reports: Report[] = [];
 
 beforeAll(async () => {
-  temp = mkdtempSync(join(tmpdir(), "ally-watch-"));
+  temp = mkdtempSync(join(tmpdir(), "vedilo-watch-"));
   const copy = join(temp, "pages", FIXTURE);
   mkdirSync(copy, { recursive: true });
   const html = readFileSync(PAGE, "utf8");
@@ -68,10 +68,10 @@ afterAll(async () => {
   rmSync(temp, { recursive: true, force: true });
 });
 
-/** Runs `npm run ally-ai -- watch` on the runs folder, with any more arguments. */
+/** Runs `npm run vedilo -- watch` on the runs folder, with any more arguments. */
 function watchCommand(...more: string[]): Promise<{ code: number; stdout: string[]; stderr: string }> {
   return new Promise((done) => {
-    execFile("npm", ["run", "--silent", "ally-ai", "--", "watch", runs, ...more], { cwd: REPO }, (error, out, err) =>
+    execFile("npm", ["run", "--silent", "vedilo", "--", "watch", runs, ...more], { cwd: REPO }, (error, out, err) =>
       done({ code: error ? Number((error as { code?: number }).code) : 0, stdout: out.trimEnd().split("\n"), stderr: err }),
     );
   });
@@ -135,7 +135,7 @@ it("tracks the unlabeled field over six nights: no baseline, new, still open, th
 
   const broken = await night(2);
   expect(broken.code).toBe(EXIT.confirmed);
-  expect(broken.stdout[0]).toBe(`### Ally AI watch: ${field.length} new confirmed findings in \`run-2\``);
+  expect(broken.stdout[0]).toBe(`### Vedilo watch: ${field.length} new confirmed findings in \`run-2\``);
   const added = section(broken.stdout, /^\*\*New \(\d+\)\*\*$/);
   expect(added).toHaveLength(field.length);
   for (const line of added) expect(fieldLine(line), line).toBe(true);
@@ -156,7 +156,7 @@ it("tracks the unlabeled field over six nights: no baseline, new, still open, th
   // The last two nights alone, broken then clean: one flip, so fixed, and the trend over them.
   const window = await watchCommand("--last", "2");
   expect(window.code).toBe(EXIT.noConfirmed);
-  expect(window.stdout[0]).toBe("### Ally AI watch: no new confirmed finding in `run-6`");
+  expect(window.stdout[0]).toBe("### Vedilo watch: no new confirmed finding in `run-6`");
   const gone = section(window.stdout, /^\*\*Fixed \(\d+\)\*\*$/);
   expect(gone).toHaveLength(field.length);
   for (const line of gone) expect(fieldLine(line), line).toBe(true);

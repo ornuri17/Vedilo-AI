@@ -1,6 +1,6 @@
 // The reference set (feature #73, card D): a few real pages, each with a person's audit of its
-// violations, Ally's report and, once the blind review is done, the merged adjudication file. It is
-// the measure of the share of a real page's violations Ally finds. The pages, the audits and the
+// violations, Vedilo's report and, once the blind review is done, the merged adjudication file. It is
+// the measure of the share of a real page's violations Vedilo finds. The pages, the audits and the
 // index itself are customer data and stay outside this repository (CLAUDE.md, "Data hygiene"): the
 // repo holds only this format, the code that reads it and tests on synthetic files.
 //
@@ -8,7 +8,7 @@
 // own folder, or absolute, and every one of them, like the index, must be outside the repository.
 
 import { dirname, resolve } from "node:path";
-import { scrubReportText } from "@ally-ai/reporting";
+import { scrubReportText } from "@vedilo/reporting";
 import { z } from "zod";
 import { readJson } from "./merge.ts";
 import { refuseInsideRepo, toolRepoRoot, type GuardedPath } from "./paths.ts";
@@ -31,7 +31,7 @@ const referencePageSchema = z.strictObject({
   source: z.enum(REFERENCE_SOURCES, { error: `must be one of ${REFERENCE_SOURCES.join(", ")}` }),
   /** The person's audit, in ally-ai.vendor-issues/v1. */
   audit: text,
-  /** Ally's report.json for the page. */
+  /** Vedilo's report.json for the page. */
   report: text,
   /** The merged adjudication file (ally-ai.adjudication-merged/v1). Absent until the page's blind review is merged. */
   merged: text.optional(),

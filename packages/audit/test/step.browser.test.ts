@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { MemoryEvidenceStore } from "@ally-ai/capture";
+import { MemoryEvidenceStore } from "@vedilo/capture";
 import { auditStep, createSession, NEED_REASONS, UNFOLLOWED_LINK_REASON, type AuditResult } from "../src/index.ts";
 
 const ORIGIN = "https://audit-step.test";
@@ -17,7 +17,7 @@ const VIEWPORT = { width: 1000, height: 700 };
 let browser: Browser;
 let root: string;
 beforeAll(async () => {
-  root = mkdtempSync(join(tmpdir(), "ally-audit-step-"));
+  root = mkdtempSync(join(tmpdir(), "vedilo-audit-step-"));
   browser = await chromium.launch();
 });
 afterAll(async () => {
@@ -124,7 +124,7 @@ describe("an act that throws", () => {
     expect(existsSync(join(folder, "evidence"))).toBe(false);
     // The settle watcher armed before act was stopped: later changes to the page aren't recorded.
     const counted = await page.evaluate(async () => {
-      const state = (window as unknown as { __allySettle: { events: unknown[] } }).__allySettle;
+      const state = (window as unknown as { __vediloSettle: { events: unknown[] } }).__vediloSettle;
       const before = state.events.length;
       document.body.append("later");
       await new Promise((resolve) => setTimeout(resolve, 50));

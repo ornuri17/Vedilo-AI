@@ -23,8 +23,8 @@
 //   - Only a loopback start URL is crawled (decision 0040, point 6).
 
 import { chromium, type Browser, type BrowserContext, type Page, type Route } from "playwright";
-import { captureTree, linkFacts, linkTarget, linkUrl, pageIdFor, readLinkHrefs, type LinkHrefs } from "@ally-ai/capture";
-import type { LinkFact, LinkTarget, SitePage, SkipReason } from "@ally-ai/shared";
+import { captureTree, linkFacts, linkTarget, linkUrl, pageIdFor, readLinkHrefs, type LinkHrefs } from "@vedilo/capture";
+import type { LinkFact, LinkTarget, SitePage, SkipReason } from "@vedilo/shared";
 import { abort, closeOtherHostSockets, parse, refuse } from "./guard.ts";
 import { fetchRobots, type Robots, type RobotsSource } from "./robots.ts";
 import { readSitemaps, type SitemapSummary } from "./sitemap.ts";
@@ -347,7 +347,7 @@ async function documentComplete(page: Page, timeout: number): Promise<boolean> {
   const cdp = await page.context().newCDPSession(page);
   try {
     const { frameTree } = await cdp.send("Page.getFrameTree");
-    const { executionContextId } = await cdp.send("Page.createIsolatedWorld", { frameId: frameTree.frame.id, worldName: "ally-site-crawl" });
+    const { executionContextId } = await cdp.send("Page.createIsolatedWorld", { frameId: frameTree.frame.id, worldName: "vedilo-site-crawl" });
     const deadline = Date.now() + timeout;
     for (;;) {
       const { result } = await cdp.send("Runtime.evaluate", { expression: "document.readyState", contextId: executionContextId, returnByValue: true });

@@ -3,8 +3,8 @@
 
 import { describe, expect, it } from "vitest";
 import type { Page } from "playwright";
-import { RUN_STATES, type RunState } from "@ally-ai/shared";
-import type { StateCheck } from "@ally-ai/capture";
+import { RUN_STATES, type RunState } from "@vedilo/shared";
+import type { StateCheck } from "@vedilo/capture";
 import { enterState, ENTER_STATE_FLOW, stateArg, stateFailureEntry, StateNotReachedError } from "../src/state.ts";
 
 const measured = (reached: boolean, problems: string[] = []) => async (): Promise<StateCheck> => ({ reached, measured: { innerWidth: 320, innerHeight: 568, devicePixelRatio: 1 }, problems });

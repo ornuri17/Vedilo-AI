@@ -3,7 +3,7 @@
 // here, and the check isn't in CHECKS.
 
 import { describe, expect, it } from "vitest";
-import type { DeviceMotionProbe, ListenerNode, ListenersFacts, Observation, Rule } from "@ally-ai/shared";
+import type { DeviceMotionProbe, ListenerNode, ListenersFacts, Observation, Rule } from "@vedilo/shared";
 import { CHECKS } from "../src/checks/index.ts";
 import { draggingCandidates, gestureCandidates, GESTURE_CHECKS, motionActuation } from "../src/checks/gestures.ts";
 
