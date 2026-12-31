@@ -173,8 +173,8 @@ describe("checkCriteria", () => {
     ]);
     const missing = checkCriteria(syntheticList(), registry());
     expect(missing).toContain("2.1.1: in PHASE1_CRITERIA but not in the list");
-    // The synthetic list holds 1.3.1, 1.3.2 and 2.3.1 of PHASE1_CRITERIA.
-    expect(missing).toHaveLength(PHASE1_CRITERIA.length - PHASE1.length - 1);
+    // The synthetic list holds 1.2.1, 1.3.1, 1.3.2 and 2.3.1 of PHASE1_CRITERIA (1.2.1 since issue #179).
+    expect(missing).toHaveLength(PHASE1_CRITERIA.length - PHASE1.length - 2);
   });
 
   describe("noPass (decision 0054)", () => {

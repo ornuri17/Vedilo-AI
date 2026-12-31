@@ -37,6 +37,11 @@ export interface Phase1Criterion {
 }
 
 export const PHASE1_CRITERIA: readonly Phase1Criterion[] = [
+  { id: "1.2.1", title: "Audio-only and Video-only (Prerecorded)", level: "A", method: "Each audio and video element read from the page: prerecorded audio-only or video-only content with no link, button, ARIA reference or text track near it that may lead to an alternative", cap: "suspected_failure", noPass: true },
+  { id: "1.2.2", title: "Captions (Prerecorded)", level: "A", method: "Each prerecorded video with sound read from the page: no captions track, and nothing near it that may lead to captions", cap: "suspected_failure", noPass: true },
+  { id: "1.2.3", title: "Audio Description or Media Alternative (Prerecorded)", level: "A", method: "Each prerecorded video with sound read from the page: no descriptions track, and nothing near it that may lead to a description or an alternative", cap: "suspected_failure", noPass: true },
+  { id: "1.2.4", title: "Captions (Live)", level: "AA", method: "Each live stream with sound and a picture read from the page: no captions track, and nothing near it that may turn captions on", cap: "suspected_failure", noPass: true },
+  { id: "1.2.5", title: "Audio Description (Prerecorded)", level: "AA", method: "Each prerecorded video with sound read from the page: no descriptions track, and nothing near it, or only text tied by an ARIA reference", cap: "suspected_failure", noPass: true },
   { id: "1.3.1", title: "Info and Relationships", level: "A", method: "Labels, groups and error associations exposed in the tree", cap: "confirmed_failure" },
   { id: "1.3.2", title: "Meaningful Sequence", level: "A", method: "Reading stream compared with visual order", cap: "suspected_failure" },
   { id: "1.3.5", title: "Identify Input Purpose", level: "AA", method: "autocomplete tokens on fields matching a listed purpose", cap: "confirmed_failure" },

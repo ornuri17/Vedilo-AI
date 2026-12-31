@@ -33,7 +33,7 @@ describe("the audit result", () => {
     expect(result.state).toBe("no_failures");
     expect(result.ledger).toEqual({ criteriaVersion: knowledge().criteria.version, total: 55, counts, testedIn: expect.any(Object) });
     expect(result.message).toBe(
-      `No failures found. This is not a pass: 0 checks were inconclusive and 0 criteria were not tested; of the 55 criteria, ${counts.settled} are settled by Ally, 1 is flagged only, ${counts["needs a person"]} need a person and ${counts["not built yet"]} are not built yet.`,
+      `No failures found. This is not a pass: 0 checks were inconclusive and 0 criteria were not tested; of the 55 criteria, ${counts.settled} are settled by Ally, ${counts["flagged only"]} are flagged only, ${counts["needs a person"]} need a person and ${counts["not built yet"]} are not built yet.`,
     );
     expect(Object.keys(result.ledger.counts)).toEqual([...LEDGER_STATUSES]);
     expect(Object.keys(result.ledger.counts)).not.toContain("pass");

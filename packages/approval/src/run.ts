@@ -13,7 +13,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { chromium, type Browser } from "playwright";
-import { LocalEvidenceStore } from "@ally-ai/capture";
+import { LocalEvidenceStore, MEDIA_LAUNCH_ARGS } from "@ally-ai/capture";
 import { runPlan, type PageSession, type PlanRun } from "@ally-ai/executor";
 import { CHECKS, defaultModelPort, judge, NOT_TESTED, type ModelPort } from "@ally-ai/judgment";
 import type { Guards, RuleRegistry, SeverityMap } from "@ally-ai/kb";
@@ -140,7 +140,7 @@ export async function runApproved(options: RunOptions): Promise<RunResult> {
 
   let browser: Browser;
   try {
-    browser = options.browser ?? (await (options.launch ?? (() => chromium.launch()))());
+    browser = options.browser ?? (await (options.launch ?? (() => chromium.launch({ args: [...MEDIA_LAUNCH_ARGS] })))());
   } catch (error) {
     return refuse(`the browser couldn't be launched: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`);
   }

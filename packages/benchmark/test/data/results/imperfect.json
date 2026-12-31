@@ -3908,6 +3908,360 @@
           "findingIds": []
         }
       ]
+    },
+    {
+      "fixture": "fx-49",
+      "flows": [
+        {
+          "flowId": "fx-49-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-49-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-49-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-49-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-49-f1",
+          "runId": "run_imperfect",
+          "flowId": "fx-49-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.media.captions-present",
+            "version": 1
+          },
+          "wcag": [
+            "1.2.2"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "expected": "the element has a captions track with a source; 1.2.2 is a no-pass criterion, so this is reported as not_tested, needing a person, never as a pass (decision 0054)",
+          "observed": "The video in a figure below the form plays a 1 s clip with a tone and a picture. It has no track element, and its figure holds no link or button and it has no aria-describedby or aria-details, so nothing may lead to captions.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-49/fx-49-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "a captions track is seen, never read; whether captions are accurate, in sync, name the speakers and include the other sounds is a person's judgement, so a captions track reads as needing a person, never as a pass, and this rule is capped at suspected",
+            "captions burned into the picture, or drawn by a player from its own data, aren't seen",
+            "only the top document is read; media in a frame (an embedded player) or a shadow root isn't seen",
+            "an element with nothing to play, such as a player that sets its source only on a click, gets no result at all"
+          ],
+          "severity": "serious"
+        },
+        {
+          "id": "fx-49-f2",
+          "runId": "run_imperfect",
+          "flowId": "fx-49-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.media.description-or-alternative",
+            "version": 1
+          },
+          "wcag": [
+            "1.2.3"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "expected": "the element has a descriptions track with a source; 1.2.3 and 1.2.5 are no-pass criteria, so this is reported as not_tested, needing a person, never as a pass (decision 0054)",
+          "observed": "The same video has no descriptions track and nothing near it may lead to an audio description or a media alternative.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-49/fx-49-f2.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "a descriptions track is seen, never read or heard; whether a description or alternative carries what is shown is a person's judgement, so a descriptions track reads as needing a person, never as a pass, and this rule is capped at suspected",
+            "a description mixed into the video's own soundtrack isn't seen, and neither is a video whose sound already says all it shows",
+            "a text alternative written out beside the video, with no link, button or ARIA reference, isn't seen",
+            "only the top document is read; media in a frame (an embedded player) or a shadow root isn't seen",
+            "an element with nothing to play, such as a player that sets its source only on a click, gets no result at all"
+          ],
+          "severity": "serious"
+        },
+        {
+          "id": "fx-49-f3",
+          "runId": "run_imperfect",
+          "flowId": "fx-49-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.media.description-or-alternative",
+            "version": 1
+          },
+          "wcag": [
+            "1.2.5"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "expected": "the element has a descriptions track with a source; 1.2.3 and 1.2.5 are no-pass criteria, so this is reported as not_tested, needing a person, never as a pass (decision 0054)",
+          "observed": "The same defect under 1.2.5: no audio description. rule.media.description-or-alternative reports both criteria, so rule.media.audio-description gives no verdict and one defect gives one finding.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-49/fx-49-f3.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "a descriptions track is seen, never read or heard; whether a description or alternative carries what is shown is a person's judgement, so a descriptions track reads as needing a person, never as a pass, and this rule is capped at suspected",
+            "a description mixed into the video's own soundtrack isn't seen, and neither is a video whose sound already says all it shows",
+            "a text alternative written out beside the video, with no link, button or ARIA reference, isn't seen",
+            "only the top document is read; media in a frame (an embedded player) or a shadow root isn't seen",
+            "an element with nothing to play, such as a player that sets its source only on a click, gets no result at all"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "1.2.2",
+          "ruleId": "rule.media.captions-present",
+          "scenario": "initial-state",
+          "outcome": "suspected_failure",
+          "findingIds": [
+            "fx-49-f1"
+          ]
+        },
+        {
+          "wcag": "1.2.3",
+          "ruleId": "rule.media.description-or-alternative",
+          "scenario": "initial-state",
+          "outcome": "suspected_failure",
+          "findingIds": [
+            "fx-49-f2"
+          ]
+        },
+        {
+          "wcag": "1.2.5",
+          "ruleId": "rule.media.description-or-alternative",
+          "scenario": "initial-state",
+          "outcome": "suspected_failure",
+          "findingIds": [
+            "fx-49-f3"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-50",
+      "flows": [
+        {
+          "flowId": "fx-50-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-50-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-50-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-50-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-50-f1",
+          "runId": "run_imperfect",
+          "flowId": "fx-50-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.media.alternative-present",
+            "version": 1
+          },
+          "wcag": [
+            "1.2.1"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "expected": "no pass is read; only a person can tell that what sits near the element is a transcript or an alternative that says the same, so 1.2.1 is reported as needing a person, never as a pass (decision 0054)",
+          "observed": "The audio element in a figure below the form plays a 1 s clip that has sound and no picture. Its figure holds no link or button, it has no aria-describedby or aria-details and no text track, so nothing may lead to a transcript.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-50/fx-50-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "code sees only whether an alternative may be there, never what it says; whether a transcript or alternative carries the same information is a person's judgement, so this rule is capped at suspected and never passes",
+            "a transcript written out as plain text beside the element, with no link, button or ARIA reference, isn't seen, and an alternative on another page isn't either",
+            "only the top document is read; media in a frame (an embedded player) or a shadow root isn't seen",
+            "an element with nothing to play, such as a player that sets its source only on a click, gets no result at all"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "1.2.1",
+          "ruleId": "rule.media.alternative-present",
+          "scenario": "initial-state",
+          "outcome": "suspected_failure",
+          "findingIds": [
+            "fx-50-f1"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-51",
+      "flows": [
+        {
+          "flowId": "fx-51-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-51-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-51-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-51-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-51-f1",
+          "runId": "run_imperfect",
+          "flowId": "fx-51-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.media.live-captions",
+            "version": 1
+          },
+          "wcag": [
+            "1.2.4"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "expected": "the element has a captions track with a source; 1.2.4 is a no-pass criterion, so this is reported as not_tested, needing a person, never as a pass (decision 0054)",
+          "observed": "The video in a figure below the form plays a MediaStream from canvas.captureStream() with an audio track from a MediaStreamAudioDestinationNode added, so it is live with sound and a picture. It has no track, and its figure holds no link or button that may turn captions on.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-51/fx-51-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "live captions can only be judged while the event is live; whether they keep up, are accurate and include the other sounds is a person's judgement, so a captions track reads as needing a person, never as a pass, and this rule is capped at suspected",
+            "captions a player draws from its own data, or burned into the picture, aren't seen",
+            "1.2.4 is about broadcasts; a two-way call isn't meant to be covered, and code can't tell the two apart",
+            "only the top document is read; media in a frame (an embedded player) or a shadow root isn't seen"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "1.2.4",
+          "ruleId": "rule.media.live-captions",
+          "scenario": "initial-state",
+          "outcome": "suspected_failure",
+          "findingIds": [
+            "fx-51-f1"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-52",
+      "flows": [
+        {
+          "flowId": "fx-52-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-52-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-52-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-52-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "1.2.2",
+          "ruleId": "rule.media.captions-present",
+          "scenario": "initial-state",
+          "outcome": "pass",
+          "findingIds": []
+        },
+        {
+          "wcag": "1.2.3",
+          "ruleId": "rule.media.description-or-alternative",
+          "scenario": "initial-state",
+          "outcome": "pass",
+          "findingIds": []
+        },
+        {
+          "wcag": "1.2.5",
+          "ruleId": "rule.media.description-or-alternative",
+          "scenario": "initial-state",
+          "outcome": "pass",
+          "findingIds": []
+        },
+        {
+          "wcag": "1.2.5",
+          "ruleId": "rule.media.audio-description",
+          "scenario": "initial-state",
+          "outcome": "pass",
+          "findingIds": []
+        }
+      ]
     }
   ]
 }
