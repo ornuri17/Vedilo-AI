@@ -2,7 +2,7 @@
 // collects, inferred from its type and label, never from its autocomplete attribute, which is
 // what the input-purpose rule judges.
 
-import type { A11yNode } from "@ally-ai/shared";
+import type { A11yNode } from "@vedilo/shared";
 import { normalize } from "./util.ts";
 
 /** Purposes this table recognises, with the autocomplete field tokens that satisfy each. */

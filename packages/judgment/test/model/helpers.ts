@@ -51,7 +51,7 @@ export interface FakeClaude {
 
 /** An executable that stands in for `claude`: it logs argv, stdin, cwd and the cwd's contents, then prints what the test told it to. */
 export function fakeClaude(): FakeClaude {
-  const dir = mkdtempSync(join(tmpdir(), "ally-fake-claude-"));
+  const dir = mkdtempSync(join(tmpdir(), "vedilo-fake-claude-"));
   const command = join(dir, "claude");
   const log = join(dir, "log.json");
   const configFile = join(dir, "config.json");

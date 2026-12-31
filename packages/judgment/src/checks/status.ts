@@ -18,8 +18,8 @@
 //     live region "when it changes", and its accepted implementation a container that exists before
 //   - no message appeared within the settle budget, after the retry (v1's inconclusiveWhen)
 
-import type { A11ySnapshot, Observation } from "@ally-ai/shared";
-import { scrubText } from "@ally-ai/capture";
+import type { A11ySnapshot, Observation } from "@vedilo/shared";
+import { scrubText } from "@vedilo/capture";
 import { probesOf } from "../judge.ts";
 import type { Check, CheckResult } from "../types.ts";
 import { actedKey, ancestors, attributedField, erroredFields, FIELD_ROLES, isVisible, isWithin, LIVE_ROLES, result, submitAttempts } from "./util.ts";

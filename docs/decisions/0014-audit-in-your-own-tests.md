@@ -1,8 +1,8 @@
-# 0014 — `audit(page)`: Ally AI inside a team's own Playwright tests
+# 0014 — `audit(page)`: Vedilo inside a team's own Playwright tests
 
 Date: 2026-12-27 · Status: Agent-decided (pm: decisions 1–7, brief in #22; engineer: the rest, issue #30, feature A card 1 of 5)
 
-**Decision.** A new workspace package, `packages/audit` (`@ally-ai/audit`), lets a team call `audit(page)` from a Playwright test they already have, at the point where the page is in the state worth checking. It judges that view with the existing rules and checks and returns the result. It sends no input. The package reuses `capture`, `judgment`, `kb`, `reporting` and `shared`, with Playwright as a peer dependency. No new external package, and `judge.ts` is unchanged.
+**Decision.** A new workspace package, `packages/audit` (`@vedilo/audit`), lets a team call `audit(page)` from a Playwright test they already have, at the point where the page is in the state worth checking. It judges that view with the existing rules and checks and returns the result. It sends no input. The package reuses `capture`, `judgment`, `kb`, `reporting` and `shared`, with Playwright as a peer dependency. No new external package, and `judge.ts` is unchanged.
 
 ## Product decisions (pm, from the brief)
 
@@ -10,7 +10,7 @@ Date: 2026-12-27 · Status: Agent-decided (pm: decisions 1–7, brief in #22; en
 2. **Two entry points.** `audit` for a view, `auditStep` (card 3) for an action the team's test performs, instead of one call that guesses.
 3. **Nothing fails the test by default.** `assertNoConfirmed()` (card 2) fails on confirmed findings only, because confirmed precision matters more than recall.
 4. **Model passes are off by default**, because page text would leave the machine. 2.4.6 and 3.3.3 are `not_tested`.
-5. **Not published to npm, and no URL-opening CLI, in v1.** Publishing is outside GitHub, and a CLI that opens URLs would make Ally send traffic against the egress limits.
+5. **Not published to npm, and no URL-opening CLI, in v1.** Publishing is outside GitHub, and a CLI that opens URLs would make Vedilo send traffic against the egress limits.
 6. **Calls from one test build one report** (the folder is card 2).
 7. **What wasn't run is `not_tested`, never a pass.**
 

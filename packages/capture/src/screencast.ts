@@ -19,7 +19,7 @@
 
 import { createHash } from "node:crypto";
 import type { BrowserContext, CDPSession, Page } from "playwright";
-import type { EvidenceRef, FlashSummary, ProbeResult } from "@ally-ai/shared";
+import type { EvidenceRef, FlashSummary, ProbeResult } from "@vedilo/shared";
 import type { EvidenceStore } from "./evidence.ts";
 import { cannotTell, flashGrid, measureFlashes, type FlashCount, type FlashFrame, type FlashGrid } from "./flash-math.ts";
 import { nextStepId, stepObservation, type ObserveContext, type Observed } from "./observe.ts";

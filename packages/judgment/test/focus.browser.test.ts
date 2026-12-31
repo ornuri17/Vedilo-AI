@@ -2,8 +2,8 @@
 
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { captureTree, observeActivation, observeTraversal } from "@ally-ai/capture";
-import type { Observation } from "@ally-ai/shared";
+import { captureTree, observeActivation, observeTraversal } from "@vedilo/capture";
+import type { Observation } from "@vedilo/shared";
 import { focusNotObscured, focusOrder, focusVisible } from "../src/checks/focus.ts";
 import { FIELD_CSS, keyOf, launch, openHtml, run, verdicts } from "./pages.ts";
 

@@ -5,8 +5,8 @@
 // what the page does in the state.
 
 import type { Page } from "playwright";
-import { applyState, stateReached, type StateCheck } from "@ally-ai/capture";
-import { runState, RUN_STATE_IDS, type RunState, type TestFailure } from "@ally-ai/shared";
+import { applyState, stateReached, type StateCheck } from "@vedilo/capture";
+import { runState, RUN_STATE_IDS, type RunState, type TestFailure } from "@vedilo/shared";
 
 /** The named state for --state; throws, naming the known ids, for any other value. */
 export function stateArg(id: string): RunState {

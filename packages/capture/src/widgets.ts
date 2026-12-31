@@ -17,7 +17,7 @@
 // Input is trusted only: page.keyboard. Page functions only read.
 
 import type { Page } from "playwright";
-import type { A11ySnapshot, EvidenceRef, ProbeResult, WidgetKind, WidgetPopup, WidgetPress } from "@ally-ai/shared";
+import type { A11ySnapshot, EvidenceRef, ProbeResult, WidgetKind, WidgetPopup, WidgetPress } from "@vedilo/shared";
 import { callWithObjects, cdpSession, release, resolveNodes } from "./cdp.ts";
 import { diffSnapshots } from "./diff.ts";
 import type { EvidenceStore } from "./evidence.ts";
@@ -145,7 +145,7 @@ async function factsOf(page: Page, tree: CapturedTree, keys: string[]): Promise<
   const out = new Map<string, NodeFacts>();
   if (present.length === 0) return out;
   const cdp = await cdpSession(page);
-  const group = `ally-widgets-${Math.random().toString(36).slice(2)}`;
+  const group = `vedilo-widgets-${Math.random().toString(36).slice(2)}`;
   try {
     const objects = await resolveNodes(cdp, present.map((key) => tree.backendIdForKey.get(key)!), group);
     const usable = objects.flatMap((objectId, index) => (objectId ? [{ objectId, key: present[index]! }] : []));
@@ -164,7 +164,7 @@ async function factsOf(page: Page, tree: CapturedTree, keys: string[]): Promise<
 /** The key of the element aria-activedescendant points to, when it is in `tree`'s top document. */
 async function activeDescendantKey(page: Page, tree: CapturedTree): Promise<string | undefined> {
   const cdp = await cdpSession(page);
-  const group = `ally-active-${Math.random().toString(36).slice(2)}`;
+  const group = `vedilo-active-${Math.random().toString(36).slice(2)}`;
   try {
     const { result } = await cdp.send("Runtime.evaluate", { expression: ACTIVE_DESCENDANT, objectGroup: group });
     if (!result.objectId) return undefined;

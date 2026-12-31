@@ -2,7 +2,7 @@
 
 Date: 2026-12-29 · Status: Agent-decided (engineer, issue #136, feature #27 card 1; technical plan on #27, choices 1-8 and "Card 1"). Builds on decision 0025 (`findingKey`, `notCheckedReason`) and decision 0015 (reports hold no run time). Nothing protected changes: no fixture, rule, spec or benchmark file, and no new dependency.
 
-**Decision.** `watchRuns(runs, { last })` in `packages/reporting/src/watch.ts` takes runs as `{ name, reports: NamedReport[] | { gap: reason } }[]` and classifies every finding of the window as new, fixed, still open, flaky or not checked. It also gives a per-criterion trend of confirmed findings, with gaps, and `fails`. Like `compareReports`, it is a pure function with no I/O. The CLI (`ally-ai watch`, card 2) reads the runs folder.
+**Decision.** `watchRuns(runs, { last })` in `packages/reporting/src/watch.ts` takes runs as `{ name, reports: NamedReport[] | { gap: reason } }[]` and classifies every finding of the window as new, fixed, still open, flaky or not checked. It also gives a per-criterion trend of confirmed findings, with gaps, and `fails`. Like `compareReports`, it is a pure function with no I/O. The CLI (`vedilo watch`, card 2) reads the runs folder.
 
 ## The choices from the technical plan
 

@@ -17,7 +17,7 @@
 // cut facts are kept, never a source or URL. Top document only.
 
 import type { CDPSession, Page } from "playwright";
-import type { A11ySnapshot, MotionAnimation, MotionAnimationType, MotionHiddenBy, MotionMarquee, MotionRegion, MotionSection, MotionWatchProbe } from "@ally-ai/shared";
+import type { A11ySnapshot, MotionAnimation, MotionAnimationType, MotionHiddenBy, MotionMarquee, MotionRegion, MotionSection, MotionWatchProbe } from "@vedilo/shared";
 import { cdpSession, release } from "./cdp.ts";
 import { subtreeText } from "./diff.ts";
 import { nextStepId, stepObservation, type ObserveContext, type Observed } from "./observe.ts";
@@ -376,7 +376,7 @@ export async function watchMotion(page: Page, options: MotionOptions = {}): Prom
   const windowMs = options.windowMs ?? MOTION_WINDOW_MS;
   const every = options.readEveryMs ?? MOTION_READ_EVERY_MS;
   const cdp = await cdpSession(page);
-  const group = `ally-motion-${Math.random().toString(36).slice(2)}`;
+  const group = `vedilo-motion-${Math.random().toString(36).slice(2)}`;
   try {
     let tree = await captureTree(page);
     const started = Date.now();

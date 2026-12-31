@@ -4,7 +4,7 @@
 // margin, the answer is a question (acceptance 4 of #68). Questions name pattern ids and scores
 // only, never page text.
 
-import type { PatternEntry, PatternSignal } from "@ally-ai/kb";
+import type { PatternEntry, PatternSignal } from "@vedilo/kb";
 import type { ViewFacts } from "./facts.ts";
 
 /** The confidence a pattern needs before discovery names it without asking. */

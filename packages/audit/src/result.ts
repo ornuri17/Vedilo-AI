@@ -2,8 +2,8 @@
 // its reason and as not_tested coverage, never as a pass.
 
 import { relative, isAbsolute } from "node:path";
-import { buildLedger, ledgerClause, scrubReportText, STANDING_LINE, type LedgerCounts, type LedgerEnvironment, type LedgerInput, type TestedIn } from "@ally-ai/reporting";
-import { PHASE1_CRITERIA, type CoverageEntry, type ObservedScenario, type TestFailure, type ValidFinding } from "@ally-ai/shared";
+import { buildLedger, ledgerClause, scrubReportText, STANDING_LINE, type LedgerCounts, type LedgerEnvironment, type LedgerInput, type TestedIn } from "@vedilo/reporting";
+import { PHASE1_CRITERIA, type CoverageEntry, type ObservedScenario, type TestFailure, type ValidFinding } from "@vedilo/shared";
 import { knowledge } from "./knowledge.ts";
 import { restoreNote, type ProbeReport } from "./probes.ts";
 

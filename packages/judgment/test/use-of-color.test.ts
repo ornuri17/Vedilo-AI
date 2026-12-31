@@ -2,7 +2,7 @@
 // so the test defines it here, and the check is kept out of CHECKS.
 
 import { describe, expect, it } from "vitest";
-import type { LinkCueFacts, LinkCueStyle, Observation, Rgba, Rule } from "@ally-ai/shared";
+import type { LinkCueFacts, LinkCueStyle, Observation, Rgba, Rule } from "@vedilo/shared";
 import { CHECKS } from "../src/index.ts";
 import { linksByColorOnly, linkVerdict, restingCues, stateChanges, USE_OF_COLOR_CHECKS } from "../src/checks/use-of-color.ts";
 import { fakeObservation, fakeSnapshot } from "./fakes.ts";

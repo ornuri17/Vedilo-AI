@@ -9,7 +9,7 @@
 // It sends no input and changes nothing on the page. Field values are never read into the facts.
 
 import type { Page } from "playwright";
-import type { A11ySnapshot, BackgroundUnknownReason, BoundaryFacts, ColorFacts, Rgba, TextColorFacts } from "@ally-ai/shared";
+import type { A11ySnapshot, BackgroundUnknownReason, BoundaryFacts, ColorFacts, Rgba, TextColorFacts } from "@vedilo/shared";
 import { cdpSession, release, resolveNodes } from "./cdp.ts";
 import { scrubText } from "./scrub.ts";
 import { captureTree, type CapturedTree } from "./snapshot.ts";
@@ -436,7 +436,7 @@ export async function readColors(page: Page, tree?: CapturedTree): Promise<Color
   const snapshot: A11ySnapshot = captured.snapshot;
   const keys = snapshot.order.filter((key) => captured.backendIdForKey.has(key));
   const cdp = await cdpSession(page);
-  const group = `ally-colors-${Math.random().toString(36).slice(2)}`;
+  const group = `vedilo-colors-${Math.random().toString(36).slice(2)}`;
   try {
     const objectIds = await resolveNodes(cdp, keys.map((key) => captured.backendIdForKey.get(key)!), group);
     const controls: InPageOptions["controls"] = [];

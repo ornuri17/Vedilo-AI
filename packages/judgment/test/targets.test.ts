@@ -2,7 +2,7 @@
 // yet, so the test defines it here, and the check is kept out of CHECKS.
 
 import { describe, expect, it } from "vitest";
-import type { A11yNode, Bounds, ControlFacts, ControlsFacts, Observation, Rule } from "@ally-ai/shared";
+import type { A11yNode, Bounds, ControlFacts, ControlsFacts, Observation, Rule } from "@vedilo/shared";
 import { CHECKS, judge } from "../src/index.ts";
 import { circleIntersectsRect, spacingConflicts, TARGET_CHECKS, targetSize, undersized } from "../src/checks/targets.ts";
 import { fakeObservation, fakeSnapshot, rules } from "./fakes.ts";

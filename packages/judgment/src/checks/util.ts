@@ -1,7 +1,7 @@
 // Helpers shared by the deterministic checks. Nothing here decides a verdict.
 
-import { TEAM_STEP, type A11yNode, type A11ySnapshot, type ControlsFacts, type EvidenceStrength, type Observation, type ReadingStream, type Rule, type ViewFacts } from "@ally-ai/shared";
-import { readingStream } from "@ally-ai/capture";
+import { TEAM_STEP, type A11yNode, type A11ySnapshot, type ControlsFacts, type EvidenceStrength, type Observation, type ReadingStream, type Rule, type ViewFacts } from "@vedilo/shared";
+import { readingStream } from "@vedilo/capture";
 import { probesOf } from "../judge.ts";
 import type { Check, CheckResult, ResultVerdict } from "../types.ts";
 

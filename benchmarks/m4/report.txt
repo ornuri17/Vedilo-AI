@@ -1,4 +1,4 @@
-Ally AI benchmark: 2 runs (m4-1280x800, m4-1440x900)
+Vedilo benchmark: 2 runs (m4-1280x800, m4-1440x900)
 
 Per criterion
 Criterion                                  Cap        Defects  Recall      Confirmed precision  Suspected precision  Inconclusive  Stability

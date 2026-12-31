@@ -5,8 +5,8 @@
 // stand for more than one page, so it never matches links; where a verdict would need it, the
 // result is inconclusive.
 
-import { isScrubbedPageId } from "@ally-ai/capture";
-import type { LinkFact } from "@ally-ai/shared";
+import { isScrubbedPageId } from "@vedilo/capture";
+import type { LinkFact } from "@vedilo/shared";
 import { isHelpLink } from "./help.ts";
 import {
   PLACEHOLDER_SITE_RULES,

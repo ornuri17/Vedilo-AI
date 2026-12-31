@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fixturePageIds, lockedPageIds } from "../../shared/test/fixture-pages.ts";
-import type { Environment, ProbeResult } from "@ally-ai/shared";
+import type { Environment, ProbeResult } from "@vedilo/shared";
 import { applyState, MemoryEvidenceStore, observeOrientation, observeReflow, type LayoutOptions, type ObserveContext, type OrientationProbe, type ReflowProbe } from "../src/index.ts";
 import { keyOf, launch, openHtml } from "./helpers.ts";
 

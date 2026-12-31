@@ -3,10 +3,10 @@
 // signals classification scores (decision 0040). Page text is read as data only, through the same
 // view.ts and values.ts functions the reference planner uses; no model is called.
 
-import type { A11ySnapshot, TargetRef } from "@ally-ai/shared";
-import { resolveTarget, targetRefFor } from "@ally-ai/capture";
-import { autocompleteToken, roleExposedCandidates } from "@ally-ai/judgment";
-import { INPUT_PURPOSES, type InputPurpose, type ViewFact } from "@ally-ai/kb";
+import type { A11ySnapshot, TargetRef } from "@vedilo/shared";
+import { resolveTarget, targetRefFor } from "@vedilo/capture";
+import { autocompleteToken, roleExposedCandidates } from "@vedilo/judgment";
+import { INPUT_PURPOSES, type InputPurpose, type ViewFact } from "@vedilo/kb";
 import { isAuthField, purposeOf } from "./values.ts";
 import { dialogOpeners, fieldsIn, primaryContainer, submitControl } from "./view.ts";
 

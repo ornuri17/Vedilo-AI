@@ -1,6 +1,6 @@
 // Check for rule.reading.meaningful-sequence v1 (1.3.2). Comments map requiredEvidence lines to code.
 
-import type { A11ySnapshot, Bounds, Observation, ReadingStream } from "@ally-ai/shared";
+import type { A11ySnapshot, Bounds, Observation, ReadingStream } from "@vedilo/shared";
 import type { Check, CheckResult } from "../types.ts";
 import { describe, isWithin, landmarkOf, normalize, result, streamOf } from "./util.ts";
 

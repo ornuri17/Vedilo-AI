@@ -3,14 +3,14 @@ import { expect } from "vitest";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { criterionStatuses, loadCriteria, loadRules } from "@ally-ai/kb";
-import type { CoverageEntry, Finding, Plan, PlanApproval, TestFailure } from "@ally-ai/shared";
+import { criterionStatuses, loadCriteria, loadRules } from "@vedilo/kb";
+import type { CoverageEntry, Finding, Plan, PlanApproval, TestFailure } from "@vedilo/shared";
 import type { LedgerInput } from "../src/index.ts";
 
 export const RUN_ID = "run-1";
 
 export function tempDir(): string {
-  return mkdtempSync(join(tmpdir(), "ally-report-"));
+  return mkdtempSync(join(tmpdir(), "vedilo-report-"));
 }
 
 export function finding(overrides: Partial<Finding> = {}): Finding {

@@ -1,6 +1,6 @@
 // The contract between a deterministic check and the judgment pipeline.
 
-import type { A11ySnapshot, EvidenceRef, EvidenceStrength, Observation, Rule, RunState } from "@ally-ai/shared";
+import type { A11ySnapshot, EvidenceRef, EvidenceStrength, Observation, Rule, RunState } from "@vedilo/shared";
 import type { ModelPort } from "./model/types.ts";
 
 export type ResultVerdict = "confirmed_failure" | "suspected_failure" | "pass" | "inconclusive";

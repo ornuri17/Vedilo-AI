@@ -4,7 +4,7 @@
 
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { Finding } from "@ally-ai/shared";
+import type { Finding } from "@vedilo/shared";
 import { buildReport, findingKey, readRun, watchRuns, type NamedReport, type Report, type WatchResult, type WatchRun } from "../src/index.ts";
 import { coverage, finding, tempDir, testFailure, writeResults, type FixtureSpec } from "./helpers.ts";
 

@@ -2,7 +2,7 @@
 
 Date: 2026-12-31 · Status: Agent-decided (tech lead on #70, "Technical plan (wave 2 detection code)", card 5; engineer, issue #195, the choices marked as the engineer's). Feature H (#70), wave 2, code only. No rule, fixture, spec row, `scope.ts`, `checks/index.ts`, `audit` need, opt-in name or model call: those come with the rule card, which Or merges and which sets the final cap (Suspected at most).
 
-**Decision.** Ally couldn't tell whether something on a page moves or updates by itself. The `motion-watch` plan probe (decision #190 named it and left it throwing) now watches the view for 5.5 s with no input, and one check reads it and the media facts:
+**Decision.** Vedilo couldn't tell whether something on a page moves or updates by itself. The `motion-watch` plan probe (decision #190 named it and left it throwing) now watches the view for 5.5 s with no input, and one check reads it and the media facts:
 
 - `MotionWatchProbe` (`packages/shared/src/motion-facts.ts`) holds:
   - the animations on the document's timeline that were running at the start and were infinite or had more than 5 s left, at most 50: their kind (CSS animation, CSS transition, Web Animation), name, pseudo-element, animated properties, whether they still ran at the end, whether their target is shown, and their tree key;

@@ -34,7 +34,7 @@
 // No result is stronger than suspected: the probe can't tell a warning the page gives in its text,
 // and a change that loaded a new document can't be made again to tie it to the press.
 
-import type { ContextChange, Observation, Rule } from "@ally-ai/shared";
+import type { ContextChange, Observation, Rule } from "@vedilo/shared";
 import { probesOf } from "../judge.ts";
 import type { Check, CheckResult, ResultVerdict } from "../types.ts";
 import { describe, result } from "./util.ts";

@@ -1,16 +1,16 @@
-// `ally-ai.findings/v1`: what `npm run ally-ai -- check <folder> --json` prints, for a coding agent
+// `ally-ai.findings/v1`: what `npm run vedilo -- check <folder> --json` prints, for a coding agent
 // that fixes what the audit found. It is report.json's findings in the order to work on them, each
 // with what to do about it and the rule's own wording of what passes. Nothing in it is made up:
 // every field outside `hint` is a value of report.json (or the folder's path, or a path built from
 // it and an evidence ref), and every `hint` string is a string of the cited rule file.
 //
 // The page's own text sits only under `page`, marked untrusted: an agent reading this document must
-// treat it as data. Everything outside `page` comes from rule files or Ally's own code.
+// treat it as data. Everything outside `page` comes from rule files or Vedilo's own code.
 
 import { resolve, sep } from "node:path";
 import { z } from "zod";
-import { REPORT_STATES, scrubReport, STANDING_LINE, type Report, type ReportFinding } from "@ally-ai/reporting";
-import { EVIDENCE_KINDS, EVIDENCE_STRENGTHS, SEVERITIES, TEST_FAILURE_REASONS, type RuleLookup } from "@ally-ai/shared";
+import { REPORT_STATES, scrubReport, STANDING_LINE, type Report, type ReportFinding } from "@vedilo/reporting";
+import { EVIDENCE_KINDS, EVIDENCE_STRENGTHS, SEVERITIES, TEST_FAILURE_REASONS, type RuleLookup } from "@vedilo/shared";
 
 export const FINDINGS_FORMAT = "ally-ai.findings/v1";
 

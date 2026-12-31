@@ -12,7 +12,7 @@ import { PR_MARKER } from "../src/pr-text.ts";
 import { API, fakeGitHub, REPO, TOKEN } from "./github-fake.ts";
 import { CODE, EMAIL, LONG_TOKEN, SECRETS, URL_TOKEN } from "./secrets.ts";
 
-const temp = mkdtempSync(join(tmpdir(), "ally-github-"));
+const temp = mkdtempSync(join(tmpdir(), "vedilo-github-"));
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
 let events = 0;
@@ -28,7 +28,7 @@ function job(options: { fork?: boolean; headGone?: boolean; event?: unknown } = 
   return { env: { GITHUB_API_URL: API, GITHUB_EVENT_PATH: event, GITHUB_STEP_SUMMARY: summary }, summary: () => readFileSync(summary, "utf8") };
 }
 
-const text = (run: number) => `### Ally AI: run ${run}\n\n${PR_MARKER}\n`;
+const text = (run: number) => `### Vedilo: run ${run}\n\n${PR_MARKER}\n`;
 
 describe("publish", () => {
   it("creates the comment, then updates the same one", async () => {
@@ -140,7 +140,7 @@ describe("eventTarget", () => {
 
 describe("nothing secret is sent or written", () => {
   // The text pr-text.ts makes is scrubbed already; publish scrubs it again where it leaves.
-  const leaky = `### Ally AI\n\nsent to ${EMAIL}. Your code is ${CODE}. Then /next?token=${URL_TOKEN}, ${LONG_TOKEN}\n\n${PR_MARKER}\n`;
+  const leaky = `### Vedilo\n\nsent to ${EMAIL}. Your code is ${CODE}. Then /next?token=${URL_TOKEN}, ${LONG_TOKEN}\n\n${PR_MARKER}\n`;
 
   it("scrubs the comment it sends", async () => {
     const github = fakeGitHub();
@@ -165,9 +165,9 @@ describe("commit ids", () => {
   it("puts an all-digit short id in after the scrub, which still masks the page's code", async () => {
     const github = fakeGitHub();
     const { env, summary } = job();
-    const text = `### Ally AI\n\nOn the base (${SLOT}). Your code is ${CODE}.\n${PR_MARKER}\n`;
+    const text = `### Vedilo\n\nOn the base (${SLOT}). Your code is ${CODE}.\n${PR_MARKER}\n`;
     await publish(text, { token: TOKEN, env, fetch: github.fetch, commitIds: { [SLOT]: "5986241" } });
-    expect(github.comments[0]!.body).toBe(`### Ally AI\n\nOn the base (5986241). Your code is [code].\n${PR_MARKER}\n`);
+    expect(github.comments[0]!.body).toBe(`### Vedilo\n\nOn the base (5986241). Your code is [code].\n${PR_MARKER}\n`);
     await publish(text, { env, commitIds: { [SLOT]: "5986241" } });
     expect(summary()).toContain("On the base (5986241). Your code is [code].");
   });

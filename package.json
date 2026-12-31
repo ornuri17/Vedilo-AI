@@ -1,5 +1,5 @@
 {
-  "name": "ally-ai",
+  "name": "vedilo",
   "private": true,
   "type": "module",
   "workspaces": [
@@ -16,7 +16,7 @@
     "bench": "tsx packages/benchmark/src/cli.ts",
     "fixtures:run": "tsx fixtures/harness/src/cli.ts",
     "report": "tsx packages/reporting/src/cli.ts",
-    "ally-ai": "tsx packages/audit/src/cli.ts",
+    "vedilo": "tsx packages/audit/src/cli.ts",
     "adjudicate": "tsx packages/adjudication/src/cli.ts",
     "discover": "tsx packages/approval/src/cli.ts",
     "site": "tsx packages/site/src/cli.ts"

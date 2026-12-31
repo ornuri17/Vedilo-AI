@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { Report, ReportFinding } from "@ally-ai/reporting";
+import type { Report, ReportFinding } from "@vedilo/reporting";
 import { EXIT, type Output } from "../src/command.ts";
 import { MATCH_FOOTER, matchCommand, pageKey, proposeMatches } from "../src/match.ts";
 import { REFERENCE_SET_FORMAT } from "../src/reference.ts";

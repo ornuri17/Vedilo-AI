@@ -3,8 +3,8 @@
 // facts, so it can compare pages. Its verdict is capped at suspected_failure, in the type and again
 // in judgeSite.
 
-import { isScrubbedPageId } from "@ally-ai/capture";
-import type { EvidenceRef, EvidenceStrength, LinkFact, Severity, SitePage } from "@ally-ai/shared";
+import { isScrubbedPageId } from "@vedilo/capture";
+import type { EvidenceRef, EvidenceStrength, LinkFact, Severity, SitePage } from "@vedilo/shared";
 
 /** A page of the crawl, in crawl order, with what was read from it when it was fetched. */
 export interface SitePageInput {

@@ -23,7 +23,7 @@ export async function popupStates(page: Page, tree: CapturedTree, keys: string[]
   const wanted = keys.map((key) => ({ key, backendId: tree.backendIdForKey.get(key) })).filter((entry): entry is { key: string; backendId: number } => entry.backendId !== undefined);
   if (wanted.length === 0) return out;
   const cdp = await cdpSession(page);
-  const group = `ally-popup-${Math.random().toString(36).slice(2)}`;
+  const group = `vedilo-popup-${Math.random().toString(36).slice(2)}`;
   try {
     const objectIds = await resolveNodes(cdp, wanted.map((entry) => entry.backendId), group);
     const resolved = wanted.map((entry, index) => ({ key: entry.key, objectId: objectIds[index] })).filter((entry): entry is { key: string; objectId: string } => entry.objectId !== undefined);

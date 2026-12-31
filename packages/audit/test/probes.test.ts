@@ -1,7 +1,7 @@
 // The probe helpers that need no browser: the probe names, the screenshot gate and the sentence a
 // result gets when the page couldn't be put back.
 
-import { MemoryEvidenceStore } from "@ally-ai/capture";
+import { MemoryEvidenceStore } from "@vedilo/capture";
 import { describe, expect, it } from "vitest";
 import { checkProbes, needsOf, restoreNote } from "../src/probes.ts";
 import { screenshotGate } from "../src/scrub.ts";

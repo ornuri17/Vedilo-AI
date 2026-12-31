@@ -6,7 +6,7 @@
 
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { A11ySnapshot } from "@ally-ai/shared";
+import type { A11ySnapshot } from "@vedilo/shared";
 import { keyboardTraversal } from "../src/index.ts";
 import { keyOf, launch, openHtml } from "./helpers.ts";
 

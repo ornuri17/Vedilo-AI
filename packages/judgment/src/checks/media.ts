@@ -13,7 +13,7 @@
 // - Nothing at all: suspected, one per element.
 // Inconclusives and passes are folded to one result per page, naming how many and the first.
 
-import type { MediaElementFacts, MediaTrackFacts } from "@ally-ai/shared";
+import type { MediaElementFacts, MediaTrackFacts } from "@vedilo/shared";
 import type { Check, CheckResult, ResultVerdict } from "../types.ts";
 import { factsPagesOf, ordinal, result } from "./util.ts";
 

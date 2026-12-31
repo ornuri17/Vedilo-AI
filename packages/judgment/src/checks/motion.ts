@@ -21,7 +21,7 @@
 // itself, so what it would report is inconclusive. Nothing seen gives nothing: the probe doesn't see
 // canvas, SVG animation, animated images or motion in frames, so it never passes the page.
 
-import type { MediaElementFacts, MediaFacts, MotionSection, MotionWatchProbe, Observation } from "@ally-ai/shared";
+import type { MediaElementFacts, MediaFacts, MotionSection, MotionWatchProbe, Observation } from "@vedilo/shared";
 import { probesOf } from "../judge.ts";
 import type { Check, CheckResult } from "../types.ts";
 import { factsPagesOf, ordinal, result } from "./util.ts";

@@ -112,7 +112,7 @@ export function createCliProvider(options: CliProviderOptions): ModelProvider {
     modelId,
     complete(prompt, schema): ProviderResult {
       // An empty directory, so no project file, CLAUDE.md or settings can reach the model.
-      const cwd = mkdtempSync(join(tmpdir(), "ally-model-"));
+      const cwd = mkdtempSync(join(tmpdir(), "vedilo-model-"));
       try {
         const run = spawnSync(command, cliArgs(modelId, schema, options.maxBudgetUsd), {
           cwd,

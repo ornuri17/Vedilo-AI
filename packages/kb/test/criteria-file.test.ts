@@ -3,7 +3,7 @@
 
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { CRITERION_STATUSES, PHASE1_CRITERIA, type CriteriaList } from "@ally-ai/shared";
+import { CRITERION_STATUSES, PHASE1_CRITERIA, type CriteriaList } from "@vedilo/shared";
 import { checkCriteria, countStatuses, criterionStatuses, loadCriteria, loadRules } from "../src/index.ts";
 
 const CRITERIA_DIR = fileURLToPath(new URL("../../../kb/criteria", import.meta.url));
@@ -20,7 +20,7 @@ const LEVEL_AA = [
   "2.4.5", "2.4.6", "2.4.7", "2.4.11", "2.5.7", "2.5.8", "3.1.2", "3.2.3", "3.2.4", "3.3.3", "3.3.4",
   "3.3.8", "4.1.3",
 ];
-// The criteria of feature L (#76): Ally can at most flag them, and a person must check them.
+// The criteria of feature L (#76): Vedilo can at most flag them, and a person must check them.
 const FLAG_ONLY = ["1.2.1", "1.2.2", "1.2.3", "1.2.4", "1.2.5", "2.2.1", "2.3.1", "3.3.4"];
 // The flag criteria that have a rule, so they read "flagged only" (2.3.1 since issue #173, 1.2.1 to 1.2.5 since #179).
 const FLAGGED_WITH_RULES = ["1.2.1", "1.2.2", "1.2.3", "1.2.4", "1.2.5", "2.3.1"];
@@ -67,12 +67,12 @@ describe("kb/criteria/wcag-2.2-a-aa.yaml", () => {
   });
 
   it("marks exactly feature L's 8 criteria as flag, each with a person's reason and what to look at", () => {
-    const flagged = realList().criteria.filter((criterion) => criterion.allyCan === "flag");
+    const flagged = realList().criteria.filter((criterion) => criterion.vediloCan === "flag");
     expect(flagged.map((criterion) => criterion.id)).toEqual(FLAG_ONLY);
     expect(flagged.filter((criterion) => criterion.rules.length > 0).map((criterion) => criterion.id)).toEqual(FLAGGED_WITH_RULES);
     for (const criterion of flagged) {
-      expect(criterion.allyCan === "flag" && criterion.personReason.length > 20, criterion.id).toBe(true);
-      expect(criterion.allyCan === "flag" && criterion.lookAt.length > 20, criterion.id).toBe(true);
+      expect(criterion.vediloCan === "flag" && criterion.personReason.length > 20, criterion.id).toBe(true);
+      expect(criterion.vediloCan === "flag" && criterion.lookAt.length > 20, criterion.id).toBe(true);
     }
   });
 

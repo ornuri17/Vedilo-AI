@@ -1,6 +1,6 @@
 // Small reads of a captured tree that several probes share.
 
-import type { A11ySnapshot } from "@ally-ai/shared";
+import type { A11ySnapshot } from "@vedilo/shared";
 
 /** The roles that make a node a dialog. */
 export const DIALOG_ROLES = new Set(["dialog", "alertdialog"]);

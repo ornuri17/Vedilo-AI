@@ -18,7 +18,7 @@
 // tooltips never show up here: the browser draws them, so they never enter the page's tree.
 
 import type { Page } from "playwright";
-import type { A11ySnapshot, Bounds, EvidenceRef, ProbeResult } from "@ally-ai/shared";
+import type { A11ySnapshot, Bounds, EvidenceRef, ProbeResult } from "@vedilo/shared";
 import { callWithObjects, cdpSession, release, resolveNodes } from "./cdp.ts";
 import { diffSnapshots, subtreeText } from "./diff.ts";
 import type { EvidenceStore } from "./evidence.ts";
@@ -124,7 +124,7 @@ const REST_FN = `(() => {
 // the page; it stops itself after `lifetimeMs` in case the probe never reads it.
 const WATCH_FN = (texts: string[], lifetimeMs: number) => `(() => {
   const texts = ${JSON.stringify(texts)};
-  if (globalThis.__allyHoverWatch) globalThis.__allyHoverWatch.stop();
+  if (globalThis.__vediloHoverWatch) globalThis.__vediloHoverWatch.stop();
   const occurrences = (body, text) => { let n = 0; for (let at = body.indexOf(text); at !== -1; at = body.indexOf(text, at + text.length)) n += 1; return n; };
   const counts = () => {
     const body = (document.body ? document.body.innerText : "").replace(/\\s+/g, " ").toLowerCase();
@@ -145,11 +145,11 @@ const WATCH_FN = (texts: string[], lifetimeMs: number) => `(() => {
   const ticker = setInterval(check, 50);
   const expiry = setTimeout(() => stop(), ${lifetimeMs});
   function stop() { observer.disconnect(); clearInterval(ticker); clearTimeout(expiry); }
-  globalThis.__allyHoverWatch = { stop, read() { check(); stop(); return returned; } };
+  globalThis.__vediloHoverWatch = { stop, read() { check(); stop(); return returned; } };
   return true;
 })()`;
-const READ_WATCH = `globalThis.__allyHoverWatch ? globalThis.__allyHoverWatch.read() : false`;
-const STOP_WATCH = `globalThis.__allyHoverWatch ? (globalThis.__allyHoverWatch.stop(), true) : false`;
+const READ_WATCH = `globalThis.__vediloHoverWatch ? globalThis.__vediloHoverWatch.read() : false`;
+const STOP_WATCH = `globalThis.__vediloHoverWatch ? (globalThis.__vediloHoverWatch.stop(), true) : false`;
 /** Texts shorter than this are too likely to turn up in unrelated changing text; sampling alone covers them. */
 const WATCH_MIN_TEXT = 4;
 
@@ -232,7 +232,7 @@ async function liveRects(page: Page, tree: CapturedTree, keys: string[]): Promis
   const out: (Rect | null)[] = keys.map(() => null);
   if (present.length === 0) return out;
   const cdp = await cdpSession(page);
-  const group = `ally-hover-${Math.random().toString(36).slice(2)}`;
+  const group = `vedilo-hover-${Math.random().toString(36).slice(2)}`;
   try {
     const objects = await resolveNodes(cdp, present.map((entry) => entry.id), group);
     const usable = objects.flatMap((objectId, index) => (objectId ? [{ objectId, index: present[index]!.index }] : []));

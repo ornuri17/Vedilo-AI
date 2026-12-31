@@ -4,7 +4,7 @@
 
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { ColorFacts, TextColorFacts } from "@ally-ai/shared";
+import type { ColorFacts, TextColorFacts } from "@vedilo/shared";
 import { captureTree, MAX_COLOR_TEXTS, readColors, readViewFacts } from "../src/index.ts";
 import { keyOf, launch, openHtml } from "./helpers.ts";
 

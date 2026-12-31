@@ -4,7 +4,7 @@
 
 import type { Page } from "playwright";
 import { PNG } from "pngjs";
-import type { Bounds, ContextChange, EvidenceRef, FieldStyle, FocusStyle, ProbeResult, TreeDiff } from "@ally-ai/shared";
+import type { Bounds, ContextChange, EvidenceRef, FieldStyle, FocusStyle, ProbeResult, TreeDiff } from "@vedilo/shared";
 import { callWithObjects, cdpSession, release, resolveNodes } from "./cdp.ts";
 import { CONTEXT_TIMING, contextChangeIn, needsReplay, recurred, sleep, watchContext, type RawContextChange, type WatchMark } from "./context.ts";
 import { diffSnapshots, hasStateChange } from "./diff.ts";
@@ -95,7 +95,7 @@ interface Shot {
 
 async function withObjects<T>(page: Page, backendIds: number[], run: (objectIds: (string | undefined)[]) => Promise<T>): Promise<T> {
   const cdp = await cdpSession(page);
-  const group = `ally-probe-${Math.random().toString(36).slice(2)}`;
+  const group = `vedilo-probe-${Math.random().toString(36).slice(2)}`;
   try {
     return await run(await resolveNodes(cdp, backendIds, group));
   } finally {

@@ -278,8 +278,8 @@ describe("package boundaries", () => {
   it("never imports the benchmark package", () => {
     const sources = (dir: string): string[] => readdirSync(dir).flatMap((name) => (statSync(join(dir, name)).isDirectory() ? sources(join(dir, name)) : name.endsWith(".ts") ? [join(dir, name)] : []));
     const base = join(ROOT, "packages", "reporting");
-    expect(JSON.parse(readFileSync(join(base, "package.json"), "utf8")).dependencies).not.toHaveProperty("@ally-ai/benchmark");
-    for (const file of sources(join(base, "src"))) expect(readFileSync(file, "utf8")).not.toMatch(/@ally-ai\/benchmark|packages\/benchmark/);
+    expect(JSON.parse(readFileSync(join(base, "package.json"), "utf8")).dependencies).not.toHaveProperty("@vedilo/benchmark");
+    for (const file of sources(join(base, "src"))) expect(readFileSync(file, "utf8")).not.toMatch(/@vedilo\/benchmark|packages\/benchmark/);
   });
 });
 

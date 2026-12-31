@@ -6,7 +6,7 @@
 
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { Environment, MotionWatchProbe } from "@ally-ai/shared";
+import type { Environment, MotionWatchProbe } from "@vedilo/shared";
 import { MAX_MOTION_ANIMATIONS, MemoryEvidenceStore, MOTION_WINDOW_MS, observeMotion, watchMotion, type ObserveContext } from "../src/index.ts";
 import { launch, openHtml } from "./helpers.ts";
 

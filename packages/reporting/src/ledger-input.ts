@@ -2,7 +2,7 @@
 // criterion's status from a rule registry. The one loader for the report CLI and the audit's
 // knowledge(); each caller loads its own rules and picks its own error type. Decision 0041.
 
-import { criterionStatuses, loadCriteria, type RuleRegistry } from "@ally-ai/kb";
+import { criterionStatuses, loadCriteria, type RuleRegistry } from "@vedilo/kb";
 import type { LedgerInput } from "./ledger.ts";
 
 /** The criteria list's version and statuses, or a `fail` error naming every file that doesn't load. */

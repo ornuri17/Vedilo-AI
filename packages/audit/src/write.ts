@@ -7,14 +7,14 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { buildReport, HTML_FILE, readRun, reportSchema, RESULTS_FORMAT, RUN_META_FORMAT, renderHtml, type Report } from "@ally-ai/reporting";
-import type { Environment } from "@ally-ai/shared";
+import { buildReport, HTML_FILE, readRun, reportSchema, RESULTS_FORMAT, RUN_META_FORMAT, renderHtml, type Report } from "@vedilo/reporting";
+import type { Environment } from "@vedilo/shared";
 import { knowledge } from "./knowledge.ts";
 import { CASSETTE_FOLDER, type ModelCost } from "./model.ts";
 import { NOTHING_TO_AUDIT, type AuditResult } from "./result.ts";
 import { scrubDocument } from "./scrub.ts";
 
-export const DEFAULT_REPORT_ROOT = "ally-ai-report";
+export const DEFAULT_REPORT_ROOT = "vedilo-report";
 export const RESULTS_FILE = "results.json";
 export const REPORT_FILE = "report.json";
 export const RUN_META_FILE = "run-meta.json";
@@ -83,11 +83,11 @@ export async function currentTestInfo(specifier = "@playwright/test"): Promise<P
 export interface FolderOptions {
   /** The test's name; by default the running Playwright Test test's title path. */
   name?: string;
-  /** The folder report folders go in, resolved from the current directory. Default "ally-ai-report". */
+  /** The folder report folders go in, resolved from the current directory. Default "vedilo-report". */
   dir?: string;
 }
 
-/** ally-ai-report/<name>[--<project>]. Throws NO_TEST_NAME when no name is given or found. */
+/** vedilo-report/<name>[--<project>]. Throws NO_TEST_NAME when no name is given or found. */
 export async function reportFolder(options: FolderOptions, info?: PlaywrightTestInfo): Promise<string> {
   const test = info ?? (await currentTestInfo());
   const name = options.name ?? test?.titlePath.join(" > ");

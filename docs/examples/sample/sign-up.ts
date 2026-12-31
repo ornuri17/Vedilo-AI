@@ -1,16 +1,16 @@
-// The sample the Ally AI pull-request check runs on this repository (.github/workflows/ally-pr.yml).
+// The sample the Vedilo pull-request check runs on this repository (.github/workflows/vedilo-pr.yml).
 // It audits fixture fx-01, the accessible sign-up page, twice: the form as it opens, with the
 // keyboard probe, and the errors an empty submit shows. fx-01 has no confirmed failure, so on main
 // the check is green, and it turns red only when a pull request makes the audit find one.
 // The page is read from fixtures/ and served with page.route; fixtures/ is never written.
 // Run it from the repository root: npx tsx docs/examples/sample/sign-up.ts
-// Then read a report folder it wrote: npm run ally-ai -- check ally-ai-report/sample-sign-up
+// Then read a report folder it wrote: npm run vedilo -- check vedilo-report/sample-sign-up
 
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
-import { audit, auditStep } from "@ally-ai/audit";
+import { audit, auditStep } from "@vedilo/audit";
 
-const ORIGIN = "https://sample.ally-ai.test";
+const ORIGIN = "https://sample.vedilo.test";
 const html = readFileSync(new URL("../../../fixtures/fx-01/index.html", import.meta.url), "utf8");
 
 const browser = await chromium.launch();

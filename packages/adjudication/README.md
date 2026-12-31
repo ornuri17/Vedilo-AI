@@ -1,6 +1,6 @@
-# @ally-ai/adjudication
+# @vedilo/adjudication
 
-Or's tool for the blind review of the live run ("Adjudication protocol" in `docs/poc-spec.md`, feature #26). Two reviewers judge every issue the agent and the vendor reported, without being told which side reported it. Their judgments are merged into the protocol's outcomes. This is not part of the `ally-ai` CLI that teams use.
+Or's tool for the blind review of the live run ("Adjudication protocol" in `docs/poc-spec.md`, feature #26). Two reviewers judge every issue the agent and the vendor reported, without being told which side reported it. Their judgments are merged into the protocol's outcomes. This is not part of the `vedilo` CLI that teams use.
 
 Vendor files, keys, built pages and returned judgments stay outside this repo. Never commit them.
 
@@ -54,7 +54,7 @@ npm run adjudicate -- merge --key ~/review/set-1/key.json ~/review/adjudication-
 
 ## The reference set
 
-The reference set measures the share of a real page's violations Ally finds (feature #73, decision 0039). It is a few pages, each with a person's audit of its violations. These numbers come from a person's audit of real pages, never from the seeded fixtures. Which pages, where they come from and the recall target are Or's to choose. This repo holds only the format, the code and tests on synthetic data. The index, the audits, the reports and the merged files stay outside it. `.gitignore` lists `reference-set*.json`, and every path below is refused inside the repo.
+The reference set measures the share of a real page's violations Vedilo finds (feature #73, decision 0039). It is a few pages, each with a person's audit of its violations. These numbers come from a person's audit of real pages, never from the seeded fixtures. Which pages, where they come from and the recall target are Or's to choose. This repo holds only the format, the code and tests on synthetic data. The index, the audits, the reports and the merged files stay outside it. `.gitignore` lists `reference-set*.json`, and every path below is refused inside the repo.
 
 The index is a JSON file Or keeps beside the audits. Its `format` is `ally-ai.reference-set/v1` (left out of the example below: a test refuses that format as data anywhere in the repo outside `test/`):
 
@@ -69,7 +69,7 @@ The index is a JSON file Or keeps beside the audits. Its `format` is `ally-ai.re
 - `label`: Or's name for the page, at most 80 characters, unique in the index. The commands print it scrubbed.
 - `source`: where the audit comes from. It is `vendor` (a vendor's audit), `published-demo` (the published defect list of a page built for audits) or `statement` (the site's own accessibility statement).
 - `audit`: the person's list of violations in `ally-ai.vendor-issues/v1`, the same format as `build`'s vendor file. For a reference page, give each issue's `where.page` as the page's URL, so `match` can compare pages.
-- `report`: Ally's `report.json` for the page.
+- `report`: Vedilo's `report.json` for the page.
 - `merged` (optional until the page's blind review is merged): the merge's `adjudication-merged-<set>.json`. No two pages may name the same merged file.
 - Paths are relative to the index's folder, or absolute. The index is strict: a wrong format string, an unknown key or an unknown source is refused.
 
@@ -81,7 +81,7 @@ For each page, Or runs `match`, confirms the matches by hand, then runs the blin
 npm run adjudicate -- match ~/reference/reference-set.json
 ```
 
-For each page, it proposes which of Ally's findings (confirmed, suspected or inconclusive) is the same violation as an audit issue. A finding fits when it is on the same page, on the same element and shares at least one WCAG criterion. The same page means the plan's target URL is the issue's `where.page`, compared as URLs without the fragment or a trailing slash. The same element means the same role and name, ignoring case and extra spaces, or neither has an element.
+For each page, it proposes which of Vedilo's findings (confirmed, suspected or inconclusive) is the same violation as an audit issue. A finding fits when it is on the same page, on the same element and shares at least one WCAG criterion. The same page means the plan's target URL is the issue's `where.page`, compared as URLs without the fragment or a trailing slash. The same element means the same role and name, ignoring case and extra spaces, or neither has an element.
 
 - A fit is proposed only one to one. When several findings fit one issue, or one finding is the only fit of several issues, nothing is proposed and the ids are listed. So are issues whose page is not a URL and issues no finding fits. A finding Or already matched by hand is no one else's candidate.
 - **It only proposes and writes nothing.** Decision 0030 says there is no automatic matching. Or checks each proposal and types the ones he confirms as `matchedFindingId` into the audit file before `build`.
@@ -95,8 +95,8 @@ npm run adjudicate -- recall ~/reference/checkout/review/adjudication-merged-s-â
 npm run adjudicate -- recall --reference ~/reference/reference-set.json
 ```
 
-- **A known violation** is an audit issue the blind review judged real and in scope. It is **found** when it was matched to a confirmed or suspected finding ("reported by both"). It is **missed** when Ally didn't report it, or reported it only as inconclusive. Audit issues judged not real or out of scope are left out of the count, and their numbers are printed.
-- **An extra finding** is one of Ally's findings that isn't in the audit and was judged in scope. Its precision is the share judged real.
+- **A known violation** is an audit issue the blind review judged real and in scope. It is **found** when it was matched to a confirmed or suspected finding ("reported by both"). It is **missed** when Vedilo didn't report it, or reported it only as inconclusive. Audit issues judged not real or out of scope are left out of the count, and their numbers are printed.
+- **An extra finding** is one of Vedilo's findings that isn't in the audit and was judged in scope. Its precision is the share judged real.
 - **Out:** a line per page, a table per WCAG criterion (an issue counts once under each of its criteria, and once in the total), then recall of known violations and the precision of the extra findings overall. A criterion with nothing to count says "no known violations" or "no extra findings", never 0% or 100%. There is no target line: the target is Or's to set.
 - With `--reference`, it reads each page's merged file and labels the page with its label. A page with no merged file yet is listed as not counted.
 - **Refused, exit 1, nothing counted:** a merged file with an issue not settled, one set given twice, a broken file or a wrong format, a path inside the repo. Exit 2 is a usage error.
@@ -114,7 +114,7 @@ npm run adjudicate -- recall --reference ~/reference/reference-set.json
 | `src/build.ts` | The `build` command: reads, collects, writes the page, the key and the issues. With `--tie-break`, the page of the ties from the key and the issues. |
 | `src/merge.ts` | The `merge` command: checks the files against the key, maps choices to outcomes, counts them per criterion and writes the merged file. `readFirstRound()` and `disagreements()` are shared with the tie-break build. |
 | `src/reference.ts` | The reference-set index: its format, and reading it with every path checked against the repository. |
-| `src/match.ts` | The `match` command: proposes one-to-one matches between a page's audit and Ally's findings, and writes nothing. |
+| `src/match.ts` | The `match` command: proposes one-to-one matches between a page's audit and Vedilo's findings, and writes nothing. |
 | `src/recall.ts` | The `recall` command: recall of known violations, overall and per criterion, and the precision of the extra findings. |
 | `src/cli.ts`, `src/command.ts` | The command table, usage and exit codes. |
 

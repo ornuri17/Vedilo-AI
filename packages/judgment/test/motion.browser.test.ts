@@ -9,8 +9,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { MemoryEvidenceStore, observeMotion, observeViewFacts, type ObserveContext } from "@ally-ai/capture";
-import type { Environment, MotionWatchProbe, Observation, Rule } from "@ally-ai/shared";
+import { MemoryEvidenceStore, observeMotion, observeViewFacts, type ObserveContext } from "@vedilo/capture";
+import type { Environment, MotionWatchProbe, Observation, Rule } from "@vedilo/shared";
 import { pauseStopHide } from "../src/checks/motion.ts";
 import { launch } from "./pages.ts";
 

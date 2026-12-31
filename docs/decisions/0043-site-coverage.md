@@ -1,8 +1,8 @@
 # 0043 — Site coverage: pages, templates, site rules and link facts
 
-Date: 2026-12-29 · Status: Agent-decided (tech lead, on #75, "Technical plan"; engineer, issue #114, the choices marked as the engineer's). Feature K (#75, "Ally covers a whole site, not one flow"), card K1. Nothing protected changes: no fixture, rule, spec or benchmark file.
+Date: 2026-12-29 · Status: Agent-decided (tech lead, on #75, "Technical plan"; engineer, issue #114, the choices marked as the engineer's). Feature K (#75, "Vedilo covers a whole site, not one flow"), card K1. Nothing protected changes: no fixture, rule, spec or benchmark file.
 
-**Decision.** Ally can test a whole site, not one flow: it crawls a site's pages, groups them into templates, tests each template's first page in full and every other page lightly, compares pages for the four site criteria (2.4.5, 3.2.3, 3.2.4, 3.2.6), and folds a defect seen on many pages of one template into one finding that lists those pages. K1 adds the types every later card reads (`packages/shared/src/site.ts`: `SitePage`, `LinkFact`, the shape of `site-results.json` and `validateSiteResults`), the optional `Finding.pages`, and a link reader in capture (`readLinks`, `packages/capture/src/links.ts`, with `isScrubbedPageId`).
+**Decision.** Vedilo can test a whole site, not one flow: it crawls a site's pages, groups them into templates, tests each template's first page in full and every other page lightly, compares pages for the four site criteria (2.4.5, 3.2.3, 3.2.4, 3.2.6), and folds a defect seen on many pages of one template into one finding that lists those pages. K1 adds the types every later card reads (`packages/shared/src/site.ts`: `SitePage`, `LinkFact`, the shape of `site-results.json` and `validateSiteResults`), the optional `Finding.pages`, and a link reader in capture (`readLinks`, `packages/capture/src/links.ts`, with `isScrubbedPageId`).
 
 ## The tech lead's decisions
 

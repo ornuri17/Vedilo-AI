@@ -1,6 +1,6 @@
 // Checks for the controls rules (4.1.2). Comments map the rules' requiredEvidence lines to code.
 
-import type { A11yNode, A11ySnapshot } from "@ally-ai/shared";
+import type { A11yNode, A11ySnapshot } from "@vedilo/shared";
 import { probesOf } from "../judge.ts";
 import type { Check, CheckResult } from "../types.ts";
 import { ancestors, descendants, describe, firstSightings, INTERACTIVE_ROLES, isVisible, NATIVE_INTERACTIVE_TAGS, result } from "./util.ts";

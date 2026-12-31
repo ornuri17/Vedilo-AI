@@ -26,7 +26,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync } from "nod
 import { tmpdir } from "node:os";
 import { isAbsolute, join, posix, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { STANDING_LINE } from "@ally-ai/reporting";
+import { STANDING_LINE } from "@vedilo/reporting";
 import { compareRuns, EXIT, readReports, type ExitCode, type ReadReports } from "./cli.ts";
 import { fillCommitIds, publish, publishedText, type Fetch, type Published } from "./github.ts";
 import { inert, PR_MARKER, prText } from "./pr-text.ts";
@@ -37,10 +37,10 @@ import { DEFAULT_REPORT_ROOT, writeAtomic } from "./write.ts";
 export type Env = Readonly<Record<string, string | undefined>>;
 
 /** The action's inputs, as action.yml hands them to each step. */
-export const INPUT_ENV = { command: "ALLY_AI_COMMAND", setup: "ALLY_AI_SETUP", reportFolder: "ALLY_AI_REPORT_FOLDER", token: "ALLY_AI_GITHUB_TOKEN" } as const;
-export const STATE_FOLDER = "ally-ai-action";
+export const INPUT_ENV = { command: "VEDILO_COMMAND", setup: "VEDILO_SETUP", reportFolder: "VEDILO_REPORT_FOLDER", token: "VEDILO_GITHUB_TOKEN" } as const;
+export const STATE_FOLDER = "vedilo-action";
 export const STATE_FILE = "state.json";
-export const NO_REPORT_HEADING = "### Ally AI: no result";
+export const NO_REPORT_HEADING = "### Vedilo: no result";
 
 /**
  * Variables the team's commands never get, whatever the workflow put in the job's env: the tokens
@@ -187,7 +187,7 @@ export function fetchBase(options: ActionOptions = {}): number {
   const slot = newSlot();
   if ("reason" in base) {
     writeState(env, { slot, base });
-    log(`Ally AI: no base commit: ${base.reason}`);
+    log(`Vedilo: no base commit: ${base.reason}`);
     return 0;
   }
   if (git(["cat-file", "-e", `${base.sha}^{commit}`], checkout, { ...options, stdio: "ignore" }).status === 0) {
@@ -204,7 +204,7 @@ export function fetchBase(options: ActionOptions = {}): number {
     fetched = git(fetchArgs, checkout, options, withToken).status === 0;
   }
   writeState(env, { slot, base: fetched ? base : { sha: base.sha, reason: `the base commit ${slot} couldn't be fetched from origin` } });
-  if (!fetched) log(`Ally AI: the base commit ${short(base.sha)} couldn't be fetched from origin`);
+  if (!fetched) log(`Vedilo: the base commit ${short(base.sha)} couldn't be fetched from origin`);
   return 0;
 }
 
@@ -250,13 +250,13 @@ export function runTests(options: ActionOptions = {}): number {
     git(["worktree", "prune"], checkout, { ...options, stdio: "ignore" });
     const added = git(["worktree", "add", "--force", "--detach", worktree, state.base.sha], checkout, options);
     if (added.status === 0) {
-      log(`Ally AI: running the tests on the base commit ${short(state.base.sha)}`);
+      log(`Vedilo: running the tests on the base commit ${short(state.base.sha)}`);
       base = runOne(worktree, folder.folder, command, setup, childEnv, options);
     } else {
       base = { reason: `a worktree for the base commit ${baseRef(state, state.base.sha)} couldn't be added` };
     }
   }
-  log("Ally AI: running the tests on the pull request");
+  log("Vedilo: running the tests on the pull request");
   const head = runOne(checkout, folder.folder, command, setup, childEnv, options);
   writeState(env, { ...state, runs: { reportFolder: folder.folder, ...(worktree ? { worktree } : {}), base, head } });
   return 0;
@@ -294,7 +294,7 @@ async function deliver(text: string, ids: Record<string, string>, env: Env, opti
   // The comment went out: the job summary gets the same text, so the run's page shows it too.
   if (published.where === "comment" && env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, publishedText(text, ids));
   const log = options.log ?? console.log;
-  log(published.where === "comment" ? `Ally AI: ${published.action} the pull request comment` : `Ally AI: wrote the job summary (${published.reason})`);
+  log(published.where === "comment" ? `Vedilo: ${published.action} the pull request comment` : `Vedilo: wrote the job summary (${published.reason})`);
   return published;
 }
 
@@ -306,7 +306,7 @@ export async function publishResult(options: ActionOptions = {}): Promise<ExitCo
   const state = readState(env);
   const ids = commitIds(state);
   const fail = async (reason: string, notes: string[] = []) => {
-    log(`Ally AI: no result: ${fillCommitIds(reason, ids)}`);
+    log(`Vedilo: no result: ${fillCommitIds(reason, ids)}`);
     await deliver(noResultText(reason, notes), ids, env, options);
     return EXIT.invalid;
   };
@@ -329,7 +329,7 @@ export async function publishResult(options: ActionOptions = {}): Promise<ExitCo
   const baseNotes = read && !read.ok ? [`The base's report can't be read, so it counts as no baseline: ${inert(read.reason, 300)}`] : [];
   const result = compareRuns(olds, news);
   const code = result.fails ? EXIT.confirmed : EXIT.noConfirmed;
-  log(`Ally AI: compared ${displayPath(baseRoot)} with ${displayPath(headRoot)}: new ${result.new.length} (confirmed ${result.newConfirmed}), fixed ${result.fixed.length}, exit ${code}`);
+  log(`Vedilo: compared ${displayPath(baseRoot)} with ${displayPath(headRoot)}: new ${result.new.length} (confirmed ${result.newConfirmed}), fixed ${result.fixed.length}, exit ${code}`);
   await deliver(prText(result, { reportFolder, notes: [...baseNotes, ...notes] }), ids, env, options);
   return code;
 }
