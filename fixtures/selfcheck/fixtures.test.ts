@@ -163,7 +163,7 @@ describe("every fixture", () => {
 
   it("has a valid expected.json", () => {
     expect(issues).toEqual([]);
-    expect(fixtures).toHaveLength(43);
+    expect(fixtures).toHaveLength(48);
   });
 
   it("is served page-only: expected.json and other files are refused", async () => {
@@ -1278,4 +1278,176 @@ describe("widget fixtures (issue #161)", () => {
       expect(await page.locator("#panel-notifications").isVisible()).toBe(true);
     });
   });
+});
+
+describe("flash fixtures (2.3.1, issue #173)", () => {
+  // WCAG 2.2's thresholds, applied here to the page's own animation, not with capture's flash math.
+  const FIELD = { width: 341, height: 256 };
+  const FIELD_AREA = FIELD.width * FIELD.height;
+  type Rgb = [number, number, number];
+  interface ArtAnimation {
+    count: number;
+    playState: string;
+    duration: number;
+    iterations: number;
+    direction: string;
+    frames: { easing: string; color: Rgb }[];
+    box: { x: number; y: number; width: number; height: number };
+    others: { x: number; y: number; width: number; height: number }[];
+  }
+
+  /** The panel's one animation as the page declares it (getAnimations), its box, and the boxes of the page's other visible parts. */
+  const artAnimation = (page: Page): Promise<ArtAnimation> =>
+    page.evaluate(() => {
+      const art = document.getElementById("art")!;
+      const [animation] = art.getAnimations();
+      const effect = animation!.effect as KeyframeEffect;
+      const timing = effect.getComputedTiming();
+      const probe = document.createElement("i");
+      document.body.append(probe);
+      const rgb = (value: string): [number, number, number] => {
+        probe.style.backgroundColor = value;
+        const [r, g, b] = getComputedStyle(probe).backgroundColor.match(/\d+/g)!.map(Number);
+        return [r!, g!, b!];
+      };
+      const frames = effect.getKeyframes().map((frame) => ({ easing: frame.easing, color: rgb(String(frame.backgroundColor)) }));
+      probe.remove();
+      const boxOf = (element: Element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return { x, y, width, height };
+      };
+      const others = Array.from(document.querySelectorAll("header > *, main > :not(#art), footer"), boxOf);
+      return {
+        count: document.getAnimations().length,
+        playState: animation!.playState,
+        duration: Number(timing.duration),
+        iterations: Number(timing.iterations),
+        direction: String(timing.direction),
+        frames,
+        box: boxOf(art),
+        others,
+      };
+    });
+
+  const linear = (value: number) => {
+    const channel = value / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance = ([r, g, b]: Rgb) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+  /** CIE 1976 u′v′ of an sRGB colour. */
+  const chromaticity = ([r, g, b]: Rgb) => {
+    const [R, G, B] = [linear(r), linear(g), linear(b)];
+    const X = 0.4124 * R + 0.3576 * G + 0.1805 * B;
+    const Y = 0.2126 * R + 0.7152 * G + 0.0722 * B;
+    const Z = 0.0193 * R + 0.1192 * G + 0.9505 * B;
+    const d = X + 15 * Y + 3 * Z;
+    return [(4 * X) / d, (9 * Y) / d] as const;
+  };
+  const saturatedRed = ([r, g, b]: Rgb) => linear(r) / (linear(r) + linear(g) + linear(b)) >= 0.8;
+  const isGeneralFlashPair = (a: Rgb, b: Rgb) => Math.abs(luminance(a) - luminance(b)) >= 0.1 && Math.min(luminance(a), luminance(b)) < 0.8;
+  const isRedFlashPair = (a: Rgb, b: Rgb) => {
+    const [ua, va] = chromaticity(a);
+    const [ub, vb] = chromaticity(b);
+    return (saturatedRed(a) || saturatedRed(b)) && Math.hypot(ua - ub, va - vb) > 0.2;
+  };
+  const same = (a: Rgb, b: Rgb) => a.every((value, index) => value === b[index]);
+
+  /** The colour changes in one iteration: between keyframes, and from the last back to the first unless the animation alternates. */
+  function changes(animation: ArtAnimation): [Rgb, Rgb][] {
+    const colors = animation.frames.map((frame) => frame.color);
+    const pairs = colors.slice(1).map((color, index) => [colors[index]!, color] as [Rgb, Rgb]);
+    if (!animation.direction.startsWith("alternate")) pairs.push([colors.at(-1)!, colors[0]!]);
+    return pairs.filter(([a, b]) => !same(a, b));
+  }
+  /** A flash is a pair of opposing changes, so half the changes in a second. */
+  const flashesPerSecond = (animation: ArtAnimation) => changes(animation).length / 2 / (animation.duration / 1000);
+  const overlaps = (a: ArtAnimation["box"], b: ArtAnimation["box"]) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+  for (const viewport of VIEWPORTS) {
+    const size = `${viewport.width}×${viewport.height}`;
+    const check = (id: string, expectations: (animation: ArtAnimation) => void) =>
+      withFixture(
+        id,
+        async (page) => {
+          const animation = await artAnimation(page);
+          expect(animation.count).toBe(1);
+          expect(animation.playState).toBe("running");
+          expect(animation.iterations).toBe(Infinity);
+          // The panel is in the view as loaded and covers none of the page's text or controls.
+          expect(animation.box.x).toBeGreaterThanOrEqual(0);
+          expect(animation.box.y).toBeGreaterThanOrEqual(0);
+          expect(animation.box.x + animation.box.width).toBeLessThanOrEqual(viewport.width);
+          expect(animation.box.y + animation.box.height).toBeLessThanOrEqual(viewport.height);
+          expect(animation.others.filter((other) => other.width > 0 && overlaps(animation.box, other))).toEqual([]);
+          expectations(animation);
+        },
+        viewport,
+      );
+    const coversAField = (animation: ArtAnimation) => {
+      expect(animation.box.width).toBeGreaterThanOrEqual(FIELD.width);
+      expect(animation.box.height).toBeGreaterThanOrEqual(FIELD.height);
+    };
+    const switches = (animation: ArtAnimation) => expect(animation.frames.every((frame) => frame.easing === "steps(1)" || frame.easing === "steps(1, end)")).toBe(true);
+
+    it(`fx-44: at ${size} the panel fades between black and white over 2 s each way, one flash every 4 s`, () =>
+      check("fx-44", (animation) => {
+        coversAField(animation);
+        expect(animation.direction).toBe("alternate");
+        expect(animation.duration).toBe(2000);
+        expect(animation.frames.every((frame) => frame.easing === "ease-in-out")).toBe(true);
+        expect(changes(animation).map(([a, b]) => isGeneralFlashPair(a, b))).toEqual([true]);
+        expect(flashesPerSecond(animation)).toBe(0.25);
+      }));
+
+    it(`fx-45: at ${size} the panel, over a whole field, switches between black and white five times a second`, () =>
+      check("fx-45", (animation) => {
+        coversAField(animation);
+        switches(animation);
+        expect(changes(animation).every(([a, b]) => isGeneralFlashPair(a, b))).toBe(true);
+        expect(flashesPerSecond(animation)).toBe(5);
+      }));
+
+    it(`fx-46: at ${size} the panel, over a whole field, switches between black and white three times a second, not more`, () =>
+      check("fx-46", (animation) => {
+        coversAField(animation);
+        switches(animation);
+        expect(changes(animation).every(([a, b]) => isGeneralFlashPair(a, b))).toBe(true);
+        expect(flashesPerSecond(animation)).toBe(3);
+      }));
+
+    it(`fx-47: at ${size} the panel, over a whole field, switches between saturated red and a grey of the same luminance four times a second`, () =>
+      check("fx-47", (animation) => {
+        coversAField(animation);
+        switches(animation);
+        const pairs = changes(animation);
+        expect(pairs.every(([a, b]) => isRedFlashPair(a, b))).toBe(true);
+        expect(pairs.some(([a, b]) => isGeneralFlashPair(a, b))).toBe(false);
+        expect(flashesPerSecond(animation)).toBe(4);
+      }));
+
+    it(`fx-48: at ${size} the panel switches between black and white six times a second, on under a quarter of a field`, () =>
+      check("fx-48", (animation) => {
+        switches(animation);
+        expect(animation.box.width * animation.box.height).toBeLessThanOrEqual(FIELD_AREA / 4);
+        expect(changes(animation).every(([a, b]) => isGeneralFlashPair(a, b))).toBe(true);
+        expect(flashesPerSecond(animation)).toBe(6);
+      }));
+  }
+
+  for (const id of ["fx-44", "fx-45", "fx-46", "fx-47", "fx-48"]) {
+    it(`${id}: the Pause animation button is the first Tab stop, before fx-01's, and Enter pauses and restarts the panel`, async () => {
+      await withFixture(id, async (page) => {
+        expect(await tabSequence(page, 10)).toEqual(["pause-art", "full-name", "email", "password", "tips", "open-terms", "Create account", "Privacy", "Help", "Contact"]);
+      });
+      await withFixture(id, async (page) => {
+        expect(await tabTo(page, "#pause-art")).toBe(true);
+        await page.keyboard.press("Enter");
+        expect(await attribute(page, "#pause-art", "aria-pressed")).toBe("true");
+        expect((await artAnimation(page)).playState).toBe("paused");
+        await page.keyboard.press("Enter");
+        expect(await attribute(page, "#pause-art", "aria-pressed")).toBe("false");
+        expect((await artAnimation(page)).playState).toBe("running");
+      });
+    });
+  }
 });

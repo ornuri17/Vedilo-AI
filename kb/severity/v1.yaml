@@ -25,6 +25,7 @@ defaults:
   rule.focus.dialog: moderate
   rule.controls.state-exposed: serious
   rule.tables.structure: moderate
+  rule.flash.three-flashes: critical
 # A finding whose defect stops a keyboard user completing the flow is raised to this severity.
 escalations:
   blocksKeyboardCompletion: critical

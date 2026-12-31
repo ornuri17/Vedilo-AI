@@ -177,7 +177,7 @@ describe("judge with no-pass criteria (decision 0054)", () => {
       },
     ]);
     expect(coverage.every((item) => validateCoverageEntry(item, rules).ok)).toBe(true);
-    // The same results with the real list, where no row sets noPass yet, still read pass.
+    // The same results with the real list, where 3.3.1 doesn't set noPass, still read pass.
     expect(judgeWith([check]).coverage.map((item) => item.outcome)).toEqual(["pass"]);
   });
 

@@ -1,0 +1,37 @@
+id: rule.flash.three-flashes
+version: 1
+wcag: ["2.3.1"]
+appliesWhen:
+  - the view as loaded is recorded with the flash-record probe, which counts the flashes of its own rendered frames
+preconditions:
+  - the flash-record probe recorded the view, with no input sent and nothing run in the page, for 0.5 s after its first frame when nothing changed on screen and for 10 s otherwise
+requiredEvidence:
+  confirmed_failure:
+    - in one second of the recording, more than three general flashes, or more than three red flashes, over the same parts of the view
+    - and those parts flash together, their mean brightness (or colour) flashing too, over more than 25% of a field of 341 by 256 CSS px
+    - a general flash is a pair of opposing changes in relative luminance of 0.1 or more where the darker state is below 0.80
+    - a red flash is a pair of opposing changes where one state is a saturated red (red is at least 80% of the linear red, green and blue) and the two states are more than 0.2 apart in CIE 1976 u′v′ chromaticity
+    - a flash counts in a second when its first change starts and its second change ends inside it, with the start taken from the last frame before the change and, when frames came without changes, twice the longest gap between frames added (once for each end of the second), so a late or lost frame never adds a flash
+  pass:
+    - in every second of the recording, no more than three general and no more than three red flashes, or they cover no more than 25% of any 341 by 256 CSS px field
+    - 2.3.1 is a no-pass criterion, so this is reported as not_tested with the window recorded and the most flashes in a second (decision 0054), never as a pass
+acceptedImplementations:
+  - a flash of three a second or fewer, at any size
+  - a flash over no more than a quarter of a 341 by 256 CSS px field, at any rate
+  - a slow fade between dark and light, since a fade counts as one change however many frames it takes, so a fade of a second each way is one flash every two seconds
+  - changes in relative luminance under 0.1, or with both states at 0.80 or brighter
+  - a red that is not saturated, or a change between colours less than 0.2 apart in u′v′
+notThisRule:
+  - moving, blinking or scrolling content with no way to pause, stop or hide it (2.2.2, outside phase 1)
+  - motion animation triggered by an interaction (2.3.3, level AAA, outside phase 1)
+  - the content of a video or audio track, its captions or description (1.2.1 to 1.2.5, outside phase 1)
+  - the contrast of text or controls in either state of a flash (1.4.3 and 1.4.11, outside phase 1)
+inconclusiveWhen:
+  - parts of the view had more than three flashes in one second over more than 25% of a field, but their mean brightness or colour didn't flash with them, which is what moving content such as scrolling text or a pan does; a flash may still hide in it
+limitations:
+  - frames can be dropped or drawn late in a headless run under load; the count allows for twice the longest gap between frames, so it can undercount a flash close to three a second, most for content whose own frames come slowly (a video at 5 frames a second), never overcount one
+  - frames are measured at most 640 px wide and as the mean of each cell, so a fine pattern (stripes or a checkerboard that flashes) averages away
+  - black and white parts that swap places in step keep the mean flat, so a pattern reversal reads inconclusive, not confirmed
+  - only what was played is seen, for at most 10 s, in the view as loaded; what is scrolled away, video not played and animation in states Ally didn't reach are not seen
+  - a clean recording covers only its window, so the criterion is reported as needing a person, never as a pass
+minEvidenceStrength: browser_interaction

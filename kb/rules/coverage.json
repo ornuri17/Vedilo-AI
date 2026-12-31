@@ -61,6 +61,24 @@
         "fx-43.p2"
       ]
     },
+    "rule.flash.three-flashes": {
+      "fixtures": [
+        "fx-44",
+        "fx-45",
+        "fx-46",
+        "fx-47",
+        "fx-48"
+      ],
+      "defects": [
+        "fx-45.d1",
+        "fx-47.d1"
+      ],
+      "passes": [
+        "fx-44.p1",
+        "fx-46.p1",
+        "fx-48.p1"
+      ]
+    },
     "rule.focus.dialog": {
       "fixtures": [
         "fx-36",

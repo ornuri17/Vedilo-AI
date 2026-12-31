@@ -33,7 +33,7 @@ describe("the audit result", () => {
     expect(result.state).toBe("no_failures");
     expect(result.ledger).toEqual({ criteriaVersion: knowledge().criteria.version, total: 55, counts, testedIn: expect.any(Object) });
     expect(result.message).toBe(
-      `No failures found. This is not a pass: 0 checks were inconclusive and 0 criteria were not tested; of the 55 criteria, ${counts.settled} are settled by Ally, ${counts["needs a person"]} need a person and ${counts["not built yet"]} are not built yet.`,
+      `No failures found. This is not a pass: 0 checks were inconclusive and 0 criteria were not tested; of the 55 criteria, ${counts.settled} are settled by Ally, 1 is flagged only, ${counts["needs a person"]} need a person and ${counts["not built yet"]} are not built yet.`,
     );
     expect(Object.keys(result.ledger.counts)).toEqual([...LEDGER_STATUSES]);
     expect(Object.keys(result.ledger.counts)).not.toContain("pass");
@@ -42,8 +42,10 @@ describe("the audit result", () => {
   it("counts a criterion whose rules weren't run as not tested in this run", () => {
     const result = buildResult({ ...call, coverage: [tested("1.3.1", "rule.forms.label-present")], notTested: [{ ruleId: "rule.focus.order", ruleVersion: 1, criteria: ["2.4.3"], reason: "needs keyboard steps" }] });
     const before = countStatuses(knowledge().criteria.statuses);
-    expect(result.ledger.counts).toEqual({ ...before, settled: 1, "not tested in this run": before.settled - 1 });
-    expect(result.message).toContain(`; of the 55 criteria, 1 is settled by Ally, ${before["needs a person"]} need a person, ${before["not built yet"]} are not built yet and ${before.settled - 1} were not tested in this run.`);
+    // The flagged only criterion (2.3.1) wasn't run either.
+    const notRun = before.settled - 1 + before["flagged only"];
+    expect(result.ledger.counts).toEqual({ ...before, settled: 1, "flagged only": 0, "not tested in this run": notRun });
+    expect(result.message).toContain(`; of the 55 criteria, 1 is settled by Ally, ${before["needs a person"]} need a person, ${before["not built yet"]} are not built yet and ${notRun} were not tested in this run.`);
   });
 
   it("keeps the failures-found message and still counts the ledger", () => {

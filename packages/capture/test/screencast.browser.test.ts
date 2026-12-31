@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Environment, EvidenceRef } from "@ally-ai/shared";
-import { FLASH_RECORD_MAX_MS, MemoryEvidenceStore, observeFlashes, recordFlashes, type EvidenceStore, type ObserveContext } from "../src/index.ts";
+import { FLASH_RECORD_MAX_MS, FLASH_RECORD_STILL_MS, MemoryEvidenceStore, observeFlashes, recordFlashes, type EvidenceStore, type ObserveContext } from "../src/index.ts";
 import { launch, openHtml } from "./helpers.ts";
 
 const ENVIRONMENT: Environment = { browser: "chromium", userAgent: "flash-test", viewport: { width: 1000, height: 700 }, locale: "en-US", timezone: "UTC", featureFlags: [] };
@@ -48,12 +48,13 @@ async function recorded(body: string, options: Parameters<typeof recordFlashes>[
 }
 
 describe("recordFlashes", () => {
-  it("stops after a second on a still view, and counts nothing", async () => {
+  it("stops soon after its first frame on a still view, and counts nothing", async () => {
     const probe = await recorded("<p>Nothing moves here</p>");
     expect(probe).toMatchObject({ kind: "flashes", stopped: "static", viewport: { width: 1000, height: 700 }, general: { worstPerSecond: 0, area: 0 }, red: { worstPerSecond: 0, area: 0 }, evidence: [] });
     expect(probe.frames).toBeLessThanOrEqual(1);
-    expect(probe.windowMs).toBeGreaterThanOrEqual(1000);
-    expect(probe.windowMs).toBeLessThan(1500);
+    // The still wait runs from the first frame (#173): at least that long, and far less than a second more.
+    expect(probe.windowMs).toBeGreaterThanOrEqual(FLASH_RECORD_STILL_MS);
+    expect(probe.windowMs).toBeLessThan(FLASH_RECORD_STILL_MS + 500);
   });
 
   it("counts a full-view black and white flash at 5 per second over the whole field", async () => {
@@ -197,7 +198,7 @@ describe("flash-record over every fixture page", () => {
   // At least the 29 locked ones; no exact count, so a fixture added on main (fx-30 to fx-32, #158) is checked, not a failure.
   it("finds the fixtures", () => expect(FIXTURE_IDS.length).toBeGreaterThanOrEqual(29));
 
-  it("records every page without a failure, and none flashes", { timeout: 600_000 }, async () => {
+  it("records every page without a failure, and only the 2.3.1 pages flash", { timeout: 600_000 }, async () => {
     const outcomes: { id: string; error?: string; stopped?: string; general?: number; red?: number }[] = [];
     const queue = [...FIXTURE_IDS];
     // Four pages at a time, each in its own context.
@@ -216,7 +217,16 @@ describe("flash-record over every fixture page", () => {
     }));
     outcomes.sort((a, b) => a.id.localeCompare(b.id));
     expect(outcomes.filter((outcome) => outcome.error)).toEqual([]);
-    // None of them flashes today; a flash here needs a look before the 2.3.1 rule lands.
-    expect(outcomes.filter((outcome) => (outcome.general ?? 0) > 0 || (outcome.red ?? 0) > 0)).toEqual([]);
+    // Only the 2.3.1 pages flash (#173): fx-45 five general a second, fx-46 three, fx-47 four red,
+    // fx-48 six on a small panel. A flash anywhere else needs a look. Four pages record at once here,
+    // so a lost frame may cost a flash, but never adds one, and each stays on its side of three.
+    const flashing = outcomes.filter((outcome) => (outcome.general ?? 0) > 0 || (outcome.red ?? 0) > 0);
+    expect(flashing.map(({ id, stopped, general = 0, red = 0 }) => ({ id, stopped, general: general > 3 ? "over 3" : general > 0 ? "1 to 3" : 0, red: red > 3 ? "over 3" : red > 0 ? "1 to 3" : 0 }))).toEqual([
+      { id: "fx-45", stopped: "limit", general: "over 3", red: 0 },
+      { id: "fx-46", stopped: "limit", general: "1 to 3", red: 0 },
+      { id: "fx-47", stopped: "limit", general: 0, red: "over 3" },
+      { id: "fx-48", stopped: "limit", general: "over 3", red: 0 },
+    ]);
+    expect(flashing.every(({ id, general = 0, red = 0 }) => Math.max(general, red) <= { "fx-45": 5, "fx-46": 3, "fx-47": 4, "fx-48": 6 }[id]!)).toBe(true);
   });
 });

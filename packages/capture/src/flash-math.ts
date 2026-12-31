@@ -115,13 +115,51 @@ export function chromaticity(r: number, g: number, b: number): { u: number; v: n
 
 /** One change of a cell: from the frame `from` to the frame `to`, rising or falling. */
 interface Transition {
-  /** When the change started: the frame after `from`, the first that differs. */
+  /**
+   * When the change started, at the earliest: the last frame still showing the state at `from`
+   * when frames repeat (see timed), else the frame after `from`, the first that differs.
+   */
   start: number;
   /** When it ended: the frame `to`. */
   end: number;
   up: boolean;
   from: number;
   to: number;
+  /** How far the frames' times may be off, in seconds, from the previous change's end to this one's (see timed). */
+  slack: number;
+}
+
+/**
+ * Sets each transition's start and slack from how the frames came (decision 173-flash-rule).
+ * `repeats(i)` is true when frame i shows the same as frame i - 1.
+ *
+ * The screencast sends a frame on each change and, while anything on the page animates, on every
+ * frame the browser draws, even when this series shows the same again. Where the series repeats a
+ * state anywhere, frames were coming without changes, so a gap between two of them is the browser
+ * falling behind: the change came after the last frame before it, which is its start, and a
+ * frame's time may be off by up to the gap before it. Under load the browser drew a state late and
+ * the next on time, so a 3 a second flash measured four in 0.95 s. The largest gap since the
+ * previous change is the slack. A second's flashes must fit with twice it added, as the frame
+ * that opens the second and the one that closes it may each be off, in opposite directions (on CI a
+ * single slack still let a 3 a second flash count four), so lost or late frames can only lower a
+ * count, never raise it. Where no state repeats, frames came only on
+ * changes, so a frame's time is the change's, and gaps say nothing: no slack.
+ */
+function timed(transitions: Transition[], times: number[], repeats: (index: number) => boolean): Transition[] {
+  let flowing = false;
+  for (let index = 1; !flowing && index < times.length; index += 1) flowing = repeats(index);
+  if (!flowing) return transitions;
+  let previousEnd = 0;
+  for (const transition of transitions) {
+    let last = transition.from;
+    while (last + 1 < transition.to && repeats(last + 1)) last += 1;
+    transition.start = times[last]!;
+    let slack = 0;
+    for (let index = previousEnd + 1; index <= transition.to; index += 1) slack = Math.max(slack, times[index]! - times[index - 1]!);
+    transition.slack = slack;
+    previousEnd = transition.to;
+  }
+  return transitions;
 }
 
 /**
@@ -135,7 +173,7 @@ function generalTransitions(luminance: ArrayLike<number>, times: number[]): Tran
   if (n < 2) return out;
   const emit = (from: number, to: number) => {
     const darker = Math.min(luminance[from]!, luminance[to]!);
-    if (darker < GENERAL_FLASH_DARKER_BELOW) out.push({ start: times[from + 1]!, end: times[to]!, up: luminance[to]! > luminance[from]!, from, to });
+    if (darker < GENERAL_FLASH_DARKER_BELOW) out.push({ start: times[from + 1]!, end: times[to]!, up: luminance[to]! > luminance[from]!, from, to, slack: 0 });
   };
   let dir = 0;
   let pivot = 0;
@@ -162,7 +200,7 @@ function generalTransitions(luminance: ArrayLike<number>, times: number[]): Tran
   }
   // The last change happened, even with no change back after it.
   if (dir !== 0) emit(pivot, extreme);
-  return out;
+  return timed(out, times, (index) => luminance[index] === luminance[index - 1]);
 }
 
 /**
@@ -189,7 +227,7 @@ function redTransitions(rgb: [number, number, number][], times: number[]): Trans
         if (red[index] === inRed && distance(index, i) > best) [farthest, best] = [index, distance(index, i)];
       }
       if (farthest >= 0) {
-        out.push({ start: times[farthest + 1]!, end: times[i]!, up: !inRed, from: farthest, to: i });
+        out.push({ start: times[farthest + 1]!, end: times[i]!, up: !inRed, from: farthest, to: i, slack: 0 });
         inRed = !inRed;
         history = [i];
         continue;
@@ -197,10 +235,14 @@ function redTransitions(rgb: [number, number, number][], times: number[]): Trans
     }
     history.push(i);
   }
-  return out;
+  return timed(out, times, (index) => rgb[index]!.every((value, channel) => value === rgb[index - 1]![channel]));
 }
 
-/** The most flashes in [start, start + 1 s): opposing transitions paired in order, each pair wholly inside. `paired` holds both transitions of each. */
+/**
+ * The most flashes in [start, start + 1 s): opposing transitions paired in order, each pair wholly
+ * inside even with twice the largest slack of the transitions so far added. `paired` holds both
+ * transitions of each.
+ */
 function flashesFrom(transitions: Transition[], start: number): { count: number; first?: Transition; paired: Transition[] } {
   // The first transition that starts in the window, by bisection: transitions are in time order.
   let [index, high] = [0, transitions.length];
@@ -210,10 +252,12 @@ function flashesFrom(transitions: Transition[], start: number): { count: number;
     else high = middle;
   }
   const paired: Transition[] = [];
+  let slack = 0;
   for (; index + 1 < transitions.length; ) {
     const a = transitions[index]!;
     const b = transitions[index + 1]!;
-    if (b.end - start >= 1 - EPSILON) break;
+    slack = Math.max(slack, a.slack, b.slack);
+    if (b.end + 2 * slack - start >= 1 - EPSILON) break;
     if (a.up !== b.up) {
       paired.push(a, b);
       index += 2;

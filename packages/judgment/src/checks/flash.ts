@@ -1,6 +1,5 @@
 // The check for rule.flash.three-flashes v1 (2.3.1 Three Flashes or Below Threshold), over the
-// flash-record probe (decision #102). It is exported as FLASH_CHECKS but not in CHECKS: judge()
-// throws for a check whose rule isn't loaded, and the rule file lands in its own card.
+// flash-record probe (decision #102). It is in CHECKS since its rule landed (decision 173-flash-rule).
 //
 // A recording breaches the threshold when more than three general flashes, or more than three red
 // flashes, happen in one second over more than a quarter of a 341 by 256 CSS px field, and the
@@ -10,7 +9,7 @@
 // may still be a flash the measure can't tell apart from the motion around it: inconclusive, for a
 // person to watch, never a guess either way. A recording under the threshold is a pass for what was
 // recorded only: the result says how long and how many flashes, and the criterion's no-pass row
-// (its own card) shows it as not tested with that reason, never as a pass.
+// in PHASE1_CRITERIA shows it as not tested with that reason, never as a pass.
 
 import { MAX_FLASH_AREA, MAX_FLASHES_PER_SECOND } from "@ally-ai/capture";
 import type { FlashSummary, ProbeResult } from "@ally-ai/shared";
