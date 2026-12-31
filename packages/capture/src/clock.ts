@@ -14,7 +14,7 @@
 // reason. It sends no input. Only the elapsed time, what changed (scrubbed, no URL) and the scrubbed
 // tree diff are kept.
 
-import type { Dialog, Page, Request } from "playwright";
+import type { Clock, Dialog, Page, Request } from "playwright";
 import type { A11ySnapshot, ProbeResult, TimeLimitChange, TreeDiff } from "@ally-ai/shared";
 import { diffSnapshots, subtreeText } from "./diff.ts";
 import { nextStepId, stepObservation, type ObserveContext, type Observed } from "./observe.ts";
@@ -48,7 +48,7 @@ const FOLLOW_UP_MS = 1_000;
 const BASELINE_MS = 1_000;
 /** Real time given at each checkpoint for work that isn't a timer (a fetch's answer, a render). */
 const SETTLE_MS = 250;
-/** Ahead of the flowing fake clock when it is paused, so the pause never lands behind it. */
+/** Ahead of the flowing fake clock when it is paused; enough when the pause reaches the page in time (see pauseAhead). */
 const PAUSE_MARGIN_MS = 250;
 
 const TEXT_CAP = 600;
@@ -66,6 +66,24 @@ export interface ClockOptions {
 
 /** Why a clock-advance step measured nothing; the executor skips the step with this reason. */
 export const CLOCK_OTHER_PAGE = "the run's opener loads the flow's start page and the step's view is another page, so that page's clock wasn't measured";
+
+/**
+ * Pauses the flowing fake clock a little ahead of where it is (decision #212). The target is taken in
+ * Node, but the page compares it with its own clock, which runs on until the command arrives. When
+ * the command is slower than the margin, Playwright throws "Cannot fast-forward to the past", but only
+ * after it has paused that clock in every frame. A paused clock doesn't move, and it is behind the
+ * real one (it started at Node's time and runs no faster), so a target taken after that failure is
+ * ahead of it however late the second command arrives. There is no third try: a second failure
+ * means Playwright no longer pauses first, and the probe fails rather than guess.
+ */
+async function pauseAhead(clock: Clock): Promise<void> {
+  try {
+    await clock.pauseAt(Date.now() + PAUSE_MARGIN_MS);
+  } catch (error) {
+    if (!/Cannot fast-forward to the past/.test((error as Error)?.message ?? "")) throw error;
+    await clock.pauseAt(Date.now() + PAUSE_MARGIN_MS);
+  }
+}
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** Whitespace collapsed, cut at `cap` characters, then scrubbed. */
@@ -139,7 +157,7 @@ export async function advanceClock(open: OpenFreshPage, options: ClockOptions & 
     // The opener's load ran on the real clock; this one runs on the fake one from its first script.
     await page.reload();
     await sleep(BASELINE_MS);
-    await clock.pauseAt(Date.now() + PAUSE_MARGIN_MS);
+    await pauseAhead(clock);
 
     const loadedUrl = page.url();
     if (options.pageUrl !== undefined && withoutFragment(loadedUrl) !== withoutFragment(options.pageUrl)) return null;
