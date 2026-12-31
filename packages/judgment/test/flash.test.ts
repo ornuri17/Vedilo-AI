@@ -26,7 +26,7 @@ describe("rule.flash.three-flashes check", () => {
     const [result] = run(probe({ general: together(4, 0.2501, 1200), evidence: PEAK }));
     expect(result).toMatchObject({ verdict: "confirmed_failure", criteria: ["2.3.1"], strength: "browser_interaction", evidence: PEAK });
     expect(result!.element).toBeUndefined();
-    expect(result!.observed).toBe("recorded the view for 10.0 s (420 frames): 4 general flashes in one second, together over 25% of a 341 by 256 px field, 1.2 s in");
+    expect(result!.observed).toBe("recorded the view for 10 s: 4 general flashes in one second, together over 25% of a 341 by 256 px field, 1.2 s in");
   });
 
   it("confirms red flashes on their own", () => {
@@ -50,7 +50,7 @@ describe("rule.flash.three-flashes check", () => {
     const [result] = run(probe({ general: apart(6, 0.9766, 300) }));
     expect(result).toMatchObject({ verdict: "inconclusive", criteria: ["2.3.1"], strength: "browser_interaction" });
     expect(result!.observed).toBe(
-      "recorded the view for 10.0 s (420 frames): parts of the view had up to 6 general flashes in one second, over 98% of a 341 by 256 px field, 0.3 s in, but not together; " +
+      "recorded the view for 10 s: parts of the view had up to 6 general flashes in one second, over 98% of a 341 by 256 px field, 0.3 s in, but not together; " +
         "the screen's brightness over that area didn't flash with them, which is what moving content such as scrolling text or a pan does; whether a flash hides in it needs a person to watch the page",
     );
   });
@@ -71,7 +71,7 @@ describe("rule.flash.three-flashes check", () => {
   it("passes 3 flashes a second over the whole field: the count is at the threshold, not above it", () => {
     const [result] = run(probe({ general: together(3, 0, 0) }));
     expect(result!.verdict).toBe("pass");
-    expect(result!.observed).toBe("recorded the view for 10.0 s (420 frames): at most 3 general and 0 red flashes in any one second");
+    expect(result!.observed).toBe("recorded the view for 10 s: at most 3 general and 0 red flashes in any one second");
   });
 
   it("passes many flashes on a quarter of the field or less, and says the area", () => {
@@ -84,18 +84,43 @@ describe("rule.flash.three-flashes check", () => {
     for (const counts of [{}, { red: together(3, 1, 0) }, { general: together(6, 0.25, 0) }]) {
       const [result] = run(probe({ stopped: "unclear", frames: 21, ...counts }));
       expect(result!.verdict).toBe("inconclusive");
-      expect(result!.observed).toMatch(/^recorded the view for 10\.0 s \(21 frames\): counted at most \d general and \d red flashes in any one second, but the browser sent its frames too late or too far apart to tell whether any one second had more than three flashes, so the counts may be below the page's; a person needs to watch the page/);
+      expect(result!.observed).toMatch(/^recorded the view for 10 s: counted at most \d general and \d red flashes in any one second, but the browser sent its frames too late or too far apart to tell whether any one second had more than three flashes, so the counts may be below the page's; a person needs to watch the page/);
     }
     // A breach counted from late frames stands: they only lower a count.
     expect(run(probe({ stopped: "unclear", red: together(4, 1, 0) }))[0]!.verdict).toBe("confirmed_failure");
   });
 
-  it("says a still view's still wait, the same whatever its window measured", () => {
-    // A still view's window is its still wait plus how long the browser took, which differs from
-    // run to run (0.5 s and 0.6 s on CI; longer when the browser was slow and it waited again).
-    const results = [449, 500, 549, 551, 649, 1003, 1551, 4999, 10_000].map((windowMs) => run(probe({ stopped: "static", windowMs, frames: 1 }))[0]!);
-    expect(new Set(results.map((result) => result.verdict))).toEqual(new Set(["pass"]));
-    expect(new Set(results.map((result) => result.observed))).toEqual(new Set(["nothing on screen changed in the 0.5 s after the view's first frame: at most 0 general and 0 red flashes in any one second"]));
+  it("says a still view stopped half a second after its first frame, and a view that sent no frame", () => {
+    const [still] = run(probe({ stopped: "static", windowMs: 530, frames: 1 }));
+    expect(still).toMatchObject({ verdict: "pass", observed: "nothing on screen changed in the 0.5 s after the first frame of recording the view: at most 0 general and 0 red flashes in any one second" });
+    const [blank] = run(probe({ stopped: "static", windowMs: 10_004, frames: 0 }));
+    expect(blank).toMatchObject({ verdict: "pass", observed: "no frame of the view came in 10 s of recording: at most 0 general and 0 red flashes in any one second" });
+  });
+
+  // Decision 241-flash-reason-text: the window and frame count are measured, so a busy machine
+  // changes them (fx-01 gave 0.5 s in one run and 0.6 s in the next). The text must not.
+  it("gives the same text for the same verdict whatever window and frame count the machine measured", () => {
+    const cases: { name: string; over: Partial<FlashesProbe> }[] = [
+      { name: "still view", over: { stopped: "static", frames: 1 } },
+      { name: "still view, two frames of one picture", over: { stopped: "static", frames: 2 } },
+      { name: "no frame", over: { stopped: "static", frames: 0 } },
+      { name: "clean recording", over: { general: together(3, 1, 0) } },
+      { name: "frames too late to count (#222)", over: { stopped: "unclear" } },
+      { name: "no frame by the limit (#222)", over: { stopped: "unclear", frames: 0 } },
+      { name: "flashes apart", over: { general: apart(6, 1, 300) } },
+      { name: "flashes together", over: { general: together(5, 1, 200) } },
+    ];
+    const windows = [501, 549, 551, 649, 1_020, 9_999, 10_000, 10_049, 10_051, 10_499, 10_600];
+    const frameCounts = [1, 2, 60, 420, 601];
+    for (const { name, over } of cases) {
+      const texts = new Set<string>();
+      for (const windowMs of windows) {
+        for (const frames of over.frames === undefined ? frameCounts : [over.frames]) {
+          for (const result of run(probe({ ...over, windowMs, frames }))) texts.add(`${result.verdict}: ${result.observed}`);
+        }
+      }
+      expect([name, texts.size]).toEqual([name, 1]);
+    }
   });
 
   it("judges each recording, and nothing without one", () => {
@@ -115,7 +140,7 @@ describe("rule.flash.three-flashes check", () => {
         ruleId: "rule.flash.three-flashes",
         outcome: "not_tested",
         reasonCode: "needs_person",
-        reason: "recorded the view for 10.0 s (420 frames): at most 3 general and 0 red flashes in any one second",
+        reason: "recorded the view for 10 s: at most 3 general and 0 red flashes in any one second",
       }),
     ]);
     expect(clean.coverage.every((entry) => validateCoverageEntry(entry, rules).ok)).toBe(true);

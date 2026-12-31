@@ -13,7 +13,7 @@
 // the criterion's no-pass row in PHASE1_CRITERIA shows it as not tested with that reason, never as
 // a pass.
 
-import { FLASH_RECORD_STILL_MS, MAX_FLASH_AREA, MAX_FLASHES_PER_SECOND } from "@ally-ai/capture";
+import { FLASH_RECORD_MAX_MS, FLASH_RECORD_STILL_MS, MAX_FLASH_AREA, MAX_FLASHES_PER_SECOND } from "@ally-ai/capture";
 import type { FlashSummary, ProbeResult } from "@ally-ai/shared";
 import { probesOf } from "../judge.ts";
 import type { Check, CheckResult } from "../types.ts";
@@ -25,6 +25,7 @@ const KINDS = ["general", "red"] as const;
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+const wholeSeconds = (ms: number) => `${Math.round(ms / 1000)} s`;
 const flashes = (count: number, kind: Kind) => `${count} ${kind} flash${count === 1 ? "" : "es"}`;
 const at = (summary: FlashSummary) => (summary.peakAtMs !== undefined ? `, ${seconds(summary.peakAtMs)} in` : "");
 
@@ -42,14 +43,16 @@ export function breachesApart(summary: FlashSummary): boolean {
 }
 
 /**
- * How long the view was recorded. A still view says its still wait, not its measured window: the
- * window also holds how long the browser took to start and to answer, which differs from run to
- * run, and the same still page must read the same in every run (decision #222).
+ * What was recorded, in the probe's own lengths, not the measured window or frame count: those
+ * depend on how busy the machine was, and two runs of one page must give the same text (decision
+ * 241-flash-reason-text). A still view stops STILL_MS after its first frame, anything else records
+ * for MAX_MS, `unclear` included. The measured window and frames stay on the probe.
  */
 function recordedFor(probe: FlashesProbe): string {
-  return probe.stopped === "static"
-    ? `nothing on screen changed in the ${seconds(FLASH_RECORD_STILL_MS)} after the view's first frame`
-    : `recorded the view for ${seconds(probe.windowMs)} (${probe.frames} frames)`;
+  if (probe.frames === 0) return `no frame of the view came in ${wholeSeconds(FLASH_RECORD_MAX_MS)} of recording`;
+  // A recording that stopped `unclear` (decision #222) wasn't still: it ran to the limit.
+  if (probe.stopped === "static") return `nothing on screen changed in the ${seconds(FLASH_RECORD_STILL_MS)} after the first frame of recording the view`;
+  return `recorded the view for ${wholeSeconds(FLASH_RECORD_MAX_MS)}`;
 }
 
 /** rule.flash.three-flashes v1 (2.3.1). */
