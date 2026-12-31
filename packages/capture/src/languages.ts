@@ -20,10 +20,14 @@ const MAX_ANCESTORS = 6;
 const MAX_VALUE = 80;
 
 /** One element as the page function reads it. `chain` numbers the element, then its ancestors, in the array handed back with it. */
-interface InPageLanguage extends Omit<LanguageAttributeFacts, "key" | "keyIsAncestor" | "lang" | "xmlLang"> {
+interface InPageLanguage extends Omit<LanguageAttributeFacts, "key" | "keyIsAncestor" | "lang" | "xmlLang" | "hidden"> {
   chain: number[];
   lang: string | null;
   xmlLang: string | null;
+  /** `aria-hidden="true"` on it or an ancestor. */
+  ariaHidden: boolean;
+  /** Drawn on the page, or read anyway (`shown` in the page function). A key of its own overrides it on the Node side. */
+  rendered: boolean;
 }
 
 interface InPageResult {
@@ -72,6 +76,22 @@ function inPage(options: { maxElements: number; maxAncestors: number }): unknown
     }
     return typeof element.checkVisibility === "function" ? element.checkVisibility({ visibilityProperty: true }) : style.visibility !== "hidden";
   };
+  /**
+   * Rendered, or read anyway. A `title` or `desc` names another element. An image map's `area` has no
+   * box and no key of its own, but is read with the image: it counts as shown when an image that uses
+   * its map is rendered.
+   */
+  const shown = (element: Element): boolean => {
+    if (NAMING.has(element.localName)) return true;
+    if (element.localName === "area") {
+      const map = element.closest("map");
+      const name = map?.getAttribute("name") || map?.id;
+      if (!map || !name) return false;
+      const images = Array.from((map.getRootNode() as Document | ShadowRoot).querySelectorAll("img[usemap]"));
+      return images.some((image) => (image.getAttribute("usemap") ?? "").trim().replace(/^#/, "") === name && rendered(image));
+    }
+    return rendered(element);
+  };
   // `xml:lang` matches its qualified name in either namespace: in the XML one on svg and math, in none on an HTML element.
   const found = all(document).filter((element) => element !== document.documentElement && (element.hasAttribute("lang") || element.hasAttribute("xml:lang")));
   const languages = found.slice(0, options.maxElements).map((element): InPageLanguage => {
@@ -85,7 +105,8 @@ function inPage(options: { maxElements: number; maxAncestors: number }): unknown
       xmlLang: xmlLangInNamespace ?? element.getAttribute("xml:lang"),
       xmlLangCounts: xmlLangInNamespace !== null,
       textLength: (element.textContent ?? "").replace(/\s+/g, " ").trim().length,
-      hidden: ariaHidden(element) || (!NAMING.has(element.localName) && !rendered(element)),
+      ariaHidden: ariaHidden(element),
+      rendered: shown(element),
     };
   });
   const result: InPageResult = { languages, notRead: Math.max(0, found.length - options.maxElements) };
@@ -134,6 +155,8 @@ export async function readLanguages(page: Page, tree: CapturedTree): Promise<Lan
       );
     }
 
+    // An element with a key of its own is in Chromium's tree, so a screen reader reaches it even with
+    // no box (the options of a collapsed <select>): it is shown unless aria-hidden.
     const languages: LanguageAttributeFacts[] = raw.languages.map(({ chain, lang, xmlLang, ...rest }) => {
       const index = keyIn(chain);
       return {
@@ -144,7 +167,7 @@ export async function readLanguages(page: Page, tree: CapturedTree): Promise<Lan
         xmlLang: cutValue(xmlLang),
         xmlLangCounts: rest.xmlLangCounts,
         textLength: rest.textLength,
-        hidden: rest.hidden,
+        hidden: rest.ariaHidden || (index !== 0 && !rest.rendered),
       };
     });
     return { languages, languagesNotRead: raw.notRead };

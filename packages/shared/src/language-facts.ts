@@ -27,7 +27,12 @@ export interface LanguageAttributeFacts {
   xmlLangCounts: boolean;
   /** Characters of its text, whitespace collapsed (the text of elements inside it included). */
   textLength: number;
-  /** Hidden from users: `aria-hidden="true"` on it or an ancestor, or not rendered (in <head>, `display: none`, `visibility: hidden`). A page's <title> is never hidden. */
+  /**
+   * Hidden from users: `aria-hidden="true"` on it or an ancestor, or not rendered (in <head>,
+   * `display: none`, `visibility: hidden`) and without a key of its own. An element with its own key
+   * is in the tree, so a screen reader reaches it (the options of a collapsed <select>). A page's
+   * <title> is never hidden, nor an image map's `area` whose image is rendered.
+   */
   hidden: boolean;
 }
 

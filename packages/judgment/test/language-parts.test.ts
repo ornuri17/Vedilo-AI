@@ -30,7 +30,14 @@ describe("judgeLanguagePart (3.1.2)", () => {
     ["an invalid xml:lang in the XML namespace (svg)", { tag: "text", xmlLang: value("xx"), xmlLangCounts: true }, "suspected_failure"],
     // xml:lang in the XML namespace comes before lang, so the valid lang beside it doesn't help.
     ["an invalid counting xml:lang beside a valid lang", { tag: "text", lang: value("fr"), xmlLang: value("xx"), xmlLangCounts: true }, "suspected_failure"],
+    // The browser doesn't trim: lang=" fr " doesn't match :lang(fr). Every kind of whitespace, either side.
+    ["lang=\" fr \"", { lang: value(" fr ") }, "suspected_failure"],
+    ["lang=\"fr\\n\"", { lang: value("fr\n") }, "suspected_failure"],
+    ["lang=\"\\tfr\"", { lang: value("\tfr") }, "suspected_failure"],
+    ["lang=\"en-GB \\r\\n\"", { lang: value("en-GB \r\n") }, "suspected_failure"],
+    ["a counting xml:lang=\" it\"", { tag: "text", xmlLang: value(" it"), xmlLangCounts: true }, "suspected_failure"],
     ["lang=\"fr\"", { lang: value("fr") }, "pass"],
+    ["lang=\"FR\"", { lang: value("FR") }, "pass"],
     ["lang=\"zh-Hant-TW\"", { lang: value("zh-Hant-TW") }, "pass"],
     ["a valid xml:lang in the XML namespace", { tag: "text", xmlLang: value("it"), xmlLangCounts: true }, "pass"],
     ["a valid counting xml:lang beside an invalid lang", { tag: "text", lang: value("xx"), xmlLang: value("it"), xmlLangCounts: true }, "pass"],
@@ -49,6 +56,7 @@ describe("judgeLanguagePart (3.1.2)", () => {
     ["a lang the scrubber changed", { lang: value("[email]", true) }],
     ["a lang of spaces only", { lang: value("  ") }],
     ["an invalid lang on an element with no text", { lang: value("xx-invalid-tag"), textLength: 0 }],
+    ["a padded lang on an element with no text", { lang: value(" fr "), textLength: 0 }],
   ])("is inconclusive for %s", (_, fields) => {
     expect(verdictOf(fields)).toBe("inconclusive");
   });
@@ -56,6 +64,9 @@ describe("judgeLanguagePart (3.1.2)", () => {
   it("names the value and the length of the text in a suspected failure", () => {
     expect(judgeLanguagePart(element({ lang: value("xx-invalid-tag"), textLength: 31 }), "the 1st p with a language attribute")?.observed).toBe(
       "the 1st p with a language attribute has lang=\"xx-invalid-tag\", which isn't a valid language tag, so a screen reader can't tell the language of its 31 characters of text",
+    );
+    expect(judgeLanguagePart(element({ lang: value(" fr "), textLength: 5 }), "the 1st p with a language attribute")?.observed).toBe(
+      "the 1st p with a language attribute has lang=\" fr \", which has whitespace around it and isn't taken as a language tag, so a screen reader can't tell the language of its 5 characters of text",
     );
   });
 });

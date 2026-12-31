@@ -56,6 +56,18 @@ describe("3.1.2 on built pages", () => {
       .toEqual(["suspected_failure"]);
   });
 
+  it("reports an invalid tag on an option of a collapsed language picker, keyed to the option", async () => {
+    // The options have no box, but a screen reader reads each one as you arrow through the select.
+    const observation = await observe(doc(`<label>Language <select><option lang="fr">Français</option><option lang="xx-invalid-tag">Deutsch</option><option lang="ja">日本語</option></select></label>`));
+    const results = languageParts.run([observation], RULE);
+    expect(results.map((entry) => entry.verdict)).toEqual(["suspected_failure", "pass"]);
+    expect(observation.browser.after.nodes[results[0]!.element!.key]!).toMatchObject({ role: "option", name: "Deutsch" });
+  });
+
+  it("reports a valid tag with whitespace around it, which the browser doesn't take as that language", async () => {
+    expect(verdicts(await observe(doc(`<p>Our motto is <span lang=" fr ">joie de vivre</span>.</p>`)))).toEqual(["suspected_failure"]);
+  });
+
   it.each([
     ["lang=\"fr\"", `<p>Our motto is <span lang="fr">joie de vivre</span>.</p>`, ["pass"]],
     ["lang=\"\"", `<p>Our motto is <span lang="">joie de vivre</span>.</p>`, []],

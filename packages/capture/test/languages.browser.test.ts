@@ -86,6 +86,40 @@ describe("readLanguages", () => {
     ]);
   });
 
+  it("keeps shown whatever a screen reader reaches without a box, and hidden what it doesn't", async () => {
+    // A collapsed select's options and optgroups have no box, but are in the tree with keys of their
+    // own. A datalist's options and display: none aren't in it. An area is read with its rendered image.
+    const { page, close } = await openHtml(browser, `
+      <label>Language <select><option lang="fr">Français</option><option lang="xx-invalid-tag">Deutsch</option><optgroup lang="xx-bad-tag" label="Asia"><option lang="ja">日本語</option></optgroup></select></label>
+      <label>Listed <select size="3"><option lang="de">Deutsch</option><option lang="it">Italiano</option></select></label>
+      <input list="langs"><datalist id="langs"><option lang="es" value="Español"></option></datalist>
+      <p lang="fr" style="display: none">caché</p>
+      <div aria-hidden="true"><select><option lang="fr">Français</option></select></div>
+      <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="40" height="40" usemap="#shown" alt="Map"><map name="shown"><area lang="xx" alt="Zone" href="#a" shape="rect" coords="0,0,20,20"></map>
+      <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="40" height="40" usemap="#unseen" alt="Hidden map" style="display: none"><map name="unseen"><area lang="xx" alt="Zone" href="#b" shape="rect" coords="0,0,20,20"></map>`);
+    try {
+      const tree = await captureTree(page);
+      const facts = (await readLanguages(page, tree))!;
+      // The role of the element's own key, or null when it has none.
+      const ownRole = (entry: LanguageAttributeFacts) => (entry.key === undefined || entry.keyIsAncestor ? null : tree.snapshot.nodes[entry.key]!.role);
+      expect(facts.languages.map((entry) => [entry.tag, entry.lang?.text, entry.hidden, ownRole(entry)])).toEqual([
+        ["option", "fr", false, "option"],
+        ["option", "xx-invalid-tag", false, "option"],
+        ["optgroup", "xx-bad-tag", false, "group"],
+        ["option", "ja", false, "option"],
+        ["option", "de", false, "option"],
+        ["option", "it", false, "option"],
+        ["option", "es", true, null],
+        ["p", "fr", true, null],
+        ["option", "fr", true, null],
+        ["area", "xx", false, null],
+        ["area", "xx", true, null],
+      ]);
+    } finally {
+      await close();
+    }
+  });
+
   it("reads elements in open shadow roots", async () => {
     const { languages } = await languagesOf(`<div id="host"></div><script>
       document.getElementById("host").attachShadow({ mode: "open" }).innerHTML = '<p lang="xx-invalid-tag">Inside</p>';

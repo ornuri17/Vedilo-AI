@@ -12,7 +12,8 @@
 // - Only an `xml:lang` that sets nothing (on an HTML element of an HTML document): inconclusive. The
 //   author marked a language that doesn't reach the tree; whether it differs from the one around it is unknown.
 // - A value cut or changed by the scrubber, or of spaces only: inconclusive.
-// - Not a valid tag (`isValidLanguageTag`, the 3.1.1 check's): suspected. With no text in the element,
+// - Not a valid tag (`isValidLanguageTag`, the 3.1.1 check's), or a valid one with whitespace around it,
+//   which the browser doesn't take as that language: suspected. With no text in the element,
 //   inconclusive: it may still hold content in an attribute (alt, aria-label) that the facts don't read.
 // - A valid tag: pass.
 // Inconclusives and passes are folded to one result per page, naming how many and the first.
@@ -44,13 +45,16 @@ export function judgeLanguagePart(element: LanguageAttributeFacts, name: string)
   if (value.cut) return { verdict: "inconclusive", observed: `${name}'s ${attributeName} was too long or held text that was masked, so it wasn't read whole` };
   if (value.text === "") return null;
   if (value.text.trim() === "") return { verdict: "inconclusive", observed: `${name} has a ${attributeName} of spaces only, which isn't a language tag and may have been meant as "unknown" (${attributeName}="")` };
-  if (isValidLanguageTag(value.text)) return { verdict: "pass", observed: `${name} has ${attributeName}="${value.text}", a valid language tag` };
+  // isValidLanguageTag trims first, but the browser doesn't: `lang=" fr "` doesn't match :lang(fr).
+  const padded = value.text !== value.text.trim();
+  if (!padded && isValidLanguageTag(value.text)) return { verdict: "pass", observed: `${name} has ${attributeName}="${value.text}", a valid language tag` };
+  const invalid = padded ? "which has whitespace around it and isn't taken as a language tag" : "which isn't a valid language tag";
   if (element.textLength === 0) {
-    return { verdict: "inconclusive", observed: `${name} has ${attributeName}="${value.text}", which isn't a valid language tag, but no text; content it holds in an attribute (alt, aria-label) isn't read` };
+    return { verdict: "inconclusive", observed: `${name} has ${attributeName}="${value.text}", ${invalid}, but no text; content it holds in an attribute (alt, aria-label) isn't read` };
   }
   return {
     verdict: "suspected_failure",
-    observed: `${name} has ${attributeName}="${value.text}", which isn't a valid language tag, so a screen reader can't tell the language of its ${element.textLength} characters of text`,
+    observed: `${name} has ${attributeName}="${value.text}", ${invalid}, so a screen reader can't tell the language of its ${element.textLength} characters of text`,
     assumptions: ["a tag the platform's language data doesn't know yet (a newly registered language) would be reported too"],
   };
 }
