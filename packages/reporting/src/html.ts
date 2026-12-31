@@ -152,7 +152,7 @@ function summarySection(report: Report): string {
     field("Inconclusive results", esc(s.inconclusive)),
     field("Test failures (blocked, not product issues)", esc(s.testFailures)),
     field("Flows", esc(`${s.flowsCompleted} of ${s.flowsTotal} completed, ${s.flowsParked} parked, ${s.flowsTestFailure} ended in a test failure`)),
-    field("Criteria tested", esc(`${s.criteriaTested} tested, ${s.criteriaNotTested} not tested`)),
+    field("Criteria tested", esc(report.ledger ? `${s.criteriaTested} of ${report.ledger.total} tested, ${s.criteriaNotTested} not tested in this run` : `${s.criteriaTested} tested, ${s.criteriaNotTested} not tested`)),
     ...(report.frames ? [field(FRAMES_HEADING, `${esc(report.frames.notJudged.length)} <a href="#frames">See the frames</a>.`)] : []),
     ...(report.ledger ? [field(LEDGER_HEADING, `${esc(ledgerSummary(report.ledger))} <a href="#ledger">See the criteria ledger</a>.`)] : []),
     field("Cost", esc(cost)),

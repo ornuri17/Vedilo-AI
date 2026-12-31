@@ -270,7 +270,9 @@ export const reportSchema = z
       flowsParked: z.number().int().nonnegative(),
       flowsTestFailure: z.number().int().nonnegative(),
       flowsTotal: z.number().int().nonnegative(),
+      /** With a ledger, its rows that were tested (they have "Tested in"); without one, the phase 1 criteria tested. Decision 234-one-not-tested-count. */
       criteriaTested: z.number().int().nonnegative(),
+      /** With a ledger, its "not tested in this run" count, so the message, the summary and the table agree; without one, the phase 1 criteria not tested. */
       criteriaNotTested: z.number().int().nonnegative(),
       cost: recorded(
         z.strictObject({

@@ -2,7 +2,7 @@
 // copies what the run recorded and never adds a verdict, a fix or a judgment of its own.
 
 import { PHASE1_CRITERIA, getPhase1Criterion, type EvidenceRef, type Finding } from "@vedilo/shared";
-import { buildLedger, ledgerClause, type LedgerInput } from "./ledger.ts";
+import { buildLedger, ledgerClause, ledgerTested, type LedgerInput, type RunStops } from "./ledger.ts";
 import type { FixtureInput, RunInput } from "./read.ts";
 import { REPORT_FORMAT, STANDING_LINE, reportSchema, type Report, type ReportFinding } from "./schema.ts";
 import { scrubReport } from "./scrub.ts";
@@ -198,17 +198,19 @@ export function buildReport(run: RunInput, options: BuildOptions = {}): Report {
   const count = (status: "completed" | "parked" | "test_failure") => flows.filter((flow) => flow.status === status).length;
   const confirmed = failures.filter((finding) => finding.verdict === "confirmed_failure").length;
   const suspected = failures.length - confirmed;
-  const criteriaTested = PHASE1_CRITERIA.filter((c) => testedCriteria.has(c.id)).length;
-  const criteriaNotTested = PHASE1_CRITERIA.length - criteriaTested;
   const nothingRan = flows.length === 0 && failures.length === 0 && inconclusive.length === 0 && coverage.every((row) => row.ruleId === null);
 
-  const ledger = options.ledger ? buildLedger(options.ledger, run.fixtures.flatMap((fixture) => fixture.coverage), run.meta?.environment) : undefined;
+  const stops: RunStops = { flowsTotal: flows.length, failures: testFailures.map((failure) => ({ flow: `${failure.fixture}\u0000${failure.flowId}`, reason: failure.reason })) };
+  const ledger = options.ledger ? buildLedger(options.ledger, run.fixtures.flatMap((fixture) => fixture.coverage), run.meta?.environment, stops) : undefined;
+  // One base for "not tested" (decision 234-one-not-tested-count): with a ledger, its 55; without one, the phase 1 criteria as before.
+  const criteriaTested = ledger ? ledgerTested(ledger) : PHASE1_CRITERIA.filter((c) => testedCriteria.has(c.id)).length;
+  const criteriaNotTested = ledger ? ledger.counts["not tested in this run"] : PHASE1_CRITERIA.length - criteriaTested;
   const state = nothingRan ? "no_results" : failures.length === 0 ? "no_failures" : "failures_found";
   const stateMessage =
     state === "no_results"
       ? "This run produced no results. See test failures below."
       : state === "no_failures"
-        ? `No failures found. This is not a pass: ${inconclusive.length} checks were inconclusive and ${criteriaNotTested} criteria were not tested${ledger ? `; ${ledgerClause(ledger)}` : ""}.`
+        ? `No failures found. This is not a pass: ${inconclusive.length} checks were inconclusive${ledger ? `; ${ledgerClause(ledger)}` : ` and ${criteriaNotTested} criteria were not tested`}.`
         : `${failures.length} failures found: ${confirmed} confirmed and ${suspected} suspected.`;
   const unjudged = frames?.notJudged.length ?? 0;
   const framesClause = unjudged === 0 ? "" : ` ${unjudged === 1 ? "1 frame was" : `${unjudged} frames were`} not judged.`;
