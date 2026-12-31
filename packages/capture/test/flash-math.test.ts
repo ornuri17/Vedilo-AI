@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  cannotTell,
   chromaticity,
   CHROMA_FLOOR,
   FLASH_FIELD,
@@ -300,8 +301,8 @@ describe("the peak", () => {
   });
 
   it("has no peak with no flash, one frame, or none", () => {
-    expect(measureFlashes(FIELD, frames(FIELD, 1, () => grey(0.4))).general).toEqual({ worstPerSecond: 0, area: 0, together: { perSecond: 0, area: 0 }, peakAt: null, peakFrames: [] });
-    expect(measureFlashes(FIELD, []).red).toEqual({ worstPerSecond: 0, area: 0, together: { perSecond: 0, area: 0 }, peakAt: null, peakFrames: [] });
+    expect(measureFlashes(FIELD, frames(FIELD, 1, () => grey(0.4))).general).toEqual({ worstPerSecond: 0, area: 0, together: { perSecond: 0, area: 0 }, peakAt: null, peakFrames: [], unclearArea: 0, changedArea: 0 });
+    expect(measureFlashes(FIELD, []).red).toEqual({ worstPerSecond: 0, area: 0, together: { perSecond: 0, area: 0 }, peakAt: null, peakFrames: [], unclearArea: 0, changedArea: 0 });
   });
 
   it("refuses a frame that doesn't fit the grid", () => {
@@ -318,13 +319,7 @@ describe("frames that come late or not at all", () => {
   const { recordings } = JSON.parse(readFileSync(new URL("./data/flash-timings.json", import.meta.url), "utf8")) as {
     recordings: { page: string; perSecond: number; load: string; times: number[]; states: string }[];
   };
-  const pictures: Record<string, [Rgb, Rgb]> = { "fx-45": [grey(0), grey(1)], "fx-46": [grey(0), grey(1)], "fx-47": [grey(0.212), [1, 0, 0]] };
-  const measured = recordings.map(({ page, perSecond, times, states }) => {
-    const sequence = times.map((time, index) => ({ time: time / 1000, cells: Array.from({ length: 256 }, () => pictures[page]![Number(states[index])]!).flat() }));
-    const measure = measureFlashes(FIELD, sequence);
-    const kind = page === "fx-47" ? measure.red : measure.general;
-    return { page, perSecond, counted: Math.max(kind.worstPerSecond, kind.together.perSecond), together: kind.together.perSecond };
-  });
+  const measured = recordings.map(measureRecording);
 
   it("has the recordings", () => expect(measured.map(({ page }) => page).sort()).toEqual([...Array(2).fill("fx-45"), ...Array(7).fill("fx-46"), ...Array(6).fill("fx-47")]));
 
@@ -334,4 +329,117 @@ describe("frames that come late or not at all", () => {
       expect({ page, breach: together > 3 }).toEqual({ page, breach: perSecond > 3 });
     }
   });
+
+  it("tells each of them: counted on its side of three, it isn't unclear (#222)", () => {
+    expect(measured.filter(({ unclear }) => unclear).map(({ page }) => page)).toEqual([]);
+  });
 });
+
+describe("frames that can't count the flashes (#222)", () => {
+  // Recorded while two copies of the whole flash test ran at once, some with two cores kept busy,
+  // before the probe could say `unclear`: 11 of the 12 fx-47 ones counted 3 or 2 red flashes where
+  // the page makes 4, as on #212's run. Other recordings finishing in the same browser stalled the
+  // screencast for up to a second.
+  const { recordings } = JSON.parse(readFileSync(new URL("./data/flash-timings-222.json", import.meta.url), "utf8")) as {
+    recordings: { page: string; perSecond: number; load: string; counted: number; times: number[]; states: string }[];
+  };
+  const measured = recordings.map((recording) => ({ ...measureRecording(recording), before: recording.counted, load: recording.load }));
+
+  it("has the recordings, and fx-47 counted low in them", () => {
+    expect(measured.length).toBe(29);
+    expect(measured.filter(({ page, before }) => page === "fx-47" && before <= 3).length).toBeGreaterThanOrEqual(6);
+  });
+
+  it("counts each on its side of three, or says it can't tell, and never more than the page made", () => {
+    for (const { page, perSecond, counted, together, unclear } of measured) {
+      expect({ page, over: counted > perSecond }).toEqual({ page, over: false });
+      expect({ page, told: unclear ? "unclear" : together > 3 }).toEqual({ page, told: unclear ? "unclear" : perSecond > 3 });
+    }
+    // Every fx-47 recording that counted three or fewer says so.
+    expect(measured.filter(({ page, together, unclear }) => page === "fx-47" && together <= 3 && !unclear)).toEqual([]);
+  });
+
+  it("tells fx-46, three a second, where only other test files ran beside it, so its result stays not tested", () => {
+    const light = measured.filter(({ page, load }) => page === "fx-46" && !load.includes("busy"));
+    expect(light.length).toBeGreaterThan(0);
+    expect(light.filter(({ unclear }) => unclear)).toEqual([]);
+  });
+});
+
+describe("whether the frames can count the flashes (#222)", () => {
+  // A full-view flash between black and white, sampled at the frame times given.
+  const sampled = (times: number[], flashesPerSecond: number) => times.map((time) => ({ time, cells: Array.from({ length: 256 }, () => switching(grey(0), grey(1), flashesPerSecond)(time)).flat() }));
+  const every = (gapS: number, seconds = 10) => Array.from({ length: Math.round(seconds / gapS) }, (_, index) => 100 + index * gapS + 0.003);
+
+  it("counts a full-view flash at 60 frames a second, and is clear about it, at 3 and 4 a second", () => {
+    for (const [perSecond, breach] of [[3, false], [4, true]] as const) {
+      const measure = measureFlashes(FIELD, sampled(every(1 / 60), perSecond));
+      expect({ perSecond, together: measure.general.together.perSecond > 3, unclear: cannotTell(measure, false) }).toEqual({ perSecond, together: breach, unclear: false });
+    }
+  });
+
+  it("can't tell a 4 a second flash whose frames stall every 300 ms, though it counts 3 or fewer", () => {
+    // 20 ms frames, then a 150 ms stall: the slack takes a second of eight changes over 1 s.
+    const times: number[] = [];
+    for (let time = 100.003; time < 110; ) {
+      for (let frame = 0; frame < 15; frame += 1) times.push((time += 0.02));
+      time += 0.15;
+    }
+    const measure = measureFlashes(FIELD, sampled(times, 4));
+    expect(measure.general.together.perSecond).toBeLessThanOrEqual(3);
+    expect(cannotTell(measure, false)).toBe(true);
+    // The same at 3 a second, under the threshold, is told.
+    expect(cannotTell(measureFlashes(FIELD, sampled(times, 3)), false)).toBe(false);
+  });
+
+  it("can't tell a flash seen about two frames a second, as on a machine far too busy", () => {
+    // Frames 0.3 to 0.6 s apart, as they came under the card's load: some show the same state again.
+    const times = [100.003];
+    for (let index = 0; times.at(-1)! < 110; index += 1) times.push(times.at(-1)! + 0.3 + ((index * 7) % 11) / 36);
+    const measure = measureFlashes(FIELD, sampled(times, 4));
+    expect(measure.general.together.perSecond).toBeLessThanOrEqual(3);
+    expect(cannotTell(measure, false)).toBe(true);
+    // Frames evenly 0.47 s apart all differ, as frames that come only on changes do: only a browser
+    // found slow to draw tells them apart.
+    const even = measureFlashes(FIELD, sampled(every(0.47), 4));
+    expect(cannotTell(even, false)).toBe(false);
+    expect(cannotTell(even, true)).toBe(true);
+  });
+
+  it("tells a box that changes every 3 s among frames a caret sends twice a second, unless the browser was slow to draw", () => {
+    const times = every(0.5);
+    const frames = times.map((time) => ({ time, cells: Array.from({ length: 256 }, () => grey(Math.floor((time - 100) / 3) % 2)).flat() }));
+    const measure = measureFlashes(FIELD, frames);
+    expect(cannotTell(measure, false)).toBe(false);
+    expect(cannotTell(measure, true)).toBe(true);
+  });
+
+  it("tells a flash whose frames come only on its changes, at three a second, though they are 167 ms apart", () => {
+    const changes = Array.from({ length: 60 }, (_, index) => 100.003 + index / 6);
+    const measure = measureFlashes(FIELD, changes.map((time, index) => ({ time, cells: Array.from({ length: 256 }, () => grey(index % 2)).flat() })));
+    expect(measure.general.worstPerSecond).toBe(3);
+    expect(cannotTell(measure, false)).toBe(false);
+  });
+
+  it("leaves a count over the threshold as it is: late frames only lower it", () => {
+    const measure = measureFlashes(FIELD, sampled(every(0.02), 5));
+    expect(measure.general.together.perSecond).toBeGreaterThan(3);
+    expect(cannotTell(measure, true)).toBe(false);
+  });
+
+  it("is clear when what can't be counted covers a quarter of a field or less", () => {
+    // A flash seen 2.5 frames a second on 64 of a field's 256 cells, the rest still, and on 80.
+    const frames = (cells: number) => every(0.4).map((time) => ({ time, cells: Array.from({ length: 256 }, (_, cell) => (cell < cells ? switching(grey(0), grey(1), 4)(time) : grey(0))).flat() }));
+    expect(cannotTell(measureFlashes(FIELD, frames(64)), true)).toBe(false);
+    expect(cannotTell(measureFlashes(FIELD, frames(80)), true)).toBe(true);
+  });
+});
+
+/** One recorded fixture page's frames, every cell showing the page's state, measured. */
+function measureRecording({ page, perSecond, times, states }: { page: string; perSecond: number; times: number[]; states: string }) {
+  const pictures: Record<string, [Rgb, Rgb]> = { "fx-45": [grey(0), grey(1)], "fx-46": [grey(0), grey(1)], "fx-47": [grey(0.212), [1, 0, 0]] };
+  const sequence = times.map((time, index) => ({ time: time / 1000, cells: Array.from({ length: 256 }, () => pictures[page]![Number(states[index])]!).flat() }));
+  const measure = measureFlashes(FIELD, sequence);
+  const kind = page === "fx-47" ? measure.red : measure.general;
+  return { page, perSecond, counted: Math.max(kind.worstPerSecond, kind.together.perSecond), together: kind.together.perSecond, unclear: cannotTell(measure, false) };
+}
