@@ -2,7 +2,7 @@
 
 Date: 2026-12-29 · Status: Agent-decided (tech lead on #70, "Card 4"; engineer, issue #95, the choices marked as the engineer's). Feature H (#70), card 4. The rule files, spec rows, `scope.ts`, fixtures and the registration in `CHECKS` are cards 7 (2.5.3) and 8 (2.5.8), which Or merges.
 
-**Decision.** Ally couldn't judge 2.5.3 Label in Name or 2.5.8 Target Size (Minimum). Nothing in the snapshot said what label a control shows or whether the page sets its size. The view-facts probe of decision #93 now reads a `controls` group, and two checks read it:
+**Decision.** Vedilo couldn't judge 2.5.3 Label in Name or 2.5.8 Target Size (Minimum). Nothing in the snapshot said what label a control shows or whether the page sets its size. The view-facts probe of decision #93 now reads a `controls` group, and two checks read it:
 
 - `ControlsFacts` (`packages/shared/src/facts.ts`), an optional `controls` on `ViewFacts`. For each interactive node it holds:
   - the label it shows, and whether part of it is hidden, cut off, an image or text added by CSS;

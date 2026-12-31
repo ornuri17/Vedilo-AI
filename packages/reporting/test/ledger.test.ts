@@ -6,9 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { countStatuses, createRegistry, criterionStatuses, loadCriteria, loadRules } from "@ally-ai/kb";
-import type { CoverageEntry, CriteriaList, Phase1Criterion, Rule } from "@ally-ai/shared";
-import { RUN_STATES } from "@ally-ai/shared";
+import { countStatuses, createRegistry, criterionStatuses, loadCriteria, loadRules } from "@vedilo/kb";
+import type { CoverageEntry, CriteriaList, Phase1Criterion, Rule } from "@vedilo/shared";
+import { RUN_STATES } from "@vedilo/shared";
 import { CLEAN_RESULT, DESKTOP_ONLY, LEDGER_STATUSES, NOT_BUILT, NO_COVERAGE, SIZE_NOT_RECORDED, buildLedger, ledgerClause, ledgerInputFrom, ledgerSchema, ledgerSummary, testedIn, type LedgerInput } from "../src/index.ts";
 import { coverage } from "./helpers.ts";
 
@@ -19,11 +19,11 @@ const LIST: CriteriaList = {
   format: "ally-ai.criteria/v1",
   version: 3,
   criteria: [
-    { id: "1.2.1", title: "Audio-only and Video-only (Prerecorded)", level: "A", url: `${URL_BASE}a`, allyCan: "flag", rules: [], personReason: "A person judges the transcript.", lookAt: "Each audio element and its transcript." },
-    { id: "1.3.1", title: "Info and Relationships", level: "A", url: `${URL_BASE}b`, allyCan: "settle", rules: ["rule.forms.label-exposed"] },
-    { id: "1.3.2", title: "Meaningful Sequence", level: "A", url: `${URL_BASE}c`, allyCan: "settle", rules: ["rule.reading.order-matches"] },
-    { id: "1.4.3", title: "Contrast (Minimum)", level: "AA", url: `${URL_BASE}d`, allyCan: "settle", rules: [] },
-    { id: "2.3.1", title: "Three Flashes or Below Threshold", level: "A", url: `${URL_BASE}e`, allyCan: "flag", rules: ["rule.motion.flash-count"], personReason: "A person judges the flashes.", lookAt: "Each video and animation." },
+    { id: "1.2.1", title: "Audio-only and Video-only (Prerecorded)", level: "A", url: `${URL_BASE}a`, vediloCan: "flag", rules: [], personReason: "A person judges the transcript.", lookAt: "Each audio element and its transcript." },
+    { id: "1.3.1", title: "Info and Relationships", level: "A", url: `${URL_BASE}b`, vediloCan: "settle", rules: ["rule.forms.label-exposed"] },
+    { id: "1.3.2", title: "Meaningful Sequence", level: "A", url: `${URL_BASE}c`, vediloCan: "settle", rules: ["rule.reading.order-matches"] },
+    { id: "1.4.3", title: "Contrast (Minimum)", level: "AA", url: `${URL_BASE}d`, vediloCan: "settle", rules: [] },
+    { id: "2.3.1", title: "Three Flashes or Below Threshold", level: "A", url: `${URL_BASE}e`, vediloCan: "flag", rules: ["rule.motion.flash-count"], personReason: "A person judges the flashes.", lookAt: "Each video and animation." },
   ],
 };
 
@@ -220,13 +220,13 @@ describe("the ledger's sentences", () => {
   const ledger = buildLedger(input(), CLEAN);
 
   it("gives the summary line of the report", () => {
-    expect(ledgerSummary(ledger)).toBe("2 of 5 settled by Ally, 1 flagged only, 1 needs a person, 1 not built yet.");
-    expect(ledgerSummary(buildLedger(input(), []))).toBe("0 of 5 settled by Ally, 0 flagged only, 1 needs a person, 1 not built yet, 3 not tested in this run.");
+    expect(ledgerSummary(ledger)).toBe("2 of 5 settled by Vedilo, 1 flagged only, 1 needs a person, 1 not built yet.");
+    expect(ledgerSummary(buildLedger(input(), []))).toBe("0 of 5 settled by Vedilo, 0 flagged only, 1 needs a person, 1 not built yet, 3 not tested in this run.");
   });
 
   it("gives the clause the 'not a pass' message gains", () => {
-    expect(ledgerClause(ledger)).toBe("of the 5 criteria, 2 are settled by Ally, 1 is flagged only, 1 needs a person and 1 is not built yet");
-    expect(ledgerClause(buildLedger(input(), []))).toBe("of the 5 criteria, 0 are settled by Ally, 1 needs a person, 1 is not built yet and 3 were not tested in this run");
+    expect(ledgerClause(ledger)).toBe("of the 5 criteria, 2 are settled by Vedilo, 1 is flagged only, 1 needs a person and 1 is not built yet");
+    expect(ledgerClause(buildLedger(input(), []))).toBe("of the 5 criteria, 0 are settled by Vedilo, 1 needs a person, 1 is not built yet and 3 were not tested in this run");
   });
 });
 
@@ -240,7 +240,7 @@ describe("the repo's own list", () => {
     const ledger = buildLedger({ version: list.list.version, statuses }, everyRule);
     expect(ledger.total).toBe(55);
     expect(ledger.counts).toEqual({ ...countStatuses(statuses), "not tested in this run": 0 });
-    expect(ledger.counts["needs a person"]).toBe(list.list.criteria.filter((criterion) => criterion.allyCan === "flag" && criterion.rules.length === 0).length);
+    expect(ledger.counts["needs a person"]).toBe(list.list.criteria.filter((criterion) => criterion.vediloCan === "flag" && criterion.rules.length === 0).length);
   });
 
   it("shows 2.3.1 as flagged only with its person's reason after a breach, and as needing a person after a clean recording, never settled (issue #173)", () => {
@@ -249,7 +249,7 @@ describe("the repo's own list", () => {
     if (!list.ok) throw new Error(JSON.stringify(list.issues));
     const statuses = criterionStatuses(list.list, rules);
     const flash = list.list.criteria.find((criterion) => criterion.id === "2.3.1")!;
-    if (flash.allyCan !== "flag") throw new Error("2.3.1 is a flag criterion");
+    if (flash.vediloCan !== "flag") throw new Error("2.3.1 is a flag criterion");
     expect(statuses.find((entry) => entry.criterion.id === "2.3.1")?.status).toBe("flagged only");
     const rowAfter = (entry: CoverageEntry) => buildLedger({ version: list.list.version, statuses }, [entry]).rows.find((row) => row.id === "2.3.1")!;
     const ruleId = "rule.flash.three-flashes";
@@ -273,7 +273,7 @@ describe("the repo's own list", () => {
     ];
     for (const [wcag, ruleId, passReason] of cases) {
       const criterion = list.list.criteria.find((entry) => entry.id === wcag)!;
-      if (criterion.allyCan !== "flag") throw new Error(`${wcag} is a flag criterion`);
+      if (criterion.vediloCan !== "flag") throw new Error(`${wcag} is a flag criterion`);
       expect(statuses.find((entry) => entry.criterion.id === wcag)?.status, wcag).toBe("flagged only");
       const rowAfter = (entry: CoverageEntry) => buildLedger({ version: list.list.version, statuses }, [entry]).rows.find((row) => row.id === wcag)!;
       expect(rowAfter(coverage({ wcag, ruleId, outcome: "suspected_failure" })), wcag).toMatchObject({ status: "flagged only", reason: criterion.personReason, lookAt: criterion.lookAt });
@@ -297,7 +297,7 @@ describe("ledgerInputFrom", () => {
 
   it("throws the caller's error type, naming the folder, when the list doesn't load", () => {
     class NamedError extends Error {}
-    const dir = mkdtempSync(join(tmpdir(), "ally-criteria-"));
+    const dir = mkdtempSync(join(tmpdir(), "vedilo-criteria-"));
     writeFileSync(join(dir, "list.yaml"), "format: wrong\n");
     expect(() => ledgerInputFrom(dir, rules(), NamedError)).toThrow(NamedError);
     expect(() => ledgerInputFrom(dir, rules(), NamedError)).toThrow(`the criteria list in ${dir} doesn't load: `);

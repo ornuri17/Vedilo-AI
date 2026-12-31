@@ -2,7 +2,7 @@
 // written from the behaviour under test, never copied from fixtures.
 
 import { chromium, type Browser, type Page } from "playwright";
-import type { A11yNode, A11ySnapshot } from "@ally-ai/shared";
+import type { A11yNode, A11ySnapshot } from "@vedilo/shared";
 
 export const ORIGIN = "https://capture.test";
 

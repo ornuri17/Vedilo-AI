@@ -8,7 +8,7 @@
 // this never uses it.
 
 import type { CDPSession, Page } from "playwright";
-import type { A11yNode, A11ySnapshot, Bounds, ClickSignal, NameSource, NodeStates, RelationTarget } from "@ally-ai/shared";
+import type { A11yNode, A11ySnapshot, Bounds, ClickSignal, NameSource, NodeStates, RelationTarget } from "@vedilo/shared";
 import { callWithObjects, cdpSession, release, resolveNodes } from "../src/cdp.ts";
 import { assignKeys, normalizeLabel } from "../src/keys.ts";
 
@@ -201,7 +201,7 @@ function normalize(axNodes: AXNode[]) {
 }
 
 async function pageFacts(cdp: CDPSession, backendIds: number[]): Promise<(PageFacts | null)[]> {
-  const group = `ally-capture-${Math.random().toString(36).slice(2)}`;
+  const group = `vedilo-capture-${Math.random().toString(36).slice(2)}`;
   try {
     const objectIds = await resolveNodes(cdp, backendIds, group);
     const present = objectIds.flatMap((id, index) => (id ? [{ id, index }] : []));

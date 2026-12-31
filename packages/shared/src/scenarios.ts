@@ -16,7 +16,7 @@ export const SCENARIOS = [
 export type Scenario = (typeof SCENARIOS)[number];
 
 /**
- * A step the team's own test performed (auditStep): Ally AI didn't plan it and doesn't know its
+ * A step the team's own test performed (auditStep): Vedilo didn't plan it and doesn't know its
  * intent, only that it acted on the page. It is kept out of SCENARIOS, which plans and expected
  * entries name: no plan carries out a team step and no fixture can expect one.
  */

@@ -1,19 +1,19 @@
 // npm run adjudicate -- recall <merged files…>
 // npm run adjudicate -- recall --reference <reference-set.json>
 //
-// The share of a real page's known violations Ally found (feature #73, card D), from the merged
+// The share of a real page's known violations Vedilo found (feature #73, card D), from the merged
 // files of the blind review of each reference page. A known violation is an issue of the person's
 // audit that the review judged real and in scope: a vendor issue matched to a confirmed or suspected
-// finding counts as found, a real one Ally didn't report (or only as inconclusive) as missed. A
+// finding counts as found, a real one Vedilo didn't report (or only as inconclusive) as missed. A
 // vendor issue judged not real or out of scope is not a known violation and is only counted aside.
-// The precision of the extra findings is the share of Ally's findings outside the audit that the
+// The precision of the extra findings is the share of Vedilo's findings outside the audit that the
 // review judged real, out of those it judged in scope.
 //
 // It prints recall overall and per criterion and the precision of the extras, and no target line:
 // the target for recall of known violations is Or's to set. These numbers measure real pages
 // against a person's audit, never the seeded fixtures (CLAUDE.md, "How we measure it").
 
-import { scrubReportText } from "@ally-ai/reporting";
+import { scrubReportText } from "@vedilo/reporting";
 import { EXIT, type Command, type ExitCode, type Output } from "./command.ts";
 import { byCriterion, readJson } from "./merge.ts";
 import { RepoPathError, refuseInsideRepo, toolRepoRoot } from "./paths.ts";
@@ -30,9 +30,9 @@ export class RecallError extends Error {
 export interface RecallCounts {
   /** The audit's issues judged real and in scope. */
   known: number;
-  /** Of those, the ones Ally reported as a confirmed or suspected finding. */
+  /** Of those, the ones Vedilo reported as a confirmed or suspected finding. */
   found: number;
-  /** Ally's findings outside the audit that were judged in scope. */
+  /** Vedilo's findings outside the audit that were judged in scope. */
   extras: number;
   /** Of those, the ones judged real. */
   validExtras: number;

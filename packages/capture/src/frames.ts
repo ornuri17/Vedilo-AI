@@ -3,7 +3,7 @@
 // cross-site frame under site isolation) only through its own. Nothing here changes the page.
 
 import type { CDPSession, Frame, Page } from "playwright";
-import type { FrameEntry } from "@ally-ai/shared";
+import type { FrameEntry } from "@vedilo/shared";
 import { scrubText } from "./scrub.ts";
 
 /** Frames inside frames inside frames inside frames are read; a fifth level is listed, not read. */

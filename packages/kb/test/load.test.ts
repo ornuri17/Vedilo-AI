@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { PHASE1_CRITERIA } from "@ally-ai/shared";
+import { PHASE1_CRITERIA } from "@vedilo/shared";
 import { loadRules } from "../src/index.ts";
 
 const RULES_DIR = fileURLToPath(new URL("../../../kb/rules", import.meta.url));
@@ -29,7 +29,7 @@ minEvidenceStrength: browser_interaction
 const tempDirs: string[] = [];
 
 function rulesDir(files: Record<string, string>): string {
-  const dir = mkdtempSync(join(tmpdir(), "ally-rules-"));
+  const dir = mkdtempSync(join(tmpdir(), "vedilo-rules-"));
   tempDirs.push(dir);
   for (const [path, content] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });

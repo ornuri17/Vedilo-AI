@@ -2,7 +2,7 @@
 
 Date: 2026-12-30 · Status: Agent-decided (tech lead on #70, "Technical plan (wave 2 detection code)", card 3; engineer, issue #193, the choices marked as the engineer's). Feature H (#70), wave 2, code only. No rule, fixture, spec row, `scope.ts`, `checks/index.ts`, `audit` need, opt-in name or model call: those come with the rule card, which Or merges and which sets the final cap.
 
-**Decision.** Ally couldn't tell whether a link inside a sentence is set apart from the text around it by more than its colour. The view-facts probe now fills `ViewFacts.linkCues` (decision #190 left it empty), and one check reads it:
+**Decision.** Vedilo couldn't tell whether a link inside a sentence is set apart from the text around it by more than its colour. The view-facts probe now fills `ViewFacts.linkCues` (decision #190 left it empty), and one check reads it:
 
 - `LinkCuesFacts` (`packages/shared/src/link-cue-facts.ts`). For each link that `ControlFacts.inline` marks, at most 50, in tree order, it holds:
   - its tree key;

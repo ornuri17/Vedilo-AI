@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Finding } from "@ally-ai/shared";
+import type { Finding } from "@vedilo/shared";
 import { foldFindings, type JudgedPage } from "../src/index.ts";
 
 function finding(overrides: Partial<Finding> = {}): Finding {

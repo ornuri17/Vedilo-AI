@@ -9,7 +9,7 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { scrubReportText } from "@ally-ai/reporting";
+import { scrubReportText } from "@vedilo/reporting";
 import { EXIT, type Command, type ExitCode, type Output } from "./command.ts";
 import { RepoPathError, refuseInsideRepo, toolRepoRoot } from "./paths.ts";
 import {

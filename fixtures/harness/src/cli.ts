@@ -10,7 +10,7 @@
 // never committed), and so does run-meta.json: the run's times, model cost and environment
 // (run-meta.ts). --jobs pages run at once (pool.ts), each in its own browser context; the results
 // file lists them in fixture order whatever order they finish in.
-// --state runs every page in one of the named run states (RUN_STATES in @ally-ai/shared) instead of a
+// --state runs every page in one of the named run states (RUN_STATES in @vedilo/shared) instead of a
 // bare viewport, and records it in the results file and on the environment. A page that can't enter
 // the state gets an environment_error test failure (state.ts). Which fixtures a state is scored on
 // comes from `npm run bench -- states-for <id>`, passed here with --only, so the harness still never
@@ -21,11 +21,11 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright";
-import { fixtureIds, RESULTS_FORMAT, startFixtureServer } from "@ally-ai/benchmark";
-import { contextOptionsFor, LocalEvidenceStore, MEDIA_LAUNCH_ARGS } from "@ally-ai/capture";
-import { addLedgers, CHECKS, defaultModelPort, judge, NOT_TESTED, type LedgerSnapshot } from "@ally-ai/judgment";
-import { loadRules, loadSeverity } from "@ally-ai/kb";
-import type { Environment } from "@ally-ai/shared";
+import { fixtureIds, RESULTS_FORMAT, startFixtureServer } from "@vedilo/benchmark";
+import { contextOptionsFor, LocalEvidenceStore, MEDIA_LAUNCH_ARGS } from "@vedilo/capture";
+import { addLedgers, CHECKS, defaultModelPort, judge, NOT_TESTED, type LedgerSnapshot } from "@vedilo/judgment";
+import { loadRules, loadSeverity } from "@vedilo/kb";
+import type { Environment } from "@vedilo/shared";
 import { DEFAULT_JOBS, mapPool } from "./pool.ts";
 import { writeRunMeta } from "./run-meta.ts";
 import { DEFAULT_PLANNER, PLANNERS, runPage, type Planner } from "./run.ts";

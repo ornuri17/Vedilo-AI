@@ -2,7 +2,7 @@
 // rules aren't in kb/rules yet, so the tests define them here, and the checks are kept out of CHECKS.
 
 import { describe, expect, it } from "vitest";
-import type { BoundaryFacts, ColorFacts, Observation, Rgba, Rule, TextColorFacts } from "@ally-ai/shared";
+import type { BoundaryFacts, ColorFacts, Observation, Rgba, Rule, TextColorFacts } from "@vedilo/shared";
 import { CHECKS, judge } from "../src/index.ts";
 import { contrastRatio, formatRatio, hex, isLargeText, luminanceRatio, meetsRatio, relativeLuminance, requiredTextRatio } from "../src/checks/contrast-math.ts";
 import { CONTRAST_CHECKS, nonTextContrast, textContrast } from "../src/checks/contrast.ts";

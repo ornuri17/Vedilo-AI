@@ -6,8 +6,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { createRegistry } from "@ally-ai/kb";
-import type { ProbeResult, Rule, TimeLimitChange } from "@ally-ai/shared";
+import { createRegistry } from "@vedilo/kb";
+import type { ProbeResult, Rule, TimeLimitChange } from "@vedilo/shared";
 import { CassetteStore, CHECKS, createModelPort, judge, MODEL_CONFIDENCE, PAGE_TIMER_PROMPT_VERSION, pageTimer, TIMING_CHECKS, type ModelPort } from "../src/index.ts";
 import { duration } from "../src/checks/timing.ts";
 import { fakeObservation, fakeSnapshot, rules } from "./fakes.ts";
@@ -46,7 +46,7 @@ const HOSTILE: TimeLimitChange = { kind: "dialog", role: "alert", key: "k-alert"
 const dirs: string[] = [];
 afterEach(() => dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })));
 const store = () => {
-  const dir = mkdtempSync(join(tmpdir(), "ally-timing-"));
+  const dir = mkdtempSync(join(tmpdir(), "vedilo-timing-"));
   dirs.push(dir);
   return new CassetteStore(dir);
 };

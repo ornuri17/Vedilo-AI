@@ -1,4 +1,4 @@
-// `npm run ally-ai -- check <folder>` on report folders audit(page) really wrote: exit 0 with no
+// `npm run vedilo -- check <folder>` on report folders audit(page) really wrote: exit 0 with no
 // confirmed failure, 1 with one, and 2 for a folder it can't read or a report.json edited to hold a
 // bad field. The pages are written for these tests, not copied from fixtures.
 
@@ -35,7 +35,7 @@ async function reportFor(name: string, body: string): Promise<string> {
 }
 
 beforeAll(async () => {
-  root = mkdtempSync(join(tmpdir(), "ally-cli-"));
+  root = mkdtempSync(join(tmpdir(), "vedilo-cli-"));
   browser = await chromium.launch();
   clean = await reportFor("clean", CLEAN);
   failing = await reportFor("failing", UNLABELED);
@@ -61,7 +61,7 @@ function copyOf(folder: string, name: string): string {
 /** The root script as a team types it. */
 function npmCheck(...args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
   return new Promise((done) => {
-    execFile("npm", ["run", "--silent", "ally-ai", "--", ...args], { cwd: REPO }, (error, stdout, stderr) => {
+    execFile("npm", ["run", "--silent", "vedilo", "--", ...args], { cwd: REPO }, (error, stdout, stderr) => {
       done({ code: error ? Number((error as { code?: number }).code) : 0, stdout, stderr });
     });
   });
@@ -79,7 +79,7 @@ function editedCopy(name: string): string {
   return folder;
 }
 
-describe("ally-ai check", () => {
+describe("vedilo check", () => {
   it("exits 0 on a report with no confirmed failure, and rewrites report.html as audit wrote it", () => {
     const html = join(clean, "report.html");
     const written = readFileSync(html, "utf8");
@@ -114,7 +114,7 @@ describe("ally-ai check", () => {
     expect(output.stdout).toEqual([]);
     expect(output.stderr).toHaveLength(1);
     expect(output.stderr[0]).not.toContain("\n");
-    expect(output.stderr[0]).toMatch(/report\.json isn't a valid ally-ai report: summary\.confirmed: /);
+    expect(output.stderr[0]).toMatch(/report\.json isn't a valid vedilo report: summary\.confirmed: /);
     expect(readFileSync(join(folder, "report.html"), "utf8")).toBe(html);
   });
 
@@ -130,7 +130,7 @@ describe("ally-ai check", () => {
     mkdirSync(empty);
 
     const cases: [string, RegExp][] = [
-      [unknown, /isn't a valid ally-ai report: \(report\): .*verdict/],
+      [unknown, /isn't a valid vedilo report: \(report\): .*verdict/],
       [notJson, /isn't valid JSON/],
       [noReport, /report\.json doesn't exist: this isn't a report folder audit wrote/],
       [empty, /report\.json doesn't exist/],
@@ -146,7 +146,7 @@ describe("ally-ai check", () => {
     expect(existsSync(join(noReport, "report.html"))).toBe(true); // not rewritten from nothing
   });
 
-  it("gives the same codes through npm run ally-ai -- check <folder>", async () => {
+  it("gives the same codes through npm run vedilo -- check <folder>", async () => {
     const edited = editedCopy("edited-npm");
     const [zero, one, two] = await Promise.all([npmCheck("check", clean), npmCheck("check", failing), npmCheck("check", edited)]);
     expect(zero.code, zero.stderr).toBe(0);

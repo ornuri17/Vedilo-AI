@@ -7,7 +7,7 @@
 // no input and changes nothing on the page: no media is played, loaded or seeked.
 
 import type { Page } from "playwright";
-import type { MediaAlternativesFacts, MediaElementFacts, MediaTrackFacts } from "@ally-ai/shared";
+import type { MediaAlternativesFacts, MediaElementFacts, MediaTrackFacts } from "@vedilo/shared";
 import { cdpSession, release } from "./cdp.ts";
 import type { CapturedTree } from "./snapshot.ts";
 
@@ -145,7 +145,7 @@ const IN_PAGE_SOURCE = `function (...args) { const __name = (target) => target; 
  */
 export async function readMediaAlternatives(page: Page, tree: CapturedTree): Promise<MediaAlternativesFacts> {
   const cdp = await cdpSession(page);
-  const group = `ally-media-${Math.random().toString(36).slice(2)}`;
+  const group = `vedilo-media-${Math.random().toString(36).slice(2)}`;
   try {
     const options = { maxMedia: MAX_MEDIA, maxTracks: MAX_TRACKS, maxNearby: MAX_NEARBY, maxReferences: MAX_REFERENCES };
     const { result, exceptionDetails } = await cdp.send("Runtime.evaluate", { expression: `(${IN_PAGE_SOURCE})(${JSON.stringify(options)})`, objectGroup: group, returnByValue: false });

@@ -15,7 +15,7 @@
 // on the page.
 
 import type { Page } from "playwright";
-import type { CutText, LinkBlockKind, LinkContext, LinkContextEntry, LinkContextFacts } from "@ally-ai/shared";
+import type { CutText, LinkBlockKind, LinkContext, LinkContextEntry, LinkContextFacts } from "@vedilo/shared";
 import { cdpSession, release, resolveNodes } from "./cdp.ts";
 import { normalizeLabel } from "./keys.ts";
 import { linkFacts, linkUrl, readLinkHrefs } from "./links.ts";
@@ -357,7 +357,7 @@ export async function readLinkContext(page: Page, tree: CapturedTree): Promise<L
   }
 
   const cdp = await cdpSession(page);
-  const group = `ally-link-context-${Math.random().toString(36).slice(2)}`;
+  const group = `vedilo-link-context-${Math.random().toString(36).slice(2)}`;
   try {
     const objectIds = await resolveNodes(cdp, facts.map(({ key }) => tree.backendIdForKey.get(key)!), group);
     const { result: documentObject } = await cdp.send("Runtime.evaluate", { expression: "document", objectGroup: group });

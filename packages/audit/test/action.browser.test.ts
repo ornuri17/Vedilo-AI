@@ -54,7 +54,7 @@ import { join } from "node:path";
 import { chromium } from ${JSON.stringify(join(ROOT, "node_modules", "playwright", "index.mjs"))};
 import { audit } from ${JSON.stringify(join(ROOT, "packages", "audit", "src", "index.ts"))};
 
-appendFileSync(process.env.ALLY_TEST_ENV_FILE, JSON.stringify(process.env) + "\\n");
+appendFileSync(process.env.VEDILO_TEST_ENV_FILE, JSON.stringify(process.env) + "\\n");
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
 const page = await context.newPage();
@@ -66,7 +66,7 @@ await browser.close();
 ${
   tamper
     ? `// A report as an older writer could have left it: page text unscrubbed in a finding's name.
-const root = "ally-ai-report";
+const root = "vedilo-report";
 for (const folder of readdirSync(root)) {
   const file = join(root, folder, "report.json");
   const report = JSON.parse(readFileSync(file, "utf8"));
@@ -95,7 +95,7 @@ function commit( branch: string, files: { page?: string; path?: string; tamper?:
 }
 
 beforeAll(() => {
-  temp = mkdtempSync(join(tmpdir(), "ally-action-"));
+  temp = mkdtempSync(join(tmpdir(), "vedilo-action-"));
   origin = join(temp, "team");
   git(temp, "init", "-q", origin);
   // GitHub serves any commit by id; so does this origin.
@@ -129,7 +129,7 @@ async function action(github: ReturnType<typeof fakeGitHub>, base: string, head:
   writeFileSync(event, JSON.stringify({ action: "synchronize", number: 7, pull_request: { number: 7, base: { sha: commits[base], repo: { full_name: REPO } }, head: { sha: commits[head], repo: { full_name: REPO } } } }));
   writeFileSync(summary, "");
   writeFileSync(envFile, "");
-  const job = { ...process.env, GITHUB_EVENT_PATH: event, GITHUB_STEP_SUMMARY: summary, GITHUB_API_URL: API, GITHUB_WORKSPACE: checkout, RUNNER_TEMP: join(temp, `runner-${n}`), ALLY_TEST_ENV_FILE: envFile };
+  const job = { ...process.env, GITHUB_EVENT_PATH: event, GITHUB_STEP_SUMMARY: summary, GITHUB_API_URL: API, GITHUB_WORKSPACE: checkout, RUNNER_TEMP: join(temp, `runner-${n}`), VEDILO_TEST_ENV_FILE: envFile };
   const logs: string[] = [];
   const log = (line: string) => logs.push(line);
   const common = { checkout, stdio: "ignore" as const, log };
@@ -154,10 +154,10 @@ it("fails on a new confirmed finding and comments it once; the next push updates
   const first = await action(github, "original", "unlabeled", { setup: "echo ready > setup-ran.txt" });
   expect(first.code).toBe(1);
   const body = only(github);
-  expect(body.split("\n")[0]).toBe("### Ally AI: 2 new confirmed findings");
+  expect(body.split("\n")[0]).toBe("### Vedilo: 2 new confirmed findings");
   const lines = confirmedLines(body);
   expect(lines).toHaveLength(2);
-  for (const line of lines) expect(line).toMatch(new RegExp(`\`rule\\.(forms\\.label-present|controls\\.accessible-name)\` v\\d+, .*textbox.*; evidence \`ally-ai-report/${FOLDER}/evidence/`));
+  for (const line of lines) expect(line).toMatch(new RegExp(`\`rule\\.(forms\\.label-present|controls\\.accessible-name)\` v\\d+, .*textbox.*; evidence \`vedilo-report/${FOLDER}/evidence/`));
   // The team's tests failed on both sides (assertNoConfirmed on the base's own findings too), and that is shown, not decisive.
   expect(body).toMatch(new RegExp(`Your tests exited 0 on the base \\(${commits.original!.slice(0, 7)}\\) and exited 1 on this pull request\\. Their exit code doesn't decide this check`));
   expect(body.trimEnd().endsWith(PR_MARKER)).toBe(true);
@@ -173,9 +173,9 @@ it("fails on a new confirmed finding and comments it once; the next push updates
   expect(second.code).toBe(1);
   const updated = only(github);
   expect(updated).not.toBe(body);
-  expect(updated.split("\n")[0]).toBe("### Ally AI: 4 new confirmed findings");
+  expect(updated.split("\n")[0]).toBe("### Vedilo: 4 new confirmed findings");
   expect(github.sent.map(({ method }) => method)).toEqual(["GET", "POST", "GET", "PATCH"]);
-  expect(second.logs).toContain("Ally AI: updated the pull request comment");
+  expect(second.logs).toContain("Vedilo: updated the pull request comment");
 }, 180_000);
 
 it("passes with only suspected findings, shown collapsed", async () => {
@@ -183,7 +183,7 @@ it("passes with only suspected findings, shown collapsed", async () => {
   const run = await action(github, "original", "reversed");
   expect(run.code).toBe(0);
   const body = only(github);
-  expect(body.split("\n")[0]).toBe("### Ally AI: no new confirmed finding");
+  expect(body.split("\n")[0]).toBe("### Vedilo: no new confirmed finding");
   expect(confirmedLines(body)).toEqual([]);
   const open = body.indexOf("<details><summary>New suspected and inconclusive (1)</summary>");
   const close = body.indexOf("</details>");
@@ -213,9 +213,9 @@ it("passes with no baseline when the base has no tests yet, and shows every find
   const run = await action(github, "before-tests", "unlabeled");
   expect(run.code).toBe(0);
   const body = only(github);
-  expect(body.split("\n")[0]).toBe(`### Ally AI: 2 new confirmed findings. ${NO_BASELINE}`);
+  expect(body.split("\n")[0]).toBe(`### Vedilo: 2 new confirmed findings. ${NO_BASELINE}`);
   expect(confirmedLines(body)).toHaveLength(2);
-  expect(existsSync(join(run.worktree, "ally-ai-report"))).toBe(false);
+  expect(existsSync(join(run.worktree, "vedilo-report"))).toBe(false);
 }, 180_000);
 
 it("puts scrubbed text only in the comment and the job summary, and gives the tests no token", async () => {
@@ -225,7 +225,7 @@ it("puts scrubbed text only in the comment and the job summary, and gives the te
   const body = only(github);
   const sent = github.sent.filter((request) => request.body !== undefined).map((request) => JSON.parse(request.body!).body as string);
   // The secrets did reach the report, so the sink's scrub is what kept them out.
-  const report = readFileSync(join(run.checkout, "ally-ai-report", FOLDER, "report.json"), "utf8");
+  const report = readFileSync(join(run.checkout, "vedilo-report", FOLDER, "report.json"), "utf8");
   expect(report).toContain(EMAIL);
   for (const text of [body, run.summary(), ...sent]) {
     const plain = text.replace(/＠/g, "@").replace(/＜/g, "<");
@@ -237,7 +237,7 @@ it("puts scrubbed text only in the comment and the job summary, and gives the te
   // Both runs of the team's test saw the job's env, with every token taken out.
   expect(run.envs).toHaveLength(2);
   for (const env of run.envs) {
-    expect(env.ALLY_TEST_ENV_FILE).toBeDefined();
+    expect(env.VEDILO_TEST_ENV_FILE).toBeDefined();
     for (const name of [...Object.keys(PLANTED), INPUT_ENV.token]) expect(env[name], name).toBeUndefined();
     const all = JSON.stringify(env);
     for (const value of Object.values(PLANTED)) expect(all).not.toContain(value);
@@ -252,7 +252,7 @@ it("exits 2 with the reason when the pull request's run writes no report, and st
   expect(run.code).toBe(2);
   const body = only(github);
   expect(body.split("\n")[0]).toBe(NO_REPORT_HEADING);
-  expect(body).toContain("This pull request's run wrote no report: there is no ally-ai-report folder.");
+  expect(body).toContain("This pull request's run wrote no report: there is no vedilo-report folder.");
   expect(body).toContain("exited 1 on this pull request");
   expect(body.trimEnd().endsWith(PR_MARKER)).toBe(true);
 }, 180_000);

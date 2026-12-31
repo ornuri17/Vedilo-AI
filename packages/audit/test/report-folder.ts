@@ -3,8 +3,8 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { buildReport, readRun, RESULTS_FORMAT } from "@ally-ai/reporting";
-import type { Finding } from "@ally-ai/shared";
+import { buildReport, readRun, RESULTS_FORMAT } from "@vedilo/reporting";
+import type { Finding } from "@vedilo/shared";
 
 let ids = 0;
 export function labelFinding(treePath: string, verdict: Finding["verdict"] = "confirmed_failure"): Finding {

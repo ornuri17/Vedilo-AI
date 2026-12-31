@@ -1,12 +1,12 @@
-# @ally-ai/audit
+# @vedilo/audit
 
-`audit(page)` checks the view your own Playwright test has open against Ally AI's versioned WCAG 2.2 AA rules (`kb/rules/`). It writes a report folder and returns a result your test can fail on. It is Chrome accessibility-tree analysis, not testing with NVDA or another screen reader.
+`audit(page)` checks the view your own Playwright test has open against Vedilo's versioned WCAG 2.2 AA rules (`kb/rules/`). It writes a report folder and returns a result your test can fail on. It is Chrome accessibility-tree analysis, not testing with NVDA or another screen reader.
 
 ## Example
 
 ```ts
 import { chromium } from "playwright";
-import { audit } from "@ally-ai/audit";
+import { audit } from "@vedilo/audit";
 
 const browser = await chromium.launch();
 const page = await browser.newPage();
@@ -26,8 +26,8 @@ Inside a Playwright Test test you can leave out `name`: the test's title names t
 
 - **Reads the view as it is.** By default `audit(page)` sends no input. It captures the accessibility tree and the reading order over the Chrome DevTools Protocol and runs only the checks that one view can settle.
 - **Reports what it didn't test.** Every rule it didn't run is listed as `not_tested` with the reason. "No failures found" is not a pass.
-- **Says what it can't test yet.** `result.ledger` counts the 55 WCAG 2.2 A and AA criteria by status: settled by Ally, flagged only, need a person, not built yet, or not tested in this call. The report has a "Criteria ledger" table with one row per criterion.
-- **Writes a report folder**, `ally-ai-report/<name>/`: `report.json`, `report.html`, `results.json`, `run-meta.json` and `evidence/`. Every call in one test adds to the same report. A new run of the test replaces it.
+- **Says what it can't test yet.** `result.ledger` counts the 55 WCAG 2.2 A and AA criteria by status: settled by Vedilo, flagged only, need a person, not built yet, or not tested in this call. The report has a "Criteria ledger" table with one row per criterion.
+- **Writes a report folder**, `vedilo-report/<name>/`: `report.json`, `report.html`, `results.json`, `run-meta.json` and `evidence/`. Every call in one test adds to the same report. A new run of the test replaces it.
 - **Fails only on confirmed failures.** `result.assertNoConfirmed()` throws with one line per confirmed failure and the report's path. Suspected and inconclusive results never throw. A blocked audit (closed page, navigation, a browser that isn't Chromium) is a test failure, never a finding.
 - **Judges your own step.** `auditStep(page, () => page.keyboard.press("Enter"), { name })` runs the action your test performs and judges what it did.
 
@@ -38,7 +38,7 @@ Inside a Playwright Test test you can leave out `name`: the test's title names t
 - **Put the audit last in your test.** It reads the page as your test left it, and a probe may change it.
 - **Chromium only.** Capture uses CDP, which Firefox and WebKit don't have. In another browser the call is a test failure that says so.
 - **Used from this repo for now.** The packages export TypeScript source, and Node won't run that from `node_modules`. Use it from a test in this workspace or a clone of it. It isn't on npm and has no build.
-- **No screenshots unless asked.** They aren't blurred yet, so pass `screenshots: true` to keep them. The rest of the evidence is scrubbed of passwords, codes, tokens and emails, but it holds your page's text. Don't commit the report folder (`ally-ai-report/` is in `.gitignore`).
+- **No screenshots unless asked.** They aren't blurred yet, so pass `screenshots: true` to keep them. The rest of the evidence is scrubbed of passwords, codes, tokens and emails, but it holds your page's text. Don't commit the report folder (`vedilo-report/` is in `.gitignore`).
 - **No model passes unless you opt in.** Rules that need a model are `not_tested` until you pass `model: "claude-code"` (see below).
 - **It doesn't open URLs, log in or solve CAPTCHAs.** Your test brings the page to the view to check.
 
@@ -56,7 +56,7 @@ Two rules need a model to judge them: whether headings and labels describe their
 ## Check a report folder
 
 ```sh
-npm run ally-ai -- check ally-ai-report/sign-up-form
+npm run vedilo -- check vedilo-report/sign-up-form
 ```
 
 `check` reads `report.json`, validates it and rewrites `report.html` from it. It opens no page and sends nothing anywhere. It prints the counts and one line per confirmed failure, then exits with:
@@ -70,7 +70,7 @@ npm run ally-ai -- check ally-ai-report/sign-up-form
 ### For a coding agent: `--json`
 
 ```sh
-npm run ally-ai -- check ally-ai-report/sign-up-form --json
+npm run vedilo -- check vedilo-report/sign-up-form --json
 ```
 
 `--json` prints the report's findings as one `ally-ai.findings/v1` document and nothing else on stdout. The exit codes are the same, and on exit 2 stdout is empty. The schema is `findingsSchema` in `src/findings.ts`.
@@ -83,15 +83,15 @@ npm run ally-ai -- check ally-ai-report/sign-up-form --json
 
 ### A skill for coding agents
 
-[`skill/SKILL.md`](skill/SKILL.md) is the loop for a coding agent: add `audit(page)` to the screen's test, run it, read `check --json`, fix only confirmed findings, take suspected and inconclusive ones to a person as questions, and rerun until `check` exits 0. Copy it to `.claude/skills/ally-ai/SKILL.md`, or wherever your agent reads skills. It works only where `@ally-ai/audit` resolves, so in this workspace or a clone of it. A test runs every command in it (`test/skill.test.ts`), and `test/loop.browser.test.ts` runs the loop on a page with a scripted fix in place of a model.
+[`skill/SKILL.md`](skill/SKILL.md) is the loop for a coding agent: add `audit(page)` to the screen's test, run it, read `check --json`, fix only confirmed findings, take suspected and inconclusive ones to a person as questions, and rerun until `check` exits 0. Copy it to `.claude/skills/vedilo/SKILL.md`, or wherever your agent reads skills. It works only where `@vedilo/audit` resolves, so in this workspace or a clone of it. A test runs every command in it (`test/skill.test.ts`), and `test/loop.browser.test.ts` runs the loop on a page with a scripted fix in place of a model.
 
 ## Compare two runs
 
 ```sh
-npm run ally-ai -- compare <old> <new>
+npm run vedilo -- compare <old> <new>
 ```
 
-`compare` reads two runs and lists the findings that are **new**, **fixed**, **unchanged**, **not checked** and **no longer run**. Each side is one report folder, or a folder that holds them such as `ally-ai-report/`, read one level deep. Report folders are matched by name. Two single report folders are compared with each other, whatever their names. It writes nothing and sends nothing anywhere.
+`compare` reads two runs and lists the findings that are **new**, **fixed**, **unchanged**, **not checked** and **no longer run**. Each side is one report folder, or a folder that holds them such as `vedilo-report/`, read one level deep. Report folders are matched by name. Two single report folders are compared with each other, whatever their names. It writes nothing and sends nothing anywhere.
 
 - **What matches.** A finding is the same one when its report folder, rule id, criteria and element tree path match. Counts are compared, so two identical findings stay two. A page change that renames a control shows as one fixed and one new finding.
 - **Suspected that becomes confirmed** is a new confirmed finding. Confirmed that becomes suspected is unchanged, with the old verdict noted. Inconclusive results are compared too but never fail the check.
@@ -104,20 +104,20 @@ npm run ally-ai -- compare <old> <new>
 | 1 | At least one new confirmed finding. |
 | 2 | A path is missing or isn't a folder, a `report.json` can't be read or isn't a valid report, or `<new>` holds no report. The reason is on one line. |
 
-`compareReports(old, new)` in `@ally-ai/reporting` is the same comparison on report objects, with no file access.
+`compareReports(old, new)` in `@vedilo/reporting` is the same comparison on report objects, with no file access.
 
 ## On every pull request
 
 `action.yml` at the root of this repository is a GitHub Action. On a pull request it runs your tests that call `audit()` twice: on the pull request's base commit, then on the pull request. It compares the two report folders as `compare` does and comments what changed on the pull request, as one comment that each push updates. The same text goes to the job summary.
 
 ```yaml
-name: Ally AI
+name: Vedilo
 on: pull_request
 permissions:
   contents: read
   pull-requests: write
 jobs:
-  ally:
+  vedilo:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -129,26 +129,26 @@ jobs:
           command: npx playwright test
 ```
 
-The same workflow is in `docs/examples/ally-pr.yml`. Copy it to `.github/workflows/` in your repository and change `command` to the command that runs your tests that call `audit()`. This repository runs the same workflow on itself, on the sample in `docs/examples/sample/` (`.github/workflows/ally-pr.yml`).
+The same workflow is in `docs/examples/vedilo-pr.yml`. Copy it to `.github/workflows/` in your repository and change `command` to the command that runs your tests that call `audit()`. This repository runs the same workflow on itself, on the sample in `docs/examples/sample/` (`.github/workflows/vedilo-pr.yml`).
 
 > **Warning: never run it on `pull_request_target`.** That event runs with a token that can write to your repository, and this action runs the pull request's code, so a fork's pull request could take the token. Use `pull_request`, as above.
 
-- **Inputs.** `command` runs your tests. `setup` runs before it, in each checkout. `report-folder` is the folder your `audit()` calls write, inside the repository (`ally-ai-report` by default). `github-token` writes the comment (`github.token` by default).
+- **Inputs.** `command` runs your tests. `setup` runs before it, in each checkout. `report-folder` is the folder your `audit()` calls write, inside the repository (`vedilo-report` by default). `github-token` writes the comment (`github.token` by default).
 - **The check.** It fails (exit 1) only on a new confirmed finding. Exit 0 means no new confirmed finding, or no baseline. Exit 2 means there was nothing to compare: the pull request's run wrote no report, or the base commit couldn't be fetched. The comment says why. Your tests' own exit code is shown in the comment but doesn't decide the check, since `assertNoConfirmed()` also fails on findings that were there before the pull request.
-- **No baseline.** When the base commit's run writes no report, for example because the base has no Ally AI tests yet, the check passes and the comment says "No baseline yet; all findings are shown as new".
+- **No baseline.** When the base commit's run writes no report, for example because the base has no Vedilo tests yet, the check passes and the comment says "No baseline yet; all findings are shown as new".
 - **Your tests never get a token.** The step that runs them has none in its environment, and the action also takes out `GITHUB_TOKEN`, `GH_TOKEN`, every `INPUT_` variable and the runner's own tokens before it starts your commands. `persist-credentials: false` keeps the token out of `.git/config`. To fetch the base commit of a private repository, the action hands the token to that one `git fetch` only.
 - **A fork's pull request** gets a read-only token, so the text goes to the job summary instead of a comment.
 - **Twice the test time.** The base runs in a git worktree outside your checkout, in the same job, so the comparison is against the exact base commit.
 
-**v1 works only in this repository.** Your tests import `@ally-ai/audit`, which resolves only inside this workspace until the package is built and published to npm, which no card covers yet. The action is also not reachable from other repositories, so `uses: ./` names it from the checkout.
+**v1 works only in this repository.** Your tests import `@vedilo/audit`, which resolves only inside this workspace until the package is built and published to npm, which no card covers yet. The action is also not reachable from other repositories, so `uses: ./` names it from the checkout.
 
 ## Nightly watch
 
 ```sh
-npm run ally-ai -- watch <runs-folder> [--last <n>]
+npm run vedilo -- watch <runs-folder> [--last <n>]
 ```
 
-`watch` reads a folder of runs, where each folder in it is a copy of one run's whole `ally-ai-report/`. It reads the last `n` runs by name (7 by default) and prints Markdown: what is **new**, **fixed**, **not checked** and **flaky** since the last run, how many are still open, and a table of confirmed findings per criterion and run. A criterion a run didn't test shows as `–`, never `0`. A night with nothing new or fixed since an earlier run prints one line. Findings match as they do in `compare`. It writes nothing and sends nothing anywhere.
+`watch` reads a folder of runs, where each folder in it is a copy of one run's whole `vedilo-report/`. It reads the last `n` runs by name (7 by default) and prints Markdown: what is **new**, **fixed**, **not checked** and **flaky** since the last run, how many are still open, and a table of confirmed findings per criterion and run. A criterion a run didn't test shows as `–`, never `0`. A night with nothing new or fixed since an earlier run prints one line. Findings match as they do in `compare`. It writes nothing and sends nothing anywhere.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -158,16 +158,16 @@ npm run ally-ai -- watch <runs-folder> [--last <n>]
 
 ### Set it up
 
-`docs/examples/ally-watch.yml` is a sample scheduled workflow. Copy it to `.github/workflows/ally-watch.yml` in your repository and change the test command to the one that runs your tests that call `audit()`. Each night, and whenever you start it by hand, it:
+`docs/examples/vedilo-watch.yml` is a sample scheduled workflow. Copy it to `.github/workflows/vedilo-watch.yml` in your repository and change the test command to the one that runs your tests that call `audit()`. Each night, and whenever you start it by hand, it:
 
-1. restores the history (`ally-ai-runs/`) from the Actions cache;
+1. restores the history (`vedilo-runs/`) from the Actions cache;
 2. runs your tests. Their exit code doesn't decide the job, since `assertNoConfirmed()` also fails on findings that were already there;
-3. copies tonight's `ally-ai-report/` into `ally-ai-runs/` as one run, named for the UTC time, so runs sort in time order;
+3. copies tonight's `vedilo-report/` into `vedilo-runs/` as one run, named for the UTC time, so runs sort in time order;
 4. keeps only the last `LAST` runs (7, the same number `watch` reads) and saves the cache;
-5. runs `ally-ai watch` and writes its output to the log, to `ally-ai-watch.md` and to the job summary. Its exit code decides the job: it fails on a new confirmed finding;
-6. uploads tonight's run and `ally-ai-watch.md` as an artifact.
+5. runs `vedilo watch` and writes its output to the log, to `vedilo-watch.md` and to the job summary. Its exit code decides the job: it fails on a new confirmed finding;
+6. uploads tonight's run and `vedilo-watch.md` as an artifact.
 
-It reads contents only and gets no other permission. Like the action, it works only where `@ally-ai/audit` resolves, so in this workspace or a clone of it for now. It is a sample: this repository doesn't run it.
+It reads contents only and gets no other permission. Like the action, it works only where `@vedilo/audit` resolves, so in this workspace or a clone of it for now. It is a sample: this repository doesn't run it.
 
 ### What to know
 

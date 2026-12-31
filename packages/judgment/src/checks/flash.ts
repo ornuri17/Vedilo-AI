@@ -13,8 +13,8 @@
 // the criterion's no-pass row in PHASE1_CRITERIA shows it as not tested with that reason, never as
 // a pass.
 
-import { FLASH_RECORD_MAX_MS, FLASH_RECORD_STILL_MS, MAX_FLASH_AREA, MAX_FLASHES_PER_SECOND } from "@ally-ai/capture";
-import type { FlashSummary, ProbeResult } from "@ally-ai/shared";
+import { FLASH_RECORD_MAX_MS, FLASH_RECORD_STILL_MS, MAX_FLASH_AREA, MAX_FLASHES_PER_SECOND } from "@vedilo/capture";
+import type { FlashSummary, ProbeResult } from "@vedilo/shared";
 import { probesOf } from "../judge.ts";
 import type { Check, CheckResult } from "../types.ts";
 import { result } from "./util.ts";

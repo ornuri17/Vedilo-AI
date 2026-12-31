@@ -13,7 +13,7 @@
 // site crawl to request the page a link names; it is never put in a result.
 
 import type { CDPSession, Page } from "playwright";
-import type { A11ySnapshot, LinkFact, LinkTarget } from "@ally-ai/shared";
+import type { A11ySnapshot, LinkFact, LinkTarget } from "@vedilo/shared";
 import { cdpSession } from "./cdp.ts";
 import { normalizeLabel } from "./keys.ts";
 import { scrubText } from "./scrub.ts";

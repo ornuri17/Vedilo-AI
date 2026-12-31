@@ -1,6 +1,6 @@
 # 0060 — The site run: plans per page, the guard, the fold and site-results.json
 
-Date: 2026-12-29 · Status: Agent-decided (engineer, issue #150, PR #159). Feature K (#75), card K5. Builds on decision 0043 (points 5, 7 and 8), 0050 (the crawl) and 0053 (the templates). Nothing protected changes: no fixture, rule, pattern, spec or benchmark file, and no new dependency (`@ally-ai/discovery`, `@ally-ai/executor`, `@ally-ai/judgment` and `@ally-ai/kb` are workspace packages).
+Date: 2026-12-29 · Status: Agent-decided (engineer, issue #150, PR #159). Feature K (#75), card K5. Builds on decision 0043 (points 5, 7 and 8), 0050 (the crawl) and 0053 (the templates). Nothing protected changes: no fixture, rule, pattern, spec or benchmark file, and no new dependency (`@vedilo/discovery`, `@vedilo/executor`, `@vedilo/judgment` and `@vedilo/kb` are workspace packages).
 
 **Decision.** `runSite(startUrl, options)` in `packages/site/src/run.ts` crawls a loopback site, groups its pages into templates, plans and runs each fetched page, judges each page and then the site, folds a defect repeated across one template's pages into one finding with its `pages` (`src/fold.ts`), validates the results with `validateSiteResults` and writes `site-results.json` into a new folder with the evidence beside it. `npm run site -- <loopback url> [--out <new folder>] [--max-pages <n>]` (`src/cli.ts`) runs it and refuses a URL that isn't loopback before any request.
 

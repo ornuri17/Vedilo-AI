@@ -1,7 +1,7 @@
 // Check for rule.auth.paste-allowed v1 (3.3.8). Comments map requiredEvidence lines to code.
 
 import { probesOf } from "../judge.ts";
-import type { A11yNode } from "@ally-ai/shared";
+import type { A11yNode } from "@vedilo/shared";
 import type { Check, CheckResult } from "../types.ts";
 import { autocompleteToken, inferPurpose } from "./purpose.ts";
 import { describe, result } from "./util.ts";

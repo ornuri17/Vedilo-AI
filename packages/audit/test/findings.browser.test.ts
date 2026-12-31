@@ -11,8 +11,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, type Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { fixtureIds, startFixtureServer, type FixtureServer } from "@ally-ai/benchmark";
-import { reportSchema, scrubReport, type Report, type ReportFinding } from "@ally-ai/reporting";
+import { fixtureIds, startFixtureServer, type FixtureServer } from "@vedilo/benchmark";
+import { reportSchema, scrubReport, type Report, type ReportFinding } from "@vedilo/reporting";
 import { check, EXIT, main, type Output } from "../src/cli.ts";
 import { ACTIONS, audit, findingsSchema, folderName, knowledge, UNTRUSTED, type FindingsDocument } from "../src/index.ts";
 import { withoutPaths } from "./document.ts";
@@ -26,7 +26,7 @@ let browser: Browser;
 let server: FixtureServer;
 let root: string;
 beforeAll(async () => {
-  root = mkdtempSync(join(tmpdir(), "ally-findings-"));
+  root = mkdtempSync(join(tmpdir(), "vedilo-findings-"));
   browser = await chromium.launch();
   server = await startFixtureServer(FIXTURES_DIR);
 });
@@ -145,13 +145,13 @@ describe("check <folder> --json on every fixture's audit folder", () => {
 /** The root script as a team types it. */
 function npmCheck(...args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
   return new Promise((done) => {
-    execFile("npm", ["run", "--silent", "ally-ai", "--", ...args], { cwd: REPO }, (error, stdout, stderr) => {
+    execFile("npm", ["run", "--silent", "vedilo", "--", ...args], { cwd: REPO }, (error, stdout, stderr) => {
       done({ code: error ? Number((error as { code?: number }).code) : 0, stdout, stderr });
     });
   });
 }
 
-describe("npm run ally-ai -- check <folder> --json", () => {
+describe("npm run vedilo -- check <folder> --json", () => {
   it("prints only the document on stdout, and on exit 2 nothing on stdout and one line on stderr", async () => {
     expect(failing, "a fixture with a confirmed finding").toBeDefined();
     const edited = join(root, "edited");

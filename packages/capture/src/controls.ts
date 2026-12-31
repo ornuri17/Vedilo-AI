@@ -8,7 +8,7 @@
 // changes nothing on the page.
 
 import type { CDPSession, Page } from "playwright";
-import type { A11ySnapshot, ControlFacts, ControlsFacts } from "@ally-ai/shared";
+import type { A11ySnapshot, ControlFacts, ControlsFacts } from "@vedilo/shared";
 import { cdpSession, release, resolveNodes } from "./cdp.ts";
 import { scrubText } from "./scrub.ts";
 import { captureTree, INTERACTIVE_ROLES, type CapturedTree } from "./snapshot.ts";
@@ -416,7 +416,7 @@ export async function readControls(page: Page, tree?: CapturedTree): Promise<Con
     return { index, label };
   });
 
-  const group = `ally-controls-${Math.random().toString(36).slice(2)}`;
+  const group = `vedilo-controls-${Math.random().toString(36).slice(2)}`;
   try {
     const objectIds = await resolveNodes(cdp, backendIds, group);
     const { result: documentObject } = await cdp.send("Runtime.evaluate", { expression: "document", objectGroup: group });

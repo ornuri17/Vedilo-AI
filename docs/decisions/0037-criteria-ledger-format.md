@@ -8,7 +8,7 @@ The list decides nothing about what counts as a failure. A criterion is settled 
 
 ## Choices from the plan (tech lead)
 
-- **What the file stores.** Per criterion: `id`, `title`, `level`, `url` (the W3C Understanding page), `allyCan: settle | flag`, and `rules`. A `flag` criterion must also have `personReason` and `lookAt`, one line each. The groups and the feature numbers from #22 are not stored, because they would go stale. Only `allyCan` is stored, because it changes a status. The mapping to features stays on #22.
+- **What the file stores.** Per criterion: `id`, `title`, `level`, `url` (the W3C Understanding page), `vediloCan: settle | flag`, and `rules`. A `flag` criterion must also have `personReason` and `lookAt`, one line each. The groups and the feature numbers from #22 are not stored, because they would go stale. Only `vediloCan` is stored, because it changes a status. The mapping to features stays on #22.
 - **Status.** A rule and `settle` → `settled`. A rule and `flag` → `flagged only`. No rule and `flag` → `needs a person`. Otherwise → `not built yet`.
 - **A criterion capped at `suspected` still counts as `settled`.** Its row carries `strongestVerdict: suspected_failure`, taken from `PHASE1_CRITERIA`, so the report can say so.
 - **The file lists rule ids.** So removing a rule makes `checkCriteria` fail even if the list doesn't change. The cost is that every new rule's PR also edits the list.

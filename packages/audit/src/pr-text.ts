@@ -12,13 +12,13 @@
 // and can't hold the marker. The whole text gets the folder's scrub once more at the end.
 
 import { posix } from "node:path";
-import { STANDING_LINE, type ComparedFinding, type Comparison, type NotCheckedFinding, type ReportFinding, type ReportVerdict } from "@ally-ai/reporting";
+import { STANDING_LINE, type ComparedFinding, type Comparison, type NotCheckedFinding, type ReportFinding, type ReportVerdict } from "@vedilo/reporting";
 import { NO_BASELINE } from "./cli.ts";
 import { scrubDocument } from "./scrub.ts";
 import { DEFAULT_REPORT_ROOT } from "./write.ts";
 
 /** The hidden line github.ts finds its own comment by. Page text can't hold it: its `<` is replaced. */
-export const PR_MARKER = "<!-- ally-ai:pr -->";
+export const PR_MARKER = "<!-- vedilo:pr -->";
 /** The most characters GitHub takes in a comment. */
 export const MAX_TEXT = 65_536;
 /** Past this many characters the lists stop at "and N more"; the rest is room for the closing lines. */
@@ -31,7 +31,7 @@ export const RENAME_NOTE = "Findings are matched on the element's tree path, so 
 export const NOTHING_CHANGED = "No finding is new, fixed, not checked or no longer run.";
 
 export interface PrTextOptions {
-  /** The new run's folder of report folders, as the reader finds it; ally-ai-report by default. */
+  /** The new run's folder of report folders, as the reader finds it; vedilo-report by default. */
   reportFolder?: string;
   /**
    * Paragraphs of the caller's own Markdown, put before the standing line, such as the exit codes of
@@ -93,7 +93,7 @@ const plural = (count: number, one: string, many = `${one}s`) => `${count} ${cou
 
 function heading(result: Comparison): string {
   const confirmed = result.newConfirmed > 0 ? plural(result.newConfirmed, "new confirmed finding") : "no new confirmed finding";
-  return `### Ally AI: ${confirmed}${result.baseline ? "" : `. ${NO_BASELINE}`}`;
+  return `### Vedilo: ${confirmed}${result.baseline ? "" : `. ${NO_BASELINE}`}`;
 }
 
 /** Cuts text to at most `max` characters at a line end, keeping the marker. Text that fits comes back as it is. */

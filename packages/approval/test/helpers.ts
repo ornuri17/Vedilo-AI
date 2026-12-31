@@ -5,8 +5,8 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadRules, type PatternEntry, type PatternIntent } from "@ally-ai/kb";
-import type { A11yNode, A11ySnapshot, Scenario } from "@ally-ai/shared";
+import { loadRules, type PatternEntry, type PatternIntent } from "@vedilo/kb";
+import type { A11yNode, A11ySnapshot, Scenario } from "@vedilo/shared";
 
 export const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 export const RULES = loadRules(join(ROOT, "kb", "rules")).registry;
@@ -79,4 +79,4 @@ export const NOT_A_FORM_VIEW = snapshot([
   { key: "heading", role: "heading", name: "Welcome", parent: "main" },
 ]);
 
-export const tempDir = () => mkdtempSync(join(tmpdir(), "ally-approval-"));
+export const tempDir = () => mkdtempSync(join(tmpdir(), "vedilo-approval-"));

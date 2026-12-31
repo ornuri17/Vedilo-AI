@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { parse, stringify } from "yaml";
-import { PHASE1_CRITERIA, type CriteriaList, type Rule } from "@ally-ai/shared";
+import { PHASE1_CRITERIA, type CriteriaList, type Rule } from "@vedilo/shared";
 import { CRITERIA_FILE, checkCriteria, countStatuses, createRegistry, criterionStatuses, loadCriteria } from "../src/index.ts";
 
 const SYNTHETIC_DIR = fileURLToPath(new URL("./criteria", import.meta.url));
@@ -46,7 +46,7 @@ function syntheticList(): CriteriaList {
 function editedDir(edit: (data: { criteria: Record<string, unknown>[] } & Record<string, unknown>) => void): string {
   const data = parse(readFileSync(join(SYNTHETIC_DIR, CRITERIA_FILE), "utf8"));
   edit(data);
-  const dir = mkdtempSync(join(tmpdir(), "ally-criteria-"));
+  const dir = mkdtempSync(join(tmpdir(), "vedilo-criteria-"));
   tempDirs.push(dir);
   writeFileSync(join(dir, CRITERIA_FILE), stringify(data));
   return dir;
@@ -103,7 +103,7 @@ describe("loadCriteria", () => {
   });
 
   it("reports a missing list and an unexpected file", () => {
-    const dir = mkdtempSync(join(tmpdir(), "ally-criteria-"));
+    const dir = mkdtempSync(join(tmpdir(), "vedilo-criteria-"));
     tempDirs.push(dir);
     writeFileSync(join(dir, "other.yaml"), "format: ally-ai.criteria/v1\n");
     expect(loadMessages(dir)).toEqual([
@@ -187,11 +187,11 @@ describe("checkCriteria", () => {
 
     it("reports a flag row without noPass, and noPass on a settle row", () => {
       expect(checkCriteria(syntheticList(), registry(), [...PHASE1, flash])).toEqual([
-        "2.3.1: allyCan is flag in the list, but PHASE1_CRITERIA doesn't set noPass",
+        "2.3.1: vediloCan is flag in the list, but PHASE1_CRITERIA doesn't set noPass",
       ]);
       const extra = PHASE1.map((entry) => (entry.id === "1.3.1" ? { ...entry, noPass: true as const } : entry));
       expect(checkCriteria(syntheticList(), registry(), [...extra, { ...flash, noPass: true }])).toEqual([
-        "1.3.1: PHASE1_CRITERIA sets noPass, but allyCan is settle in the list",
+        "1.3.1: PHASE1_CRITERIA sets noPass, but vediloCan is settle in the list",
       ]);
     });
 

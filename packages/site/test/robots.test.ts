@@ -15,14 +15,14 @@ describe("parseRobots and allowedBy", () => {
   });
 
   it("uses only the crawler's own groups when one names it, matched without case and by product token", () => {
-    const text = "User-agent: *\nDisallow: /\n\nUser-agent: ally-ai/2.0\nDisallow: /mine\n";
+    const text = "User-agent: *\nDisallow: /\n\nUser-agent: vedilo/2.0\nDisallow: /mine\n";
     expect(allows(text, "/anything")).toBe(true);
     expect(allows(text, "/mine")).toBe(false);
     expect(allows(text, "/anything", "Other-Bot")).toBe(false);
   });
 
   it("combines every group that names the crawler, including a group that names several agents", () => {
-    const text = "User-agent: Ally-AI\nDisallow: /a\n\nUser-agent: other\nUser-agent: ALLY-AI\nDisallow: /b\n\nUser-agent: other\nDisallow: /c\n";
+    const text = "User-agent: Vedilo\nDisallow: /a\n\nUser-agent: other\nUser-agent: VEDILO\nDisallow: /b\n\nUser-agent: other\nDisallow: /c\n";
     expect(allows(text, "/a")).toBe(false);
     expect(allows(text, "/b")).toBe(false);
     expect(allows(text, "/c")).toBe(true);

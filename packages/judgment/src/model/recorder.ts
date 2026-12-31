@@ -1,6 +1,6 @@
 // `judge:record`: records the model answers the checks need, measures their stability and checks
 // them for drift. The requests a check makes depend on what a page run observed, so they come from
-// a request log (`ALLY_JUDGMENT_REQUEST_LOG`, written by the default port while the fixtures run;
+// a request log (`VEDILO_JUDGMENT_REQUEST_LOG`, written by the default port while the fixtures run;
 // decision 0012). RECORD_JOBS holds requests that don't depend on a run: none yet.
 
 import { createHash } from "node:crypto";

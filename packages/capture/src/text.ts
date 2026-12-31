@@ -15,7 +15,7 @@
 // Text that isn't the same in both run-layout reads (a timer, a rotating banner) isn't counted.
 
 import type { CDPSession, Page } from "playwright";
-import { RUN_STATES, type A11ySnapshot, type ProbeResult, type RunState, type TextClip, type TextComparison, type TextOverlap } from "@ally-ai/shared";
+import { RUN_STATES, type A11ySnapshot, type ProbeResult, type RunState, type TextClip, type TextComparison, type TextOverlap } from "@vedilo/shared";
 import { cdpSession, release, resolveNodes } from "./cdp.ts";
 import { layoutItem, notBackProblems, pageLayout } from "./layout.ts";
 import { nextStepId, stepObservation, type ObserveContext, type Observed } from "./observe.ts";
@@ -297,7 +297,7 @@ async function visitState(page: Page, name: string, state: RunState, options: Te
   const all = textKeys(before);
   const keys = all.slice(0, MAX_TEXTS);
   const cdp = await cdpSession(page);
-  const group = `ally-text-${Math.random().toString(36).slice(2)}`;
+  const group = `vedilo-text-${Math.random().toString(36).slice(2)}`;
   try {
     const objectIds = await resolveNodes(cdp, keys.map((key) => before.backendIdForKey.get(key)!), group);
     const { result: documentObject } = await cdp.send("Runtime.evaluate", { expression: "document", objectGroup: group });

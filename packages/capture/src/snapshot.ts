@@ -4,7 +4,7 @@
 // this never uses it. Frames are read into the tree under their element (decision 0051).
 
 import type { CDPSession, Page } from "playwright";
-import type { A11yNode, A11ySnapshot, Bounds, ClickSignal, FrameEntry, NameSource, NodeStates, RelationTarget } from "@ally-ai/shared";
+import type { A11yNode, A11ySnapshot, Bounds, ClickSignal, FrameEntry, NameSource, NodeStates, RelationTarget } from "@vedilo/shared";
 import { callOn, callWithObjects, cdpSession, release, resolveNodes } from "./cdp.ts";
 import { MAX_FRAME_DEPTH, MAX_FRAMES, cutFrameUrl, frameOrigin, knownFrames, originLabel } from "./frames.ts";
 import { assignKeys, frameKey, framePath, normalizeLabel } from "./keys.ts";
@@ -223,7 +223,7 @@ function normalize(axNodes: AXNode[]) {
 }
 
 async function pageFacts(cdp: CDPSession, backendIds: number[]): Promise<(PageFacts | null)[]> {
-  const group = `ally-capture-${Math.random().toString(36).slice(2)}`;
+  const group = `vedilo-capture-${Math.random().toString(36).slice(2)}`;
   try {
     const objectIds = await resolveNodes(cdp, backendIds, group);
     const present = objectIds.flatMap((id, index) => (id ? [{ id, index }] : []));

@@ -4,7 +4,7 @@
 // and judgment's checks read the observations.
 
 import type { Page } from "playwright";
-import type { EvidenceRef, Environment, Observation, ProbeResult, StepAction, TreeDiff } from "@ally-ai/shared";
+import type { EvidenceRef, Environment, Observation, ProbeResult, StepAction, TreeDiff } from "@vedilo/shared";
 import { diffSnapshots, hasStateChange } from "./diff.ts";
 import type { EvidenceStore } from "./evidence.ts";
 import { focusByKeyboard } from "./focus.ts";

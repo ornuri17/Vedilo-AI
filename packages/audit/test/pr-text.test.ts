@@ -3,7 +3,7 @@
 // length cap, and the scrub canary with the secrets write.browser.test.ts plants in a page.
 
 import { describe, expect, it } from "vitest";
-import { compareReports, STANDING_LINE, type ComparedFinding, type Comparison, type ReportFinding } from "@ally-ai/reporting";
+import { compareReports, STANDING_LINE, type ComparedFinding, type Comparison, type ReportFinding } from "@vedilo/reporting";
 import { NO_BASELINE } from "../src/cli.ts";
 import { inert, LIST_LIMIT, MAX_TEXT, NOTHING_CHANGED, PR_MARKER, prText, RENAME_NOTE } from "../src/pr-text.ts";
 import { CODE, EMAIL, LONG_TOKEN, PASSWORD, SECRETS, TYPED_CODE, TYPED_EMAIL, URL_TOKEN } from "./secrets.ts";
@@ -59,9 +59,9 @@ describe("prText", () => {
 
   it("starts with the new confirmed finding, with its rule id and evidence path", () => {
     const [title, blank, first] = lines(text);
-    expect(title).toBe("### Ally AI: 1 new confirmed finding");
+    expect(title).toBe("### Vedilo: 1 new confirmed finding");
     expect(blank).toBe("");
-    expect(first).toMatch(/^- \*\*confirmed\*\* `rule\.forms\.label-present` v1, WCAG `1\.3\.1`, `textbox` \(empty\) at `main\/form\/textbox\[\d+\]` in `signup`, `audit-1`; evidence `ally-ai-report\/signup\/evidence\/audit-1\/run-1\/tree_diff\/view\.json`$/);
+    expect(first).toMatch(/^- \*\*confirmed\*\* `rule\.forms\.label-present` v1, WCAG `1\.3\.1`, `textbox` \(empty\) at `main\/form\/textbox\[\d+\]` in `signup`, `audit-1`; evidence `vedilo-report\/signup\/evidence\/audit-1\/run-1\/tree_diff\/view\.json`$/);
   });
 
   it("collapses the suspected and inconclusive findings, each with its rule id and evidence path", () => {
@@ -71,7 +71,7 @@ describe("prText", () => {
     const inside = text.slice(open, close);
     const items = lines(inside).filter((line) => line.startsWith("- "));
     expect(items).toHaveLength(2);
-    expect(items[0]).toMatch(/^- \*\*suspected\*\* `rule\.names\.descriptive` v2,.*; evidence `ally-ai-report\/signup\/evidence\/audit-1\/run-1\/tree_diff\/view\.json`$/);
+    expect(items[0]).toMatch(/^- \*\*suspected\*\* `rule\.names\.descriptive` v2,.*; evidence `vedilo-report\/signup\/evidence\/audit-1\/run-1\/tree_diff\/view\.json`$/);
     expect(items[1]).toMatch(/^- \*\*inconclusive\*\* `rule\.forms\.label-present` v1,.*; evidence `/);
     // GitHub renders Markdown inside <details> only after a blank line.
     expect(inside).toContain("</summary>\n\n- ");
@@ -106,7 +106,7 @@ describe("prText", () => {
 
   it("has the standing line and the marker once each, also when nothing changed", () => {
     const quiet = prText(comparison());
-    expect(lines(quiet)[0]).toBe("### Ally AI: no new confirmed finding");
+    expect(lines(quiet)[0]).toBe("### Vedilo: no new confirmed finding");
     expect(quiet).toContain(NOTHING_CHANGED);
     expect(quiet).not.toContain(RENAME_NOTE);
     for (const each of [text, quiet]) {
@@ -117,7 +117,7 @@ describe("prText", () => {
 
   it("says when there is no baseline, and still puts the confirmed finding first", () => {
     const first = prText(comparison({ baseline: false, new: [entry({ verdict: "suspected_failure" }), entry()] }));
-    expect(lines(first)[0]).toBe(`### Ally AI: 1 new confirmed finding. ${NO_BASELINE}`);
+    expect(lines(first)[0]).toBe(`### Vedilo: 1 new confirmed finding. ${NO_BASELINE}`);
     expect(lines(first)[2]).toMatch(/^- \*\*confirmed\*\* /);
     expect(first).not.toContain(RENAME_NOTE);
   });
@@ -142,7 +142,7 @@ describe("prText", () => {
 });
 
 describe("page text is inert", () => {
-  const HOSTILE = "Hi @user `x` <!-- ally-ai:pr --> <img src=x onerror=alert(1)> [click](https://evil.example/a) ![pic](https://evil.example/p.png)\n\n# Heading";
+  const HOSTILE = "Hi @user `x` <!-- vedilo:pr --> <img src=x onerror=alert(1)> [click](https://evil.example/a) ![pic](https://evil.example/p.png)\n\n# Heading";
   const text = prText(
     comparison({
       new: [entry({ element: { role: "button", name: HOSTILE, treePath: `main/button[${HOSTILE}]`, text: HOSTILE } }, `folder ${HOSTILE}`)],
@@ -158,7 +158,7 @@ describe("page text is inert", () => {
 
   it("keeps no backtick of the page's, so no value leaves its code span", () => {
     for (const line of lines(text)) expect(line.split("`").length % 2, line).toBe(1);
-    expect(text).toContain("`Hi ＠user x ＜!-- ally-ai:pr --> ＜img src=x onerror=alert(1)> [click](https://evil.example/a) ![pic](https://evil.example/p.png) # Heading`");
+    expect(text).toContain("`Hi ＠user x ＜!-- vedilo:pr --> ＜img src=x onerror=alert(1)> [click](https://evil.example/a) ![pic](https://evil.example/p.png) # Heading`");
   });
 
   it("can't forge the marker or add HTML", () => {
@@ -198,7 +198,7 @@ describe("the length cap", () => {
     const shown = lines(text).filter((line) => line.startsWith("- ")).length;
     expect(shown).toBeGreaterThan(50);
     expect(shown).toBeLessThan(1500);
-    const more = text.match(/…and (\d+) more, not shown here\. Every finding is in the report folder `ally-ai-report`\./);
+    const more = text.match(/…and (\d+) more, not shown here\. Every finding is in the report folder `vedilo-report`\./);
     expect(more).not.toBeNull();
     expect(shown + Number(more![1])).toBe(1502);
     expect(text.slice(0, text.indexOf("…and"))).not.toContain("<details>");

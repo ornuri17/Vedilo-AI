@@ -13,7 +13,7 @@
 // The links not looked at and the ones that can't be judged are counted, so none is skipped in silence.
 
 import type { CDPSession, Page } from "playwright";
-import type { BackgroundUnknownReason, LinkCueFacts, LinkCuesFacts, LinkCueStyle, Rgba, TextCueStyle } from "@ally-ai/shared";
+import type { BackgroundUnknownReason, LinkCueFacts, LinkCuesFacts, LinkCueStyle, Rgba, TextCueStyle } from "@vedilo/shared";
 import { cdpSession, release, resolveNodes } from "./cdp.ts";
 import { MAX_CONTROLS, readControls } from "./controls.ts";
 import { captureTree, type CapturedTree } from "./snapshot.ts";
@@ -426,7 +426,7 @@ export async function readLinkCues(page: Page, tree?: CapturedTree): Promise<Lin
   const keys = inline.slice(0, MAX_LINK_CUES);
   const backendIds = keys.map((key) => captured.backendIdForKey.get(key)!);
   const cdp = await cdpSession(page);
-  const group = `ally-link-cues-${Math.random().toString(36).slice(2)}`;
+  const group = `vedilo-link-cues-${Math.random().toString(36).slice(2)}`;
   try {
     const objectIds = await resolveNodes(cdp, backendIds, group);
     const rest = await callInPage<InPageRest>(cdp, group, objectIds, true);

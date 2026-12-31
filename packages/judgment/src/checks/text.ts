@@ -14,8 +14,8 @@
 // - Otherwise a pass, for that state only.
 // No result is stronger than suspected: the probe measures boxes, not what a reader can still read.
 
-import type { Observation, Rule, TextComparison } from "@ally-ai/shared";
-import { describeState } from "@ally-ai/shared";
+import type { Observation, Rule, TextComparison } from "@vedilo/shared";
+import { describeState } from "@vedilo/shared";
 import { probesOf } from "../judge.ts";
 import type { Check, CheckResult, ResultVerdict } from "../types.ts";
 import { result } from "./util.ts";

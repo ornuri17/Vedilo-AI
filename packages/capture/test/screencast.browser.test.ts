@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { Environment, EvidenceRef } from "@ally-ai/shared";
+import type { Environment, EvidenceRef } from "@vedilo/shared";
 import { FLASH_RECORD_MAX_MS, FLASH_RECORD_STILL_MS, MemoryEvidenceStore, observeFlashes, recordFlashes, type EvidenceStore, type ObserveContext } from "../src/index.ts";
 import { launch, openHtml } from "./helpers.ts";
 
