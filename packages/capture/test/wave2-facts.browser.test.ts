@@ -49,8 +49,8 @@ describe("the view facts before the wave 2 readers are built", () => {
     expect("linkCues" in facts).toBe(false);
   });
 
-  it("leave out languages until card 4 builds readLanguages", () => {
-    expect("languages" in facts).toBe(false);
+  it("hold languages since card 4 built readLanguages (its tests: languages.browser.test.ts)", () => {
+    expect(facts.languages).toEqual({ languages: [expect.objectContaining({ tag: "span", lang: { text: "fr", cut: false }, keyIsAncestor: true, textLength: 13 })], languagesNotRead: 0 });
   });
 
   it("leave out listeners until card 8 builds readListeners", () => {
