@@ -1,13 +1,14 @@
 // The media and refresh checks (decision #172) end to end: pages built in the test from card #172's
-// conditions, read by the real view-facts probe. Then the 48 benchmark fixture pages, read only
+// conditions, read by the real view-facts probe. Then every benchmark fixture page, read only
 // (nothing in fixtures/ is edited): none has media or a meta refresh, no check gives a result, and
 // two runs give byte-identical facts. The rules aren't in kb/rules yet, so they are defined here.
 
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { fixturePageIds, lockedPageIds } from "../../shared/test/fixture-pages.ts";
 import { MemoryEvidenceStore, observeViewFacts, type ObserveContext } from "@ally-ai/capture";
 import type { Environment, Observation, Rule } from "@ally-ai/shared";
 import { toneWav } from "../../capture/test/helpers.ts";
@@ -112,7 +113,7 @@ describe("2.2.1 meta refresh on built pages", () => {
 });
 
 const FIXTURES = fileURLToPath(new URL("../../../fixtures/", import.meta.url));
-const FIXTURE_IDS = readdirSync(FIXTURES).filter((name) => /^fx-\d{2}$/.test(name)).sort();
+const FIXTURE_IDS = fixturePageIds();
 const FIXTURE_ORIGIN = "http://fixtures.test";
 
 /** The media and refresh facts, and every result of the media and refresh checks, on one fixture, as JSON. */
@@ -132,8 +133,8 @@ async function fixtureResults(id: string): Promise<string> {
   }
 }
 
-describe("the media and refresh checks over the 48 fixture pages", () => {
-  it("finds all 48", () => expect(FIXTURE_IDS).toHaveLength(48));
+describe(`the media and refresh checks over the ${FIXTURE_IDS.length} fixture pages`, () => {
+  it("reads every locked page", () => expect(FIXTURE_IDS).toEqual(expect.arrayContaining(lockedPageIds())));
 
   it("finds no media or meta refresh, gives no result, and reads the same on a second run", { timeout: 180_000 }, async () => {
     const first = new Map<string, string>();
