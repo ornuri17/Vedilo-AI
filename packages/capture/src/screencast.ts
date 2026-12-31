@@ -43,6 +43,13 @@ export const FLASH_RECORD_STILL_MS = 500;
  * frame then comes within the still wait.
  */
 export const FLASH_ANSWER_MAX_MS = 250;
+/**
+ * How long the slow check waits for the restarted screencast's frame. It waits this long everywhere,
+ * at the limit too, where no recording time is left: past FLASH_ANSWER_MAX_MS the browser is slow
+ * whether or not the frame comes, and waiting longer lets a late frame land while it is asked for,
+ * so the same picture shown again isn't kept as a change.
+ */
+export const FLASH_RESTART_WAIT_MS = FLASH_ANSWER_MAX_MS * 4;
 /** Frames are at most this wide, in device px. */
 export const FLASH_FRAME_MAX_WIDTH = 640;
 
@@ -143,10 +150,31 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * is slow to answer, a view that changes may not have drawn its next frame yet. (A screenshot would
  * time the drawing, but it makes the screencast send a frame of its own.)
  */
-async function answerDelay(session: CDPSession): Promise<number> {
+async function answerDelay(session: Pick<CDPSession, "send">): Promise<number> {
   const asked = performance.now();
   await session.send("Runtime.getHeapUsage").catch(() => undefined);
   return performance.now() - asked;
+}
+
+/**
+ * Whether the browser is too slow to trust its frames (decision #222): the page's main thread takes
+ * over FLASH_ANSWER_MAX_MS to answer, or the screencast, stopped and started again, takes over that
+ * long to send a frame. A restart always sends a frame of the screen as it is. `nextFrame` resolves
+ * on the next frame received. The wait for it is FLASH_RESTART_WAIT_MS whatever the recording has
+ * left, so the frame is timed at the limit too.
+ */
+export async function slowToSend(
+  session: Pick<CDPSession, "send">,
+  nextFrame: () => Promise<void>,
+  screencast: Record<string, unknown>,
+): Promise<boolean> {
+  if ((await answerDelay(session)) > FLASH_ANSWER_MAX_MS) return true;
+  const asked = performance.now();
+  await session.send("Page.stopScreencast").catch(() => undefined);
+  const sent = Promise.race([nextFrame(), sleep(FLASH_RESTART_WAIT_MS)]);
+  await session.send("Page.startScreencast", screencast).catch(() => undefined);
+  await sent;
+  return performance.now() - asked > FLASH_ANSWER_MAX_MS;
 }
 
 function summary(count: FlashCount): FlashSummary {
@@ -177,8 +205,8 @@ export async function recordFlashes(page: Page, options: FlashRecordOptions = {}
     let grid: FlashGrid | undefined;
     let view = { width: 0, height: 0 };
     let recording = true;
-    // Called on each frame kept, and on a frame asked for that showed the same picture again.
-    let onFrameKept = () => {};
+    // Called on every frame received while recording.
+    let frameReceived = () => {};
     // True while the probe asks for a frame (see slowToSend): one showing the last picture again is
     // no change on screen, so it isn't kept.
     let asking = false;
@@ -199,45 +227,43 @@ export async function recordFlashes(page: Page, options: FlashRecordOptions = {}
         pictureIndex.set(key, picture);
       }
       if (!(asking && picture === recorded[recorded.length - 1]?.picture)) recorded.push({ time, picture });
-      onFrameKept();
+      frameReceived();
     };
-    const nextFrame = (ms: number) => Promise.race([new Promise<void>((resolve) => (onFrameKept = resolve)), sleep(ms)]);
+    const nextFrame = () => new Promise<void>((resolve) => (frameReceived = resolve));
     const screencast = { format: "png", maxWidth: FLASH_FRAME_MAX_WIDTH, maxHeight: 8 * FLASH_FRAME_MAX_WIDTH, everyNthFrame: 1 } as const;
     session.on("Page.screencastFrame", onFrame);
     const started = Date.now();
     const left = () => Math.max(0, started + maxMs - Date.now());
-    const firstFrame = nextFrame(maxMs);
+    const firstFrame = Promise.race([nextFrame(), sleep(maxMs)]);
     await session.send("Page.startScreencast", screencast);
     // One frame comes as recording starts; a second only when something on screen changed. With no
     // second one in the still wait, the view is still only if the browser then shows it is quick: the
     // page's main thread, where its animations and timers run, answers quickly, and the screencast,
     // started again, quickly sends the same picture. Under load either can lag, and a view that moves
     // may not have sent its next frame yet, so it waits again, up to the limit (decision #222). At the
-    // limit, how slow it was decides whether frames far apart were the page or the machine.
+    // limit, how slow it was decides whether frames far apart were the page or the machine. The
+    // check waits for the restarted frame there too, after the window is measured.
     await firstFrame;
     let still = false;
     let slow = false;
-    const slowToSend = async () => {
-      if ((await answerDelay(session)) > FLASH_ANSWER_MAX_MS) return true;
-      const asked = performance.now();
+    const isSlow = async () => {
       asking = true;
-      await session.send("Page.stopScreencast").catch(() => undefined);
-      const sent = nextFrame(Math.min(left(), FLASH_ANSWER_MAX_MS * 4));
-      await session.send("Page.startScreencast", screencast).catch(() => undefined);
-      await sent;
-      asking = false;
-      return performance.now() - asked > FLASH_ANSWER_MAX_MS;
+      try {
+        return await slowToSend(session, nextFrame, screencast);
+      } finally {
+        asking = false;
+      }
     };
     while (!still && recorded.length === 1 && left() > 0) {
       await sleep(Math.min(stillMs, left()));
       if (recorded.length > 1) break;
-      slow = await slowToSend();
+      slow = await isSlow();
       still = !slow && recorded.length === 1;
     }
     // A timer can fire a little early by this clock.
     while (!still && left() > 0) await sleep(left());
     const windowMs = Date.now() - started;
-    if (!still) slow = await slowToSend();
+    if (!still) slow = await isSlow();
     recording = false;
     await session.send("Page.stopScreencast").catch(() => undefined);
     session.off("Page.screencastFrame", onFrame);
