@@ -99,6 +99,15 @@ const HELD = `function (keysAt) {
   return [(key.event.defaultPrevented ? key.during : this.held[key.held]) ?? null];
 }`;
 
+// arguments: the mark's focus and key counts. Returns whether a key pressed since the mark never
+// reached the page: no trusted keydown came to the top document and no element got focus since,
+// and focus isn't inside a frame, whose document gets the keys instead (decision #223).
+const KEY_LOST = `function (focusAt, keysAt) {
+  if (this.focus.length !== focusAt || this.keys.slice(keysAt).some((key) => key.event.isTrusted)) return false;
+  const active = this.active();
+  return !(active && ("contentWindow" in active || active.localName === "embed"));
+}`;
+
 export interface WatchMark {
   url: string;
   navigations: number;
@@ -157,6 +166,12 @@ export interface ContextWatch {
    * focusin, or there is no in-page log: then only a read of the focused element can tell.
    */
   heldAfterKey(mark: WatchMark): Promise<number | undefined>;
+  /**
+   * Whether the key pressed since `mark` never reached the page. Chromium drops a key press made
+   * while the page opens a window (decision #223): the page gets neither its keydown nor its move.
+   * False when the in-page log can't tell: no log, a new document, or focus inside a frame.
+   */
+  keyLost(mark: WatchMark): Promise<boolean>;
   /**
    * Whether the page changed the context by itself in `ms` with no key pressed: a focus event, a
    * popup, a submit, a navigation or a new URL. It waits on the first call only; later calls give
@@ -360,6 +375,15 @@ export async function watchContext(page: Page): Promise<ContextWatch> {
         return read[0] as number;
       } catch {
         return undefined; // a new document
+      }
+    },
+    async keyLost(mark) {
+      if (!log) return false;
+      try {
+        const { result } = await cdp.send("Runtime.callFunctionOn", { functionDeclaration: KEY_LOST, objectId: log, arguments: [{ value: mark.focus }, { value: mark.keys }], returnByValue: true });
+        return result.value === true;
+      } catch {
+        return false; // a new document: the key reached it
       }
     },
     actsAlone(ms, expected) {

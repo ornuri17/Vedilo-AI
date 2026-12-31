@@ -98,6 +98,24 @@ describe("the tab sequence's change-of-context record (3.2.1)", () => {
     expect(sequence.stops.map((stop) => stop.key)).not.toContain(keyOf(tree.snapshot, "textbox", "Email"));
   });
 
+  it("fails at once when the page crashes during the walk, rather than wait for an answer that never comes", { timeout: 30_000 }, async () => {
+    // The system kills a renderer that runs out of memory: a call on the page's CDP session then
+    // never gets an answer (decision #223). Here the third Tab crashes the page first.
+    await withPage(`<main>${field("Name")}${field("Phone")}${field("Email")}</main>`, async (page) => {
+      const press = page.keyboard.press.bind(page.keyboard);
+      let presses = 0;
+      page.keyboard.press = async (key, options) => {
+        if (++presses === 3) {
+          const crashed = new Promise((resolve) => page.once("crash", resolve));
+          void (await page.context().newCDPSession(page)).send("Page.crash").catch(() => undefined);
+          await crashed;
+        }
+        await press(key, options);
+      };
+      await expect(keyboardTraversal(page)).rejects.toThrow(/Target crashed/);
+    });
+  });
+
   it("records a URL the page changes itself, with no new document", async () => {
     const { sequence } = await tabStops(`<main>${field("Name", `onfocus="history.replaceState(null, '', '#name')"`)}${field("Email")}</main>`);
     expect(sequence.stops.find((stop) => stop.contextChange)?.contextChange).toEqual({ url: { sameOrigin: true, newDocument: false } });
@@ -196,6 +214,38 @@ describe("making a change of context again leaves the walk's other records as th
       expect(run.changed.Before, `replay ${replayChanges}`).toEqual([[true, true]]);
       expect(run.unconfirmed, `replay ${replayChanges}`).toEqual(replayChanges ? ["not-reproduced"] : []);
     }
+  });
+
+  it("makes a Tab again that the page never got because the page opened a window as it was pressed", async () => {
+    // Chromium drops a key press made while the page opens a window: no keydown, no move (decision
+    // #223). Before every other Tab the page's own 0 ms timer is started, so a window opens right as
+    // the key is sent, which drops that Tab most of the time; the Tab after it is pressed as usual.
+    // A walk that takes a dropped Tab for one that left focus where it was ends at the first stop
+    // (focus is still there) or visits a stop twice.
+    const tabs = { pressed: 0, reached: 0 };
+    const dropEveryOtherTab = (page: Page) => {
+      const press = page.keyboard.press.bind(page.keyboard);
+      let opened = false;
+      page.keyboard.press = async (key, options) => {
+        opened = key === "Tab" && !opened;
+        if (opened) await page.evaluate(() => (window as unknown as { openSoon(): void }).openSoon());
+        await press(key, options);
+        if (key !== "Tab") return;
+        tabs.pressed++;
+        tabs.reached = await page.evaluate(() => (window as unknown as { tabs: number }).tabs);
+      };
+    };
+    const body = `${around(button("Middle"))}<script>window.tabs = 0; addEventListener("keydown", (event) => { if (event.key === "Tab") window.tabs++; }, true); window.openSoon = () => setTimeout(() => window.open('${ORIGIN}/ad', '_blank'), 0);</script>`;
+    let dropped = 0;
+    for (const replayChanges of [false, true]) {
+      Object.assign(tabs, { pressed: 0, reached: 0 });
+      const run = await walk(body, replayChanges, undefined, dropEveryOtherTab);
+      dropped += tabs.pressed - tabs.reached;
+      expect(Object.keys(run.unfocused), `replay ${replayChanges}`).toEqual(["Before", "Middle", "Last"]);
+      for (const name of ["Before", "Middle", "Last"]) expect(run.changed[name], `replay ${replayChanges}: ${name}`).toEqual([[true, true]]);
+    }
+    // Some Tabs were dropped, else the test shows nothing.
+    expect(dropped).toBeGreaterThan(0);
   });
 });
 
