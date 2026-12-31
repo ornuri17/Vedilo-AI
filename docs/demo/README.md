@@ -9,7 +9,7 @@ A page that replays real runs of Ally AI on the repo's own test pages, for someo
 | `index.html` | The page. One file, no build step. The product's name is one line in its script |
 | `serve.ts` | Opens the page on this machine |
 | `benchmark.json` | The last full benchmark, in the numbers the page shows |
-| `data/` | The recordings. Not in git: `record.ts` makes them |
+| `data/` | The recordings. Not in git: `record.ts` makes them. Each page's `run.json` holds the report's ledger, which the page shows under the findings |
 
 ## See it
 
@@ -18,7 +18,7 @@ npx tsx docs/demo/record.ts
 npx tsx docs/demo/serve.ts
 ```
 
-Then open the address it prints. Recording needs `ffmpeg` and Playwright's Chromium, and takes about two minutes for all the pages. `--only fx-06` records one page and leaves the others.
+Then open the address it prints. Recording needs `ffmpeg` and Playwright's Chromium, and takes about a minute for all the pages. Pick a page and scroll to “What the report says about every criterion”: it shows that run's ledger, and each status is a button that lists its criteria with the report's reason. The CAPTCHA page and the clean page are the two to compare. `--only fx-06` records one page and leaves the others.
 
 ## Add a feature
 

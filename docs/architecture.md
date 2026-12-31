@@ -26,7 +26,7 @@ flowchart LR
 3. **Approve** (`approval`). The approval holds a hash of the exact plan and the keys of its targets. An edited plan is refused, and so is a page that changed since.
 4. **Act** (`executor`). Each test gets a fresh browser. Every step passes the guards, finds its target by role and name (exactly one match, or it stops), acts with real key presses, waits for the page to settle and records before and after.
 5. **Judge** (`judgment`). One check per rule reads the recordings. `judge()` throws if a check gives a verdict its rule doesn't define, and folds repeats into one finding.
-6. **Report** (`reporting`). `report.json` is the record, and `report.html` is drawn from it alone.
+6. **Report** (`reporting`). `report.json` is the record, and `report.html` is drawn from it alone. It carries a ledger of all 55 criteria: each one's static status from `kb/criteria` and the rules, changed only by what this run's coverage shows. It adds no verdict, and no status reads as a pass ([0041](decisions/0041-criteria-ledger-report.md), [what it looks like](features/criteria-ledger.md)).
 
 ## Who decides what
 

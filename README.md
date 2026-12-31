@@ -7,6 +7,7 @@ Ally AI is the product. It is built by Or's agent team, [Nuri's Agents](https://
 - **What it does today:** [docs/product-tour.md](docs/product-tour.md)
 - **How it works today:** [docs/architecture.md](docs/architecture.md)
 - **Something to show:** [docs/demo](docs/demo/README.md), a page that replays real runs
+- **What a report says about all 55 criteria:** [docs/features/criteria-ledger.md](docs/features/criteria-ledger.md)
 - Original design: [docs/architecture-brief.md](docs/architecture-brief.md)
 - POC spec and benchmark: [docs/poc-spec.md](docs/poc-spec.md)
 - Decisions: [docs/decisions/](docs/decisions/)

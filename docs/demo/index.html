@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Watch a page being tested</title>
-<meta name="claude:search" content="An interactive demo of an accessibility testing agent. Pick one of seven made-up sign-up pages and replay a real recorded test: each key press, what has focus, and the verdict with its evidence. Also shows how a verdict is made and which WCAG 2.2 criteria are judged today.">
+<meta name="claude:search" content="An interactive demo of an accessibility testing agent. Pick one of eight made-up sign-up pages and replay a real recorded test: each key press, what has focus, and the verdict with its evidence. Also shows how a verdict is made and which WCAG 2.2 criteria are judged today.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap">
 <style>
@@ -56,6 +56,22 @@ section{padding:64px 0}
 .grid .s{background:var(--sun);color:#101418;border-color:var(--sun)}.grid .p{border-color:#f3f5f7;border-style:dashed;color:#f3f5f7}
 .nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin:24px 0 34px}.nums b{display:block;font-size:clamp(34px,5vw,56px);line-height:1;font-weight:800;letter-spacing:-.02em;margin-bottom:8px}
 .lim{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}.lim li{border-top:2px solid var(--ink);padding-top:12px}
+.led .rline{font-size:18px;font-weight:700;border-left:8px solid var(--ink);padding:4px 0 4px 16px;margin:18px 0 20px;max-width:none}
+.led .pickst{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0 0 14px}
+.pickst button{min-height:88px;text-align:left;border:2px solid var(--ink);border-radius:12px;padding:10px 12px;cursor:pointer;display:block;line-height:1.25;background:var(--bg);color:var(--ink)}
+.pickst button b{display:block;font-size:clamp(28px,3.4vw,40px);line-height:1.05;font-weight:800}
+.pickst button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.led .means{min-height:3.2em;font-size:17px;max-width:80ch}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin:0;padding:0;list-style:none}
+.tiles li{padding:9px 11px;border-radius:8px;font-size:13px;line-height:1.3;border:2px solid var(--ink);background:var(--bg);color:var(--ink)}
+.tiles b{display:block;font-size:15px}.tiles .st{display:block;margin-top:4px;font-weight:700}.tiles .why{display:block;margin-top:4px}
+.tiles .t-settled{background:var(--ink);color:var(--bg)}
+.tiles .t-flagged-only,.tiles .t-needs-a-person{background:var(--sun);color:var(--sunink);border-color:var(--sunink)}.tiles .t-flagged-only{border-style:dotted}
+.tiles .t-not-built-yet{border-style:dashed;border-color:var(--quiet);color:var(--quiet)}
+.tiles .t-not-tested-in-this-run{background:repeating-linear-gradient(135deg,var(--field) 0 7px,var(--line) 7px 14px);border-width:3px}
+.tiles.rows{grid-template-columns:minmax(0,1fr)}.tiles.rows li{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:4px 20px;font-size:15px}
+.tiles.rows b{font-size:16px}.tiles.rows .st,.tiles.rows .why{margin:0}.tiles.rows .why{grid-column:2}
+@media(max-width:900px){.led .pickst{grid-template-columns:repeat(2,minmax(0,1fr))}.tiles.rows li{grid-template-columns:minmax(0,1fr)}.tiles.rows .why{grid-column:1}}
 footer{padding:0 0 48px;font-size:14px;color:var(--quiet)}
 .err{padding:20px;font-weight:700}
 @media(max-width:900px){.play,.bar{grid-template-columns:minmax(0,1fr)}.path{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}.find{grid-template-columns:minmax(0,1fr)}.nums,.lim{grid-template-columns:minmax(0,1fr);gap:20px}.now{min-height:120px}section{padding:48px 0}header{padding-top:24px}.side{padding:18px}}
@@ -78,10 +94,13 @@ footer{padding:0 0 48px;font-size:14px;color:var(--quiet)}
 </div>
 </div></header>
 <section class="slab"><div class="in"><p class="lab" style="color:inherit" id="count"></p><h2 id="means"></h2><p id="after" class="quiet"></p><div class="finds" id="finds"></div></div></section>
+<section class="led" id="led"><div class="in"><p class="lab" id="lab"></p><h2 id="lh"></h2><p id="lp"></p><p class="rline" id="rline"></p>
+<div class="pickst" id="pickst" role="group" aria-label="Show criteria by what happened to them"></div>
+<p class="means" id="lmeans" aria-live="polite"></p><ol class="tiles" id="tiles" aria-label="The 55 WCAG 2.2 A and AA criteria"></ol></div></section>
 <section><div class="in"><h2>Code finds the evidence, and written rules decide</h2>
 <p><span class="n"></span> chooses where and when to test. It never decides what counts as a failure. That comes only from its rule book, where each rule says what evidence it needs. When the evidence isn't there, the answer is “inconclusive”, not a guess.</p>
 <ol class="path" id="path"></ol></div></section>
-<section class="dark"><div class="in"><h2 id="covh"></h2><p class="quiet">WCAG 2.2 has 55 criteria at levels A and AA. Every report lists all 55, so what wasn't tested is never mistaken for a pass.</p><div class="sum" id="sum"></div><ul class="grid" id="grid"></ul></div></section>
+<section class="dark"><div class="in"><h2 id="covh"></h2><p class="quiet">WCAG 2.2 has 55 criteria at levels A and AA. This is what the rule book covers today. A single run tests fewer of them, as the ledger above shows.</p><div class="sum" id="sum"></div><ul class="grid" id="grid"></ul></div></section>
 <section><div class="in"><h2>On our own test pages, it finds what we planted</h2><p id="benchp"></p><div class="nums" id="nums"></div>
 <ul class="lim"><li><h3>Made-up pages, not real sites</h3><p>We planted these problems ourselves. How much it finds on real sites hasn't been measured yet.</p></li><li><h3>Not a real screen reader yet</h3><p><span class="n"></span> reads what Chrome hands to screen readers. Checking with NVDA itself is a later stage.</p></li><li><h3>Early</h3><p>It runs on pages served on your own machine today, not on a live address.</p></li></ul>
 </div></section>
@@ -93,6 +112,8 @@ const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElemen
 const PARTS={'initial-state':'Look at the page and hover over things','initial-state-pointer':'Click what looks like a button','keyboard-traversal':'Walk through the page with Tab','fill-form':'Fill in the form by keyboard','empty-submit':'Send the form empty','invalid-submit':'Send it with bad values','valid-submit':'Send it filled in correctly','open-dialog':'Open a dialog and try to leave it','dialog-focus':'Check that focus follows the dialog'};
 const KEYS={'ControlOrMeta+A':'Select all','ControlOrMeta+V':'Paste','Backspace':'Clear'};
 const VERDICT={confirmed_failure:'Confirmed',suspected_failure:'Suspected, a person decides'};
+const STOP={captcha:'a CAPTCHA',sso:'a single sign-on page'};
+const wall=t=>STOP[t.reason];
 const EVID={tree_diff:'accessibility tree before and after',trace_step:'log of the step',screenshot:'pictures',computed_style:'styles',reading_stream:'reading order'};
 let index,run,flow,at=0,timer,urls={},turn=0;
 const film=$('film');
@@ -113,12 +134,13 @@ function draw(){
  now.append(dl);
  const last=at===ev.length-1,end=$('end'),mine=run.findings.filter(f=>f.flow===flow.id);
  const stop=run.testFailures.find(t=>t.flowId===flow.id);
+ const blocked=new Set(run.testFailures.map(t=>t.flowId)).size;
  end.hidden=!(hit.length||last);
- end.textContent=hit.length&&!last?`Problem: ${say(hit[0])}`:stop?`${NAME} stopped here: a CAPTCHA. It never tries to pass one.`:mine.length?`Found here: ${say(mine[0])}${mine.length>1?` And ${mine.length-1} more like it.`:''}`:'Nothing wrong found in this part.';
+ end.textContent=hit.length&&!last?`Problem: ${say(hit[0])}`:stop?(wall(stop)?`${NAME} stopped here, at ${wall(stop)}. It never tries to get past one.`:`${NAME} stopped here: ${stop.detail}.`):mine.length?`Found here: ${say(mine[0])}${mine.length>1?` And ${mine.length-1} more like it.`:''}`:blocked?`${NAME} ${wall(run.testFailures[0])?`found ${wall(run.testFailures[0])}, so it only looked at the page`:'was stopped'}. ${blocked} of the ${run.flows.length} parts of this test were not run.`:'Nothing wrong found in this part.';
  $('seek').max=ev.length-1;$('seek').value=at;$('seek').setAttribute('aria-valuetext',`Step ${at+1} of ${ev.length}: ${verb(e)}`);
  [...$('strip').children].forEach((i,n)=>i.className=(n<at?'done ':n===at?'at ':'')+(/Enter|click/.test(ev[n].label+ev[n].input)?'enter ':'')+(hits(ev[n]).length?'hit':''));
 }
-const say=f=>{const o=f.observed.split('; the model said')[0];return o.replace(/generic "/g,'the box "').replace(/^./,c=>c.toUpperCase())+(/[.!?”"]$/.test(o)?'':'.')};
+const say=f=>{const o=f.observed.split('; the model said')[0];return o.replace(/generic "/g,'the box "').replace(/^./,c=>c.toUpperCase())+(/[.!?][”"]?$/.test(o)?'':'.')};
 function stopPlay(){clearTimeout(timer);timer=0;$('go').textContent='Play'}
 function play(){if(at>=flow.events.length-1)at=0;$('go').textContent='Pause';const tick=()=>{draw();if(at>=flow.events.length-1)return stopPlay();const e=flow.events[at+1];timer=setTimeout(()=>{at++;tick()},hits(flow.events[at]).length?1500:e.input==='move'?260:flow.events.length>20?520:800)};tick()}
 function openFlow(id,auto){stopPlay();flow=run.flows.find(f=>f.id===id&&f.events.length)||run.flows.find(f=>f.events.length);$('flow').value=flow.id;at=0;$('strip').replaceChildren(...flow.events.map(()=>el('i')));draw();if(auto&&!matchMedia('(prefers-reduced-motion:reduce)').matches)play()}
@@ -129,11 +151,11 @@ async function openPage(fx,auto){
  run=r;$('story').textContent=run.story;
  const sel=$('flow');sel.replaceChildren(...run.flows.filter(f=>f.events.length&&(f.status!=='test_failure'||f===run.flows.find(g=>g.status==='test_failure'))).map(f=>{const o=el('option','',partName(f));o.value=f.id;return o}));
  film.src=urls[fx];await new Promise(res=>{film.onloadeddata=res;film.onerror=res;setTimeout(res,2500);film.load()});if(mine!==turn)return;
- openFlow(run.show,auto);results();path();
+ openFlow(run.show,auto);results();ledger();path();
 }
 function results(){
  const c=run.summary.confirmed,s=run.summary.suspected,stopped=run.testFailures[0];
- $('count').textContent=c+s?[c&&`${c} confirmed`,s&&`${s} suspected`].filter(Boolean).join(', '):stopped?'Stopped by a CAPTCHA':'No problems found';
+ $('count').textContent=c+s?[c&&`${c} confirmed`,s&&`${s} suspected`].filter(Boolean).join(', '):stopped?`Stopped${wall(stopped)?` by ${wall(stopped)}`:' before the end'}`:'No problems found';
  $('means').textContent=run.means;
  $('after').textContent=`${run.summary.criteriaTested} criteria tested in this run, ${run.flows.reduce((n,f)=>n+f.events.filter(e=>!/start|result/.test(e.input)).length,0)} real key presses and pointer moves.`;
  const groups=[...Map.groupBy?Map.groupBy(run.findings,f=>f.rule.id+f.verdict).values():Object.values(run.findings.reduce((a,f)=>((a[f.rule.id+f.verdict]??=[]).push(f),a),{}))];
@@ -145,6 +167,26 @@ function results(){
   w.append(a,dl(['What should happen',f.expected[0].toUpperCase()+f.expected.slice(1)],['What happened',say(f)],...(model?[['What the model answered',model[1].replace(/\\"/g,'“').replace(/“([^“]*)“/g,'“$1”')]]:[])),
    dl(['Where',g.map(x=>`${x.element?`${x.element.role==='generic'?'plain box':x.element.role} “${x.element.name||x.element.text||''}”`:'the page'}`).join(', ')],['Rule that decided',`${f.rule.id}, version ${f.rule.version}`],['Evidence kept',[...new Set(f.evidence.map(e=>EVID[e.kind]||e.kind))].join(', ')]));
   return w}));
+}
+const ST=[['settled','Settled','{N} has a rule for it and this run tested it. If nothing was found, the report says what was tested, never “passed”.'],['flagged only','Flagged only','{N} can only point at it. A person decides.'],['needs a person','Needs a person','Only a person can judge it. {N} leaves it to one and says what to look at.'],['not built yet','Not built yet','No rule tests it yet. A person checks it.'],['not tested in this run','Not tested in this run','{N} has a rule for it, but this run never reached what the rule needs.']];
+let lf=null;
+function ledger(){
+ const L=run.ledger,c=run.summary.confirmed,s=run.summary.suspected,stopped=run.testFailures[0],n=c+s;
+ $('lab').textContent='What the report says about every criterion';
+ $('lh').textContent=stopped?'“No failures found” after a CAPTCHA stopped the run':n?'The findings are only part of the report':'“No problems found” is not “passed”';
+ $('lp').textContent=stopped?`The run was stopped, so it never reached most of the page. The findings are empty, and the ledger shows which criteria went untested. Its reasons don’t yet name the CAPTCHA as the cause.`:n?`${n} problem${n>1?'s':''} found. The ledger below is the rest of the report: what happened to all ${L.total} criteria, the ones with findings and the ones without.`:`Nothing wrong was found in what was tested. The report still lists all ${L.total} WCAG 2.2 A and AA criteria, and says what happened to each.`;
+ $('rline').textContent=`The report’s own line: ${L.summary}`;
+ lf=null;
+ $('pickst').replaceChildren(...ST.map(([k,name])=>{const b=el('button');b.dataset.st=k;b.setAttribute('aria-pressed','false');b.append(el('b','',L.counts[k]),name);b.onclick=()=>{lf=lf===k?null:k;tiles()};return b}));
+ tiles();
+}
+function tiles(){
+ const L=run.ledger;[...$('pickst').children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.st===lf)));
+ const meaning=lf&&ST.find(x=>x[0]===lf)[2].replaceAll('{N}',NAME);
+ $('lmeans').textContent=lf?(L.counts[lf]?`${meaning}`:'No criterion has this status in this run.'):'Pick a status to see its criteria and the reason the report gives for each.';
+ const rows=L.rows.filter(r=>!lf||r.status===lf);
+ $('tiles').className='tiles'+(lf?' rows':'');
+ $('tiles').replaceChildren(...rows.map(r=>{const li=el('li','t-'+r.status.replace(/ /g,'-'));li.append(el('b','',`${r.id} ${r.title}`),el('span','st',r.status[0].toUpperCase()+r.status.slice(1)+(r.testedIn?`, ${r.testedIn}`:'')));if(lf)li.append(el('span','why',r.reason));return li}));
 }
 function path(){
  const inputs=run.flows.reduce((n,f)=>n+f.events.filter(e=>!/start|result/.test(e.input)).length,0),model=index.rules.model;

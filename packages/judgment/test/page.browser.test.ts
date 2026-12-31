@@ -1,13 +1,14 @@
 // The page checks (decision #93) end to end: pages built in the test from card #93's conditions,
-// read by the real view-facts probe, each defect next to its correct version. Then the 32 benchmark
-// fixture pages, read only (nothing in fixtures/ is edited): none of the four checks fires, and two
+// read by the real view-facts probe, each defect next to its correct version. Then every benchmark
+// fixture page, read only (nothing in fixtures/ is edited): none of the four checks fires, and two
 // runs give byte-identical results. The rules aren't in kb/rules yet, so they are defined here.
 
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { fixturePageIds, lockedPageIds } from "../../shared/test/fixture-pages.ts";
 import { MemoryEvidenceStore, observeViewFacts, type ObserveContext } from "@ally-ai/capture";
 import type { Environment, Observation, Rule } from "@ally-ai/shared";
 import { toneWav } from "../../capture/test/helpers.ts";
@@ -136,7 +137,7 @@ describe("2.4.1 on built pages", () => {
 });
 
 const FIXTURES = fileURLToPath(new URL("../../../fixtures/", import.meta.url));
-const FIXTURE_IDS = readdirSync(FIXTURES).filter((name) => /^fx-\d{2}$/.test(name)).sort();
+const FIXTURE_IDS = fixturePageIds();
 const FIXTURE_ORIGIN = "http://fixtures.test";
 
 async function openFixture(id: string): Promise<{ page: Page; close(): Promise<void> }> {
@@ -160,8 +161,8 @@ async function pageResults(id: string): Promise<string> {
   }
 }
 
-describe("the page checks over the 48 fixture pages", () => {
-  it("finds all 48", () => expect(FIXTURE_IDS).toHaveLength(48));
+describe(`the page checks over the ${FIXTURE_IDS.length} fixture pages`, () => {
+  it("reads every locked page", () => expect(FIXTURE_IDS).toEqual(expect.arrayContaining(lockedPageIds())));
 
   it("fires on none of them, and gives byte-identical results on a second run", { timeout: 120_000 }, async () => {
     const first = new Map<string, string>();
