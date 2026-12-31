@@ -3,10 +3,10 @@
 // reason. Pages are built here, never copied from fixtures. The last test holds the fixtures,
 // which have no frame, to byte-identical snapshots against a frozen copy of capture before frames.
 
-import { readdirSync, readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { FIXTURES_DIR, fixturePageIds, lockedPageIds } from "../../shared/test/fixture-pages.ts";
 import type { A11ySnapshot } from "@ally-ai/shared";
 import { captureTree, cutFrameUrl, focusByKeyboard, focusedKey, resolveTarget, scrubSnapshot } from "../src/index.ts";
 import { cdpSession } from "../src/cdp.ts";
@@ -277,16 +277,14 @@ describe("frames in the snapshot", () => {
 });
 
 describe("the fixtures, none of which has a frame", () => {
-  const fixturesDir = fileURLToPath(new URL("../../../fixtures/", import.meta.url));
+  const fixturesDir = FIXTURES_DIR;
   // The pages with no frame, which capture must read as it did before frames. fx-34 and fx-35 put
   // their form in a frame (issue #146), so their snapshots are meant to differ.
-  const ids = readdirSync(fixturesDir)
-    .filter((name) => /^fx-\d+$/.test(name) && !readFileSync(`${fixturesDir}${name}/index.html`, "utf8").includes("<iframe"))
-    .sort();
+  const ids = fixturePageIds().filter((name) => !readFileSync(`${fixturesDir}${name}/index.html`, "utf8").includes("<iframe"));
   const withoutTime = (snapshot: A11ySnapshot) => JSON.stringify({ ...snapshot, takenAt: "" });
 
   it("give snapshots byte-identical to capture before frames, at both benchmark sizes", async () => {
-    expect(ids).toHaveLength(46);
+    expect(ids).toEqual(expect.arrayContaining(lockedPageIds().filter((id) => id !== "fx-34" && id !== "fx-35")));
     for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900 }]) {
       const context = await browser.newContext({ viewport });
       try {

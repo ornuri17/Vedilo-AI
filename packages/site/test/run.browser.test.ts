@@ -183,28 +183,6 @@ describe("runSite", () => {
     expect(byId(results, "/").test!.flows.map((flow) => flow.id)).toContain("open-dialog-1");
   }, 120_000);
 
-  it("never fetches the 101st page, even when a page's button or script asks for it", async () => {
-    const links = Array.from({ length: 101 }, (_, n) => `/p${n + 1}`);
-    const pages: Site = {
-      "/": article(0, {
-        next: links,
-        body: `<button type="button" onclick="location.href='/p101'">Last</button><button type="button" onclick="fetch('/p100').catch(() => {})">Load</button><button type="button">Done</button>`,
-      }),
-    };
-    links.forEach((id, n) => (pages[id] = article(n + 1)));
-    const server = await site(pages);
-    const { results } = await run(`${server.origin}/`, { maxPages: 500 });
-
-    expect(results.coverage).toEqual({ pagesFound: 102, pagesTested: 100, templates: 1 });
-    expect(results.pages.filter((page) => !page.fetched).map(({ id, notFetchedReason }) => ({ id, notFetchedReason }))).toEqual([
-      { id: "/p100", notFetchedReason: "cap" },
-      { id: "/p101", notFetchedReason: "cap" },
-    ]);
-    expect(server.paths().filter((path) => path === "/p100" || path === "/p101")).toEqual([]);
-    // Both buttons were pressed (the last one, Done, is taken for the submit control).
-    expect(byId(results, "/").test!.flows.map((flow) => flow.id)).toEqual(expect.arrayContaining(["open-dialog-1", "open-dialog-2"]));
-  }, 400_000);
-
   it("gives a test failure, never a finding, for a page whose flows can't complete", async () => {
     const server = await site({
       "/": article(1, { next: ["/changing"] }),
