@@ -30,8 +30,9 @@
 // another page than the one the opener loads (the flow moved on), nothing is pressed and the result
 // says so (`other-page`). Input is trusted only: page.keyboard. Page functions only read.
 
-import type { Dialog, Page, Request } from "playwright";
+import type { CDPSession, Dialog, Page, Request } from "playwright";
 import type { A11ySnapshot, CharacterKeyChange, CharacterKeyShortcut, CharacterKeysProbe, CharacterKeysStop } from "@vedilo/shared";
+import { cdpSession } from "./cdp.ts";
 import { originOf, withoutFragment, type FreshPage, type OpenFreshPage } from "./clock.ts";
 import { CONTEXT_TIMING, sleep } from "./context.ts";
 import { diffSnapshots, hasStateChange } from "./diff.ts";
@@ -88,20 +89,36 @@ const sameAs = (change: CharacterKeyChange) => (change.kind === "content" ? "con
 // Reads only: whether the body itself takes text.
 const EDITABLE_BODY = "Boolean(document.body && document.body.isContentEditable) || document.designMode === 'on'";
 
-/** What the page did besides its tree, logged by Playwright's events (no in-page listener). */
+/**
+ * What the page did besides its tree, logged by Playwright's events and the page's own CDP
+ * `Page.windowOpen` (no in-page listener).
+ *
+ * Pages opened are counted both ways, as in `watchContext` (decision #96). Playwright's popup event
+ * closes each one, but on a busy machine it can come after the key's wait, in a later window, where
+ * the popup reads as the page's own or as another key's (decision #266). `Page.windowOpen` comes on
+ * the probe's session before the reply to any call made after `window.open` ran, and each window
+ * calls `flush` before it reads the count, so a page opened in a window is counted in that window.
+ * The count is the larger of the two: a late popup event adds nothing.
+ */
 class PageEvents {
   navigations: { sameOrigin: boolean }[] = [];
-  popups = 0;
+  private popups = 0;
+  private windowOpens = 0;
   natives: CharacterKeyChange[] = [];
   /** While the probe loads the page again: a leave dialog then is the probe's own, and is accepted. */
   reloading = false;
   private readonly onRequest: (request: Request) => void;
   private readonly onPopup: (popup: Page) => void;
+  private readonly onWindowOpen = () => {
+    this.windowOpens += 1;
+  };
   private readonly onDialog: (dialog: Dialog) => void;
   private readonly page: Page;
+  private readonly cdp: CDPSession;
 
-  constructor(page: Page, origin: string | undefined) {
+  private constructor(page: Page, cdp: CDPSession, origin: string | undefined) {
     this.page = page;
+    this.cdp = cdp;
     this.onRequest = (request) => {
       if (request.isNavigationRequest() && request.frame() === page.mainFrame()) this.navigations.push({ sameOrigin: originOf(request.url()) === origin });
     };
@@ -120,28 +137,47 @@ class PageEvents {
     page.on("request", this.onRequest);
     page.on("popup", this.onPopup);
     page.on("dialog", this.onDialog);
+    cdp.on("Page.windowOpen", this.onWindowOpen);
+  }
+
+  static async start(page: Page, origin: string | undefined): Promise<PageEvents> {
+    const cdp = await cdpSession(page);
+    const events = new PageEvents(page, cdp, origin);
+    await cdp.send("Page.enable").catch(() => undefined);
+    return events;
+  }
+
+  /** Pages opened so far. */
+  get opened(): number {
+    return Math.max(this.popups, this.windowOpens);
+  }
+
+  /** A call to the page: its reply comes after every event the page sent before it. */
+  async flush(): Promise<void> {
+    await this.cdp.send("Runtime.evaluate", { expression: "0" }).catch(() => undefined);
   }
 
   mark() {
-    return { navigations: this.navigations.length, popups: this.popups, natives: this.natives.length, url: this.page.url() };
+    return { navigations: this.navigations.length, opened: this.opened, natives: this.natives.length, url: this.page.url() };
   }
 
   stop() {
     this.page.off("request", this.onRequest);
     this.page.off("popup", this.onPopup);
     this.page.off("dialog", this.onDialog);
+    this.cdp.off("Page.windowOpen", this.onWindowOpen);
   }
 }
 type Mark = ReturnType<PageEvents["mark"]>;
 
-/** The changes Playwright saw since `mark`: a navigation, a popup, a browser dialog. */
+/** The changes seen since `mark` (after a `flush`): a navigation, a popup, a browser dialog. */
 function eventChanges(events: PageEvents, mark: Mark, page: Page, origin: string | undefined): CharacterKeyChange[] {
   const out: CharacterKeyChange[] = [];
   const requested = events.navigations.slice(mark.navigations);
   const url = page.url();
   if (requested.length > 0) out.push({ kind: "navigation", sameOrigin: requested.every((entry) => entry.sameOrigin), newDocument: true });
   else if (url !== mark.url) out.push({ kind: "navigation", sameOrigin: originOf(url) === origin, newDocument: withoutFragment(url) !== withoutFragment(mark.url) });
-  if (events.popups > mark.popups) out.push({ kind: "popup" });
+  if (events.opened > mark.opened) out.push({ kind: "popup" });
   out.push(...events.natives.slice(mark.natives));
   return out;
 }
@@ -210,7 +246,7 @@ export async function pressCharacterKeys(open: OpenFreshPage, options: Character
     if (options.pageUrl !== undefined && withoutFragment(loadedUrl) !== withoutFragment(options.pageUrl)) return finish("other-page");
     if (await page.evaluate(EDITABLE_BODY)) return finish("editable-body");
     const origin = originOf(loadedUrl);
-    const events = new PageEvents(page, origin);
+    const events = await PageEvents.start(page, origin);
     const age = () => Date.now() - loadedAt;
     try {
       /** Presses `key`, or no key, waits `ms` and reads what changed, against `before`. */
@@ -225,7 +261,9 @@ export async function pressCharacterKeys(open: OpenFreshPage, options: Character
         } catch (error) {
           unread = error;
         }
-        // Read after the tree, so a navigation that started while the tree was read is seen too.
+        // Read after the tree, so a navigation that started while the tree was read is seen too, and
+        // after a flush, so a page opened in this window is counted in it.
+        await events.flush();
         const seen = eventChanges(events, mark, page, origin);
         // A new document: its tree is no diff of the old one. A navigation can also take the document
         // away while the tree is read.
