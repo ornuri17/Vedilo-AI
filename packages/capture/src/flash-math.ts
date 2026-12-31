@@ -442,24 +442,6 @@ function firstAtOrAfter(times: number[], time: number): number {
 }
 
 /**
- * Whether the marked cells flash together in [start, start + 1 s), in each field placement they
- * cover more than a quarter of. The mean of the cells that changed in that second (weighted by
- * area: mean luminance for general flashes, mean colour for red ones) is counted as one cell's
- * would be, which is how IRIS counts, on the pixels that changed. A flash moves the mean by the
- * cells' own step. Motion (scrolling text, a pan, a marquee) moves each cell out of step with its
- * neighbours, so the mean hardly moves. Every cell that changed is in the mean, not only the marked
- * ones: the cells whose flashes happen to fit one second are the ones nearly in step, and their mean
- * alone would flash.
- *
- * The mean can still flash when a small area flashes among a large one that moves, so the area is
- * scaled by how much of the cells' change adds up: for each change of the mean that is counted, its
- * size against the cells' own changes over the same frames, |Σ w·Δ| / Σ w·|Δ|. That is 1 when every
- * cell changes the same way, and about the flashing part's share of the changed area otherwise.
- * The changed cells' share times the least of these over the second's changes, and at most the
- * marked cells' share, is the area that flashed together. Gives the placement with the largest such
- * area, the mean's count there, and its first transition in the recording's frame indexes.
- */
-/**
  * Summed-area tables over the cells that changed: their area, each frame's signal per channel, and
  * the size of their own change between two frames, all weighted by area. Windows that follow each
  * other share most of their frames and, mostly, the cells that changed, so the tables are kept
