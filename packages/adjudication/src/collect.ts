@@ -167,12 +167,14 @@ function scrubDeep<T>(value: T, keep: ReadonlySet<string>, key?: string): T {
   return value;
 }
 
-// Everything else is scrubbed. The image bytes, the seed and the key's finding and vendor ids would be
-// masked as tokens (a real finding id, `audit_<14 digits>_<8 hex>-<12 hex>`, looks like one), and
-// none of them comes from the page: the ids come from our own report and Or's typed list, as with
-// scrubReport's identifier keys.
+// Only text from the page, the vendor list and our report goes through the scrubber. What collect()
+// makes itself (the set id, the issue ids, the seed, the key's format) is added after it: a random id
+// can look like a secret to it (`s-ab939544` became `s-ab[code]`, issue #242) and then the key no
+// longer validates (decision #242). Under the keep keys: the image bytes, and the key's finding and
+// vendor ids, which would be masked as tokens (a real finding id, `audit_<14 digits>_<8 hex>-<12 hex>`,
+// looks like one) and come from our own report and Or's typed list, as with scrubReport's identifier keys.
 const ISSUE_KEEP = new Set(["dataUrl"]);
-const KEY_KEEP = new Set(["seed", "findingId", "vendorId"]);
+const KEY_KEEP = new Set(["findingId", "vendorId"]);
 
 // ----- the set ------------------------------------------------------------------------------
 
@@ -225,16 +227,16 @@ export function collect(input: CollectInput): IssueSet {
     if (ids.has(id)) throw new CollectError(`two issues got the same id ${id}; build again with a new seed`);
     ids.add(id);
     const title = titleFor(draft.criteria, draft.where);
-    const issue: Issue = { id, title, ...draft };
-    const entry: KeyEntry = { id, ...key, criteria: draft.criteria.map((item) => item.id), title };
+    const issue: Issue = { id, ...scrubDeep({ title, ...draft }, ISSUE_KEEP) };
+    const entry: KeyEntry = { id, ...scrubDeep({ ...key, criteria: draft.criteria.map((item) => item.id), title }, KEY_KEEP) };
     entries.push({ issue, entry, order: hmac(seed, `order\0${id}`).toString("hex") });
   }
   entries.sort((a, b) => (a.order < b.order ? -1 : a.order > b.order ? 1 : 0));
 
-  const issues = parseFormat(issuesSchema, entries.map((item) => scrubDeep(item.issue, ISSUE_KEEP)), "the issue set");
+  const issues = parseFormat(issuesSchema, entries.map((item) => item.issue), "the issue set");
   const key = parseFormat(
     keySchema,
-    scrubDeep({ format: KEY_FORMAT, setId, seed, entries: entries.map((item) => item.entry), reportedByBoth }, KEY_KEEP),
+    { format: KEY_FORMAT, setId, seed, entries: entries.map((item) => item.entry), reportedByBoth: scrubDeep(reportedByBoth, KEY_KEEP) },
     "the key",
   );
   return { setId, issues, key, warnings };
