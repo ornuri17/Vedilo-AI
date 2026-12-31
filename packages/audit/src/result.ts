@@ -3,7 +3,7 @@
 
 import { relative, isAbsolute } from "node:path";
 import { buildLedger, ledgerClause, scrubReportText, STANDING_LINE, type LedgerCounts, type LedgerEnvironment, type LedgerInput, type TestedIn } from "@vedilo/reporting";
-import { PHASE1_CRITERIA, type CoverageEntry, type ObservedScenario, type TestFailure, type ValidFinding } from "@vedilo/shared";
+import type { CoverageEntry, ObservedScenario, TestFailure, ValidFinding } from "@vedilo/shared";
 import { knowledge } from "./knowledge.ts";
 import { restoreNote, type ProbeReport } from "./probes.ts";
 
@@ -77,12 +77,6 @@ export interface ResultParts {
   environment?: LedgerEnvironment;
 }
 
-/** Criteria with a coverage entry that isn't not_tested. */
-function criteriaTested(coverage: CoverageEntry[]): number {
-  const tested = new Set(coverage.filter((entry) => entry.outcome !== "not_tested").map((entry) => entry.wcag));
-  return PHASE1_CRITERIA.filter((criterion) => tested.has(criterion.id)).length;
-}
-
 export function buildResult(parts: ResultParts): AuditResult {
   const { runId, flowId, stepId, findings, notTested, testFailure, scenario = "initial-state" } = parts;
   const notTestedCoverage: CoverageEntry[] = notTested.flatMap(({ ruleId, criteria, reason }) =>
@@ -93,7 +87,6 @@ export function buildResult(parts: ResultParts): AuditResult {
   const suspected = findings.filter((finding) => finding.verdict === "suspected_failure");
   const inconclusive = findings.filter((finding) => finding.verdict === "inconclusive");
   const failures = confirmed.length + suspected.length;
-  const notTestedCount = PHASE1_CRITERIA.length - criteriaTested(coverage);
   const { criteriaVersion, total, counts, rows } = buildLedger(parts.criteria ?? knowledge().criteria, coverage, parts.environment);
   const testedIn = Object.fromEntries(rows.flatMap((row) => (row.testedIn ? [[row.id, row.testedIn]] : [])));
   const ledger = { criteriaVersion, total, counts, testedIn };
@@ -108,7 +101,7 @@ export function buildResult(parts: ResultParts): AuditResult {
     message = NOTHING_TO_AUDIT;
   } else if (failures === 0) {
     state = "no_failures";
-    message = `No failures found. This is not a pass: ${inconclusive.length} checks were inconclusive and ${notTestedCount} criteria were not tested; ${ledgerClause(ledger)}.`;
+    message = `No failures found. This is not a pass: ${inconclusive.length} checks were inconclusive; ${ledgerClause(ledger)}.`;
   } else {
     state = "failures_found";
     message = `${failures} failures found: ${confirmed.length} confirmed and ${suspected.length} suspected.`;
