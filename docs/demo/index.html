@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Watch a page being tested</title>
+<meta name="claude:search" content="An interactive demo of an accessibility testing agent. Pick one of seven made-up sign-up pages and replay a real recorded test: each key press, what has focus, and the verdict with its evidence. Also shows how a verdict is made and which WCAG 2.2 criteria are judged today.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--ink:light-dark(#101418,#f3f5f7);--quiet:light-dark(#4c5661,#aeb8c2);--line:light-dark(#c9d0d7,#3a444e);--field:light-dark(#eef1f4,#1a2027);--sun:#ffd84a;--sunink:#101418;--bad:light-dark(#b3201b,#ff8d85);--badfill:#b3201b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+.in{max-width:1240px;margin:auto;padding:0 20px}
+h1{font-size:clamp(32px,4.6vw,50px);line-height:1.05;font-weight:800;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:clamp(28px,3.4vw,38px);line-height:1.1;font-weight:800;letter-spacing:-.015em;margin:0 0 12px;text-wrap:balance}
+h3{font-size:18px;line-height:1.3;margin:0 0 4px}
+p{margin:0 0 12px;max-width:68ch}.quiet{color:var(--quiet)}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid light-dark(#0a4bd6,#8fb8ff);outline-offset:2px}
+header{padding:36px 0 18px}
+.pick{display:flex;gap:8px;overflow-x:auto;padding:6px 4px 14px;margin:0 -4px;scroll-snap-type:x proximity}
+.pick button{flex:none;min-height:44px;padding:8px 16px;border:2px solid var(--line);border-radius:999px;background:none;font-weight:700;cursor:pointer;scroll-snap-align:start}
+@media(min-width:700px){.pick{flex-wrap:wrap;overflow:visible}}
+.pick button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.play{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);background:var(--field);border-radius:14px;overflow:hidden}
+.stage{position:relative;aspect-ratio:1280/800;background:#f3f5f8;overflow:hidden}
+.stage video{width:100%;height:100%;display:block}
+.box{position:absolute;border:3px solid #0a4bd6;border-radius:6px;box-shadow:0 0 0 3px #fff;transition:all .18s;pointer-events:none}
+.box.hit{border-color:var(--badfill);border-style:dashed}
+.dot{position:absolute;width:22px;height:22px;margin:-11px;border-radius:50%;background:#0a4bd699;border:3px solid #fff;pointer-events:none}
+.side{padding:22px;display:flex;flex-direction:column;gap:14px}
+.key{display:inline-block;background:var(--ink);color:var(--bg);border-radius:8px;padding:6px 14px;font-weight:800;font-size:20px}
+.now{min-height:132px}.now dt,.lab{font-size:14px;color:var(--quiet);font-weight:500}.now dl{margin:10px 0 0}.now dd{margin:0;font-weight:700;font-size:18px;line-height:1.35;overflow-wrap:anywhere}
+.end{background:var(--sun);color:var(--sunink);border-radius:10px;padding:14px 16px;font-weight:700;line-height:1.4}
+.strip{display:flex;gap:3px;height:30px;align-items:end}.strip i{flex:1;height:12px;background:var(--line);border-radius:2px}.strip i.done{background:var(--ink)}.strip i.at{height:30px;background:light-dark(#0a4bd6,#8fb8ff)}.strip i.hit{background:var(--badfill)}.strip i.enter{height:20px}
+.bar{padding:12px 16px 16px;grid-column:1/-1;border-top:1px solid var(--line);display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,300px);gap:14px;align-items:center}
+.ctl{display:flex;gap:8px}.ctl button{min-width:48px;height:48px;border-radius:10px;border:2px solid var(--ink);background:none;font-weight:800;cursor:pointer;padding:0 14px}.ctl #go{background:var(--ink);color:var(--bg);min-width:92px}
+input[type=range]{width:100%;accent-color:light-dark(#0a4bd6,#8fb8ff);height:24px;margin:0;display:block}
+select{width:100%;min-height:48px;border-radius:10px;border:2px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px}
+section{padding:64px 0}
+.slab{background:var(--sun);color:var(--sunink);margin-top:36px}.slab .quiet{color:#4b3f08}
+.slab h2{max-width:24ch}
+.finds{display:grid;gap:2px;margin-top:22px}
+.find{background:#fff;color:#101418;padding:20px 22px;display:grid;grid-template-columns:170px minmax(0,1fr) minmax(0,1fr);gap:6px 28px}
+.finds .find:first-child{border-radius:12px 12px 0 0}.finds .find:last-child{border-radius:0 0 12px 12px}.finds .find:only-child{border-radius:12px}
+.find h3{grid-column:1/-1}.find .v{font-weight:800}.find .v.c{color:#b3201b}.find dt{font-size:14px;color:#4c5661}.find dl{margin:0}.find dd{margin:0 0 8px;overflow-wrap:anywhere}
+.more{margin-top:14px;font-weight:700}
+.path{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin:28px 0 0;padding:0;list-style:none;border-top:8px solid var(--ink)}
+.path li{padding:18px 18px 0 0}.path li b{display:block;font-size:20px;line-height:1.2;margin-bottom:6px}.path .who{display:inline-block;font-weight:700;font-size:14px;padding:2px 10px;border-radius:999px;margin:0 0 10px;border:2px solid var(--ink)}
+.path .person{background:var(--sun);color:var(--sunink);border-color:var(--sun)}.path .both{background:var(--ink);color:var(--bg)}
+.path p{font-size:15px;line-height:1.5}
+.dark{background:light-dark(#101418,#1a2027);color:#f3f5f7}.dark .quiet{color:#aeb8c2}
+.sum{display:flex;flex-wrap:wrap;gap:8px 28px;margin:18px 0 22px;font-weight:700}.sum span::before{content:"";display:inline-block;width:16px;height:16px;border-radius:4px;margin-right:8px;vertical-align:-2px;background:var(--c);border:2px solid var(--b)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin:0;padding:0;list-style:none}
+.grid li{padding:9px 11px;border-radius:8px;font-size:13px;line-height:1.3;border:2px solid #56626e;color:#cfd6dd}.grid b{display:block;font-size:15px}
+.grid .s{background:var(--sun);color:#101418;border-color:var(--sun)}.grid .p{border-color:#f3f5f7;border-style:dashed;color:#f3f5f7}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin:24px 0 34px}.nums b{display:block;font-size:clamp(34px,5vw,56px);line-height:1;font-weight:800;letter-spacing:-.02em;margin-bottom:8px}
+.lim{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}.lim li{border-top:2px solid var(--ink);padding-top:12px}
+footer{padding:0 0 48px;font-size:14px;color:var(--quiet)}
+.err{padding:20px;font-weight:700}
+@media(max-width:900px){.play,.bar{grid-template-columns:minmax(0,1fr)}.path{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}.find{grid-template-columns:minmax(0,1fr)}.nums,.lim{grid-template-columns:minmax(0,1fr);gap:20px}.now{min-height:120px}section{padding:48px 0}header{padding-top:24px}.side{padding:18px}}
+@media(max-width:480px){.path{grid-template-columns:minmax(0,1fr)}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.box{transition:none}}
+</style></head><body>
+<header><div class="in">
+<h1>Watch <span class="n"></span> test a page</h1>
+<p><span class="n"></span> uses a page the way a keyboard and screen reader user does, and reports the accessibility problems it can prove. Pick a page and replay a real test of it.</p>
+<div class="pick" id="pick" role="group" aria-label="Test pages"></div>
+<p id="story" style="font-size:18px;min-height:3.1em"></p>
+<div class="play">
+ <div class="stage"><video id="film" muted playsinline preload="auto" aria-hidden="true" tabindex="-1"></video><div class="box" id="box" hidden></div><div class="dot" id="dot" hidden></div></div>
+ <div class="side"><div class="now" id="now"></div><div id="end" class="end" hidden></div></div>
+ <div class="bar">
+  <div class="ctl"><button id="back" aria-label="Previous step">‹</button><button id="go">Play</button><button id="next" aria-label="Next step">›</button></div>
+  <div><div class="strip" id="strip" aria-hidden="true"></div><input type="range" id="seek" min="0" value="0" aria-label="Step of the test"></div>
+  <div><label class="lab" for="flow">Part of the test</label><select id="flow"></select></div>
+ </div>
+</div>
+</div></header>
+<section class="slab"><div class="in"><p class="lab" style="color:inherit" id="count"></p><h2 id="means"></h2><p id="after" class="quiet"></p><div class="finds" id="finds"></div></div></section>
+<section><div class="in"><h2>Code finds the evidence, and written rules decide</h2>
+<p><span class="n"></span> chooses where and when to test. It never decides what counts as a failure. That comes only from its rule book, where each rule says what evidence it needs. When the evidence isn't there, the answer is “inconclusive”, not a guess.</p>
+<ol class="path" id="path"></ol></div></section>
+<section class="dark"><div class="in"><h2 id="covh"></h2><p class="quiet">WCAG 2.2 has 55 criteria at levels A and AA. Every report lists all 55, so what wasn't tested is never mistaken for a pass.</p><div class="sum" id="sum"></div><ul class="grid" id="grid"></ul></div></section>
+<section><div class="in"><h2>On our own test pages, it finds what we planted</h2><p id="benchp"></p><div class="nums" id="nums"></div>
+<ul class="lim"><li><h3>Made-up pages, not real sites</h3><p>We planted these problems ourselves. How much it finds on real sites hasn't been measured yet.</p></li><li><h3>Not a real screen reader yet</h3><p><span class="n"></span> reads what Chrome hands to screen readers. Checking with NVDA itself is a later stage.</p></li><li><h3>Early</h3><p>It runs on pages served on your own machine today, not on a live address.</p></li></ul>
+</div></section>
+<footer><div class="in" id="foot"></div></footer>
+<script>{
+const NAME='Ally AI'; // the product's name, in this one place
+document.title=`Watch ${NAME} test a page`;document.querySelectorAll('.n').forEach(e=>e.textContent=NAME);
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const PARTS={'initial-state':'Look at the page and hover over things','initial-state-pointer':'Click what looks like a button','keyboard-traversal':'Walk through the page with Tab','fill-form':'Fill in the form by keyboard','empty-submit':'Send the form empty','invalid-submit':'Send it with bad values','valid-submit':'Send it filled in correctly','open-dialog':'Open a dialog and try to leave it','dialog-focus':'Check that focus follows the dialog'};
+const KEYS={'ControlOrMeta+A':'Select all','ControlOrMeta+V':'Paste','Backspace':'Clear'};
+const VERDICT={confirmed_failure:'Confirmed',suspected_failure:'Suspected, a person decides'};
+const EVID={tree_diff:'accessibility tree before and after',trace_step:'log of the step',screenshot:'pictures',computed_style:'styles',reading_stream:'reading order'};
+let index,run,flow,at=0,timer,urls={},turn=0;
+const film=$('film');
+const partName=f=>{const base=f.id.replace(/-\d+$/,'').replace(/\/.*/,'');const n=/-(\d+)$/.exec(f.id);const many=run.flows.filter(o=>o.id.replace(/-\d+$/,'')===base).length>1;return(PARTS[base]||f.goal)+(many&&n?` (${n[1]})`:'')};
+const same=(e,f)=>f.element&&e.focus&&e.focus.role===f.element.role&&e.focus.name===f.element.name;
+const hits=e=>run.findings.filter(f=>f.flow===flow.id&&same(e,f));
+const verb=e=>e.input==='start'?'Page opens':e.input==='type'?'Types':e.input==='move'?'Pointer moves':e.input==='click'?'Mouse click':e.input==='result'?'The page reacts':KEYS[e.label]||e.label;
+function draw(){
+ const ev=flow.events,e=ev[at];if(!e)return;
+ if(e.frame!=null&&film.readyState)film.currentTime=e.frame+.5;
+ const box=$('box'),b=e.focus&&e.focus.box,vw=run.viewport.width,vh=run.viewport.height,hit=hits(e);
+ box.hidden=!b||b[1]>vh||b[1]+b[3]<0;if(b){box.style.cssText=`left:calc(${b[0]/vw*100}% - 7px);top:calc(${b[1]/vh*100}% - 7px);width:calc(${b[2]/vw*100}% + 14px);height:calc(${b[3]/vh*100}% + 14px)`;box.className='box'+(hit.length?' hit':'')}
+ const d=$('dot');d.hidden=!e.point;if(e.point){d.style.left=e.point[0]/vw*100+'%';d.style.top=e.point[1]/vh*100+'%'}
+ const now=$('now');now.replaceChildren(el('span','key',verb(e)));const dl=el('dl');
+ const add=(k,v)=>dl.append(el('dt','',k),el('dd','',v));
+ if(e.focus)add('The keyboard is now on',e.focus.role==='page'?'nothing, just the page':`${e.focus.role} “${e.focus.name||'no name'}”`);
+ else if(e.input==='move')add('Looking for','anything that appears on hover');else if(e.input==='click')add('Trying','the mouse, to compare it with the keyboard');
+ now.append(dl);
+ const last=at===ev.length-1,end=$('end'),mine=run.findings.filter(f=>f.flow===flow.id);
+ const stop=run.testFailures.find(t=>t.flowId===flow.id);
+ end.hidden=!(hit.length||last);
+ end.textContent=hit.length&&!last?`Problem: ${say(hit[0])}`:stop?`${NAME} stopped here: a CAPTCHA. It never tries to pass one.`:mine.length?`Found here: ${say(mine[0])}${mine.length>1?` And ${mine.length-1} more like it.`:''}`:'Nothing wrong found in this part.';
+ $('seek').max=ev.length-1;$('seek').value=at;$('seek').setAttribute('aria-valuetext',`Step ${at+1} of ${ev.length}: ${verb(e)}`);
+ [...$('strip').children].forEach((i,n)=>i.className=(n<at?'done ':n===at?'at ':'')+(/Enter|click/.test(ev[n].label+ev[n].input)?'enter ':'')+(hits(ev[n]).length?'hit':''));
+}
+const say=f=>{const o=f.observed.split('; the model said')[0];return o.replace(/generic "/g,'the box "').replace(/^./,c=>c.toUpperCase())+(/[.!?”"]$/.test(o)?'':'.')};
+function stopPlay(){clearTimeout(timer);timer=0;$('go').textContent='Play'}
+function play(){if(at>=flow.events.length-1)at=0;$('go').textContent='Pause';const tick=()=>{draw();if(at>=flow.events.length-1)return stopPlay();const e=flow.events[at+1];timer=setTimeout(()=>{at++;tick()},hits(flow.events[at]).length?1500:e.input==='move'?260:flow.events.length>20?520:800)};tick()}
+function openFlow(id,auto){stopPlay();flow=run.flows.find(f=>f.id===id&&f.events.length)||run.flows.find(f=>f.events.length);$('flow').value=flow.id;at=0;$('strip').replaceChildren(...flow.events.map(()=>el('i')));draw();if(auto&&!matchMedia('(prefers-reduced-motion:reduce)').matches)play()}
+async function openPage(fx,auto){
+ const mine=++turn;stopPlay();[...$('pick').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.fx===fx));
+ const r=await(await fetch(`data/${fx}/run.json`)).json();if(mine!==turn)return;
+ urls[fx]??=URL.createObjectURL(await(await fetch(`data/${fx}/frames.mp4`)).blob());if(mine!==turn)return;
+ run=r;$('story').textContent=run.story;
+ const sel=$('flow');sel.replaceChildren(...run.flows.filter(f=>f.events.length&&(f.status!=='test_failure'||f===run.flows.find(g=>g.status==='test_failure'))).map(f=>{const o=el('option','',partName(f));o.value=f.id;return o}));
+ film.src=urls[fx];await new Promise(res=>{film.onloadeddata=res;film.onerror=res;setTimeout(res,2500);film.load()});if(mine!==turn)return;
+ openFlow(run.show,auto);results();path();
+}
+function results(){
+ const c=run.summary.confirmed,s=run.summary.suspected,stopped=run.testFailures[0];
+ $('count').textContent=c+s?[c&&`${c} confirmed`,s&&`${s} suspected`].filter(Boolean).join(', '):stopped?'Stopped by a CAPTCHA':'No problems found';
+ $('means').textContent=run.means;
+ $('after').textContent=`${run.summary.criteriaTested} criteria tested in this run, ${run.flows.reduce((n,f)=>n+f.events.filter(e=>!/start|result/.test(e.input)).length,0)} real key presses and pointer moves.`;
+ const groups=[...Map.groupBy?Map.groupBy(run.findings,f=>f.rule.id+f.verdict).values():Object.values(run.findings.reduce((a,f)=>((a[f.rule.id+f.verdict]??=[]).push(f),a),{}))];
+ $('finds').replaceChildren(...groups.map(g=>{const f=g[0],w=el('article','find');
+  w.append(el('h3','',`${f.criteria.map(x=>`${x.id} ${x.title}`).join(', ')}`));
+  const a=el('div');a.append(el('div','v '+(f.verdict==='confirmed_failure'?'c':''),VERDICT[f.verdict]),el('div','',`${f.severity[0].toUpperCase()+f.severity.slice(1)}`),el('div','',`${g.length} place${g.length>1?'s':''} on the page`));
+  const dl=(...p)=>{const d=el('dl');p.forEach(([k,v])=>d.append(el('dt','',k),el('dd','',v)));return d};
+  const model=/the model said [a-z ]+: "(.*)"$/s.exec(f.observed);
+  w.append(a,dl(['What should happen',f.expected[0].toUpperCase()+f.expected.slice(1)],['What happened',say(f)],...(model?[['What the model answered',model[1].replace(/\\"/g,'“').replace(/“([^“]*)“/g,'“$1”')]]:[])),
+   dl(['Where',g.map(x=>`${x.element?`${x.element.role==='generic'?'plain box':x.element.role} “${x.element.name||x.element.text||''}”`:'the page'}`).join(', ')],['Rule that decided',`${f.rule.id}, version ${f.rule.version}`],['Evidence kept',[...new Set(f.evidence.map(e=>EVID[e.kind]||e.kind))].join(', ')]));
+  return w}));
+}
+function path(){
+ const inputs=run.flows.reduce((n,f)=>n+f.events.filter(e=>!/start|result/.test(e.input)).length,0),model=index.rules.model;
+ const steps=[['Look','code','Reads the page and the accessibility tree, the part a screen reader gets.'],['Plan','code',`Recognises the page and picks tests from the rule book. Here: ${run.approval.flows}.`],['Approve','person','Someone confirms the plan. Nothing runs without it, and a changed plan is refused.'],['Act','code',`Uses the page with real keys and pointer. Here: ${inputs} inputs. It never pays, deletes or passes a CAPTCHA.`],['Judge','both',`${index.rules.total} rules. ${index.rules.total-model} are settled by code. ${model} are about meaning, so a model answers, and its answer can only ever be “suspected”.`],['Report','code','Each problem once, with its rule and evidence, and a line for each of the 55 criteria.']];
+ $('path').replaceChildren(...steps.map(([n,w,t])=>{const li=el('li');li.append(el('b','',n),el('span','who '+w,w==='both'?'Code, then a model':w==='person'?'A person':'Code'),el('p','',t));return li}));
+}
+function coverage(){
+ const by=s=>index.criteria.filter(c=>c.status===s).length,S=by('settled'),P=by('needs a person')+by('flagged only'),N=by('not built yet');
+ $('covh').textContent=`${S} of 55 criteria are judged today`;
+ const chip=(t,c,b)=>{const e=el('span','',t);e.style.setProperty('--c',c);e.style.setProperty('--b',b);return e};
+ $('sum').append(chip(`${S} judged today`,'#ffd84a','#ffd84a'),chip(`${N} not judged yet`,'transparent','#56626e'),chip(`${P} need a person`,'transparent','#f3f5f7'));
+ $('grid').append(...index.criteria.map(c=>{const li=el('li',c.status==='settled'?'s':/person|flagged/.test(c.status)?'p':'');li.append(el('b','',c.id),c.title);return li}));
+ const b=index.benchmark;if(b){$('benchp').textContent=`${b.pages} made-up pages, ${b.correct} of them with nothing wrong. They are tested at up to ${b.sizes} screen sizes.`;$('nums').append(...[[`${b.found} of ${b.planted}`,'planted problems found'],[`${b.falseAlarms}`,'false alarms on the pages with nothing wrong'],[`${b.confirmedRight} of ${b.confirmed}`,'“confirmed” findings that were right']].map(([n,t])=>{const d=el('div');d.append(el('b','',n),t);return d}))}
+ $('foot').textContent=`Real, unedited runs recorded on ${index.recordedOn}. The picture and the key presses are the run's own; the blue frame shows what has focus and is drawn by this page. The recording script approved each plan. Model answers were recorded once and are replayed. Brightlane is a made-up product.`;
+}
+$('go').onclick=()=>timer?stopPlay():play();
+$('back').onclick=()=>{stopPlay();at=Math.max(0,at-1);draw()};$('next').onclick=()=>{stopPlay();at=Math.min(flow.events.length-1,at+1);draw()};
+$('seek').oninput=e=>{stopPlay();at=+e.target.value;draw()};$('flow').onchange=e=>openFlow(e.target.value,true);
+fetch('data/index.json').then(r=>r.json()).then(async i=>{index=i;$('pick').append(...i.pages.map(p=>{const b=el('button','',p.name);b.dataset.fx=p.fixture;b.onclick=()=>openPage(p.fixture,true);return b}));coverage();await openPage(i.pages[0].fixture,true)}).catch(e=>{$('story').textContent='The recordings could not be loaded. Reload the page to try again.';console.error(e)});
+}</script></body></html>
