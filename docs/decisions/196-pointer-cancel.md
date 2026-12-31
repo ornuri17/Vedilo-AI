@@ -51,9 +51,9 @@ Date: 2026-12-31 · Status: Agent-decided (engineer, issue #196, PR for card 196
 
   The page's own log shows that every event was trusted.
 - `packages/judgment/test/pointer-cancel.test.ts` covers every verdict path on hand-built results, and that the check is not in `CHECKS`.
-- `packages/judgment/test/pointer-cancel.browser.test.ts` covers the card's cases and a run over all 43 fixtures. No fixture gives a failure, and every page is put back.
+- `packages/judgment/test/pointer-cancel.browser.test.ts` covers the card's cases and a run over every fixture page (the list comes from `fixtures/`, and every locked page must be in it, so a new page is checked, not a count failure). No fixture gives a failure, and every page is put back.
 - `packages/executor/test/wave2-probes.browser.test.ts` checks that a plan step completes and leaves a control tagged as deleting unpressed. The check fails when `run.ts` passes no tags.
-- On the 43 fixtures, the probe's inconclusives are:
+- On the 43 fixtures fx-01 to fx-43, the probe's inconclusives are:
   - fx-13: a fixed 220 px cookie banner covers the controls at the bottom of the page, even at the page's end (`no-point`);
   - fx-16: 15 targets, 5 past the limit;
   - fx-34 and fx-35: targets inside a frame.

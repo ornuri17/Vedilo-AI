@@ -63,9 +63,15 @@ describe("the card's cases", () => {
 
 const FIXTURES = fileURLToPath(new URL("../../../fixtures/", import.meta.url));
 const FIXTURE_IDS = readdirSync(FIXTURES).filter((name) => /^fx-\d{2}$/.test(name)).sort();
+// No exact count, so a page added to fixtures/ is checked, not a failure: every locked page is in the
+// list, and there are at least the 43 locked when this check was written.
+const LOCKED_IDS = [...new Set(Object.keys((JSON.parse(readFileSync(join(FIXTURES, "fixtures.lock.json"), "utf8")) as { files: Record<string, string> }).files).map((path) => path.split("/")[0]!))].sort();
 
 describe("the check over the fixture pages", () => {
-  it("finds all 43", () => expect(FIXTURE_IDS).toHaveLength(43));
+  it("finds every locked page", () => {
+    expect(LOCKED_IDS.length).toBeGreaterThanOrEqual(43);
+    expect(LOCKED_IDS.filter((id) => !FIXTURE_IDS.includes(id))).toEqual([]);
+  });
 
   it("fails none, and the probe puts each page back", { timeout: 600_000 }, async () => {
     const outcomes: { id: string; verdicts: string[]; error?: string }[] = [];
