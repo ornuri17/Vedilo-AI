@@ -44,6 +44,13 @@ export const SEEN_GAP_S = 0.125;
  */
 export const STEADY_UNCLEAR_PER_SECOND = 3.5;
 /**
+ * A cell's cycles (a change to the next one the same way) that are the page's own rhythm are at most
+ * this many times the middle one, and at least that one divided by it (decision #249): a pair of
+ * states lost while the page's thread stood still makes a cycle of twice the page's or more, and
+ * frames stamped late and then on time squeeze one by less than this.
+ */
+export const CYCLE_SPREAD = 1.5;
+/**
  * Below this relative luminance a state's chromaticity is taken as neutral (D65): a cell that is
  * all but black has no colour a viewer can see, and its (u', v') is dominated by rounding.
  */
@@ -98,12 +105,15 @@ export interface FlashCount {
    * The largest share (0 to 1) of any field covered by cells whose flashes the frames can't count:
    * cells that changed while frames came too far apart to see each state (over half their time in
    * gaps over SEEN_GAP_S), or that changed at over STEADY_UNCLEAR_PER_SECOND flashes a second
-   * over the time they were seen (see steadiness). Over MAX_FLASH_AREA, a count under the
-   * threshold may be below the page's (decision #222).
+   * as their frames read it (see steadiness). Over MAX_FLASH_AREA, a count under the threshold may
+   * be below the page's (decisions #222 and #249).
    */
   unclearArea: number;
-  /** The largest share (0 to 1) of any field covered by cells with at least two changes, enough for a flash. */
-  changedArea: number;
+  /**
+   * The largest share (0 to 1) of any field covered by cells with at least two changes, enough for a
+   * flash, but whose frames give no rate (see steadiness): too few changes, or too few seen.
+   */
+  unratedArea: number;
 }
 
 export interface FlashMeasure {
@@ -311,28 +321,52 @@ function seenTimes(times: number[]): Float64Array {
 }
 
 /**
- * Whether the frames can count a cell's flashes (decision #222). Under load the screencast sends
- * frames late or not at all, and a second's count allows for the gaps (see timed), so a cell that
- * flashes four times a second can count three. Its rate over the recording isn't thrown off that
- * way: its changes in seen gaps (see seenGap), where each state was seen, over the time of those
- * gaps. A cell can't be counted when that rate is over
- * STEADY_UNCLEAR_PER_SECOND flashes a second, or when it was seen for under half the time from its
- * first change to its last. Only a cell with as many changes as one second over the threshold has
- * is judged: fewer say nothing about a rate. Where frames came only on changes (the series never
- * repeats a state, so no transition has slack), a gap is the time between two changes, not a lost
- * frame, so all of the time is seen.
+ * Whether the frames can count a cell's flashes (decisions #222 and #249). Under load the screencast
+ * sends frames late or not at all, and a second's count allows for the gaps (see timed), so a cell
+ * that flashes four times a second can count three. Its rate over the recording isn't thrown off
+ * that way, and it is read two ways, from the frames that came close enough to see each state (see
+ * seenGap):
+ *
+ * - its changes in seen gaps, over the time of those gaps;
+ * - its cycles, each from a change to the next one the same way, over the cycles whose frames were
+ *   all seen: the mean of those within CYCLE_SPREAD of the middle one. The page's own thread can
+ *   stop while the browser keeps sending frames (#249): the frames then show a state held, though
+ *   each came soon after the last, and when the thread goes on, the page's animations and timers
+ *   have moved on, so the states in between are lost. That lowers the first reading, but only
+ *   stretches the cycles it falls in, which the second leaves out. It takes a mean, not the middle
+ *   cycle alone, as frames far apart round each cycle to whole gaps.
+ *
+ * A cell can't be counted when either reading is over STEADY_UNCLEAR_PER_SECOND flashes a second,
+ * or when it was seen for under half the time from its first change to its last. It has a rate
+ * (`rated`) only with as many changes as one second over the threshold has, and enough of them
+ * seen for one of the readings: fewer say nothing about a rate. Where frames came only on changes
+ * (the series never repeats a state, so no transition has slack), a gap is the time between two
+ * changes, not a lost frame, so all of the time is seen.
  */
-function steadiness(transitions: Transition[], times: number[], seen: Float64Array): { perSecond: number; sparse: boolean } {
+function steadiness(transitions: Transition[], times: number[], seen: Float64Array): { perSecond: number; sparse: boolean; rated: boolean } {
   const enough = 2 * (MAX_FLASHES_PER_SECOND + 1);
   const first = transitions[0]?.to ?? 0;
   const last = transitions[transitions.length - 1]?.to ?? 0;
   const span = times[last]! - times[first]!;
-  if (transitions.length < enough || span <= 0) return { perSecond: 0, sparse: false };
-  if (transitions[0]!.slack === 0) return { perSecond: (transitions.length - 1) / span / 2, sparse: false };
+  if (transitions.length < enough || span <= 0) return { perSecond: 0, sparse: false, rated: false };
+  if (transitions[0]!.slack === 0) return { perSecond: (transitions.length - 1) / span / 2, sparse: false, rated: true };
   let changes = 0;
   for (let index = 1; index < transitions.length; index += 1) if (seenGap(times, transitions[index]!.to)) changes += 1;
   const time = seen[last]! - seen[first]!;
-  return { perSecond: changes >= enough && time > 0 ? changes / time / 2 : 0, sparse: time < span / 2 };
+  const counted = changes >= enough && time > 0 ? changes / time / 2 : 0;
+  // A cycle's frames were all seen when the seen time over it is all of its time.
+  const cycles: number[] = [];
+  for (let index = 2; index < transitions.length; index += 1) {
+    const [from, to] = [transitions[index - 2]!.to, transitions[index]!.to];
+    const length = times[to]! - times[from]!;
+    if (length > 0 && seen[to]! - seen[from]! >= length - EPSILON) cycles.push(length);
+  }
+  cycles.sort((a, b) => a - b);
+  const middle = cycles[cycles.length >> 1] ?? 0;
+  const rhythm = cycles.filter((length) => length <= middle * CYCLE_SPREAD && length >= middle / CYCLE_SPREAD);
+  // A cycle is one flash: as many as one second over the threshold has.
+  const cycled = rhythm.length > MAX_FLASHES_PER_SECOND ? rhythm.length / rhythm.reduce((sum, length) => sum + length, 0) : 0;
+  return { perSecond: Math.max(counted, cycled), sparse: time < span / 2, rated: counted > 0 || cycled > 0 };
 }
 
 /** A summed-area table over the grid: entry (row, column) sums the cells above and left of it. */
@@ -643,27 +677,28 @@ function countKind(grid: FlashGrid, frames: FlashFrame[], kind: FlashKind, trans
     for (const cell of cells) marked[cell] = 1;
     return fieldShares(placements, summedArea(grid, (cell) => (marked[cell] ? cellAreas[cell]! : 0))).reduce((most, value) => Math.max(most, value), 0);
   };
-  const changedArea = mostOfField(active.map(({ cell }) => cell));
-  const unclearArea = mostOfField(active.filter(({ transitions }) => {
-    const { perSecond, sparse } = steadiness(transitions, times, seen);
-    return sparse || perSecond > STEADY_UNCLEAR_PER_SECOND;
-  }).map(({ cell }) => cell));
+  const steady = active.map(({ cell, transitions }) => ({ cell, ...steadiness(transitions, times, seen) }));
+  const unratedArea = mostOfField(steady.filter(({ rated }) => !rated).map(({ cell }) => cell));
+  const unclearArea = mostOfField(steady.filter(({ perSecond, sparse }) => sparse || perSecond > STEADY_UNCLEAR_PER_SECOND).map(({ cell }) => cell));
   const peak = togetherAt ?? areaAt ?? worstAt;
-  return { worstPerSecond: worst, area, together, peakAt: peak ? peak.start - t0 : null, peakFrames: peak ? [peak.first.from, peak.first.to] : [], unclearArea, changedArea };
+  return { worstPerSecond: worst, area, together, peakAt: peak ? peak.start - t0 : null, peakFrames: peak ? [peak.first.from, peak.first.to] : [], unclearArea, unratedArea };
 }
 
 /**
- * True when the frames can't tell whether the recording stays under the threshold (decision
- * 222-flash-count-under-load): no kind is over it (together or apart), but cells over more than a
- * quarter of a field changed in a way the frames can't count (`unclearArea`), or, with a page found `slow`
- * to answer, changed while frames came too far apart for over half the recording. A
- * count over the threshold stands as it is: a late or lost frame can only lower it.
+ * True when the frames can't tell whether the recording stays under the threshold (decisions
+ * 222-flash-count-under-load and #249): no kind is over it (together or apart), but cells over more
+ * than a quarter of a field changed in a way the frames can't count (`unclearArea`), or, with a
+ * page found `slow` to answer, changed too few times for their frames to give a rate
+ * (`unratedArea`) while frames came too far apart for over half the recording. A cell whose frames
+ * give a rate is judged by it, slow or not: frames that came only on its changes, 400 ms apart on a
+ * slow machine, are its changes (#249). A count over the threshold stands as it is: a late or lost
+ * frame can only lower it.
  */
 export function cannotTell(measure: FlashMeasure, slow: boolean): boolean {
   const over = (perSecond: number, area: number) => perSecond > MAX_FLASHES_PER_SECOND && area > MAX_FLASH_AREA;
   const kinds = [measure.general, measure.red];
   if (kinds.some((count) => over(count.together.perSecond, count.together.area) || over(count.worstPerSecond, count.area))) return false;
-  return kinds.some((count) => count.unclearArea > MAX_FLASH_AREA || (slow && measure.seen < 0.5 && count.changedArea > MAX_FLASH_AREA));
+  return kinds.some((count) => count.unclearArea > MAX_FLASH_AREA || (slow && measure.seen < 0.5 && count.unratedArea > MAX_FLASH_AREA));
 }
 
 /** Counts the general and red flashes of a recording, frames in time order. */
