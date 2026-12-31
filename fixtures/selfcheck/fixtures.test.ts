@@ -1779,6 +1779,10 @@ describe("timing fixtures (2.2.1, issue #180)", () => {
       expect(await state(page)).toMatchObject({ focused: "subscribe", inert: ["header", "main", "footer"] });
       await page.keyboard.press("Escape");
       expect(await dialog.isVisible()).toBe(false);
+      // Focus was on Subscribe, inside the dialog now hidden, and the page moves it nowhere (it was on
+      // the body when the dialog opened). Chromium moves it to the body at its next rendering update,
+      // not at once, so the state "after" is read once that has happened.
+      await expect.poll(async () => (await state(page)).focused).toBe("");
       const after = await state(page);
       expect(after.inert).toEqual([]);
       await to(20 * 60 * MINUTE);
