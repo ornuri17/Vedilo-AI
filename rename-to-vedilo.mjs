@@ -1,11 +1,16 @@
 // Ally AI is called Vedilo now (decision vedilo-name). This puts the new name in every tracked file of
-// this checkout, so a branch from before the change can take main without a conflict on every import:
+// this checkout. A branch from before the change takes main in these steps, with its own work kept:
 //
-//   git show origin/main:rename-to-vedilo.mjs > /tmp/rename-to-vedilo.mjs
+//   git fetch origin
+//   R=$(git log origin/main --format=%H -1 --diff-filter=A -- rename-to-vedilo.mjs)
+//   git merge "$R^"             # main just before the rename; a conflict here is a real one, not the name
+//   git show "$R:rename-to-vedilo.mjs" > /tmp/rename-to-vedilo.mjs
 //   node /tmp/rename-to-vedilo.mjs && git add -A && git commit -m "Vedilo is the product's name"
-//   git merge origin/main
+//   git merge -X ours "$R"      # the rename by itself: the branch has all of it already
+//   git merge origin/main       # what came after it, as always
 //
-// Running it again changes nothing. Delete it once no open branch is older than the change.
+// `-X ours` is only for that one commit. With origin/main it would drop main's changes without a word.
+// Running this file again changes nothing. Delete it once no open branch is older than the change.
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 
