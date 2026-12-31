@@ -8,6 +8,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyboardTraversal } from "../src/index.ts";
 import { launch, openHtml } from "./helpers.ts";
 
+const OTHER = "https://other-origin.test";
+
 let browser: Browser;
 beforeAll(async () => (browser = await launch()));
 afterAll(async () => browser?.close());
@@ -49,5 +51,42 @@ describe("keyboard traversal through a frame", () => {
     expect(names).toEqual(["Iframe", "After"]);
     expect(result.focusStyles.map((probe) => nodes[probe.key]!.name)).toEqual(["After"]);
     await close();
+  });
+
+  it("presses no Tab again that went from inside a frame, also when it leaves the page for the browser's own UI", { timeout: 120_000 }, async () => {
+    // A Tab pressed while focus is inside a frame goes to the frame's document, and one from the
+    // frame's last element out to the browser's own UI leaves no trace in the top document: the
+    // walk can't tell it from a key the page never got, so it must not press it again (decision
+    // #223). Each walk takes as many Tabs as one that presses each Tab once (counted with that
+    // check turned off), and goes all the way round.
+    const inputs = "<input aria-label=One><input aria-label=Two>";
+    const framed = (title: string) => `<iframe title="${title}" srcdoc="${inputs}"></iframe>`;
+    const cases = [
+      { page: "a link, then a frame", body: `<a href="#a">Before</a>${framed("Form")}`, stops: ["Before", "Iframe"], tabs: 4 },
+      { page: "a frame alone", body: framed("Form"), stops: ["Iframe"], tabs: 3 },
+      { page: "a link, then two frames", body: `<a href="#a">Before</a>${framed("One")}${framed("Two")}`, stops: ["Before", "Iframe", "Iframe"], tabs: 6 },
+      { page: "a link, a frame and a link", body: `<a href="#a">Before</a>${framed("Form")}<a href="#b">After</a>`, stops: ["Before", "Iframe", "After"], tabs: 5 },
+      { page: "a link, then a frame from another origin", body: `<a href="#a">Before</a><iframe title="Form" src="${OTHER}/form"></iframe>`, stops: ["Before", "Iframe"], tabs: 4 },
+    ];
+    for (const { page: name, body, stops, tabs } of cases) {
+      const { page, close } = await openHtml(browser, body);
+      try {
+        await page.context().route(`${OTHER}/**`, (route) => route.fulfill({ status: 200, contentType: "text/html", body: inputs }));
+        await page.reload();
+        await Promise.all(page.frames().filter((frame) => frame !== page.mainFrame()).map((frame) => frame.locator("input").first().waitFor()));
+        const press = page.keyboard.press.bind(page.keyboard);
+        let pressed = 0;
+        page.keyboard.press = async (key, options) => {
+          if (key === "Tab") pressed++;
+          await press(key, options);
+        };
+        const result = await keyboardTraversal(page);
+        const { nodes } = result.tree.snapshot;
+        const names = result.sequence.stops.map((stop) => nodes[stop.key]!.role === "Iframe" ? "Iframe" : nodes[stop.key]!.name);
+        expect({ names, cycled: result.sequence.cycled, pressed }, name).toEqual({ names: stops, cycled: true, pressed: tabs });
+      } finally {
+        await close();
+      }
+    }
   });
 });

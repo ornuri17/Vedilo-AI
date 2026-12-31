@@ -316,6 +316,7 @@ export async function keyboardTraversal(
   // Every Tab of the walk, from `mark` (taken before it when not given). Chromium drops a key press
   // made while the page opens a window: the page gets no keydown and focus stays where it was. That
   // press is made again, so the walk's path doesn't depend on when a page timer opens one (decision #223).
+  // A Tab made with focus inside a frame never is: the top document can't tell whether it arrived.
   const pressTab = async (mark?: WatchMark) => {
     const from = mark ?? (await watch.mark());
     for (let press = 1; ; press++) {

@@ -17,3 +17,6 @@ adjudicate-tie-break.html
 issues.json
 # reference set (packages/adjudication, #85): the index of real pages and their audits stays outside the repo
 reference-set*.json
+# core dumps (the crash test can leave one where ulimit -c is unlimited)
+core
+core.[0-9]*

@@ -34,6 +34,8 @@ import { captureTree, type CapturedTree } from "./snapshot.ts";
 const INSTALL = `(() => {
   const log = { focus: [], submits: 0, keys: [], held: [] };
   log.active = () => { const element = document.activeElement; return element && element !== document.body ? element : null; };
+  // Whether focus is inside a frame (iframe, object or embed): its document gets the keys, not this one.
+  log.inFrame = () => { const element = log.active(); return Boolean(element && ("contentWindow" in element || element.localName === "embed")); };
   const onFocus = (event) => { if (event.target && event.target.nodeType === 1) log.focus.push(event.target); };
   const onSubmit = () => { log.submits += 1; };
   const onKey = (event) => { log.keys.push({ at: log.focus.length, held: log.held.length, active: log.active(), event }); };
@@ -58,8 +60,9 @@ const INSTALL = `(() => {
 
 const COUNTS = "function () { return [this.focus.length, this.submits]; }";
 
-// The log's counts and the focused element (null for the document), read at one moment.
-const MARK = "function () { return [this.focus.length, this.submits, this.keys.length, this.active()]; }";
+// The log's counts, the focused element (null for the document) and whether focus is inside a
+// frame, read at one moment.
+const MARK = "function () { return [this.focus.length, this.submits, this.keys.length, this.active(), this.inFrame()]; }";
 
 // Closes a window. arguments: the mark's focus and key counts, the element focus is to be on (or
 // null), and whether the key itself moves focus: then focus is to be where it first went after the
@@ -73,7 +76,7 @@ const WINDOW = `function (focusAt, keysAt, landed, keyMoves) {
   let now = document.activeElement;
   if (now === document.body || now === document.documentElement) now = null;
   const moved = Boolean(from) && now !== from && !(now && from.contains(now));
-  return [moved ? from : null, now, this.focus.length, this.submits, this.keys.length, this.active()];
+  return [moved ? from : null, now, this.focus.length, this.submits, this.keys.length, this.active(), this.inFrame()];
 }`;
 
 // arguments: the mark's key count and the element focus was on at the mark (or null). Returns null
@@ -99,13 +102,14 @@ const HELD = `function (keysAt) {
   return [(key.event.defaultPrevented ? key.during : this.held[key.held]) ?? null];
 }`;
 
-// arguments: the mark's focus and key counts. Returns whether a key pressed since the mark never
-// reached the page: no trusted keydown came to the top document and no element got focus since,
-// and focus isn't inside a frame, whose document gets the keys instead (decision #223).
-const KEY_LOST = `function (focusAt, keysAt) {
-  if (this.focus.length !== focusAt || this.keys.slice(keysAt).some((key) => key.event.isTrusted)) return false;
-  const active = this.active();
-  return !(active && ("contentWindow" in active || active.localName === "embed"));
+// arguments: the mark's focus and key counts, and whether focus was inside a frame at the mark.
+// Returns whether a key pressed since the mark never reached the page: no trusted keydown came to
+// the top document and no element got focus since, and focus was inside no frame, neither at the
+// mark nor now (decision #223). A frame's document gets the keys instead, and a Tab from a frame's
+// last element out to the browser's own UI leaves no trace in the top document.
+const KEY_LOST = `function (focusAt, keysAt, fromFrame) {
+  if (fromFrame || this.inFrame()) return false;
+  return this.focus.length === focusAt && !this.keys.slice(keysAt).some((key) => key.event.isTrusted);
 }`;
 
 export interface WatchMark {
@@ -118,6 +122,8 @@ export interface WatchMark {
   /** Keys the top document got (keydown events), and the focused element's backend id (null for the document), at the mark. */
   keys: number;
   active: number | null;
+  /** Whether focus was inside a frame at the mark: then the top document can't tell whether a key reached the page. */
+  inFrame: boolean;
 }
 
 /** A change before its element ids are turned into keys: backend DOM node ids, null for the document. */
@@ -169,7 +175,8 @@ export interface ContextWatch {
   /**
    * Whether the key pressed since `mark` never reached the page. Chromium drops a key press made
    * while the page opens a window (decision #223): the page gets neither its keydown nor its move.
-   * False when the in-page log can't tell: no log, a new document, or focus inside a frame.
+   * False when the in-page log can't tell: no log, a new document, or focus inside a frame at the
+   * mark or now.
    */
   keyLost(mark: WatchMark): Promise<boolean>;
   /**
@@ -298,7 +305,7 @@ export async function watchContext(page: Page): Promise<ContextWatch> {
       await release(cdp, call);
     }
   };
-  const markOf = (focus: number, submits: number, keys: number, active: number | null): WatchMark => ({
+  const markOf = (focus: number, submits: number, keys: number, active: number | null, inFrame = false): WatchMark => ({
     url: page.url(),
     navigations: navigations.length,
     posts: navigations.filter((entry) => entry.post).length,
@@ -307,10 +314,11 @@ export async function watchContext(page: Page): Promise<ContextWatch> {
     submits,
     keys,
     active,
+    inFrame,
   });
   const mark = async (): Promise<WatchMark> => {
     const read = log ? await callLog(MARK).catch(() => null) : await counts();
-    if (Array.isArray(read) && read.length === 4) return markOf(...(read as [number, number, number, number | null]));
+    if (Array.isArray(read) && read.length === 5) return markOf(...(read as [number, number, number, number | null, boolean]));
     return markOf(0, 0, 0, await focusedBackendId(page).catch(() => null));
   };
   const close: ContextWatch["close"] = async (mark, landed, keyMoves = true) => {
@@ -331,10 +339,10 @@ export async function watchContext(page: Page): Promise<ContextWatch> {
           let read = await callLog(WINDOW, args(landed, keyMoves));
           if (read === "gone") read = await callLog(WINDOW, args(null, false)); // the landed element went away: no focus move to record
           if (Array.isArray(read)) {
-            const [from, now, focus, submitted, keys, active] = read as [number | null, number | null, number, number, number, number | null];
+            const [from, now, focus, submitted, keys, active, inFrame] = read as [number | null, number | null, number, number, number, number | null, boolean];
             if (from !== null) change.focus = { from, to: now };
             submits = submitted;
-            end = markOf(focus, submitted, keys, active);
+            end = markOf(focus, submitted, keys, active, inFrame);
           }
         } catch {
           // a new document: the log went with the old one
@@ -380,7 +388,7 @@ export async function watchContext(page: Page): Promise<ContextWatch> {
     async keyLost(mark) {
       if (!log) return false;
       try {
-        const { result } = await cdp.send("Runtime.callFunctionOn", { functionDeclaration: KEY_LOST, objectId: log, arguments: [{ value: mark.focus }, { value: mark.keys }], returnByValue: true });
+        const { result } = await cdp.send("Runtime.callFunctionOn", { functionDeclaration: KEY_LOST, objectId: log, arguments: [{ value: mark.focus }, { value: mark.keys }, { value: mark.inFrame }], returnByValue: true });
         return result.value === true;
       } catch {
         return false; // a new document: the key reached it
