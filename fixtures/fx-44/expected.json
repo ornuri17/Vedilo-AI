@@ -1,0 +1,21 @@
+{
+  "fixture": "fx-44",
+  "title": "Correct alternative: a panel beside the form fades slowly between black and white, with a Pause animation button",
+  "kind": "correct",
+  "page": "index.html",
+  "defects": [],
+  "passes": [
+    {
+      "id": "fx-44.p1",
+      "wcag": "2.3.1",
+      "rule": "rule.flash.three-flashes",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The 360 by 280 px panel fades from black to white over 2 s and back over 2 s, without end: one change each way, so one flash every 4 s. A Pause animation button in the header pauses it (2.2.2). Under the threshold, so 2.3.1 reads not_tested with the window recorded, never pass."
+    }
+  ],
+  "testFailures": []
+}

@@ -43,6 +43,7 @@ export const PHASE1_CRITERIA: readonly Phase1Criterion[] = [
   { id: "1.4.13", title: "Content on Hover or Focus", level: "AA", method: "Pointer moved onto elements and Tab through the view; content that appears is tested for persistent, hoverable and dismissible by Escape", cap: "suspected_failure" },
   { id: "2.1.1", title: "Keyboard", level: "A", method: "Flow completed with keyboard only", cap: "confirmed_failure" },
   { id: "2.1.2", title: "No Keyboard Trap", level: "A", method: "Focus can leave every component by standard keys", cap: "confirmed_failure" },
+  { id: "2.3.1", title: "Three Flashes or Below Threshold", level: "A", method: "The view recorded for up to 10 s; flashes counted per second against the general and red flash thresholds over a 341 by 256 px field", cap: "confirmed_failure", noPass: true },
   { id: "2.4.3", title: "Focus Order", level: "A", method: "Tab sequence and focus after actions, judged against the rule", cap: "suspected_failure" },
   { id: "2.4.6", title: "Headings and Labels", level: "AA", method: "LLM judges whether labels describe purpose", cap: "suspected_failure" },
   { id: "2.4.7", title: "Focus Visible", level: "AA", method: "Computed focus styles plus screenshot", cap: "suspected_failure" },

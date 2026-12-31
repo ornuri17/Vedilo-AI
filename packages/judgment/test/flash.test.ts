@@ -1,28 +1,12 @@
-// The 2.3.1 check on hand-built flashes probes (decision #102). Its rule isn't in kb/rules yet, so
-// the tests define one here, and the check is exported but kept out of CHECKS.
+// The 2.3.1 check on hand-built flashes probes (decision #102), with its rule from kb/rules and in
+// CHECKS (decision 173-flash-rule).
 
 import { describe, expect, it } from "vitest";
-import { createRegistry, type SeverityMap } from "@ally-ai/kb";
-import type { FlashSummary, ProbeResult, Rule } from "@ally-ai/shared";
+import { validateCoverageEntry, validateFinding, type FlashSummary, type ProbeResult } from "@ally-ai/shared";
 import { CHECKS, FLASH_CHECKS, judge, threeFlashes } from "../src/index.ts";
-import { fakeObservation, fakeSnapshot, rules } from "./fakes.ts";
+import { fakeObservation, fakeSnapshot, rules, severity } from "./fakes.ts";
 
-const RULE: Rule = {
-  id: "rule.flash.three-flashes",
-  version: 1,
-  wcag: ["2.3.1"],
-  appliesWhen: ["the view changes on screen"],
-  preconditions: ["the view was recorded"],
-  requiredEvidence: {
-    confirmed_failure: ["more than three general or red flashes in one second over more than a quarter of a 341 by 256 px field"],
-    pass: ["no more than three flashes in any second, or flashes on no more than a quarter of the field, for the recorded window"],
-  },
-  acceptedImplementations: [],
-  notThisRule: [],
-  inconclusiveWhen: ["more than three flashes in one second over more than a quarter of a field, but out of step with each other"],
-  limitations: ["test rule"],
-  minEvidenceStrength: "browser_interaction",
-};
+const RULE = rules.latest("rule.flash.three-flashes")!;
 
 type FlashesProbe = Extract<ProbeResult, { kind: "flashes" }>;
 /** Flashes whose parts flash together: the per-part and the together counts agree. */
@@ -107,23 +91,33 @@ describe("rule.flash.three-flashes check", () => {
     expect(threeFlashes.run([fakeObservation({ scenario: "initial-state", after: fakeSnapshot([]) })], RULE)).toEqual([]);
   });
 
-  it("keeps judge()'s contract with the rule loaded; a finding waits for 2.3.1 in the spec's scope", () => {
-    const registry = createRegistry([...rules.all(), RULE]);
-    const severity: SeverityMap = { version: 1, severityFor: () => "serious" };
-    const judged = (...probes: FlashesProbe[]) => judge({ runId: "run_flash", observations: [observe(...probes)], checks: FLASH_CHECKS, rules: registry, severity });
-    const passed = judged(probe());
-    expect(passed.findings).toEqual([]);
-    expect(passed.results.map((result) => result.verdict)).toEqual(["pass"]);
-    // The spec row for 2.3.1 (shared/src/scope.ts) comes with the rule, in its own card.
-    expect(() => judged(probe({ general: together(5, 1, 0) }))).toThrow(/WCAG_OUT_OF_SCOPE 2\.3\.1/);
+  it("reads a clean recording as not tested with its window, never pass, and a breach as a critical confirmed finding", () => {
+    const judged = (...probes: FlashesProbe[]) => judge({ runId: "run_flash", observations: [observe(...probes)], checks: FLASH_CHECKS, rules, severity });
+    const clean = judged(probe({ general: together(3, 1, 0) }));
+    expect(clean.findings).toEqual([]);
+    expect(clean.results.map((result) => result.verdict)).toEqual(["pass"]);
+    expect(clean.coverage).toEqual([
+      expect.objectContaining({
+        wcag: "2.3.1",
+        ruleId: "rule.flash.three-flashes",
+        outcome: "not_tested",
+        reasonCode: "needs_person",
+        reason: "recorded the view for 10.0 s (420 frames): at most 3 general and 0 red flashes in any one second",
+      }),
+    ]);
+    expect(clean.coverage.every((entry) => validateCoverageEntry(entry, rules).ok)).toBe(true);
+    const breach = judged(probe({ general: together(5, 1, 0), evidence: PEAK }));
+    expect(breach.findings).toHaveLength(1);
+    expect(breach.findings[0]).toMatchObject({ verdict: "confirmed_failure", wcag: ["2.3.1"], severity: "critical", evidenceStrength: "browser_interaction", rule: { id: "rule.flash.three-flashes", version: 1 } });
+    expect(validateFinding(breach.findings[0]!, rules).ok).toBe(true);
+    expect(breach.coverage.map((entry) => entry.outcome)).toEqual(["confirmed_failure"]);
   });
 });
 
 describe("registration", () => {
-  it("is not in CHECKS while kb/rules has no rule for it, because judge() would throw", () => {
+  it("is in CHECKS, with its rule in kb/rules", () => {
     expect(FLASH_CHECKS).toEqual([threeFlashes]);
-    for (const check of FLASH_CHECKS) expect(CHECKS).not.toContain(check);
-    expect(rules.has(threeFlashes.ruleId)).toBe(false);
-    expect(() => judge({ runId: "run_flash", observations: [], checks: FLASH_CHECKS, rules, severity: { version: 1, severityFor: () => "serious" } })).toThrow(/the rule doesn't exist/);
+    for (const check of FLASH_CHECKS) expect(CHECKS).toContain(check);
+    expect(rules.get(threeFlashes.ruleId, threeFlashes.ruleVersion)?.wcag).toEqual(["2.3.1"]);
   });
 });
