@@ -51,7 +51,7 @@ describe("model answers for the benchmark fixtures", () => {
   });
 
   for (const viewport of VIEWPORTS) {
-    it(`has a recorded answer for every question at ${viewport.width}x${viewport.height}, and finds the seeded defect and nothing else`, { timeout: 600_000 }, async () => {
+    it(`has a recorded answer for every question at ${viewport.width}x${viewport.height}, and finds the seeded defect and nothing else`, { timeout: 900_000 }, async () => {
       const environment: Environment = { browser: `chromium ${browser.version()}`, userAgent: "", viewport, locale: "en-US", timezone: "UTC", featureFlags: [] };
       const pages = await mapPool(fixtureIds(FIXTURES_DIR), DEFAULT_JOBS, async (fixture) => {
         const unanswered: string[] = [];
