@@ -14,7 +14,7 @@ const RULE: Rule = {
 };
 
 const image = (fields: Partial<ImageFacts> = {}): ImageFacts => ({
-  kind: "img", key: "k1", name: "", alt: null, altWords: 0, altIsFileName: false, labelled: false, presentational: false, explicitImgRole: false, hidden: null, width: 40, height: 40, ...fields,
+  kind: "img", key: "k1", name: "", alt: null, altWords: 0, altIsFileName: false, labelled: false, ariaLabelled: false, presentational: false, explicitImgRole: false, hidden: null, width: 40, height: 40, ...fields,
 });
 
 const observationWith = (images: ImagesFacts, url = "https://images.test/"): Observation =>
@@ -35,8 +35,14 @@ describe("judgeImage (1.1.1)", () => {
     ["a decorative img (alt=\"\", not in the tree)", { key: undefined, alt: "" }, null],
     ["a presentational img", { presentational: true }, null],
     ["an img with a real alt", { alt: "A red bicycle", name: "A red bicycle", altWords: 3 }, "pass"],
-    ["an img named by aria-label", { name: "Chart", labelled: true }, "pass"],
-    ["a file-name alt overridden by aria-label", { alt: "IMG_0042.png", name: "Sales chart", altIsFileName: true, labelled: true }, "pass"],
+    ["an img named by aria-label", { name: "Chart", labelled: true, ariaLabelled: true }, "pass"],
+    ["a file-name alt overridden by aria-label", { alt: "IMG_0042.png", name: "Sales chart", altIsFileName: true, labelled: true, ariaLabelled: true }, "pass"],
+    // alt comes before title in the name computation, so the user still gets the file name.
+    ["a file-name alt beside a title", { alt: "IMG_0042.png", name: "IMG_0042.png", altWords: 1, altIsFileName: true, labelled: true }, "suspected_failure"],
+    ["an image input's file-name alt beside a title", { kind: "input-image", alt: "go.png", name: "go.png", altWords: 1, altIsFileName: true, labelled: true }, "suspected_failure"],
+    ["an area's file-name alt beside a title", { kind: "area", key: undefined, alt: "europe.gif", altWords: 1, altIsFileName: true, labelled: true }, "suspected_failure"],
+    ["an area's file-name alt overridden by aria-label", { kind: "area", key: undefined, alt: "europe.gif", altWords: 1, altIsFileName: true, labelled: true, ariaLabelled: true }, "pass"],
+    ["a 0 px img with no alt (still in the tree)", { width: 0, height: 0 }, "suspected_failure"],
     ["an image input with an alt", { kind: "input-image", alt: "Search", name: "Search" }, "pass"],
     ["an area with an alt", { kind: "area", key: undefined, alt: "Europe" }, "pass"],
     ["an svg with a <title>", { kind: "svg", name: "Chart", labelled: true }, "pass"],

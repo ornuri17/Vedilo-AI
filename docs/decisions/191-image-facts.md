@@ -6,8 +6,8 @@ Date: 2026-12-30 · Status: Agent-decided (tech lead on #70, "Technical plan (wa
 
 - `ImagesFacts` (`packages/shared/src/image-facts.ts`). For each image of the top document and its open shadow roots, at most 200 (the rest counted in `imagesNotRead`), it holds:
   - its kind (`img`, `input-image`, `area`, outermost `svg`, `canvas`, or `role-img` for any other element with role img), its tree key and its name in the tree;
-  - its `alt` (whitespace collapsed, scrubbed, cut to 80 characters), the word count of `alt`, and whether `alt` is a file name;
-  - whether the author named it another way (aria-labelledby that points to text, aria-label, title, an svg's `<title>`);
+  - its `alt` (whitespace collapsed, scrubbed, then cut to 80 characters), the word count of `alt`, and whether `alt` is a file name;
+  - whether the author named it another way (aria-labelledby that points to text, aria-label, title, an svg's `<title>`), and apart from that whether it has an ARIA name (aria-labelledby or aria-label), the only names that come before `alt`;
   - whether its role is none or presentation, whether role img is written on it, and whether it is hidden (`aria-hidden`, or not rendered);
   - its rendered size, the nearest link, button or other control around it (key, role, whether named, whether its images are all it shows), and a canvas's fallback content (text and element count).
 - `readImages` (`packages/capture/src/images.ts`), called by `readViewFacts` as card 0 set up.
@@ -27,7 +27,7 @@ Date: 2026-12-30 · Status: Agent-decided (tech lead on #70, "Technical plan (wa
   - hidden: no verdict;
   - alone in an unnamed link or button (nothing in it but images): no verdict, for `accessible-name`;
   - decorative (`alt=""`, or role none or presentation, and no other name): no verdict;
-  - `alt` is a file name, and nothing else names it: suspected;
+  - `alt` is a file name and no ARIA name overrides it: suspected. A title doesn't clear it: `alt` comes before `title` in the name of an img, image input and area, so the user still hears the file name;
   - a text alternative is present: pass;
   - an `alt` of spaces only: inconclusive (Chromium shows it as an image with no name, not as decorative, but the author may have meant decorative);
   - an `area` with `alt=""`: inconclusive (allowed only when another area of the map goes to the same place);
@@ -35,9 +35,9 @@ Date: 2026-12-30 · Status: Agent-decided (tech lead on #70, "Technical plan (wa
   - images past the cap: inconclusive.
 - **An image input and an `area` are named by their attributes,** not by the tree. Chromium names an image input with no `alt` "Submit", which isn't the author's alternative. An `area` is a link in the tree with no box, so `accessible-name`, which judges shown controls only, never reports it: 1.1.1 does, with no double finding. An image input is a button, so `alt=""` on one is a failure, never decorative.
 - **Every other image is named by the tree,** which already weighs `alt`, ARIA, title and an svg's `<title>`. So an `alt=""` image with a title is decorative, as Chromium treats it. An image that isn't in the tree (an empty canvas) is named by its attributes.
-- **A file name** is one word that ends in an image file extension (png, jpg, gif, svg, webp and the like), or the same text as the last part of the image's source path. The source is compared in the page and never leaves it. A word list ("image", "photo") is not used: it would only work in English, and whether a word is meaningful is the model's question.
+- **A file name** is one word that ends in an image file extension (png, jpg, gif, svg, webp and the like), or the same text as the last part of the image's source path when that part has an extension (`/\.[a-z0-9]{2,5}$/`, so `photo.jxl` counts too). An extensionless part (`/icons/search`, `/team/Jane%20Doe`, common on CDNs) is often the very words the image stands for, so matching it would report a good `alt`. The source is compared in the page and never leaves it. A word list ("image", "photo") is not used: it would only work in English, and whether a word is meaningful is the model's question.
 - **An image in a named control with no `alt`** (an icon next to a button's text) is suspected: the failure is still there (F65), and only its severity is lower.
-- **Hidden** means `aria-hidden="true"` on it or an ancestor, or not rendered: `checkVisibility` false, or 0 px wide or high. An `area` takes the box of the image its map is drawn on; an `area` whose map no image uses is not rendered.
+- **Hidden** means hidden from users: `aria-hidden="true"` on it or an ancestor, or not rendered (`checkVisibility` false: `display: none`, `visibility: hidden`, or in such an ancestor). A 0 px image is not hidden: Chromium keeps it in the tree, where a screen reader reaches it, so it is judged like any other (a 0 px img with no `alt` is suspected; a 0 px svg sprite sheet with no role is inconclusive). An `area` takes the box of the image its map is drawn on; an `area` whose map no image uses, or whose image isn't rendered, is not rendered.
 - **The 1.4.5 candidates** are shown images (not areas, which belong to an image judged itself) at least 16 by 8 px, with words in `alt` or a shape at least twice as wide as high. They are ordered by how many of the two reasons they have, then `alt` words, then size, then page order, and cut to 20. An image with neither reason (a square photo with no `alt`) isn't picked, to keep the screenshot pass small.
 - **The rule id** `rule.images.text-alternative` follows the `kb/rules/<group>/<name>` folders. The rule card may rename it when it writes the rule.
 - **The card 0 test** for the group (`wave2-facts.browser.test.ts`) now checks the group is read, in its own block.

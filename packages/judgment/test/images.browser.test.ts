@@ -50,6 +50,9 @@ describe("1.1.1 on built pages", () => {
     ["an alt that is a file name", `<img src="${GIF}" alt="IMG_0042.png" width="40" height="30">`],
     ["a role=img with no name", `<div role="img" style="width: 40px; height: 30px; background: rgb(200, 0, 0)"></div>`],
     ["an image input with no name", `<form><input type="image" src="${GIF}" width="40" height="30"></form>`],
+    ["a file-name alt beside a title", `<img src="${GIF}" alt="IMG_0042.png" title="Sunset over the bay" width="40" height="30">`],
+    ["an image input's file-name alt beside a title", `<form><input type="image" src="${GIF}" alt="go.png" title="Search" width="40" height="30"></form>`],
+    ["a 0 px image with no alt", `<img src="/img/a.png" width="0" height="0">`],
   ])("reports %s", async (_, body) => {
     const observation = await observe(doc(body));
     const results = textAlternative.run([observation], RULE);
@@ -60,6 +63,9 @@ describe("1.1.1 on built pages", () => {
   it.each([
     ["a decorative image (alt=\"\")", `<img src="${GIF}" alt="" width="40" height="30">`, []],
     ["an image with a real alt", `<img src="${GIF}" alt="A red bicycle" width="40" height="30">`, ["pass"]],
+    ["a file-name alt overridden by aria-label", `<img src="${GIF}" alt="IMG_0042.png" aria-label="Sunset over the bay" width="40" height="30">`, ["pass"]],
+    ["an alt that is an extensionless source's last part", `<img src="/team/Jane%20Doe" alt="Jane Doe" width="40" height="30">`, ["pass"]],
+    ["a hidden image (display: none, visibility: hidden)", `<img src="${GIF}" style="display: none"><img src="${GIF}" width="40" height="30" style="visibility: hidden">`, []],
     ["a hidden image", `<img src="${GIF}" width="40" height="30" hidden><span aria-hidden="true"><img src="${GIF}" width="40" height="30"></span>`, []],
     ["an image alone in an unnamed link", `<a href="/home"><img src="${GIF}" width="40" height="30"></a>`, []],
   ])("leaves %s clean", async (_, body, expected) => {

@@ -69,21 +69,44 @@ describe("readImages", () => {
     const { images } = await imagesOf(`
       <img src="${GIF}" alt="IMG_0042.png" width="40" height="30">
       <img src="${GIF}" alt="photo.JPEG" width="40" height="30">
-      <img src="/pictures/team-day" alt="team-day" width="40" height="30">
+      <img src="/pictures/team-day.jxl" alt="team-day.jxl" width="40" height="30">
+      <img src="/pictures/team-day.jxl" alt="Team day" width="40" height="30">
       <img src="${GIF}" alt="The team on a sunny day" width="40" height="30">
       <img src="${GIF}" alt="" width="40" height="30">
       <img src="${GIF}" alt="   " width="40" height="30">`);
     expect(pick(images, "alt", "altWords", "altIsFileName")).toEqual([
       { alt: "IMG_0042.png", altWords: 1, altIsFileName: true },
       { alt: "photo.JPEG", altWords: 1, altIsFileName: true },
-      // The same as the last part of its source path.
-      { alt: "team-day", altWords: 1, altIsFileName: true },
+      // The same as the last part of its source path, with an extension the list doesn't name.
+      { alt: "team-day.jxl", altWords: 1, altIsFileName: true },
+      { alt: "Team day", altWords: 2, altIsFileName: false },
       { alt: "The team on a sunny day", altWords: 6, altIsFileName: false },
       { alt: "", altWords: 0, altIsFileName: false },
       { alt: " ", altWords: 0, altIsFileName: false },
     ]);
     // alt="" leaves the tree; an alt of spaces only stays in it as an image with no name.
-    expect(images.slice(4).map((image) => image.key !== undefined)).toEqual([false, true]);
+    expect(images.slice(5).map((image) => image.key !== undefined)).toEqual([false, true]);
+  });
+
+  it("never takes an alt for a file name only because it equals an extensionless last path part", async () => {
+    const { images } = await imagesOf(`
+      <button><img src="/icons/search" alt="search" width="16" height="16"></button>
+      <img src="/team/Jane%20Doe" alt="Jane Doe" width="40" height="30">
+      <img src="/cdn/image/upload/w_200/logo" alt="logo" width="40" height="30">
+      <img src="/team/Jane%20Doe/" alt="Jane Doe" width="40" height="30">
+      <img src="/img/v1.2" alt="v1.2" width="40" height="30">
+      <img src="/img/hero.webp?w=200" alt="hero.webp" width="40" height="30">
+      <img src="/img/Jane%20Doe.avif" alt="Jane Doe.avif" width="40" height="30">`);
+    expect(pick(images, "alt", "altIsFileName")).toEqual([
+      { alt: "search", altIsFileName: false },
+      { alt: "Jane Doe", altIsFileName: false },
+      { alt: "logo", altIsFileName: false },
+      { alt: "Jane Doe", altIsFileName: false },
+      // ".2" is one character, not an extension.
+      { alt: "v1.2", altIsFileName: false },
+      { alt: "hero.webp", altIsFileName: true },
+      { alt: "Jane Doe.avif", altIsFileName: true },
+    ]);
   });
 
   it("never keeps a source, scrubs an alt and cuts it to 80 characters, counting its words first", async () => {
@@ -109,14 +132,19 @@ describe("readImages", () => {
       <img src="${GIF}" aria-labelledby="empty missing" width="40" height="30">
       <img src="${GIF}" title="Logo" width="40" height="30">
       <input type="image" src="${GIF}" title="Search" width="20" height="20">
-      <svg width="20" height="20"><title> </title><circle cx="5" cy="5" r="4"/></svg>`);
-    expect(pick(images, "kind", "labelled", "name")).toEqual([
-      { kind: "img", labelled: true, name: "Chart" },
-      { kind: "img", labelled: true, name: "Sales went up" },
-      { kind: "img", labelled: false, name: "" },
-      { kind: "img", labelled: true, name: "Logo" },
-      { kind: "input-image", labelled: true, name: "Search" },
-      { kind: "svg", labelled: false, name: "" },
+      <svg width="20" height="20"><title> </title><circle cx="5" cy="5" r="4"/></svg>
+      <img src="${GIF}" alt="IMG_0042.png" title="Sunset over the bay" width="40" height="30">
+      <img src="${GIF}" alt="IMG_0042.png" aria-label="Sunset over the bay" width="40" height="30">`);
+    expect(pick(images, "kind", "labelled", "ariaLabelled", "name")).toEqual([
+      { kind: "img", labelled: true, ariaLabelled: true, name: "Chart" },
+      { kind: "img", labelled: true, ariaLabelled: true, name: "Sales went up" },
+      { kind: "img", labelled: false, ariaLabelled: false, name: "" },
+      { kind: "img", labelled: true, ariaLabelled: false, name: "Logo" },
+      { kind: "input-image", labelled: true, ariaLabelled: false, name: "Search" },
+      { kind: "svg", labelled: false, ariaLabelled: false, name: "" },
+      // alt comes before title in the name, so the title names nothing; aria-label comes before alt.
+      { kind: "img", labelled: true, ariaLabelled: false, name: "IMG_0042.png" },
+      { kind: "img", labelled: true, ariaLabelled: true, name: "Sunset over the bay" },
     ]);
   });
 
@@ -126,23 +154,36 @@ describe("readImages", () => {
       <img src="${GIF}" style="display: none">
       <div style="visibility: hidden"><img src="${GIF}" width="10" height="10"></div>
       <img src="${GIF}" width="0" height="10">
+      <img src="${GIF}" width="0" height="0">
+      <svg width="0" height="0" style="position: absolute"><symbol id="dot"><circle r="4"/></symbol></svg>
       <svg width="20" height="20" aria-hidden="true"><circle cx="5" cy="5" r="4"/></svg>
       <img src="${GIF}" role="presentation" width="10" height="10">
       <svg width="20" height="20" role="img"><circle cx="5" cy="5" r="4"/></svg>
       <img src="${GIF}" style="width: 120.5px; height: 33.333px">
-      <map name="gone"><area shape="rect" coords="0,0,10,10" href="/a" alt="A"></map>`);
+      <map name="gone"><area shape="rect" coords="0,0,10,10" href="/a" alt="A"></map>
+      <img src="${GIF}" usemap="#off" style="display: none"><map name="off"><area shape="rect" coords="0,0,10,10" href="/b" alt="B"></map>
+      <img src="${GIF}" usemap="#flat" width="0" height="0"><map name="flat"><area shape="rect" coords="0,0,10,10" href="/c" alt="C"></map>`);
     expect(pick(images, "kind", "hidden", "presentational", "explicitImgRole", "width", "height")).toEqual([
       { kind: "img", hidden: "aria-hidden", presentational: false, explicitImgRole: false, width: 10, height: 10 },
       { kind: "img", hidden: "not-rendered", presentational: false, explicitImgRole: false, width: 0, height: 0 },
       { kind: "img", hidden: "not-rendered", presentational: false, explicitImgRole: false, width: 10, height: 10 },
-      { kind: "img", hidden: "not-rendered", presentational: false, explicitImgRole: false, width: 0, height: 10 },
+      // A 0 px image is still in the tree, where a screen reader reaches it: it isn't hidden.
+      { kind: "img", hidden: null, presentational: false, explicitImgRole: false, width: 0, height: 10 },
+      { kind: "img", hidden: null, presentational: false, explicitImgRole: false, width: 0, height: 0 },
+      { kind: "svg", hidden: null, presentational: false, explicitImgRole: false, width: 0, height: 0 },
       { kind: "svg", hidden: "aria-hidden", presentational: false, explicitImgRole: false, width: 20, height: 20 },
       { kind: "img", hidden: null, presentational: true, explicitImgRole: false, width: 10, height: 10 },
       { kind: "svg", hidden: null, presentational: false, explicitImgRole: true, width: 20, height: 20 },
       { kind: "img", hidden: null, presentational: false, explicitImgRole: false, width: 120.5, height: 33.33 },
       // An area whose map no image uses is drawn nowhere.
       { kind: "area", hidden: "not-rendered", presentational: false, explicitImgRole: false, width: 0, height: 0 },
+      { kind: "img", hidden: "not-rendered", presentational: false, explicitImgRole: false, width: 0, height: 0 },
+      { kind: "area", hidden: "not-rendered", presentational: false, explicitImgRole: false, width: 0, height: 0 },
+      { kind: "img", hidden: null, presentational: false, explicitImgRole: false, width: 0, height: 0 },
+      { kind: "area", hidden: null, presentational: false, explicitImgRole: false, width: 0, height: 0 },
     ]);
+    // The 0 px images (and the image a 0 px map is drawn on) are in the tree, so a screen reader reaches them.
+    expect([3, 4, 5, 13].map((at) => images[at]!.key !== undefined)).toEqual([true, true, true, true]);
   });
 
   it("reads the control around an image: its key, role, whether it is named and whether the images are all it shows", async () => {

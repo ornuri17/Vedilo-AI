@@ -63,23 +63,33 @@ function inPage(options: { maxImages: number }): unknown[] {
     return IMG_ROLES.has(firstRole(element)) ? "role-img" : null;
   };
   const textOf = (element: Element) => (element.textContent ?? "").replace(/\s+/g, " ").trim();
-  const labelled = (element: Element, kind: ImageKind) => {
+  /** Named by aria-labelledby that points to text, or by aria-label: the names that come before `alt`. */
+  const ariaLabelled = (element: Element) => {
     const root = element.getRootNode() as Document | ShadowRoot;
     const ids = (element.getAttribute("aria-labelledby") ?? "").split(/\s+/).filter((id) => id !== "");
     if (ids.some((id) => {
       const target = root.getElementById?.(id) ?? null;
       return target !== null && (textOf(target) !== "" || (target.getAttribute("aria-label") ?? "").trim() !== "");
     })) return true;
-    if ((element.getAttribute("aria-label") ?? "").trim() !== "" || (element.getAttribute("title") ?? "").trim() !== "") return true;
-    return kind === "svg" && Array.from(element.children).some((child) => child.localName === "title" && textOf(child) !== "");
+    return (element.getAttribute("aria-label") ?? "").trim() !== "";
   };
-  /** The last part of an image's source path, decoded; never kept, only compared with `alt`. */
+  /** Named by ARIA, a title or (svg) a `<title>` child with text. */
+  const labelled = (element: Element, kind: ImageKind) =>
+    ariaLabelled(element) ||
+    (element.getAttribute("title") ?? "").trim() !== "" ||
+    (kind === "svg" && Array.from(element.children).some((child) => child.localName === "title" && textOf(child) !== ""));
+  /**
+   * The last part of an image's source path, decoded, when it has a file extension; never kept, only
+   * compared with `alt`. An extensionless part ("/icons/search", "/team/Jane%20Doe") is often the very
+   * words the image stands for, so it is never taken for a file name.
+   */
   const sourceFile = (element: Element): string => {
     const source = element instanceof HTMLImageElement ? element.currentSrc || element.src : element instanceof HTMLInputElement ? element.src : "";
     if (!source || source.startsWith("data:")) return "";
     try {
       const last = new URL(source, document.baseURI).pathname.split("/").pop() ?? "";
-      return decodeURIComponent(last);
+      const file = decodeURIComponent(last);
+      return /\.[a-z0-9]{2,5}$/i.test(file) ? file : "";
     } catch {
       return "";
     }
@@ -88,11 +98,12 @@ function inPage(options: { maxImages: number }): unknown[] {
     const rect = element.getBoundingClientRect();
     return { width: Math.round(rect.width * 100) / 100, height: Math.round(rect.height * 100) / 100 };
   };
-  const rendered = (element: Element) => {
-    const { width, height } = box(element);
-    const visible = typeof element.checkVisibility === "function" ? element.checkVisibility({ visibilityProperty: true }) : getComputedStyle(element).visibility !== "hidden";
-    return visible && width > 0 && height > 0;
-  };
+  /**
+   * Shown to users: it has a box and isn't `visibility: hidden`. Its size doesn't count: Chromium keeps a
+   * 0 px image in the tree, where a screen reader still reaches it.
+   */
+  const rendered = (element: Element) =>
+    typeof element.checkVisibility === "function" ? element.checkVisibility({ visibilityProperty: true }) : getComputedStyle(element).visibility !== "hidden";
   const ariaHidden = (element: Element) => {
     for (let current: Element | null = element; current; current = parentOf(current)) if ((current.getAttribute("aria-hidden") ?? "").trim().toLowerCase() === "true") return true;
     return false;
@@ -144,6 +155,7 @@ function inPage(options: { maxImages: number }): unknown[] {
       altWords: trimmed === "" ? 0 : trimmed.split(/\s+/).length,
       altIsFileName: trimmed !== "" && (FILE_NAME.test(trimmed) || (file !== "" && trimmed.toLowerCase() === file.toLowerCase())),
       labelled: labelled(element, kind),
+      ariaLabelled: ariaLabelled(element),
       presentational: ["none", "presentation"].includes(firstRole(element)),
       explicitImgRole: IMG_ROLES.has(firstRole(element)),
       hidden,
@@ -159,7 +171,8 @@ function inPage(options: { maxImages: number }): unknown[] {
 /** The in-page function as sent, with a `__name` that does nothing for a loader that keeps names (see colors.ts). */
 const IN_PAGE_SOURCE = `function (...args) { const __name = (target) => target; return (${inPage.toString()}).apply(this, args); }`;
 
-const cut = (text: string) => scrubText(text.slice(0, MAX_TEXT));
+// Scrub, then cut: a token or email that crosses the cut reaches the scrubber whole.
+const cut = (text: string) => scrubText(text).slice(0, MAX_TEXT);
 
 /** Reads the view's images, keyed by `tree`, the view's tree. */
 export async function readImages(page: Page, tree: CapturedTree): Promise<ImagesFacts | undefined> {
@@ -194,6 +207,7 @@ export async function readImages(page: Page, tree: CapturedTree): Promise<Images
         altWords: rest.altWords,
         altIsFileName: rest.altIsFileName,
         labelled: rest.labelled,
+        ariaLabelled: rest.ariaLabelled,
         presentational: rest.presentational,
         explicitImgRole: rest.explicitImgRole,
         hidden: rest.hidden,

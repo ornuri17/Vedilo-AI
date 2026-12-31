@@ -4,11 +4,11 @@
 //
 // Code sees only whether a text alternative is there, never whether it is equivalent, so a pass means
 // "an alternative is present" and a failure is at most suspected. Each image is judged on its own:
-// - Hidden (aria-hidden, not rendered or 0 px): no verdict.
+// - Hidden (aria-hidden, display: none or visibility: hidden): no verdict. A 0 px image is judged.
 // - The only content of a link or button with no name: no verdict, rule.controls.accessible-name has it.
 // - Marked decorative (`alt=""`, or role none or presentation) with no other name: no verdict. An image
 //   input is a button and can't be decorative; an `area` with `alt=""` may rely on another area of its map.
-// - Its `alt` is a file name, and nothing else names it: suspected.
+// - Its `alt` is a file name and no ARIA name overrides it (a title doesn't: alt comes first): suspected.
 // - It has a text alternative (a name in the tree, an `alt`, aria-label or -labelledby, title, an svg
 //   `<title>`, a canvas's fallback content): pass, folded to one result per page.
 // - No alternative: suspected for an img, image input, area or anything with role img; inconclusive for
@@ -56,7 +56,7 @@ export function judgeImage(image: ImageFacts, name: string): Judged {
     if (image.kind === "area") return { verdict: "inconclusive", observed: `${name} has alt="", which is allowed only when another area of its map leads to the same place and has a name` };
     return null;
   }
-  if (image.altIsFileName && !image.labelled) {
+  if (image.altIsFileName && !image.ariaLabelled) {
     return {
       verdict: "suspected_failure",
       observed: `${name}'s alt is a file name ("${image.alt}"), which says nothing of what the image shows or does`,

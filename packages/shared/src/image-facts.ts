@@ -18,7 +18,10 @@ export type ImageKind = "img" | "input-image" | "area" | "svg" | "canvas" | "rol
 export type ImageHidden =
   /** It or an ancestor has aria-hidden="true". */
   | "aria-hidden"
-  /** It has no box, is `visibility: hidden` or `display: none` (or in such an ancestor), or is 0 px wide or high. */
+  /**
+   * It has no box (`display: none`, or in such an ancestor) or is `visibility: hidden`; an area, when no
+   * image uses its map or that image isn't rendered. A 0 px image is rendered: Chromium keeps it in the tree.
+   */
   | "not-rendered";
 
 /** The nearest link, button or other control around an image, which its alternative names. */
@@ -48,10 +51,12 @@ export interface ImageFacts {
   alt: string | null;
   /** How many words `alt` has (runs of non-space characters), counted before it is cut. 0 when there is no `alt`. */
   altWords: number;
-  /** `alt` is a file name: one word ending in an image file extension, or the same as the last part of the image's source path. */
+  /** `alt` is a file name: one word ending in an image file extension, or the same as the last part of the image's source path when that part has an extension. */
   altIsFileName: boolean;
   /** An author-given name other than `alt`: aria-labelledby pointing to text, aria-label or title that isn't blank, or (svg) a `<title>` child with text. */
   labelled: boolean;
+  /** Named by aria-labelledby pointing to text or by aria-label that isn't blank: the only names that come before `alt` in the name computation. A title doesn't. */
+  ariaLabelled: boolean;
   /** Its role is none or presentation (the first token of `role`). */
   presentational: boolean;
   /** It has role img (or image) written in its `role` attribute. */
