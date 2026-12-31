@@ -59,7 +59,7 @@ import {
   type ValidPlan,
 } from "@ally-ai/shared";
 import { evaluate, noFields } from "./conditions.ts";
-import { tagConsequences } from "./consequence.ts";
+import { consequenceTags, tagConsequences } from "./consequence.ts";
 import { authWall, budget, LoopGuard, originOf, riskFor, settleBudgets, stateFingerprint, type Stop } from "./guards.ts";
 
 export interface PageSession {
@@ -479,8 +479,10 @@ async function act(page: Page, context: ObserveContext, flow: PlanFlow, step: Pl
           // Presses character keys with focus on the body, in a page of its own from the run's opener (submit risk). Card 6.
           return observeCharacterKeys(page, context, open);
         case "pointer-cancel":
-          // Presses the pointer down on the target and moves off before release (target-activating, submit risk). Card 7.
-          return observePointerCancel(page, context, resolved.key!, tree);
+          // Presses the pointer down on the target, or on the controls inside it, and moves off before release
+          // (target-activating, submit risk; decision #196). The controls tagged as paying or deleting are never pressed.
+          // Throws when the page isn't put back, like widget-keys.
+          return observePointerCancel(page, context, resolved.key!, tree, { skip: consequenceTags(tree.snapshot, guards.risk)?.controls.map((control) => control.key) ?? [] });
         case "device-motion":
           // Sets the browser's emulated device motion and orientation, then clears them (submit risk). Card 8.
           return observeDeviceMotion(page, context);

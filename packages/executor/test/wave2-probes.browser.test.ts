@@ -4,7 +4,7 @@
 
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium, type Browser } from "playwright";
+import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MemoryEvidenceStore } from "@ally-ai/capture";
 import { loadGuards, loadRules } from "@ally-ai/kb";
@@ -21,7 +21,6 @@ const APP = "https://app.test";
 const VIEWPORT = { width: 1000, height: 700 };
 const ENVIRONMENT = { browser: "chromium", userAgent: "test", viewport: VIEWPORT, locale: "en-US", timezone: "UTC", featureFlags: [] };
 const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Test page</title></head><body><main><p>Hello</p><button type="button">Save</button></main></body></html>`;
-const SAVE: TargetRef = { role: "button", name: "Save" };
 
 let browser: Browser;
 beforeAll(async () => (browser = await chromium.launch()));
@@ -57,7 +56,38 @@ describe("an unbuilt wave 2 probe", () => {
 
   it("character-keys (card 6) ends its flow in environment_error", () => runProbe("character-keys", "submit"));
 
-  it("pointer-cancel (card 7) ends its flow in environment_error once its target resolves", () => runProbe("pointer-cancel", "submit", SAVE));
+  // Built (decision #196): the step presses the controls inside its target, never one the guards tag as deleting.
+  it("pointer-cancel (card 7, built) completes its flow, and leaves the control tagged as deleting unpressed", async () => {
+    const body = `<main aria-label="Account"><p>Hello</p><button type="button">Save</button><button type="button" onmousedown="sessionStorage.setItem('pressed', '1')">Delete account</button></main>`;
+    const html = PAGE.replace(/<main>.*<\/main>/, body);
+    let pages: Page[] = [];
+    const openOwn = async () => {
+      const context = await browser.newContext({ viewport: VIEWPORT });
+      const page = await context.newPage();
+      pages.push(page);
+      await page.route("**/*", (route) => route.fulfill({ status: 200, contentType: "text/html", body: html }));
+      await page.goto(`${APP}/`);
+      return { page, close: async () => {} };
+    };
+    const steps: PlanFlow["steps"] = [{ id: "s1", intent: "press and move off", action: { type: "probe", probe: "pointer-cancel" }, risk: "submit", target: { role: "main", name: "Account" }, pre: [], post: [], settleBudgetMs: 500, expect: [] }];
+    const flows: PlanFlow[] = [{ id: "pointer", scenario: "initial-state", goal: "press and move off", dependsOn: [], allowedSensitiveActions: [], stop: { kind: "all-steps" }, steps }];
+    const candidate: Plan = { format: "ally-ai.plan/v1", planId: "plan_pointer_test", target: { url: `${APP}/`, classification: "form", confidence: 1 }, source: "reference-planner", createdAt: "2026-12-31T00:00:00Z", flows };
+    const validation = validatePlan(candidate, rules);
+    if (!validation.ok) throw new Error(JSON.stringify(validation.issues));
+    const approval = { planHash: planHash(candidate), kind: "fixture" as const, approvedBy: "test", approvedAt: "2026-12-31T00:00:00Z", fingerprint: [] };
+    try {
+      const run = await runPlan(validation.value, approval, { runId: "run_pointer_test", open: openOwn, evidence: new MemoryEvidenceStore("run_pointer_test"), environment: ENVIRONMENT, guards, allowFixtureApprovals: true });
+      expect(run.testFailures).toEqual([]);
+      expect(run.flows.map((flow) => [flow.flowId, flow.status])).toEqual([["pointer", "completed"]]);
+      expect(run.testFailures).toEqual([]);
+      const [probe] = run.observations[0]!.browser.probes;
+      expect(probe).toMatchObject({ kind: "pointer-cancel", targets: [{ name: "Save", onPress: [], afterRelease: [] }], skipped: [{ name: "Delete account", reason: "consequence" }] });
+      expect(await pages[0]!.evaluate(() => sessionStorage.getItem("pressed"))).toBeNull();
+    } finally {
+      await Promise.all(pages.map((page) => page.context().close()));
+      pages = [];
+    }
+  });
 
   it("device-motion (card 8) ends its flow in environment_error", () => runProbe("device-motion", "submit"));
 });
