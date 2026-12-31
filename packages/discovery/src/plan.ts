@@ -7,8 +7,8 @@
 // returned, so the caller gets a valid plan, a question or a reason, never a partial plan. No
 // model is called, so no page text reaches one.
 
-import { resolveTarget } from "@ally-ai/capture";
-import type { PatternEntry, PatternIntent, RuleRegistry, ViewFact } from "@ally-ai/kb";
+import { resolveTarget } from "@vedilo/capture";
+import type { PatternEntry, PatternIntent, RuleRegistry, ViewFact } from "@vedilo/kb";
 import {
   DEFAULT_PLAN_LIMITS,
   validatePlan,
@@ -21,7 +21,7 @@ import {
   type TargetRef,
   type A11ySnapshot,
   type ValidPlan,
-} from "@ally-ai/shared";
+} from "@vedilo/shared";
 import { classify, type Classification, type ClassifyOptions } from "./classify.ts";
 import { missingFacts, viewFacts, type ViewFacts } from "./facts.ts";
 

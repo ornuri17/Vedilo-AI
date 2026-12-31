@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { reportSchema, type Report } from "@ally-ai/reporting";
+import { reportSchema, type Report } from "@vedilo/reporting";
 import { audit, createSession, folderName, NO_REPORT, NOTHING_TO_AUDIT, type AuditResult } from "../src/index.ts";
 import { buildResult } from "../src/result.ts";
 import { CODE, EMAIL, LONG_TOKEN, PASSWORD, SECRETS, TYPED_CODE, TYPED_EMAIL, URL_TOKEN } from "./secrets.ts";
@@ -17,7 +17,7 @@ const ORIGIN = "https://audit.test";
 let browser: Browser;
 let root: string;
 beforeAll(async () => {
-  root = mkdtempSync(join(tmpdir(), "ally-folder-"));
+  root = mkdtempSync(join(tmpdir(), "vedilo-folder-"));
   browser = await chromium.launch();
 });
 afterAll(async () => {

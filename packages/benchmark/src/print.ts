@@ -40,7 +40,7 @@ function section(title: string, lines: string[]): string[] {
 
 export function formatScorecard(card: Scorecard): string {
   const runs = card.runIds.length;
-  const out: string[] = [`Ally AI benchmark: ${runs} run${runs === 1 ? "" : "s"} (${card.runIds.join(", ") || "none"})`, ""];
+  const out: string[] = [`Vedilo benchmark: ${runs} run${runs === 1 ? "" : "s"} (${card.runIds.join(", ") || "none"})`, ""];
 
   out.push("Per criterion");
   out.push(

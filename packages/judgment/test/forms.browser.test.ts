@@ -2,8 +2,8 @@
 
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { captureTree, observeActivation, observeFill, observeView } from "@ally-ai/capture";
-import type { Observation } from "@ally-ai/shared";
+import { captureTree, observeActivation, observeFill, observeView } from "@vedilo/capture";
+import type { Observation } from "@vedilo/shared";
 import { errorAssociated, errorDescribedInText, inputPurpose, instructionsReachable, labelPresent, redundantEntry } from "../src/checks/forms.ts";
 import { FIELD_CSS, keyOf, launch, openHtml, run, verdicts } from "./pages.ts";
 

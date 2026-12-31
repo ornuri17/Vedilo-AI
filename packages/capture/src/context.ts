@@ -26,7 +26,7 @@
 // focus, whatever a keydown handler did before it or a timer does after (decision #219).
 
 import type { Page, Request } from "playwright";
-import type { ContextChange } from "@ally-ai/shared";
+import type { ContextChange } from "@vedilo/shared";
 import { cdpSession, release, resolveNodes } from "./cdp.ts";
 import { focusedBackendId } from "./focus.ts";
 import { captureTree, type CapturedTree } from "./snapshot.ts";
@@ -208,7 +208,7 @@ const originOf = (url: string) => {
 /** Starts watching `page`. Stop it with `stop()`, also when the probe throws. */
 export async function watchContext(page: Page): Promise<ContextWatch> {
   const cdp = await cdpSession(page);
-  const group = `ally-context-${Math.random().toString(36).slice(2)}`;
+  const group = `vedilo-context-${Math.random().toString(36).slice(2)}`;
   let log: string | undefined;
   try {
     const { result, exceptionDetails } = await cdp.send("Runtime.evaluate", { expression: INSTALL, objectGroup: group });
@@ -262,7 +262,7 @@ export async function watchContext(page: Page): Promise<ContextWatch> {
   // null when `fn` returns null or there is no log. Throws when the document went away.
   const callLog = async (fn: string, args: ({ value: unknown } | { node: number | null })[] = []): Promise<LogValue[] | null | "gone"> => {
     if (!log) return null;
-    const call = `ally-log-${Math.random().toString(36).slice(2)}`;
+    const call = `vedilo-log-${Math.random().toString(36).slice(2)}`;
     try {
       const passed: ({ value: unknown } | { objectId: string })[] = [];
       for (const arg of args) {

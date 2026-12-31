@@ -15,7 +15,7 @@
 //   an svg or canvas with no role, which may be decorative and isn't marked either way.
 // Inconclusives and passes are folded to one result per page, naming how many and the first.
 
-import type { ImageFacts, ImageKind, ImagesFacts } from "@ally-ai/shared";
+import type { ImageFacts, ImageKind, ImagesFacts } from "@vedilo/shared";
 import type { Check, CheckResult, ResultVerdict } from "../types.ts";
 import { factsPagesOf, ordinal, result } from "./util.ts";
 

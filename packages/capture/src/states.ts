@@ -5,7 +5,7 @@
 // a zoomed state goes through `screenshot` here, because Playwright's own drops the zoom.
 
 import type { BrowserContextOptions, CDPSession, Page } from "playwright";
-import type { RunState, TextSpacing } from "@ally-ai/shared";
+import type { RunState, TextSpacing } from "@vedilo/shared";
 
 /**
  * The viewport and scale a new context needs to open in `state`: the window size divided by the
@@ -283,7 +283,7 @@ async function isolatedWorld(cdp: CDPSession): Promise<number> {
   const known = worlds.get(cdp);
   if (known !== undefined) return known;
   const frameId = (await cdp.send("Page.getFrameTree")).frameTree.frame.id;
-  const { executionContextId } = await cdp.send("Page.createIsolatedWorld", { frameId, worldName: "ally-ai-state" });
+  const { executionContextId } = await cdp.send("Page.createIsolatedWorld", { frameId, worldName: "vedilo-state" });
   worlds.set(cdp, executionContextId);
   return executionContextId;
 }

@@ -14,7 +14,7 @@
 //   the field, so it is inconclusive, for a person to look at.
 // A page where nothing changed in 20 h gives nothing: the probe sees only the page's own timers.
 
-import type { ProbeResult, TimeLimitChange } from "@ally-ai/shared";
+import type { ProbeResult, TimeLimitChange } from "@vedilo/shared";
 import { probesOf, runContext } from "../judge.ts";
 import { askStep, type ModelItem, type ModelStep } from "../model/check.ts";
 import type { Check, CheckResult } from "../types.ts";

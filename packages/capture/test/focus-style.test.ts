@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { FocusStyle } from "@ally-ai/shared";
+import type { FocusStyle } from "@vedilo/shared";
 import { sameFocusStyle } from "../src/index.ts";
 
 const BASE: FocusStyle = {

@@ -2,8 +2,8 @@
 // requests. It is built from the report and holds nothing the report doesn't. Every value is
 // escaped, because a name, a detail or a path comes from the page that was tested.
 
-import { MAX_FRAME_DEPTH, MAX_FRAMES } from "@ally-ai/capture";
-import { describeState, type FrameNotReadReason } from "@ally-ai/shared";
+import { MAX_FRAME_DEPTH, MAX_FRAMES } from "@vedilo/capture";
+import { describeState, type FrameNotReadReason } from "@vedilo/shared";
 import { ledgerSummary } from "./ledger.ts";
 import type { Ledger, Report, ReportFinding, SiteReport, SiteReportFinding } from "./schema.ts";
 import { SITE_FINDINGS_NOTE } from "./site.ts";
@@ -22,10 +22,10 @@ export const FRAME_REASON_WORDS: Record<FrameNotReadReason, string> = {
   "load-failed": "Its page didn't load: the site refused to be shown in a frame, or the request failed.",
   "not-loaded": "Its page hadn't loaded yet when the page was read.",
   hidden: "Its frame element isn't in the accessibility tree.",
-  "no-session": "It runs in another browser process, and Ally couldn't connect to it.",
+  "no-session": "It runs in another browser process, and Vedilo couldn't connect to it.",
   "read-failed": "Reading it failed.",
-  "too-deep": `It is inside more than ${MAX_FRAME_DEPTH} levels of frames, deeper than Ally reads.`,
-  "too-many": `The page has more than ${MAX_FRAMES} frames, more than Ally reads.`,
+  "too-deep": `It is inside more than ${MAX_FRAME_DEPTH} levels of frames, deeper than Vedilo reads.`,
+  "too-many": `The page has more than ${MAX_FRAMES} frames, more than Vedilo reads.`,
 };
 
 const esc = (value: string | number): string =>
@@ -221,7 +221,7 @@ function ledgerSection(ledger: Ledger, siteNote = ""): string {
   const caption = `Every WCAG 2.2 level A and AA criterion (${ledger.total}) and its status in this run`;
   return `<section aria-labelledby="ledger"><h2 id="ledger">${esc(LEDGER_HEADING)}</h2>
 <p>${esc(ledgerSummary(ledger))}</p>
-<p class="note">Settled means a rule in Ally's knowledge base tests the criterion; it is never a pass. Ally reports only what it found in what it tested, and a person checks the rest. Tested in names the window sizes and states the run used; tested on desktop only means no small screen, zoom or text spacing was tried. Criteria list version ${esc(ledger.criteriaVersion)}.</p>${siteNote ? `\n<p class="note">${esc(siteNote)}</p>` : ""}
+<p class="note">Settled means a rule in Vedilo's knowledge base tests the criterion; it is never a pass. Vedilo reports only what it found in what it tested, and a person checks the rest. Tested in names the window sizes and states the run used; tested on desktop only means no small screen, zoom or text spacing was tried. Criteria list version ${esc(ledger.criteriaVersion)}.</p>${siteNote ? `\n<p class="note">${esc(siteNote)}</p>` : ""}
 <div class="scroll" role="region" aria-label="${esc(LEDGER_HEADING)} table" tabindex="0">${table(caption, ["Criterion", "Name", "Level", "Status", "Tested in", "Reason"], rows, true, "ledger")}</div>
 </section>`;
 }

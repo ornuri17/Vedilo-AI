@@ -15,7 +15,7 @@
 //   whose aria-haspopup was read as absent; when it couldn't be read on any, it is inconclusive.
 //   "meets" gives nothing; "cannot tell" and a replay miss are inconclusive.
 
-import type { A11yNode, A11ySnapshot, ConsequenceControl, ProbeResult } from "@ally-ai/shared";
+import type { A11yNode, A11ySnapshot, ConsequenceControl, ProbeResult } from "@vedilo/shared";
 import { probesOf, runContext } from "../judge.ts";
 import { askStep, type ModelItem, type ModelStep } from "../model/check.ts";
 import type { Check, CheckResult } from "../types.ts";

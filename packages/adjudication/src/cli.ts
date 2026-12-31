@@ -1,6 +1,6 @@
 // npm run adjudicate -- build|merge|match|recall ...
 //
-// Or's tool for the blind review of the live run (feature #26), not part of the `ally-ai` CLI.
+// Or's tool for the blind review of the live run (feature #26), not part of the `vedilo` CLI.
 // `build` makes adjudicate.html and key.json from report.json and a vendor file, or with --tie-break
 // the page of the issues two reviewers disagree on; `merge` turns two reviewers' files (and a
 // tie-break) into the protocol's outcomes. `match` proposes which findings a reference page's human

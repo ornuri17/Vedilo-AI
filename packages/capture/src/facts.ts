@@ -11,7 +11,7 @@
 // link-context.ts, link-cues.ts and listeners.ts; a group whose reader gives nothing is left out.
 
 import type { Page } from "playwright";
-import type { MediaFacts, PageFacts, ViewFacts } from "@ally-ai/shared";
+import type { MediaFacts, PageFacts, ViewFacts } from "@vedilo/shared";
 import { nextStepId, stepObservation, type ObserveContext, type Observed } from "./observe.ts";
 import { scrubText } from "./scrub.ts";
 import { readColors } from "./colors.ts";

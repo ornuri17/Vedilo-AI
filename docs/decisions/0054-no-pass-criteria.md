@@ -1,12 +1,12 @@
 # 0054 — No-pass criteria: a clean check on a flag-only criterion never reads pass
 
-Date: 2026-12-29 · Status: Agent-decided (engineer, issue #101, feature #76 card L1). Builds on decision 0037 (the criteria list and `allyCan`). Nothing protected changes: no rule, fixture, spec, benchmark or `coverage.json` file, no `PHASE1_CRITERIA` row, and no new dependency.
+Date: 2026-12-29 · Status: Agent-decided (engineer, issue #101, feature #76 card L1). Builds on decision 0037 (the criteria list and `vediloCan`). Nothing protected changes: no rule, fixture, spec, benchmark or `coverage.json` file, no `PHASE1_CRITERIA` row, and no new dependency.
 
-**Decision.** Ally can at most flag 8 criteria (2.3.1, 2.2.1, 1.2.1 to 1.2.5, 3.3.4; `allyCan: flag` in `kb/criteria/`). Code, not rule files, keeps them from reading pass. The rule schema requires `requiredEvidence.pass` on every rule, and `judge()` recorded every clean check as coverage `pass`, so a rule file alone can't do it.
+**Decision.** Vedilo can at most flag 8 criteria (2.3.1, 2.2.1, 1.2.1 to 1.2.5, 3.3.4; `vediloCan: flag` in `kb/criteria/`). Code, not rule files, keeps them from reading pass. The rule schema requires `requiredEvidence.pass` on every rule, and `judge()` recorded every clean check as coverage `pass`, so a rule file alone can't do it.
 
 - `Phase1Criterion.noPass?: true` in `packages/shared/src/scope.ts` marks a no-pass criterion, and `isNoPassCriterion(id, criteria = PHASE1_CRITERIA)` reads it. No row sets it yet. The rule cards L6 to L9 set it with their protected files.
 - `judge()` takes an optional `criteria` list (default `PHASE1_CRITERIA`, for tests). A coverage entry whose outcome would be `pass`, on a rule whose every criterion is no-pass, becomes `not_tested` with `reasonCode: needs_person`. Its `reason` is the `observed` text of the first clean result for that entry (for example "played 10.0 s; at most 2 flashes in any second"), and is left out when that text is empty. A failure or inconclusive result on such a rule is unchanged, and so is a pass on any other rule.
-- `checkCriteria` (`packages/kb/src/criteria.ts`) reports each `PHASE1_CRITERIA` entry whose `noPass` doesn't match the list: missing on an `allyCan: flag` row, or set on an `allyCan: settle` row.
+- `checkCriteria` (`packages/kb/src/criteria.ts`) reports each `PHASE1_CRITERIA` entry whose `noPass` doesn't match the list: missing on an `vediloCan: flag` row, or set on an `vediloCan: settle` row.
 - The HTML report already shows a `not_tested` entry's reason in the Coverage table ("Why not tested: …"), and the ledger turns a `needs_person` entry into "needs a person". Only a test was added there.
 
 ## The engineer's choices

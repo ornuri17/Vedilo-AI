@@ -6,10 +6,10 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { loadFixtures, startFixtureServer, type FixtureServer } from "@ally-ai/benchmark";
-import { captureTree } from "@ally-ai/capture";
-import { loadRules } from "@ally-ai/kb";
-import { approvalMatches, validatePlan, type Plan } from "@ally-ai/shared";
+import { loadFixtures, startFixtureServer, type FixtureServer } from "@vedilo/benchmark";
+import { captureTree } from "@vedilo/capture";
+import { loadRules } from "@vedilo/kb";
+import { approvalMatches, validatePlan, type Plan } from "@vedilo/shared";
 import { fixtureApproval, planFor } from "../src/planner.ts";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));

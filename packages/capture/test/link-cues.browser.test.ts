@@ -4,7 +4,7 @@
 
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { LinkCueFacts, LinkCuesFacts } from "@ally-ai/shared";
+import type { LinkCueFacts, LinkCuesFacts } from "@vedilo/shared";
 import { captureTree, MAX_LINK_CUES, readLinkCues, readViewFacts } from "../src/index.ts";
 import { keyOf, launch, openHtml } from "./helpers.ts";
 

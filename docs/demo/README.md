@@ -1,11 +1,11 @@
 # The demo
 
-A page that replays real runs of Ally AI on the repo's own test pages, for someone who knows nothing about it. Everything on it comes from a run or from `kb/`, so it can't promise what the product doesn't do.
+A page that replays real runs of Vedilo on the repo's own test pages, for someone who knows nothing about it. Everything on it comes from a run or from `kb/`, so it can't promise what the product doesn't do.
 
 | File | What it is |
 | --- | --- |
 | `pages.json` | The pages shown, with their words and what each run must find |
-| `record.ts` | Runs Ally on each page and records what happened |
+| `record.ts` | Runs Vedilo on each page and records what happened |
 | `index.html` | The page. One file, no build step. The product's name is one line in its script |
 | `serve.ts` | Opens the page on this machine |
 | `benchmark.json` | The last full benchmark, in the numbers the page shows |

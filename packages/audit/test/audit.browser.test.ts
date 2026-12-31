@@ -5,7 +5,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { MemoryEvidenceStore, type EvidenceStore } from "@ally-ai/capture";
+import { MemoryEvidenceStore, type EvidenceStore } from "@vedilo/capture";
 import { chromium, type Browser, type Frame, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { audit, createSession, knowledge, NOTHING_TO_AUDIT } from "../src/index.ts";
@@ -16,7 +16,7 @@ const VIEWPORT = { width: 1000, height: 700 };
 let browser: Browser;
 let root: string;
 beforeAll(async () => {
-  root = mkdtempSync(join(tmpdir(), "ally-audit-"));
+  root = mkdtempSync(join(tmpdir(), "vedilo-audit-"));
   browser = await chromium.launch();
 });
 afterAll(async () => {
@@ -156,7 +156,7 @@ describe("what audit reports", () => {
     await page.context().close();
     expect(result.state).toBe("no_failures");
     expect(result.message).toMatch(
-      /^No failures found\. This is not a pass: \d+ checks were inconclusive and \d+ criteria were not tested; of the 55 criteria, \d+ (is|are) settled by Ally, .*\d+ (is|are) not built yet(?: and \d+ (was|were) not tested in this run)?\.$/,
+      /^No failures found\. This is not a pass: \d+ checks were inconclusive and \d+ criteria were not tested; of the 55 criteria, \d+ (is|are) settled by Vedilo, .*\d+ (is|are) not built yet(?: and \d+ (was|were) not tested in this run)?\.$/,
     );
     // The ledger counts every criterion of the list once, and none of its statuses is a pass.
     const { total, counts } = result.ledger;

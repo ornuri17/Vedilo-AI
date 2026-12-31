@@ -5,7 +5,7 @@
 
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { ImageFacts, ImagesFacts } from "@ally-ai/shared";
+import type { ImageFacts, ImagesFacts } from "@vedilo/shared";
 import { captureTree, readImages, readViewFacts } from "../src/index.ts";
 import { MAX_IMAGES } from "../src/images.ts";
 import { launch, openHtml } from "./helpers.ts";

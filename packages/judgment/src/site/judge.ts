@@ -6,7 +6,7 @@
 // kb/rules and a phase 1 criterion, can't check them yet.
 
 import { createHash } from "node:crypto";
-import { findingSchema, type Finding } from "@ally-ai/shared";
+import { findingSchema, type Finding } from "@vedilo/shared";
 import { consistentIdentification, consistentNavigation } from "./consistent.ts";
 import { consistentHelp } from "./help.ts";
 import { PLACEHOLDER_SITE_RULES, type SiteCheck, type SiteCheckResult, type SiteInput, type SiteRuleStandIn, type SiteView } from "./types.ts";

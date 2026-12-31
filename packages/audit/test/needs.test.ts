@@ -2,9 +2,9 @@
 // new rule forces a decision here instead of being run or skipped silently.
 
 import { describe, expect, it } from "vitest";
-import { CHECKS, TIMING_CHECKS } from "@ally-ai/judgment";
-import { createRegistry } from "@ally-ai/kb";
-import type { Rule } from "@ally-ai/shared";
+import { CHECKS, TIMING_CHECKS } from "@vedilo/judgment";
+import { createRegistry } from "@vedilo/kb";
+import type { Rule } from "@vedilo/shared";
 import { knowledge, NEED_REASONS, NEEDS, NOT_OFFERED, PROBE_REASONS, selectChecks, unmetNeed } from "../src/index.ts";
 
 const { rules } = knowledge();

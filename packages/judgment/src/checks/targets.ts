@@ -5,7 +5,7 @@
 // reported per element; the targets it can't settle give the page ONE inconclusive, and the targets
 // that meet the criterion one pass.
 
-import type { A11yNode, A11ySnapshot, Bounds, ControlFacts, Observation } from "@ally-ai/shared";
+import type { A11yNode, A11ySnapshot, Bounds, ControlFacts, Observation } from "@vedilo/shared";
 import type { Check, CheckResult } from "../types.ts";
 import { ancestors, controlPagesOf, normalize, result } from "./util.ts";
 

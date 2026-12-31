@@ -3,7 +3,7 @@
 // nothing else. Until then the reader returns nothing, so `ViewFacts.listeners` is absent and the view facts stay as they were.
 
 import type { Page } from "playwright";
-import type { ListenersFacts } from "@ally-ai/shared";
+import type { ListenersFacts } from "@vedilo/shared";
 import type { CapturedTree } from "./snapshot.ts";
 
 /** Reads the view's gesture, drag and device-motion listeners, keyed by `tree`. Undefined while it isn't built: facts.ts then leaves the group out. */

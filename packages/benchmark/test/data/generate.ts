@@ -3,7 +3,7 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { loadRules } from "@ally-ai/kb";
+import { loadRules } from "@vedilo/kb";
 import { loadFixtures } from "../../src/fixtures.ts";
 import { emptyResults, flippedResults, imperfectResults, invalidResults, perfectResults, type ResultsFile } from "../synthetic.ts";
 

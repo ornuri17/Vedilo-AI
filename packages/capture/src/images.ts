@@ -8,7 +8,7 @@
 // Runtime.getProperties and one DOM.describeNode per element turn them into tree keys. Reads only.
 
 import type { Page } from "playwright";
-import type { ImageAncestorFacts, ImageFacts, ImageHidden, ImageKind, ImagesFacts } from "@ally-ai/shared";
+import type { ImageAncestorFacts, ImageFacts, ImageHidden, ImageKind, ImagesFacts } from "@vedilo/shared";
 import { cdpSession, release } from "./cdp.ts";
 import { scrubText } from "./scrub.ts";
 import type { CapturedTree } from "./snapshot.ts";
@@ -177,7 +177,7 @@ const cut = (text: string) => scrubText(text).slice(0, MAX_TEXT);
 /** Reads the view's images, keyed by `tree`, the view's tree. */
 export async function readImages(page: Page, tree: CapturedTree): Promise<ImagesFacts | undefined> {
   const cdp = await cdpSession(page);
-  const group = `ally-images-${Math.random().toString(36).slice(2)}`;
+  const group = `vedilo-images-${Math.random().toString(36).slice(2)}`;
   try {
     const { result, exceptionDetails } = await cdp.send("Runtime.evaluate", { expression: `(${IN_PAGE_SOURCE})(${JSON.stringify({ maxImages: MAX_IMAGES })})`, objectGroup: group, returnByValue: false });
     if (exceptionDetails || !result.objectId) throw new Error(`image facts failed in the page: ${exceptionDetails?.exception?.description ?? exceptionDetails?.text ?? "no result"}`);

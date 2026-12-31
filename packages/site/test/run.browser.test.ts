@@ -8,8 +8,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { chromium, type Browser } from "playwright";
-import { MODEL_FREE_CHECKS } from "@ally-ai/judgment";
-import { validateSiteResults, type Finding, type SiteResults } from "@ally-ai/shared";
+import { MODEL_FREE_CHECKS } from "@vedilo/judgment";
+import { validateSiteResults, type Finding, type SiteResults } from "@vedilo/shared";
 import { loadSiteKnowledge, runSite, SITE_RESULTS_FILE, type SiteRunOptions } from "../src/index.ts";
 import { serve, type Answer, type Site, type TestServer } from "./server.ts";
 
@@ -32,7 +32,7 @@ async function site(pages: Site | ((origin: string) => Site)): Promise<TestServe
 }
 
 const run = (url: string, options: SiteRunOptions = {}) => runSite(url, { browser, knowledge, checks: MODEL_FREE_CHECKS, runId: "site-test", ...options });
-const out = () => join(mkdtempSync(join(tmpdir(), "ally-site-")), "run");
+const out = () => join(mkdtempSync(join(tmpdir(), "vedilo-site-")), "run");
 
 /** A page of a simple template: a banner whose logo link has no name (the defect), and an article. */
 function article(n: number, extra: { next?: string[]; aside?: boolean; body?: string } = {}): string {

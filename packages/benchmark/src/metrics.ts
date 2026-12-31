@@ -3,7 +3,7 @@
 
 import { readFileSync } from "node:fs";
 import { z } from "zod";
-import { CRITERION_STATUSES, DESKTOP_STATE_IDS, PHASE1_CRITERIA, type CriterionStatus, type FailureVerdict } from "@ally-ai/shared";
+import { CRITERION_STATUSES, DESKTOP_STATE_IDS, PHASE1_CRITERIA, type CriterionStatus, type FailureVerdict } from "@vedilo/shared";
 import { fixtureInState, type ExpectedFixture } from "./expected.ts";
 import { matchRun, type FailurePair, type RunMatch } from "./match.ts";
 import type { LoadedRun } from "./results.ts";
@@ -132,7 +132,7 @@ export interface TargetResult {
   status: "pass" | "fail" | "n/a";
 }
 
-/** How many criteria of kb/criteria have each status, from countStatuses in @ally-ai/kb. */
+/** How many criteria of kb/criteria have each status, from countStatuses in @vedilo/kb. */
 export type LedgerCounts = Record<CriterionStatus, number>;
 
 export interface Scorecard {

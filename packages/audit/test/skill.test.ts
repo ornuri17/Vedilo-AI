@@ -8,14 +8,14 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, expect, it } from "vitest";
-import { reportSchema, STANDING_LINE, type Report } from "@ally-ai/reporting";
+import { reportSchema, STANDING_LINE, type Report } from "@vedilo/reporting";
 import { EXIT, main, type Output } from "../src/cli.ts";
 import * as audit from "../src/index.ts";
 
 const PACKAGE = resolve(import.meta.dirname, "..");
 const skill = readFileSync(join(PACKAGE, "skill", "SKILL.md"), "utf8");
 
-const temp = mkdtempSync(join(tmpdir(), "ally-skill-"));
+const temp = mkdtempSync(join(tmpdir(), "vedilo-skill-"));
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
 function blocks(markdown: string, language: string): string[] {
@@ -27,7 +27,7 @@ function blocks(markdown: string, language: string): string[] {
 const commands = blocks(skill, "sh").flatMap((block) => block.split("\n").map((line) => line.trim()).filter(Boolean));
 
 /** The prefix every command has: the workspace's root script. Anything else isn't run by this test, so it isn't allowed. */
-const PREFIX = ["npm", "run", "ally-ai", "--"];
+const PREFIX = ["npm", "run", "vedilo", "--"];
 
 /** A valid report with one confirmed finding, as audit(page) writes it. */
 function aReport(): Report {
@@ -74,7 +74,7 @@ function aReport(): Report {
 it("has the frontmatter a skill needs: a name and a description", () => {
   const frontmatter = /^---\n([\s\S]*?)\n---\n/.exec(skill)?.[1];
   expect(frontmatter).toBeDefined();
-  expect(frontmatter).toMatch(/^name: ally-ai$/m);
+  expect(frontmatter).toMatch(/^name: vedilo$/m);
   expect(frontmatter).toMatch(/^description: \S.{20,}$/m);
 });
 
@@ -94,7 +94,7 @@ it("gives the exit codes of check as the CLI returns them, and exit 2 means the 
   expect(skill).toMatch(/^ *\| 0 \|.*Stop\./m);
 });
 
-it("shows no command that doesn't exist: no npx, and every shell line is the workspace's ally-ai script", () => {
+it("shows no command that doesn't exist: no npx, and every shell line is the workspace's vedilo script", () => {
   // The skill may say there is no npx command; it may not show one, in a block or in inline code.
   const code = [...blocks(skill, "\\w*"), ...[...skill.matchAll(/`([^`\n]+)`/g)].map((match) => match[1]!)];
   for (const snippet of code) expect(snippet, snippet).not.toMatch(/\bnpx\s|\bnpm (install|i|publish)\b/);
@@ -102,10 +102,10 @@ it("shows no command that doesn't exist: no npx, and every shell line is the wor
   for (const command of commands) expect(command.split(/\s+/).slice(0, PREFIX.length), command).toEqual(PREFIX);
 });
 
-it("imports only what @ally-ai/audit exports, and names the folder its commands read", () => {
+it("imports only what @vedilo/audit exports, and names the folder its commands read", () => {
   const [example] = blocks(skill, "ts");
   expect(example).toBeDefined();
-  const imported = /^import \{ ([^}]+) \} from "@ally-ai\/audit";$/m.exec(example!)?.[1];
+  const imported = /^import \{ ([^}]+) \} from "@vedilo\/audit";$/m.exec(example!)?.[1];
   expect(imported).toBeDefined();
   for (const name of imported!.split(",").map((part) => part.trim())) expect(audit, name).toHaveProperty(name);
   expect(example).toContain("result.assertNoConfirmed()");

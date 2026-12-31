@@ -1,6 +1,6 @@
 // Checks for the forms rules. Each check's comments map the rule's requiredEvidence lines to code.
 
-import type { A11yNode, A11ySnapshot } from "@ally-ai/shared";
+import type { A11yNode, A11ySnapshot } from "@vedilo/shared";
 import { probesOf } from "../judge.ts";
 import type { Check, CheckResult } from "../types.ts";
 import { autocompleteToken, declaredPurpose, inferPurpose, PURPOSE_TOKENS } from "./purpose.ts";

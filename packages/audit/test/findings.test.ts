@@ -8,13 +8,13 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { reportSchema, scrubReport, STANDING_LINE, type Report, type ReportFinding } from "@ally-ai/reporting";
+import { reportSchema, scrubReport, STANDING_LINE, type Report, type ReportFinding } from "@vedilo/reporting";
 import { EXIT, main, type Output } from "../src/cli.ts";
 import { ACTIONS, FINDINGS_FORMAT, findingsDocument, findingsSchema, knowledge, noHintReason, UNTRUSTED, type FindingsDocument } from "../src/index.ts";
 import { withoutPaths } from "./document.ts";
 
 const RULES_DIR = resolve(import.meta.dirname, "../../../kb/rules");
-const temp = mkdtempSync(join(tmpdir(), "ally-findings-unit-"));
+const temp = mkdtempSync(join(tmpdir(), "vedilo-findings-unit-"));
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
 const { rules } = knowledge();

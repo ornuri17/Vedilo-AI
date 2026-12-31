@@ -2,9 +2,9 @@
 // buildResult adds the counts to the result and to its "not a pass" message.
 
 import { describe, expect, it } from "vitest";
-import { countStatuses } from "@ally-ai/kb";
-import { LEDGER_STATUSES } from "@ally-ai/reporting";
-import type { CoverageEntry } from "@ally-ai/shared";
+import { countStatuses } from "@vedilo/kb";
+import { LEDGER_STATUSES } from "@vedilo/reporting";
+import type { CoverageEntry } from "@vedilo/shared";
 import { knowledge } from "../src/knowledge.ts";
 import { buildResult } from "../src/result.ts";
 
@@ -33,7 +33,7 @@ describe("the audit result", () => {
     expect(result.state).toBe("no_failures");
     expect(result.ledger).toEqual({ criteriaVersion: knowledge().criteria.version, total: 55, counts, testedIn: expect.any(Object) });
     expect(result.message).toBe(
-      `No failures found. This is not a pass: 0 checks were inconclusive and 0 criteria were not tested; of the 55 criteria, ${counts.settled} are settled by Ally, ${counts["flagged only"]} are flagged only, ${counts["needs a person"]} need a person and ${counts["not built yet"]} are not built yet.`,
+      `No failures found. This is not a pass: 0 checks were inconclusive and 0 criteria were not tested; of the 55 criteria, ${counts.settled} are settled by Vedilo, ${counts["flagged only"]} are flagged only, ${counts["needs a person"]} need a person and ${counts["not built yet"]} are not built yet.`,
     );
     expect(Object.keys(result.ledger.counts)).toEqual([...LEDGER_STATUSES]);
     expect(Object.keys(result.ledger.counts)).not.toContain("pass");
@@ -45,7 +45,7 @@ describe("the audit result", () => {
     // The flagged only criterion (2.3.1) wasn't run either.
     const notRun = before.settled - 1 + before["flagged only"];
     expect(result.ledger.counts).toEqual({ ...before, settled: 1, "flagged only": 0, "not tested in this run": notRun });
-    expect(result.message).toContain(`; of the 55 criteria, 1 is settled by Ally, ${before["needs a person"]} need a person, ${before["not built yet"]} are not built yet and ${notRun} were not tested in this run.`);
+    expect(result.message).toContain(`; of the 55 criteria, 1 is settled by Vedilo, ${before["needs a person"]} need a person, ${before["not built yet"]} are not built yet and ${notRun} were not tested in this run.`);
   });
 
   it("keeps the failures-found message and still counts the ledger", () => {
@@ -80,6 +80,6 @@ describe("the audit result", () => {
     const [first] = knowledge().criteria.statuses;
     const result = buildResult({ ...call, coverage: [], criteria: { version: 9, statuses: [{ ...first!, status: "not built yet" }] } });
     expect(result.ledger).toEqual({ criteriaVersion: 9, total: 1, counts: { settled: 0, "flagged only": 0, "needs a person": 0, "not built yet": 1, "not tested in this run": 0 }, testedIn: {} });
-    expect(result.message).toMatch(/; of the 1 criteria, 0 are settled by Ally, 0 need a person and 1 is not built yet\.$/);
+    expect(result.message).toMatch(/; of the 1 criteria, 0 are settled by Vedilo, 0 need a person and 1 is not built yet\.$/);
   });
 });

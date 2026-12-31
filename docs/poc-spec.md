@@ -10,7 +10,7 @@ The core invariant applies throughout: the agent decides where and when to test,
 
 ## WCAG scope
 
-Phase 1 covers 23 WCAG 2.2 AA criteria: the 16 chosen for sign-up flows, 1.4.13 (issue #145), the first added toward every A and AA criterion, 2.3.1 (issue #173), the first that Ally can only flag, and 1.2.1 to 1.2.5 (issue #179), media alternatives, captions and descriptions, which Ally can only flag too. Each one has a cap on the strongest verdict tree evidence can support, and anything above that cap needs a person or phase 2. A criterion marked *flagged only* never reads pass: a clean check on it reads not tested, with what was checked, and a person decides (decision 0054).
+Phase 1 covers 23 WCAG 2.2 AA criteria: the 16 chosen for sign-up flows, 1.4.13 (issue #145), the first added toward every A and AA criterion, 2.3.1 (issue #173), the first that Vedilo can only flag, and 1.2.1 to 1.2.5 (issue #179), media alternatives, captions and descriptions, which Vedilo can only flag too. Each one has a cap on the strongest verdict tree evidence can support, and anything above that cap needs a person or phase 2. A criterion marked *flagged only* never reads pass: a clean check on it reads not tested, with what was checked, and a person decides (decision 0054).
 
 | Criterion | Level | Phase 1 method | Highest phase 1 verdict |
 | --- | --- | --- | --- |

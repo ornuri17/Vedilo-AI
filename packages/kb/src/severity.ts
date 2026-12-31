@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
 import { z } from "zod";
-import { SEVERITIES, type Severity } from "@ally-ai/shared";
+import { SEVERITIES, type Severity } from "@vedilo/shared";
 import type { RuleRegistry } from "./load.ts";
 
 const severitySchema = z.strictObject({

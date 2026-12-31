@@ -18,8 +18,8 @@
 // page's content vary with what an author wrote, so they only need to be close. Grouping is
 // deterministic: the same structures in the same order give the same templates.
 
-import { INTERACTIVE_ROLES, isLandmark, normalizeLabel } from "@ally-ai/capture";
-import type { A11ySnapshot, SitePage, SiteTemplate } from "@ally-ai/shared";
+import { INTERACTIVE_ROLES, isLandmark, normalizeLabel } from "@vedilo/capture";
+import type { A11ySnapshot, SitePage, SiteTemplate } from "@vedilo/shared";
 
 /** The least heading-outline similarity at which a page joins a template (decision 0053). */
 export const HEADING_SIMILARITY_THRESHOLD = 0.8;

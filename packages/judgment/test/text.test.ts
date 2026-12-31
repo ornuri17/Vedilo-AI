@@ -3,7 +3,7 @@
 // but kept out of CHECKS.
 
 import { describe, expect, it } from "vitest";
-import { RUN_STATES, type ProbeResult, type Rule, type TextClip, type TextComparison } from "@ally-ai/shared";
+import { RUN_STATES, type ProbeResult, type Rule, type TextClip, type TextComparison } from "@vedilo/shared";
 import { CHECKS, TEXT_CHECKS, textResize, textSpacing } from "../src/index.ts";
 import { fakeObservation, fakeSnapshot } from "./fakes.ts";
 

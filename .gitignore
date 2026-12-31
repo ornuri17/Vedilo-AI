@@ -8,7 +8,7 @@ coverage/
 traces/
 screenshots/
 runs/
-ally-ai-report/
+vedilo-report/
 # blind review (packages/adjudication): built pages, keys and returned judgments stay outside the repo
 adjudicate.html
 key.json

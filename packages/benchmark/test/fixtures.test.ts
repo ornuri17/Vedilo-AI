@@ -2,7 +2,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { loadRules } from "@ally-ai/kb";
+import { loadRules } from "@vedilo/kb";
 import { buildCoverage, checkCoverage, checkLock, loadFixtures, validateSuite, writeCoverage, writeLock } from "../src/fixtures.ts";
 import { FIXTURES_DIR, RULES_DIR, copyFixtures, rules } from "./helpers.ts";
 
@@ -111,7 +111,7 @@ describe("validateSuite", () => {
   });
 
   it("reports a rule that no fixture names", () => {
-    const rulesCopy = mkdtempSync(join(tmpdir(), "ally-rules-"));
+    const rulesCopy = mkdtempSync(join(tmpdir(), "vedilo-rules-"));
     copies.push({ cleanup: () => rmSync(rulesCopy, { recursive: true, force: true }) });
     cpSync(RULES_DIR, rulesCopy, { recursive: true });
     mkdirSync(join(rulesCopy, "forms/unexercised"), { recursive: true });
@@ -156,7 +156,7 @@ describe("the rule coverage index", () => {
   it("must be committed and current", () => {
     const { fixtures } = loadFixtures(FIXTURES_DIR);
     expect(checkCoverage(COVERAGE_FILE, fixtures)).toEqual([]);
-    const scratch = mkdtempSync(join(tmpdir(), "ally-coverage-"));
+    const scratch = mkdtempSync(join(tmpdir(), "vedilo-coverage-"));
     copies.push({ cleanup: () => rmSync(scratch, { recursive: true, force: true }) });
     const file = join(scratch, "coverage.json");
     expect(checkCoverage(file, fixtures)).toEqual(["kb/rules/coverage.json is missing; run `npm run bench -- coverage` and commit the result"]);

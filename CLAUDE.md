@@ -1,12 +1,12 @@
-# Ally AI — autonomous accessibility testing agent
+# Vedilo — autonomous accessibility testing agent
 
-Ally AI takes a product URL, explores it like a keyboard and screen-reader user, and reports WCAG 2.2 AA issues with evidence. Later phases add real NVDA verification and remediation PRs. The first target is the monday.com sign-up flow, but no code may be specific to it.
+Vedilo takes a product URL, explores it like a keyboard and screen-reader user, and reports WCAG 2.2 AA issues with evidence. Later phases add real NVDA verification and remediation PRs. The first target is the monday.com sign-up flow, but no code may be specific to it.
 
 Full design: `docs/architecture-brief.md`. What to build first and how it is judged: `docs/poc-spec.md`. Read both before starting a milestone. What exists today: `docs/product-tour.md` (what a person does with it) and `docs/architecture.md` (how it works). Where the design and those two differ, the design is what is still to come.
 
 ## Product goal
 
-**Find 100% of a website's accessibility violations.** (Or, 28 December 2026.) Plan and rank features by how much closer they bring Ally to it.
+**Find 100% of a website's accessibility violations.** (Or, 28 December 2026.) Plan and rank features by how much closer they bring Vedilo to it.
 
 - **What it means.** Every WCAG 2.2 A and AA criterion that applies, on every kind of page, state and flow of the site, ends in a verdict or in an explicit "needs a person". Nothing is skipped in silence, and "not tested" is never shown as a pass.
 - **Where we are.** The 16 criteria in `docs/poc-spec.md` are the start, not the limit. Each new criterion still changes the spec, its rule and its fixtures in PRs that Or merges.
@@ -50,7 +50,7 @@ packages/
   kb/          rule loading, retrieval
   approval/    plan, approve and run commands
   reporting/   JSON and HTML report, comparison
-  audit/       audit(page) in a team's own tests, the ally-ai command
+  audit/       audit(page) in a team's own tests, the vedilo command
   site/        crawl and test a whole site
   adjudication/ blind review against a person's audit
   benchmark/   validates and scores the fixture suite

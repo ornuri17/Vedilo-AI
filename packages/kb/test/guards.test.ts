@@ -11,7 +11,7 @@ const dirs: string[] = [];
 afterEach(() => dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })));
 
 function copy(): string {
-  const dir = mkdtempSync(join(tmpdir(), "ally-guards-"));
+  const dir = mkdtempSync(join(tmpdir(), "vedilo-guards-"));
   dirs.push(dir);
   cpSync(GUARDS, dir, { recursive: true });
   return dir;

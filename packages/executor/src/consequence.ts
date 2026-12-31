@@ -4,10 +4,10 @@
 // every step that would activate one, and this changes nothing about that.
 
 import type { Page } from "playwright";
-import { popupStates, scrubText, type CapturedTree } from "@ally-ai/capture";
-import { submitControl } from "@ally-ai/discovery";
-import type { Guards } from "@ally-ai/kb";
-import type { A11yNode, A11ySnapshot, ConsequenceControl, ConsequenceForm, LayoutItem, ProbeResult } from "@ally-ai/shared";
+import { popupStates, scrubText, type CapturedTree } from "@vedilo/capture";
+import { submitControl } from "@vedilo/discovery";
+import type { Guards } from "@vedilo/kb";
+import type { A11yNode, A11ySnapshot, ConsequenceControl, ConsequenceForm, LayoutItem, ProbeResult } from "@vedilo/shared";
 
 export type ConsequenceProbe = Extract<ProbeResult, { kind: "consequence" }>;
 

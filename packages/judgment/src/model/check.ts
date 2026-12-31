@@ -4,7 +4,7 @@
 // the question ids, the closed answer schema (the port's `parseAnswer`, run again here on the ids),
 // the mapping of the model's words to verdicts, and the confidence.
 
-import type { A11ySnapshot, EvidenceStrength, Observation, Rule } from "@ally-ai/shared";
+import type { A11ySnapshot, EvidenceStrength, Observation, Rule } from "@vedilo/shared";
 import { result } from "../checks/util.ts";
 import type { Check, CheckResult, ResultVerdict } from "../types.ts";
 import type { AnswerVerdict, ModelPort } from "./types.ts";

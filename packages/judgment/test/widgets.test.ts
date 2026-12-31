@@ -2,8 +2,8 @@
 // kb/rules yet, so the tests define them here, and the checks are exported but kept out of CHECKS.
 
 import { describe, expect, it } from "vitest";
-import type { SeverityMap } from "@ally-ai/kb";
-import type { ProbeResult, Rule } from "@ally-ai/shared";
+import type { SeverityMap } from "@vedilo/kb";
+import type { ProbeResult, Rule } from "@vedilo/shared";
 import { CHECKS, judge } from "../src/index.ts";
 import { dialogFocus, stateExposed, tableStructure, WIDGET_CHECKS, widgetKeys } from "../src/checks/widgets.ts";
 import { fakeObservation, fakeSnapshot, rules } from "./fakes.ts";

@@ -4,8 +4,8 @@
 // A control whose accessible name doesn't contain the text of its visible label is reported per
 // element; the controls it can't settle give the page ONE inconclusive, and those that pass one pass.
 
-import { scrubText } from "@ally-ai/capture";
-import type { A11yNode, VisibleLabelFacts } from "@ally-ai/shared";
+import { scrubText } from "@vedilo/capture";
+import type { A11yNode, VisibleLabelFacts } from "@vedilo/shared";
 import type { Check, CheckResult } from "../types.ts";
 import { controlPagesOf, result } from "./util.ts";
 

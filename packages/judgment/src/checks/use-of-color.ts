@@ -7,7 +7,7 @@
 // limit weren't read, the page gets ONE inconclusive. It is exported as
 // USE_OF_COLOR_CHECKS but is not in CHECKS: its rule lands with its own card, which also sets its cap.
 
-import type { LinkCueFacts, LinkCueStyle, TextCueStyle } from "@ally-ai/shared";
+import type { LinkCueFacts, LinkCueStyle, TextCueStyle } from "@vedilo/shared";
 import type { Check, CheckResult } from "../types.ts";
 import { contrastRatio, formatRatio, hex, meetsRatio } from "./contrast-math.ts";
 import { factsPagesOf, result } from "./util.ts";
