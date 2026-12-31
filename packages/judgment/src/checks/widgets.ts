@@ -4,7 +4,7 @@
 // is at most suspected: the probe presses the common keys only, and a widget may answer others. The
 // table verdict reads the tree alone.
 
-import type { A11yNode, A11ySnapshot, ProbeResult } from "@ally-ai/shared";
+import type { A11yNode, A11ySnapshot, ProbeResult } from "@vedilo/shared";
 import { probesOf } from "../judge.ts";
 import type { Check, CheckResult } from "../types.ts";
 import { describe, firstSightings, isWithin, result } from "./util.ts";

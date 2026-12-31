@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PHASE1_CRITERIA, RUN_STATES, validateCoverageEntry, type Phase1Criterion } from "@ally-ai/shared";
+import { PHASE1_CRITERIA, RUN_STATES, validateCoverageEntry, type Phase1Criterion } from "@vedilo/shared";
 import { judge, type Check, type CheckResult, type ResultVerdict } from "../src/index.ts";
 import { fakeObservation, fakeSnapshot, rules, severity } from "./fakes.ts";
 

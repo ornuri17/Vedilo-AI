@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { findingSchema, type LinkFact, type LinkTarget } from "@ally-ai/shared";
+import { findingSchema, type LinkFact, type LinkTarget } from "@vedilo/shared";
 import { HELP_LINK_NAMES, PLACEHOLDER_SITE_RULES, SITE_CHECKS, isHelpLink, judgeSite, siteView, type SiteCheck, type SitePageInput } from "../../src/index.ts";
 
 type Link = [name: string, target: string];

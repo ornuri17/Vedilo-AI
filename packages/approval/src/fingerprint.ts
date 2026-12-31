@@ -6,8 +6,8 @@
 // folder is scrubbed and a scrubbed name could no longer resolve; `approve` keeps the entries of
 // the flows the person chose. The approval page computes neither.
 
-import { resolveTarget } from "@ally-ai/capture";
-import type { A11ySnapshot, FingerprintEntry, Plan, TargetRef } from "@ally-ai/shared";
+import { resolveTarget } from "@vedilo/capture";
+import type { A11ySnapshot, FingerprintEntry, Plan, TargetRef } from "@vedilo/shared";
 
 const targetId = (target: TargetRef) => JSON.stringify([target.role, target.name, target.text ?? null]);
 

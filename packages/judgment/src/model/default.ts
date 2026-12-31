@@ -1,10 +1,10 @@
-// The port a run uses when the caller gives none: mode from ALLY_JUDGMENT_MODEL (replay by default),
+// The port a run uses when the caller gives none: mode from VEDILO_JUDGMENT_MODEL (replay by default),
 // limits from guard.model-budget, cassettes from packages/judgment/cassettes. Also the repository's
 // guards, which judgment reads but never changes.
 
 import { appendFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { loadGuards, type Guards } from "@ally-ai/kb";
+import { loadGuards, type Guards } from "@vedilo/kb";
 import { scrubRequest } from "./key.ts";
 import { modelPortFromEnv } from "./port.ts";
 import type { ModelPort, ModelRequest } from "./types.ts";
@@ -35,6 +35,6 @@ export function defaultGuards(): Guards {
 
 export function defaultModelPort(env: NodeJS.ProcessEnv = process.env): ModelPort {
   const port = modelPortFromEnv(defaultGuards().model, env);
-  const file = env["ALLY_JUDGMENT_REQUEST_LOG"];
+  const file = env["VEDILO_JUDGMENT_REQUEST_LOG"];
   return file ? logRequests(port, file) : port;
 }

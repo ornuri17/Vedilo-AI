@@ -1,5 +1,5 @@
-import { scrubJson } from "@ally-ai/capture";
-import type { ModelBudgetGuard } from "@ally-ai/kb";
+import { scrubJson } from "@vedilo/capture";
+import type { ModelBudgetGuard } from "@vedilo/kb";
 import { CassetteStore, CASSETTE_FORMAT, type Cassette } from "./cassettes.ts";
 import { createCliProvider, DEFAULT_MODEL_ID } from "./cli-provider.ts";
 import { buildPrompt, canonicalJson, requestKey, scrubRequest, type ScrubbedRequest } from "./key.ts";
@@ -75,7 +75,7 @@ export function createModelPort(options: ModelPortOptions): ModelPort {
     ledger.miss();
     return fail(
       "no_recorded_answer",
-      `No recorded model answer for ${scrubbed.ruleId} v${scrubbed.ruleVersion} (key ${key}). Record it with ALLY_JUDGMENT_MODEL=record, for example: npm run judge:record -w @ally-ai/judgment`,
+      `No recorded model answer for ${scrubbed.ruleId} v${scrubbed.ruleVersion} (key ${key}). Record it with VEDILO_JUDGMENT_MODEL=record, for example: npm run judge:record -w @vedilo/judgment`,
       key,
     );
   }
@@ -110,7 +110,7 @@ export function createModelPort(options: ModelPortOptions): ModelPort {
     mode,
 
     ask(request) {
-      if (mode === "off") return fail("model_off", "model judgment is off (ALLY_JUDGMENT_MODEL=off)");
+      if (mode === "off") return fail("model_off", "model judgment is off (VEDILO_JUDGMENT_MODEL=off)");
       const prepared = prepare(request);
       if (!prepared.ok) return prepared.result;
       const { scrubbed, key } = prepared;
@@ -131,7 +131,7 @@ export function createModelPort(options: ModelPortOptions): ModelPort {
     },
 
     recorded(request) {
-      if (mode === "off") return fail("model_off", "model judgment is off (ALLY_JUDGMENT_MODEL=off)");
+      if (mode === "off") return fail("model_off", "model judgment is off (VEDILO_JUDGMENT_MODEL=off)");
       const prepared = prepare(request);
       if (!prepared.ok) return prepared.result;
       const capped = capReached(prepared.key);
@@ -140,7 +140,7 @@ export function createModelPort(options: ModelPortOptions): ModelPort {
     },
 
     sample(request) {
-      if (mode !== "record") return fail("model_off", "a live sample needs ALLY_JUDGMENT_MODEL=record");
+      if (mode !== "record") return fail("model_off", "a live sample needs VEDILO_JUDGMENT_MODEL=record");
       const prepared = prepare(request);
       if (!prepared.ok) return prepared.result;
       const capped = capReached(prepared.key);
@@ -159,7 +159,7 @@ export const DEFAULT_PORT_MODE: ModelMode = "replay";
 export function parseMode(value: string | undefined): ModelMode {
   if (value === undefined || value === "") return DEFAULT_PORT_MODE;
   if (value === "replay" || value === "record" || value === "off") return value;
-  throw new Error(`ALLY_JUDGMENT_MODEL must be replay, record or off, not ${JSON.stringify(value)}`);
+  throw new Error(`VEDILO_JUDGMENT_MODEL must be replay, record or off, not ${JSON.stringify(value)}`);
 }
 
 export const limitsFromGuard = (guard: ModelBudgetGuard): ModelLimits => ({
@@ -168,9 +168,9 @@ export const limitsFromGuard = (guard: ModelBudgetGuard): ModelLimits => ({
   maxInputBytes: guard.perCall.maxInputBytes,
 });
 
-/** The port for a run: mode from ALLY_JUDGMENT_MODEL (replay by default), limits from guard.model-budget. */
+/** The port for a run: mode from VEDILO_JUDGMENT_MODEL (replay by default), limits from guard.model-budget. */
 export function modelPortFromEnv(guard: ModelBudgetGuard, env: NodeJS.ProcessEnv = process.env, cassettes?: CassetteStore): ModelPort {
-  const mode = parseMode(env["ALLY_JUDGMENT_MODEL"]);
+  const mode = parseMode(env["VEDILO_JUDGMENT_MODEL"]);
   return createModelPort({
     mode,
     limits: limitsFromGuard(guard),

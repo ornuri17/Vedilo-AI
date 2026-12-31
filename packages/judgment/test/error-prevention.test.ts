@@ -6,8 +6,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { createRegistry } from "@ally-ai/kb";
-import type { ConsequenceControl, ConsequenceForm, Rule } from "@ally-ai/shared";
+import { createRegistry } from "@vedilo/kb";
+import type { ConsequenceControl, ConsequenceForm, Rule } from "@vedilo/shared";
 import { CassetteStore, CHECKS, createModelPort, ERROR_PREVENTION_CHECKS, ERROR_PREVENTION_PROMPT_VERSION, errorPrevention, judge, MODEL_CONFIDENCE, type ModelPort } from "../src/index.ts";
 import { fakeObservation, fakeSnapshot, rules } from "./fakes.ts";
 import { fakeProvider, LIMITS } from "./model/helpers.ts";
@@ -49,7 +49,7 @@ const tagged = (controls: ConsequenceControl[], forms: ConsequenceForm[] = [FORM
 const dirs: string[] = [];
 afterEach(() => dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })));
 const store = () => {
-  const dir = mkdtempSync(join(tmpdir(), "ally-error-prevention-"));
+  const dir = mkdtempSync(join(tmpdir(), "vedilo-error-prevention-"));
   dirs.push(dir);
   return new CassetteStore(dir);
 };

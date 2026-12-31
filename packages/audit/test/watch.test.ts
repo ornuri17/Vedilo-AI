@@ -1,4 +1,4 @@
-// `ally-ai watch <runs-folder>` without a browser, on runs of report folders written for these
+// `vedilo watch <runs-folder>` without a browser, on runs of report folders written for these
 // tests: exit codes 0, 1 and 2, the one-line quiet output, the first run with no baseline, flaky
 // findings that never fail, the --last window, and an older bad or empty run shown as a gap. Real
 // report folders of a fixture page are in watch.browser.test.ts; the text itself in watch-text.test.ts.
@@ -7,12 +7,12 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { STANDING_LINE } from "@ally-ai/reporting";
-import type { Finding } from "@ally-ai/shared";
+import { STANDING_LINE } from "@vedilo/reporting";
+import type { Finding } from "@vedilo/shared";
 import { folder, labelFinding } from "./report-folder.ts";
 import { EXIT, main, NO_BASELINE, watch, type Output } from "../src/cli.ts";
 
-const temp = mkdtempSync(join(tmpdir(), "ally-watch-unit-"));
+const temp = mkdtempSync(join(tmpdir(), "vedilo-watch-unit-"));
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
 const NAME = "main/form/textbox[full name]";
@@ -27,7 +27,7 @@ function runsFolder(nights: (Finding[] | "blocked" | "empty" | "invalid" | "not 
     mkdirSync(run, { recursive: true });
     if (night === "empty") return;
     if (night === "lone report") {
-      // The report folder itself instead of the ally-ai-report folder that holds it.
+      // The report folder itself instead of the vedilo-report folder that holds it.
       rmSync(run, { recursive: true });
       folder(root, `run-${index + 1}`, []);
       return;
@@ -52,7 +52,7 @@ describe("exit codes", () => {
     const output = captured();
     expect(watch(runsFolder([[labelFinding(NAME)], [labelFinding(NAME), labelFinding(EMAIL)]]), output)).toBe(EXIT.confirmed);
     expect(output.stderr).toEqual([]);
-    expect(output.stdout[0]).toBe("### Ally AI watch: 1 new confirmed finding in `run-2`");
+    expect(output.stdout[0]).toBe("### Vedilo watch: 1 new confirmed finding in `run-2`");
     expect(output.stdout).toContain("Since `run-1`, over the last 2 runs.");
     expect(output.stdout).toContain("New 1, fixed 0, still open 1, flaky 0, not checked 0.");
     const at = output.stdout.indexOf("**New (1)**");
@@ -71,7 +71,7 @@ describe("exit codes", () => {
   it("exits 0 when something is fixed and nothing new is confirmed, and lists the fix", () => {
     const output = captured();
     expect(watch(runsFolder([[labelFinding(NAME), labelFinding(EMAIL)], [labelFinding(EMAIL)]]), output)).toBe(EXIT.noConfirmed);
-    expect(output.stdout[0]).toBe("### Ally AI watch: no new confirmed finding in `run-2`");
+    expect(output.stdout[0]).toBe("### Vedilo watch: no new confirmed finding in `run-2`");
     const at = output.stdout.indexOf("**Fixed (1)**");
     expect(output.stdout[at + 2]).toContain(label(NAME));
     expect(output.stdout).not.toContain("**New (1)**");
@@ -95,7 +95,7 @@ describe("exit codes", () => {
   it("says there is no baseline on a first run that found nothing, instead of the quiet line", () => {
     const output = captured();
     expect(watch(runsFolder([[]]), output)).toBe(EXIT.noConfirmed);
-    expect(output.stdout[0]).toBe("### Ally AI watch: no new confirmed finding in `run-1`");
+    expect(output.stdout[0]).toBe("### Vedilo watch: no new confirmed finding in `run-1`");
     expect(output.stdout).toContain(`${NO_BASELINE}.`);
     expect(output.stdout.join("\n")).not.toContain("Nothing new or fixed");
   });
@@ -110,7 +110,7 @@ describe("exit codes", () => {
       [join(temp, "missing"), /missing doesn't exist/],
       [file, /isn't a folder/],
       [noRun, /holds no run/],
-      [runsFolder([[], "invalid"]), /the latest run run-2 can't be read: .*isn't a valid ally-ai report/],
+      [runsFolder([[], "invalid"]), /the latest run run-2 can't be read: .*isn't a valid vedilo report/],
       [runsFolder([[], "not json"]), /the latest run run-2 can't be read: .*isn't valid JSON/],
       [runsFolder([[], "empty"]), /the latest run run-2 holds no report/],
       [runsFolder([[], "lone report"]), /the latest run run-2 can't be read: .*is one report folder, not a run/],
@@ -148,10 +148,10 @@ describe("an older bad run", () => {
     expect(output.stdout).toContain("Since `run-1`, over the last 4 runs.");
     const at = output.stdout.indexOf("**Runs that couldn't be read, so not counted (2)**");
     expect(at).toBeGreaterThan(0);
-    expect(output.stdout[at + 2]).toMatch(/^- `run-2`: `.*report\.json isn't a valid ally-ai report: .*`$/);
+    expect(output.stdout[at + 2]).toMatch(/^- `run-2`: `.*report\.json isn't a valid vedilo report: .*`$/);
     expect(output.stdout[at + 3]).toBe("- `run-3`: `the run holds no report`");
     expect(output.stderr).toHaveLength(2);
-    expect(output.stderr[0]).toMatch(/^warning: the run run-2 is not counted: .*isn't a valid ally-ai report/);
+    expect(output.stderr[0]).toMatch(/^warning: the run run-2 is not counted: .*isn't a valid vedilo report/);
     expect(output.stderr[1]).toBe("warning: the run run-3 is not counted: the run holds no report");
     // The trend shows the gap runs as gaps, never as 0.
     expect(output.stdout).toContain("| `1.3.1` | 1 | – | – | 2 |");
@@ -180,7 +180,7 @@ describe("the runs folder", () => {
     const nights: Finding[][] = Array.from({ length: 10 }, (_night, index) => (index === 9 ? [labelFinding(NAME), labelFinding(EMAIL)] : [labelFinding(NAME)]));
     const output = captured();
     expect(watch(runsFolder(nights), output)).toBe(EXIT.confirmed);
-    expect(output.stdout[0]).toBe("### Ally AI watch: 1 new confirmed finding in `run-10`");
+    expect(output.stdout[0]).toBe("### Vedilo watch: 1 new confirmed finding in `run-10`");
     expect(output.stdout).toContain("Since `run-9`, over the last 7 runs.");
     expect(output.stdout).toContain("| Criterion | `run-4` | `run-5` | `run-6` | `run-7` | `run-8` | `run-9` | `run-10` |");
   });

@@ -6,10 +6,10 @@
 // through unchanged and records nothing.
 
 import type { Page } from "playwright";
-import { observeStep, type ObserveContext, type StepVia } from "@ally-ai/capture";
-import { erroredFields, judge, probesOf, type Check, type CheckResult } from "@ally-ai/judgment";
-import type { RuleRegistry } from "@ally-ai/kb";
-import { TEAM_STEP, type Environment, type Observation } from "@ally-ai/shared";
+import { observeStep, type ObserveContext, type StepVia } from "@vedilo/capture";
+import { erroredFields, judge, probesOf, type Check, type CheckResult } from "@vedilo/judgment";
+import type { RuleRegistry } from "@vedilo/kb";
+import { TEAM_STEP, type Environment, type Observation } from "@vedilo/shared";
 import { engineOf, environmentOf, failedResult, firstLine, hasContent, MESSAGES, NAVIGATION_ERROR, noneTested, selectChecks, type AuditOptions } from "./audit.ts";
 import { knowledge } from "./knowledge.ts";
 import { checkModel, startPass } from "./model.ts";

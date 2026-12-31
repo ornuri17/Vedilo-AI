@@ -21,8 +21,8 @@
 // For both, a state the page didn't get into is inconclusive, and nothing found is a pass for that
 // state only.
 
-import type { A11yNode, LayoutComparison, LayoutOverflow, Observation, Rule } from "@ally-ai/shared";
-import { describeState } from "@ally-ai/shared";
+import type { A11yNode, LayoutComparison, LayoutOverflow, Observation, Rule } from "@vedilo/shared";
+import { describeState } from "@vedilo/shared";
 import { probesOf } from "../judge.ts";
 import type { Check, CheckResult, ResultVerdict } from "../types.ts";
 import { result } from "./util.ts";

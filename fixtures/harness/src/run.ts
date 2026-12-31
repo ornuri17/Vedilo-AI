@@ -7,12 +7,12 @@
 
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { captureTree, type EvidenceStore } from "@ally-ai/capture";
-import { discoverPlan } from "@ally-ai/discovery";
-import { runPlan, type PageSession } from "@ally-ai/executor";
-import { loadGuards, loadPatterns, loadRules, type Guards, type PatternEntry, type RuleRegistry } from "@ally-ai/kb";
-import { validatePlan, type Environment, type Observation, type Plan, type PlanApproval, type TestFailure, type TraceStep } from "@ally-ai/shared";
-import type { Flow } from "@ally-ai/benchmark";
+import { captureTree, type EvidenceStore } from "@vedilo/capture";
+import { discoverPlan } from "@vedilo/discovery";
+import { runPlan, type PageSession } from "@vedilo/executor";
+import { loadGuards, loadPatterns, loadRules, type Guards, type PatternEntry, type RuleRegistry } from "@vedilo/kb";
+import { validatePlan, type Environment, type Observation, type Plan, type PlanApproval, type TestFailure, type TraceStep } from "@vedilo/shared";
+import type { Flow } from "@vedilo/benchmark";
 import { fixtureApproval, planFor, type PlannerOptions } from "./planner.ts";
 
 export type { PageSession };

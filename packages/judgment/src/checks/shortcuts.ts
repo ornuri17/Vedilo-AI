@@ -11,7 +11,7 @@
 // nothing, not a pass: only keys of one layout, without Shift, were pressed. The check is exported as
 // SHORTCUT_CHECKS but is not in CHECKS: its rule lands with its own card.
 
-import type { CharacterKeyChange, CharacterKeysProbe } from "@ally-ai/shared";
+import type { CharacterKeyChange, CharacterKeysProbe } from "@vedilo/shared";
 import { probesOf } from "../judge.ts";
 import type { Check, CheckResult } from "../types.ts";
 import { result } from "./util.ts";

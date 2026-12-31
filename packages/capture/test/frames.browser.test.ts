@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { FIXTURES_DIR, fixturePageIds, lockedPageIds } from "../../shared/test/fixture-pages.ts";
-import type { A11ySnapshot } from "@ally-ai/shared";
+import type { A11ySnapshot } from "@vedilo/shared";
 import { captureTree, cutFrameUrl, focusByKeyboard, focusedKey, resolveTarget, scrubSnapshot } from "../src/index.ts";
 import { cdpSession } from "../src/cdp.ts";
 import { legacyCaptureTree } from "./legacy-snapshot.ts";

@@ -8,11 +8,11 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { chromium, type Browser, type BrowserContext, type Route } from "playwright";
-import { captureTree, listCandidates, screenshot, scrubSnapshot, type Candidate } from "@ally-ai/capture";
-import { discoverPlan, viewFacts, type Discovery } from "@ally-ai/discovery";
-import type { InputPurpose, PatternEntry, RuleRegistry, ViewFact } from "@ally-ai/kb";
-import type { A11ySnapshot, FingerprintEntry, PlanLimits } from "@ally-ai/shared";
-import { isLoopbackUrl } from "@ally-ai/site";
+import { captureTree, listCandidates, screenshot, scrubSnapshot, type Candidate } from "@vedilo/capture";
+import { discoverPlan, viewFacts, type Discovery } from "@vedilo/discovery";
+import type { InputPurpose, PatternEntry, RuleRegistry, ViewFact } from "@vedilo/kb";
+import type { A11ySnapshot, FingerprintEntry, PlanLimits } from "@vedilo/shared";
+import { isLoopbackUrl } from "@vedilo/site";
 import { targetFingerprint } from "./fingerprint.ts";
 
 export const PROPOSAL_FORMAT = "ally-ai.proposal/v1";

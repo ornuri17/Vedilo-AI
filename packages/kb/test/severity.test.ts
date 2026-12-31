@@ -11,7 +11,7 @@ const dirs: string[] = [];
 afterEach(() => dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })));
 
 function severityDir(files: Record<string, string>): string {
-  const dir = mkdtempSync(join(tmpdir(), "ally-severity-"));
+  const dir = mkdtempSync(join(tmpdir(), "vedilo-severity-"));
   dirs.push(dir);
   for (const [name, content] of Object.entries(files)) writeFileSync(join(dir, name), content);
   return dir;

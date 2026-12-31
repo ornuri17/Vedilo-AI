@@ -4,7 +4,7 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type { A11ySnapshot, EvidenceRef } from "@ally-ai/shared";
+import type { A11ySnapshot, EvidenceRef } from "@vedilo/shared";
 import { scrubJson, scrubSnapshot, scrubText } from "./scrub.ts";
 
 export interface EvidenceStore {

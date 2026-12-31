@@ -31,7 +31,7 @@
 // says so (`other-page`). Input is trusted only: page.keyboard. Page functions only read.
 
 import type { Dialog, Page, Request } from "playwright";
-import type { A11ySnapshot, CharacterKeyChange, CharacterKeyShortcut, CharacterKeysProbe, CharacterKeysStop } from "@ally-ai/shared";
+import type { A11ySnapshot, CharacterKeyChange, CharacterKeyShortcut, CharacterKeysProbe, CharacterKeysStop } from "@vedilo/shared";
 import { originOf, withoutFragment, type FreshPage, type OpenFreshPage } from "./clock.ts";
 import { CONTEXT_TIMING, sleep } from "./context.ts";
 import { diffSnapshots, hasStateChange } from "./diff.ts";

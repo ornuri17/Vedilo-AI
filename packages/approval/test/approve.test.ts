@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { approvalMatches, planHash, validatePlan, type Plan, type PlanApproval } from "@ally-ai/shared";
+import { approvalMatches, planHash, validatePlan, type Plan, type PlanApproval } from "@vedilo/shared";
 import { approve, parseAnswers, APPROVAL_FILE, APPROVED_PLAN_FILE, EXAMPLES_FILE, type ExamplesFile } from "../src/approve.ts";
 import { stepTargets } from "../src/fingerprint.ts";
 import { proposalFor, PROPOSAL_FILE, type Proposal } from "../src/plan.ts";

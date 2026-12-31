@@ -1,6 +1,6 @@
 // The history of findings across several runs: which are new, fixed, still open, flaky or not
 // checked, and a per-criterion trend of confirmed findings. A pure function on report objects, no
-// I/O; reading the runs folder is the caller's job (`ally-ai watch`, the next card of feature #27).
+// I/O; reading the runs folder is the caller's job (`vedilo watch`, the next card of feature #27).
 //
 // A finding is the key `findingKey` gives it (decision 0025), so compare, the PR check and watch
 // never disagree. In each run a key is present (its strongest verdict), absent (only when the run

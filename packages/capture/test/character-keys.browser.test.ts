@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { Environment } from "@ally-ai/shared";
+import type { Environment } from "@vedilo/shared";
 import { CHARACTER_KEYS, MemoryEvidenceStore, observeCharacterKeys, pressCharacterKeys, type FreshPage, type ObserveContext } from "../src/index.ts";
 import { launch, openHtml, ORIGIN } from "./helpers.ts";
 

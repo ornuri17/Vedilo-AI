@@ -17,7 +17,7 @@ beforeEach(() => {
   vi.spyOn(console, "log").mockImplementation(capture);
   vi.spyOn(console, "error").mockImplementation(capture);
   vi.spyOn(process.stdout, "write").mockImplementation((chunk) => capture(String(chunk)));
-  scratch = mkdtempSync(join(tmpdir(), "ally-cli-"));
+  scratch = mkdtempSync(join(tmpdir(), "vedilo-cli-"));
 });
 
 afterEach(() => {
@@ -60,7 +60,7 @@ describe("npm run bench", () => {
         "    title: Non-text Content",
         "    level: A",
         "    url: https://www.w3.org/WAI/WCAG22/Understanding/non-text-content",
-        "    allyCan: settle",
+        "    vediloCan: settle",
         "    rules: []",
         "",
       ].join("\n"),

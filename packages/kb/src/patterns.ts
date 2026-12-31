@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
 import { z } from "zod";
-import { SCENARIOS, type Scenario } from "@ally-ai/shared";
+import { SCENARIOS, type Scenario } from "@vedilo/shared";
 import { VERDICT_KEYS } from "./guards.ts";
 import { listFiles, type RuleRegistry } from "./load.ts";
 import { RULE_ID_PATTERN } from "./schema.ts";

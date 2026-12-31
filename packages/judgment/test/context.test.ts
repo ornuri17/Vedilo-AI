@@ -3,7 +3,7 @@
 // but kept out of CHECKS.
 
 import { describe, expect, it } from "vitest";
-import type { ContextChange, InputChange, ProbeResult, Rule } from "@ally-ai/shared";
+import type { ContextChange, InputChange, ProbeResult, Rule } from "@vedilo/shared";
 import { CHECKS } from "../src/index.ts";
 import { CONTEXT_CHECKS, onFocus, onInput } from "../src/checks/context.ts";
 import { fakeObservation, fakeSnapshot } from "./fakes.ts";

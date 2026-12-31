@@ -8,8 +8,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { MemoryEvidenceStore, observeViewFacts, type ObserveContext } from "@ally-ai/capture";
-import type { Environment, Observation, Rule } from "@ally-ai/shared";
+import { MemoryEvidenceStore, observeViewFacts, type ObserveContext } from "@vedilo/capture";
+import type { Environment, Observation, Rule } from "@vedilo/shared";
 import { imagesOfTextCandidates, textAlternative } from "../src/checks/images.ts";
 import { launch } from "./pages.ts";
 

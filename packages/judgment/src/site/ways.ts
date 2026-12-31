@@ -6,7 +6,7 @@
 // with a scrub marker never counts, and a crawl the cap cut is inconclusive: a page not seen may
 // link to any page.
 
-import { isScrubbedPageId } from "@ally-ai/capture";
+import { isScrubbedPageId } from "@vedilo/capture";
 import {
   PLACEHOLDER_SITE_RULES,
   evidenceOfPages,

@@ -3,9 +3,9 @@
 // verdict of its own: findings are grouped by template, then by criteria, each listing its pages
 // once; site-level findings stay apart and suspected; what each page got, the test failures and the
 // pages left out are listed; and the criteria ledger is run over the rules each page ran. It reads
-// the types and validator of @ally-ai/shared, never packages/site.
+// the types and validator of @vedilo/shared, never packages/site.
 
-import { pageTested, validateSiteResults, type CoverageEntry, type Finding, type RuleLookup, type SitePage, type ValidSiteResults } from "@ally-ai/shared";
+import { pageTested, validateSiteResults, type CoverageEntry, type Finding, type RuleLookup, type SitePage, type ValidSiteResults } from "@vedilo/shared";
 import { SEVERITY_RANK, compareCriterion, reportCriterion, reportFindingFields, resolveEvidence } from "./build.ts";
 import { buildLedger, ledgerClause, type LedgerInput } from "./ledger.ts";
 import { InputError } from "./read.ts";

@@ -10,7 +10,7 @@
 // findings go to `siteFindings`), and the pass-through is there for K8, which moves them here.
 
 import { createHash } from "node:crypto";
-import type { Finding, Severity } from "@ally-ai/shared";
+import type { Finding, Severity } from "@vedilo/shared";
 
 /** One judged page of a site run, in crawl order. */
 export interface JudgedPage {

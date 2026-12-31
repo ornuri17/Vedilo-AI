@@ -7,8 +7,8 @@
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { chromium, type Browser } from "playwright";
-import type { PlanRun } from "@ally-ai/executor";
-import { MODEL_FREE_CHECKS } from "@ally-ai/judgment";
+import type { PlanRun } from "@vedilo/executor";
+import { MODEL_FREE_CHECKS } from "@vedilo/judgment";
 import { loadSiteKnowledge, runSite } from "../src/index.ts";
 import { serve, type Site, type TestServer } from "./server.ts";
 
@@ -16,8 +16,8 @@ import { serve, type Site, type TestServer } from "./server.ts";
 const executed = { real: [] as string[], stubbed: [] as string[] };
 let realTarget: string | undefined;
 
-vi.mock("@ally-ai/executor", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@ally-ai/executor")>();
+vi.mock("@vedilo/executor", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@vedilo/executor")>();
   return {
     ...actual,
     runPlan: async (...args: Parameters<typeof actual.runPlan>): Promise<PlanRun> => {

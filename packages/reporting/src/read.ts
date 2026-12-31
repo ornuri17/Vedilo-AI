@@ -19,7 +19,7 @@ import {
   type Plan,
   type PlanApproval,
   type TestFailure,
-} from "@ally-ai/shared";
+} from "@vedilo/shared";
 import { runMetaSchema, type RunMeta } from "./schema.ts";
 
 export const RESULTS_FORMAT = "ally-ai.benchmark-results/v1";

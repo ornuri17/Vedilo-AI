@@ -8,7 +8,7 @@
 // Input is trusted only: page.keyboard. Page functions only read.
 
 import type { Page } from "playwright";
-import type { A11ySnapshot, Observation, ProbeResult } from "@ally-ai/shared";
+import type { A11ySnapshot, Observation, ProbeResult } from "@vedilo/shared";
 import type { EvidenceStore } from "./evidence.ts";
 import { focusByKeyboard } from "./focus.ts";
 import { nextStepId, stepObservation, type ObserveContext, type Observed, type SettleBudgets } from "./observe.ts";

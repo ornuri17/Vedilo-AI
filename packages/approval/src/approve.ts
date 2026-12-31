@@ -9,9 +9,9 @@
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { scrubText } from "@ally-ai/capture";
-import type { RuleRegistry } from "@ally-ai/kb";
-import { approvalMatches, planHash, validatePlan, type Plan, type PlanApproval, type PlanLimits, type ValidPlan } from "@ally-ai/shared";
+import { scrubText } from "@vedilo/capture";
+import type { RuleRegistry } from "@vedilo/kb";
+import { approvalMatches, planHash, validatePlan, type Plan, type PlanApproval, type PlanLimits, type ValidPlan } from "@vedilo/shared";
 import { fingerprintFor } from "./fingerprint.ts";
 import { PROPOSAL_FILE, PROPOSAL_FORMAT, type Proposal, type ProposalFacts } from "./plan.ts";
 

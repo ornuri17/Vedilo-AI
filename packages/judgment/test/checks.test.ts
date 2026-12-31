@@ -3,7 +3,7 @@
 // clipboard).
 
 import { describe, expect, it } from "vitest";
-import type { FieldStyle, ProbeResult } from "@ally-ai/shared";
+import type { FieldStyle, ProbeResult } from "@vedilo/shared";
 import { CHECKS, judge, NOT_TESTED } from "../src/index.ts";
 import { pasteAllowed } from "../src/checks/auth.ts";
 import { focusOrder, focusVisible } from "../src/checks/focus.ts";

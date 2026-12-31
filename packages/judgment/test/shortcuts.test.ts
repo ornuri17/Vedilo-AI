@@ -2,7 +2,7 @@
 // so the test defines it here, and the check is kept out of CHECKS.
 
 import { describe, expect, it } from "vitest";
-import type { CharacterKeysProbe, Observation, Rule } from "@ally-ai/shared";
+import type { CharacterKeysProbe, Observation, Rule } from "@vedilo/shared";
 import { CHECKS } from "../src/index.ts";
 import { characterKeyShortcuts, describeChange, SHORTCUT_CHECKS, untestedReasons } from "../src/checks/shortcuts.ts";
 import { fakeObservation, fakeSnapshot } from "./fakes.ts";

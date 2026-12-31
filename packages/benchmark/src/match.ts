@@ -3,7 +3,7 @@
 // normalized accessible name, or role plus normalized text content when the element has no name),
 // and a page-level defect on criterion and scenario.
 
-import { isFailureVerdict, type FailureVerdict, type TestFailure, type ValidFinding } from "@ally-ai/shared";
+import { isFailureVerdict, type FailureVerdict, type TestFailure, type ValidFinding } from "@vedilo/shared";
 import type { ExpectedDefect, ExpectedElement, ExpectedEntry, ExpectedFixture, ExpectedPass, ExpectedTestFailure } from "./expected.ts";
 import type { FixtureRun, Flow, LoadedRun } from "./results.ts";
 import type { Scenario } from "./scenarios.ts";

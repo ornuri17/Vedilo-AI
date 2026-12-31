@@ -5,13 +5,13 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { buildReport, readRun, renderHtml, reportSchema } from "@ally-ai/reporting";
-import { coverageEntrySchema, validateCoverageEntry } from "@ally-ai/shared";
+import { buildReport, readRun, renderHtml, reportSchema } from "@vedilo/reporting";
+import { coverageEntrySchema, validateCoverageEntry } from "@vedilo/shared";
 import { createSession, folderName, folderSegment, NO_TEST_NAME, reportFolder } from "../src/index.ts";
 import { maskParameterValues, scrubDocument } from "../src/scrub.ts";
 import { knowledge } from "../src/knowledge.ts";
 
-const temp = mkdtempSync(join(tmpdir(), "ally-write-"));
+const temp = mkdtempSync(join(tmpdir(), "vedilo-write-"));
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
 const BENCHMARK_RESULTS = resolve(import.meta.dirname, "../../../benchmarks/m3/results-1280x800.json");
@@ -43,7 +43,7 @@ describe("the folder name", () => {
     const info = { titlePath: ["signup.spec.ts", "sign up", "shows errors"], project: { name: "mobile" }, repeatEachIndex: 0 };
     expect(await reportFolder({ dir: temp }, info)).toBe(join(temp, `${folderSegment("signup.spec.ts > sign up > shows errors")}--mobile`));
     expect(await reportFolder({ name: "mine", dir: temp }, info)).toBe(join(temp, "mine--mobile"));
-    expect(await reportFolder({ name: "mine" }, { titlePath: [], project: { name: "" } })).toBe(resolve("ally-ai-report", "mine"));
+    expect(await reportFolder({ name: "mine" }, { titlePath: [], project: { name: "" } })).toBe(resolve("vedilo-report", "mine"));
   });
 
   it("without a name, and with no Playwright Test test running, throws a clear error", async () => {

@@ -1,5 +1,5 @@
 {
-  "name": "@ally-ai/approval",
+  "name": "@vedilo/approval",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -7,19 +7,19 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@ally-ai/capture": "*",
-    "@ally-ai/discovery": "*",
-    "@ally-ai/executor": "*",
-    "@ally-ai/judgment": "*",
-    "@ally-ai/kb": "*",
-    "@ally-ai/reporting": "*",
-    "@ally-ai/shared": "*",
-    "@ally-ai/site": "*"
+    "@vedilo/capture": "*",
+    "@vedilo/discovery": "*",
+    "@vedilo/executor": "*",
+    "@vedilo/judgment": "*",
+    "@vedilo/kb": "*",
+    "@vedilo/reporting": "*",
+    "@vedilo/shared": "*",
+    "@vedilo/site": "*"
   },
   "peerDependencies": {
     "playwright": "1.63.0"
   },
   "devDependencies": {
-    "@ally-ai/benchmark": "*"
+    "@vedilo/benchmark": "*"
   }
 }

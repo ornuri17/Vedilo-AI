@@ -2,7 +2,7 @@
 
 Date: 2026-12-28 · Status: Or-decided (Or on #25, 28.12.2026: "Add the workflow (I merge it), keep private"); the choices below are Agent-decided (engineer, issue #61, feature #25 card 4; technical plan on #25, "Card 4"). Waits for Or's merge: `.github/workflows/` is protected.
 
-**Decision.** This repository runs its own pull-request action (`action.yml`, decision 0027) on itself: `.github/workflows/ally-pr.yml` runs `uses: ./` on the sample in `docs/examples/sample/` for each pull request that touches the action. The action stays private: no public repository, separate action repository or Marketplace listing.
+**Decision.** This repository runs its own pull-request action (`action.yml`, decision 0027) on itself: `.github/workflows/vedilo-pr.yml` runs `uses: ./` on the sample in `docs/examples/sample/` for each pull request that touches the action. The action stays private: no public repository, separate action repository or Marketplace listing.
 
 ## Choices
 
@@ -16,7 +16,7 @@ The tech lead's plan on #25 decided: the `pull_request` trigger with a paths fil
 - **The workflow file itself is in the paths filter too,** so a change to how the check runs is tested by its own pull request.
 - **`timeout-minutes: 20`.** The job runs two installs and two short audits; a hang shouldn't use an hour of this repository's minutes.
 - **`tsconfig.json` includes `docs/examples/sample`,** so `npm run typecheck` holds the sample to the package's types.
-- **`packages/audit/test/ally-pr-workflow.test.ts`** reads the workflow as text, with comments stripped. It checks the trigger and the paths, no `pull_request_target`, exactly the two permissions, `persist-credentials: false` and `fetch-depth: 1` on checkout, `uses: ./` after it, the concurrency group, the "Not a required check" header, that the `command`'s script exists and isn't in either vitest config's globs, and that the sample reads its page from `fixtures/` and writes no file. Turning off each of these in the workflow made a test fail.
+- **`packages/audit/test/vedilo-pr-workflow.test.ts`** reads the workflow as text, with comments stripped. It checks the trigger and the paths, no `pull_request_target`, exactly the two permissions, `persist-credentials: false` and `fetch-depth: 1` on checkout, `uses: ./` after it, the concurrency group, the "Not a required check" header, that the `command`'s script exists and isn't in either vitest config's globs, and that the sample reads its page from `fixtures/` and writes no file. Turning off each of these in the workflow made a test fail.
 
 ## Why not a required check
 

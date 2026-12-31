@@ -2,7 +2,7 @@
 // tokens and email addresses are masked before anything is persisted. Cookies are never captured.
 // Screenshots are not blurred yet; that is milestone 6.
 
-import type { A11ySnapshot } from "@ally-ai/shared";
+import type { A11ySnapshot } from "@vedilo/shared";
 
 const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 // Six to eight digits standing alone, the usual shape of a one-time code. Years and short numbers stay.

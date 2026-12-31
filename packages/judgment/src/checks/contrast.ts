@@ -5,7 +5,7 @@
 // element; where the background is unknown the page gets ONE inconclusive per rule, never a pass or
 // a failure, so unknown backgrounds don't flood the inconclusive rate; what met the ratio gets one pass.
 
-import type { BackgroundUnknownReason, BoundaryFacts, ColorFacts, Observation, TextColorFacts } from "@ally-ai/shared";
+import type { BackgroundUnknownReason, BoundaryFacts, ColorFacts, Observation, TextColorFacts } from "@vedilo/shared";
 import type { Check, CheckResult } from "../types.ts";
 import { contrastRatio, formatRatio, hex, isLargeText, meetsRatio, NON_TEXT_RATIO, requiredTextRatio } from "./contrast-math.ts";
 import { result } from "./util.ts";

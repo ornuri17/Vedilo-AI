@@ -3,7 +3,7 @@
 // out of CHECKS.
 
 import { describe, expect, it } from "vitest";
-import { RUN_STATES, type LayoutOverflow, type ProbeResult, type Rule } from "@ally-ai/shared";
+import { RUN_STATES, type LayoutOverflow, type ProbeResult, type Rule } from "@vedilo/shared";
 import { CHECKS, orientation, reflow, SCREEN_CHECKS } from "../src/index.ts";
 import { fakeObservation, fakeSnapshot } from "./fakes.ts";
 

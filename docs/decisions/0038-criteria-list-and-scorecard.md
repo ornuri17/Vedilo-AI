@@ -8,9 +8,9 @@ The list still decides nothing about what counts as a failure. A criterion is se
 
 ## What the file holds
 
-- **The 16 criteria with a rule** are `allyCan: settle`, and each lists every rule whose latest version names it. 1.3.1 lists three rules, 3.3.2 and 4.1.2 two each.
-- **Feature L's 8 criteria** (#76: 1.2.1 to 1.2.5, 2.2.1, 2.3.1, 3.3.4) are `allyCan: flag` with no rules. Their `personReason` is the one-line limit from #76, word for word. #76 has no `lookAt` lines, so **the engineer wrote them**: each names the elements or steps a person should open, such as "Each live audio or video stream, and its caption control or caption track."
-- **The other 31** are `allyCan: settle, rules: []`, so they read "not built yet". This says Ally should be able to settle them once a rule exists. It is not a promise about any of them. A later card that finds one can only be flagged changes it to `flag`, with a reason, and bumps `version`.
+- **The 16 criteria with a rule** are `vediloCan: settle`, and each lists every rule whose latest version names it. 1.3.1 lists three rules, 3.3.2 and 4.1.2 two each.
+- **Feature L's 8 criteria** (#76: 1.2.1 to 1.2.5, 2.2.1, 2.3.1, 3.3.4) are `vediloCan: flag` with no rules. Their `personReason` is the one-line limit from #76, word for word. #76 has no `lookAt` lines, so **the engineer wrote them**: each names the elements or steps a person should open, such as "Each live audio or video stream, and its caption control or caption track."
+- **The other 31** are `vediloCan: settle, rules: []`, so they read "not built yet". This says Vedilo should be able to settle them once a rule exists. It is not a promise about any of them. A later card that finds one can only be flagged changes it to `flag`, with a reason, and bumps `version`.
 - **Titles and levels** are WCAG 2.2's. For the 16 phase 1 criteria, `checkCriteria` confirms they match `PHASE1_CRITERIA`.
 - **URLs** are the W3C Understanding pages, `https://www.w3.org/WAI/WCAG22/Understanding/<slug>`. The engineer's container has no route to w3.org, so the slugs come from WCAG 2.2's published page names and were not fetched. The test checks their shape and that no two are the same. A wrong slug would be a broken link, not a wrong status.
 - **Order** is WCAG's (1.4.10 comes after 1.4.5), and the test holds the file to it, so a reader can find a criterion and a diff stays small.

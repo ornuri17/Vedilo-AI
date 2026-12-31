@@ -1,8 +1,8 @@
-# Ally AI on every pull request: runs your tests that call audit() on the pull request's base commit
+# Vedilo on every pull request: runs your tests that call audit() on the pull request's base commit
 # and on the pull request, compares the two report folders, and comments the new findings once,
 # updating that comment on each push. The logic is in packages/audit/src/action.ts; these steps
 # only call it. Example workflow and limits: packages/audit/README.md, "On every pull request".
-name: Ally AI pull request check
+name: Vedilo pull request check
 description: Compares the accessibility findings of your tests on the pull request with those on its base, and comments what is new.
 inputs:
   command:
@@ -15,7 +15,7 @@ inputs:
   report-folder:
     description: The folder your tests' audit() calls write, inside the repository.
     required: false
-    default: ally-ai-report
+    default: vedilo-report
   github-token:
     description: The token that writes the comment; it needs `pull-requests write`. The step that runs your tests never gets it.
     required: false
@@ -26,26 +26,26 @@ runs:
     - uses: actions/setup-node@v6
       with:
         node-version: 22
-    - name: Install Ally AI
+    - name: Install Vedilo
       shell: bash
       working-directory: ${{ github.action_path }}
       run: npm ci --no-audit --no-fund
     - name: Fetch the base commit
       shell: bash
       env:
-        ALLY_AI_GITHUB_TOKEN: ${{ inputs.github-token }}
+        VEDILO_GITHUB_TOKEN: ${{ inputs.github-token }}
       run: '"$GITHUB_ACTION_PATH/node_modules/.bin/tsx" "$GITHUB_ACTION_PATH/packages/audit/src/action.ts" fetch'
     # No token here: this step runs the pull request's code.
     - name: Run the tests on the base and on the pull request
       shell: bash
       env:
-        ALLY_AI_COMMAND: ${{ inputs.command }}
-        ALLY_AI_SETUP: ${{ inputs.setup }}
-        ALLY_AI_REPORT_FOLDER: ${{ inputs.report-folder }}
+        VEDILO_COMMAND: ${{ inputs.command }}
+        VEDILO_SETUP: ${{ inputs.setup }}
+        VEDILO_REPORT_FOLDER: ${{ inputs.report-folder }}
       run: '"$GITHUB_ACTION_PATH/node_modules/.bin/tsx" "$GITHUB_ACTION_PATH/packages/audit/src/action.ts" tests'
     - name: Compare and publish
       if: ${{ !cancelled() }}
       shell: bash
       env:
-        ALLY_AI_GITHUB_TOKEN: ${{ inputs.github-token }}
+        VEDILO_GITHUB_TOKEN: ${{ inputs.github-token }}
       run: '"$GITHUB_ACTION_PATH/node_modules/.bin/tsx" "$GITHUB_ACTION_PATH/packages/audit/src/action.ts" publish'

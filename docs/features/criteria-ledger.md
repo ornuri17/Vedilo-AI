@@ -1,12 +1,12 @@
 # The criteria ledger: what a report says about all 55 criteria
 
-Every Ally AI report lists all 55 WCAG 2.2 A and AA criteria and says what happened to each one in that run. A report with no findings can't be read as "the page passes", because the ledger shows how much was never tested.
+Every Vedilo report lists all 55 WCAG 2.2 A and AA criteria and says what happened to each one in that run. A report with no findings can't be read as "the page passes", because the ledger shows how much was never tested.
 
 Everything on this page was run on the repo's own made-up test pages. For the rest of the product, see the [product tour](../product-tour.md). To watch it, run the [demo](../demo/README.md).
 
 ## See it
 
-Serve a test page on your own machine. Ally AI opens only local addresses today. This small server shows the repo's test pages at `/fx-01/`, `/fx-06/` and so on:
+Serve a test page on your own machine. Vedilo opens only local addresses today. This small server shows the repo's test pages at `/fx-01/`, `/fx-06/` and so on:
 
 ```js
 // serve.mjs: node serve.mjs
@@ -30,7 +30,7 @@ npm run discover -- run --dir runs/fx-01
 
 The last command prints one line. It took about 20 seconds:
 
-> No failures found. This is not a pass: 0 checks were inconclusive and 4 criteria were not tested; of the 55 criteria, 14 are settled by Ally, 8 need a person, 30 are not built yet and 3 were not tested in this run.
+> No failures found. This is not a pass: 0 checks were inconclusive and 4 criteria were not tested; of the 55 criteria, 14 are settled by Vedilo, 8 need a person, 30 are not built yet and 3 were not tested in this run.
 
 Open `runs/fx-01/report.html`. The **Criteria ledger** section sits after the findings and the test failures. It has a line with the counts, a short note, and one row for each of the 55 criteria.
 
@@ -38,7 +38,7 @@ Open `runs/fx-01/report.html`. The **Criteria ledger** section sits after the fi
 
 `npm run report -- runs/fx-01/results.json` writes the report again from a finished run and prints the same counts:
 
-> criteria ledger: 14 of 55 settled by Ally, 0 flagged only, 8 need a person, 30 not built yet, 3 not tested in this run.
+> criteria ledger: 14 of 55 settled by Vedilo, 0 flagged only, 8 need a person, 30 not built yet, 3 not tested in this run.
 
 ## The five statuses
 
@@ -46,8 +46,8 @@ The five counts always add up to 55. None of the statuses means "pass".
 
 | Status | What it means | What you do |
 | --- | --- | --- |
-| **Settled** | Ally AI has a rule for it, and this run tested it. The reason says what was found, or "Nothing found in what was tested; a person checks the rest." | Fix the findings. A person still checks what the run didn't reach. |
-| **Flagged only** | Ally AI can measure it but can't prove it clean, so it only points at it. The one case today is flashing (2.3.1): a clean recording covers only what was played, so a run that saw no flash reads "needs a person", and one that measured a breach reads "flagged only". | A person decides, and the row says what to look at. |
+| **Settled** | Vedilo has a rule for it, and this run tested it. The reason says what was found, or "Nothing found in what was tested; a person checks the rest." | Fix the findings. A person still checks what the run didn't reach. |
+| **Flagged only** | Vedilo can measure it but can't prove it clean, so it only points at it. The one case today is flashing (2.3.1): a clean recording covers only what was played, so a run that saw no flash reads "needs a person", and one that measured a breach reads "flagged only". | A person decides, and the row says what to look at. |
 | **Needs a person** | Only a person can judge it, such as whether captions are accurate. The row says what to look at. | A person checks it. |
 | **Not built yet** | No rule tests it. | A person checks it. |
 | **Not tested in this run** | There is a rule, but this run never gave it what it needs, so it says nothing about the page. | Run it again with a test that reaches it, or check it by hand. |
@@ -66,7 +66,7 @@ Three runs of the same command, on three test pages:
 
 - **`fx-01` has no findings because it has nothing wrong in what was tested.** Even so, 30 criteria have no rule yet, 8 need a person and 3 weren't tested. The report never says "pass".
 - **`fx-06` has findings.** The ledger row for 2.1.1 says "3 checks found a failure in this run; see the findings." Checks and findings differ: a finding folds repeats of one check into one.
-- **`fx-16` has no findings, but it is the weakest result.** Ally AI stops at a CAPTCHA and never tries to pass one. It stops 26 of its 28 tests there. That leaves 9 criteria "not tested in this run", 6 more than on `fx-01`: 2.1.1, 2.1.2, 3.3.1, 3.3.3, 3.3.8 and 4.1.3. Only 8 are settled. "No failures found" here means "it was stopped".
+- **`fx-16` has no findings, but it is the weakest result.** Vedilo stops at a CAPTCHA and never tries to pass one. It stops 26 of its 28 tests there. That leaves 9 criteria "not tested in this run", 6 more than on `fx-01`: 2.1.1, 2.1.2, 3.3.1, 3.3.3, 3.3.8 and 4.1.3. Only 8 are settled. "No failures found" here means "it was stopped".
 
 ## In a team's own tests
 
@@ -78,7 +78,7 @@ console.log(result.message);
 console.log(result.ledger.counts);
 ```
 
-> No failures found. This is not a pass: 0 checks were inconclusive and 13 criteria were not tested; of the 55 criteria, 5 are settled by Ally, 7 need a person, 30 are not built yet and 13 were not tested in this run.
+> No failures found. This is not a pass: 0 checks were inconclusive and 13 criteria were not tested; of the 55 criteria, 5 are settled by Vedilo, 7 need a person, 30 are not built yet and 13 were not tested in this run.
 
 `audit(page)` reads one view and sends no input, so 13 criteria go untested, against 3 in the full run above. The report folder has the same ledger table. More: [packages/audit/README.md](../../packages/audit/README.md).
 

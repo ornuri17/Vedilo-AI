@@ -1,10 +1,10 @@
-// npm run judge:record -w @ally-ai/judgment -- [--requests <file>] [--repeat <n>] [--check]
+// npm run judge:record -w @vedilo/judgment -- [--requests <file>] [--repeat <n>] [--check]
 // Live calls go through the Claude Code CLI on the owner's plan, so this runs on the owner's machine.
 
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadGuards } from "@ally-ai/kb";
+import { loadGuards } from "@vedilo/kb";
 import { createCliProvider } from "./cli-provider.ts";
 import { createModelPort, limitsFromGuard } from "./port.ts";
 import { jobsFromRequestLog, parseRecordArgs, RECORD_JOBS, runRecord } from "./recorder.ts";
@@ -28,9 +28,9 @@ if (jobs.length === 0) {
       "Nothing to record: no request log was given.",
       "Collect the requests the fixtures make (no model call), at both viewports, then record them:",
       "  rm -f runs/requests.jsonl",
-      "  ALLY_JUDGMENT_MODEL=off ALLY_JUDGMENT_REQUEST_LOG=runs/requests.jsonl npm run fixtures:run -- --viewport 1280x800 --out runs/a/results.json",
-      "  ALLY_JUDGMENT_MODEL=off ALLY_JUDGMENT_REQUEST_LOG=runs/requests.jsonl npm run fixtures:run -- --viewport 1440x900 --out runs/b/results.json",
-      "  npm run judge:record -w @ally-ai/judgment -- --requests runs/requests.jsonl",
+      "  VEDILO_JUDGMENT_MODEL=off VEDILO_JUDGMENT_REQUEST_LOG=runs/requests.jsonl npm run fixtures:run -- --viewport 1280x800 --out runs/a/results.json",
+      "  VEDILO_JUDGMENT_MODEL=off VEDILO_JUDGMENT_REQUEST_LOG=runs/requests.jsonl npm run fixtures:run -- --viewport 1440x900 --out runs/b/results.json",
+      "  npm run judge:record -w @vedilo/judgment -- --requests runs/requests.jsonl",
     ].join("\n"),
   );
   process.exit(0);

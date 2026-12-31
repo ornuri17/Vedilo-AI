@@ -7,7 +7,7 @@
 // reason: a ModelError is never a verdict and never a finding.
 
 import { join } from "node:path";
-import { scrubText } from "@ally-ai/capture";
+import { scrubText } from "@vedilo/capture";
 import {
   CassetteStore,
   createCliProvider,
@@ -22,9 +22,9 @@ import {
   type ModelRequest,
   type ModelResult,
   type ModelUsage,
-} from "@ally-ai/judgment";
-import type { RuleRegistry } from "@ally-ai/kb";
-import type { RunMeta } from "@ally-ai/reporting";
+} from "@vedilo/judgment";
+import type { RuleRegistry } from "@vedilo/kb";
+import type { RunMeta } from "@vedilo/reporting";
 import type { Need } from "./needs.ts";
 import type { NotTested } from "./result.ts";
 import { scrubDocument } from "./scrub.ts";

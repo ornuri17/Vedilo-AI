@@ -3,9 +3,9 @@
 // value of every URL parameter is masked. Capture's scrubber only catches long opaque strings, so a
 // short `?token=abc` or `#code=123` in a link or the page's address would otherwise be kept.
 
-import type { EvidenceStore } from "@ally-ai/capture";
-import { scrubReport, scrubReportText } from "@ally-ai/reporting";
-import type { A11ySnapshot, EvidenceRef } from "@ally-ai/shared";
+import type { EvidenceStore } from "@vedilo/capture";
+import { scrubReport, scrubReportText } from "@vedilo/reporting";
+import type { A11ySnapshot, EvidenceRef } from "@vedilo/shared";
 
 // `?name=value`, `&name=value`, `#name=value` or `;name=value`: the name stays, the value goes.
 const PARAMETER_VALUE = /([?&#;][\w.~%[\]-]+=)[^&#;\s"'<>]+/g;

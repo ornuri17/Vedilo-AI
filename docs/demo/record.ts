@@ -1,8 +1,8 @@
-// Records real runs of Ally on the repo's own test pages, for the demo page.
+// Records real runs of Vedilo on the repo's own test pages, for the demo page.
 //
 //   npx tsx docs/demo/record.ts [--only fx-06,fx-13] [--out docs/demo/data] [--scorecard scorecard.json]
 //
-// For each page in pages.json it does what a person does with Ally: plan the page, approve every
+// For each page in pages.json it does what a person does with Vedilo: plan the page, approve every
 // flow, run the approved plan and build the report. The packages do all the work, unchanged. This
 // file only watches: it wraps the browser, notes each key press and pointer move the executor
 // sends, keeps the browser's own screencast frames, and asks Chrome's accessibility tree what has
@@ -17,10 +17,10 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { chromium, type Browser, type BrowserContext, type CDPSession, type Page } from "playwright";
-import { approve, planView, runApproved } from "@ally-ai/approval";
-import { startFixtureServer } from "@ally-ai/benchmark";
-import { ledgerSummary } from "@ally-ai/reporting";
-import { CHECKS } from "@ally-ai/judgment";
+import { approve, planView, runApproved } from "@vedilo/approval";
+import { startFixtureServer } from "@vedilo/benchmark";
+import { ledgerSummary } from "@vedilo/reporting";
+import { CHECKS } from "@vedilo/judgment";
 import { loadKnowledge, loadRunKnowledge } from "../../packages/approval/src/cli.ts";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
@@ -140,7 +140,7 @@ function withFrames(session: Session, frames: Frames): Event[] {
 }
 
 async function record(page: DemoPage, out: string, origin: { pageUrl(f: string): string }): Promise<string> {
-  const work = mkdtempSync(join(tmpdir(), `ally-demo-${page.fixture}-`));
+  const work = mkdtempSync(join(tmpdir(), `vedilo-demo-${page.fixture}-`));
   const run = join(work, page.fixture);
   const browser = await chromium.launch();
   try {

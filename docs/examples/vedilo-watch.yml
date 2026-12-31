@@ -1,11 +1,11 @@
-# A sample, not a workflow of this repository: copy it to .github/workflows/ally-watch.yml in yours.
-# See packages/audit/README.md, "Nightly watch". Like the action, it needs `@ally-ai/audit` and the
-# `ally-ai` script to resolve, so for now it works in this workspace or a clone of it.
-# Each night it runs your tests that call audit(), keeps tonight's ally-ai-report as one run in
-# ally-ai-runs/ (history kept in the Actions cache), and prints what is new, fixed, still open, flaky
-# and not checked since the last run with `ally-ai watch`, to the log, a file and the job summary.
+# A sample, not a workflow of this repository: copy it to .github/workflows/vedilo-watch.yml in yours.
+# See packages/audit/README.md, "Nightly watch". Like the action, it needs `@vedilo/audit` and the
+# `vedilo` script to resolve, so for now it works in this workspace or a clone of it.
+# Each night it runs your tests that call audit(), keeps tonight's vedilo-report as one run in
+# vedilo-runs/ (history kept in the Actions cache), and prints what is new, fixed, still open, flaky
+# and not checked since the last run with `vedilo watch`, to the log, a file and the job summary.
 # If the cache is evicted, history starts over with "No baseline yet": nothing reads as fixed by mistake.
-name: Ally AI nightly watch
+name: Vedilo nightly watch
 on:
   schedule:
     - cron: "17 3 * * *"
@@ -14,11 +14,11 @@ permissions:
   contents: read
 # One night at a time, so two runs never save the history over each other.
 concurrency:
-  group: ally-ai-watch
+  group: vedilo-watch
   cancel-in-progress: false
 env:
-  REPORT_FOLDER: ally-ai-report
-  RUNS_FOLDER: ally-ai-runs
+  REPORT_FOLDER: vedilo-report
+  RUNS_FOLDER: vedilo-runs
   LAST: 7 # how many runs the history keeps, and the window watch reads
 jobs:
   watch:
@@ -35,12 +35,12 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.RUNS_FOLDER }}
-          key: ally-ai-runs-${{ github.run_id }}
-          restore-keys: ally-ai-runs-
+          key: vedilo-runs-${{ github.run_id }}
+          restore-keys: vedilo-runs-
       - name: Install
         run: npm ci && npx playwright install --with-deps --only-shell chromium
       # The tests' own exit code doesn't decide the job: assertNoConfirmed() also fails on findings
-      # already known. `ally-ai watch` below decides it.
+      # already known. `vedilo watch` below decides it.
       - name: Run the tests that call audit()
         continue-on-error: true
         run: npx playwright test
@@ -72,18 +72,18 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ env.RUNS_FOLDER }}
-          key: ally-ai-runs-${{ github.run_id }}
+          key: vedilo-runs-${{ github.run_id }}
       # --silent keeps npm's own header out of the Markdown. With `shell: bash`, the pipe keeps watch's
       # exit code: 1 for a new confirmed finding, 2 when tonight's run can't be read.
-      - name: Ally AI watch
+      - name: Vedilo watch
         shell: bash
-        run: npm run --silent ally-ai -- watch "$RUNS_FOLDER" --last "$LAST" | tee -a "$GITHUB_STEP_SUMMARY" ally-ai-watch.md
+        run: npm run --silent vedilo -- watch "$RUNS_FOLDER" --last "$LAST" | tee -a "$GITHUB_STEP_SUMMARY" vedilo-watch.md
       - name: Upload tonight's run
         if: always() && steps.tonight.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: ally-ai-run-${{ steps.tonight.outputs.name }}
+          name: vedilo-run-${{ steps.tonight.outputs.name }}
           path: |
             ${{ env.RUNS_FOLDER }}/${{ steps.tonight.outputs.name }}
-            ally-ai-watch.md
+            vedilo-watch.md
           if-no-files-found: error

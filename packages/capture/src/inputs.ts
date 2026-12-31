@@ -21,7 +21,7 @@
 // Input is trusted only: page.keyboard. Page functions only read; the watch's listeners only log.
 
 import type { Page } from "playwright";
-import type { A11ySnapshot, ContextChange, EvidenceRef, InputChange, InputControl, InputSkip, ProbeResult } from "@ally-ai/shared";
+import type { A11ySnapshot, ContextChange, EvidenceRef, InputChange, InputControl, InputSkip, ProbeResult } from "@vedilo/shared";
 import { callWithObjects, cdpSession, release, resolveNodes } from "./cdp.ts";
 import { CONTEXT_TIMING, contextChangeIn, needsReplay, recurred, sleep, watchContext, type ContextWatch, type RawContextChange, type WatchMark } from "./context.ts";
 import type { EvidenceStore } from "./evidence.ts";
@@ -129,7 +129,7 @@ async function readFacts(page: Page, tree: CapturedTree, keys: string[]): Promis
   const present = keys.filter((key) => tree.backendIdForKey.has(key));
   if (present.length === 0) return out;
   const cdp = await cdpSession(page);
-  const group = `ally-inputs-${Math.random().toString(36).slice(2)}`;
+  const group = `vedilo-inputs-${Math.random().toString(36).slice(2)}`;
   try {
     const objectIds = await resolveNodes(cdp, present.map((key) => tree.backendIdForKey.get(key)!), group);
     const usable = objectIds.flatMap((id, index) => (id ? [{ id, key: present[index]! }] : []));

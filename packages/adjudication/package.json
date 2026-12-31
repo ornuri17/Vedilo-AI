@@ -1,5 +1,5 @@
 {
-  "name": "@ally-ai/adjudication",
+  "name": "@vedilo/adjudication",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -7,13 +7,13 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@ally-ai/reporting": "*",
-    "@ally-ai/shared": "*",
+    "@vedilo/reporting": "*",
+    "@vedilo/shared": "*",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@ally-ai/capture": "*",
-    "@ally-ai/judgment": "*",
-    "@ally-ai/kb": "*"
+    "@vedilo/capture": "*",
+    "@vedilo/judgment": "*",
+    "@vedilo/kb": "*"
   }
 }

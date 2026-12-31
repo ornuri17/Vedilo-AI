@@ -1,5 +1,5 @@
 {
-  "name": "@ally-ai/audit",
+  "name": "@vedilo/audit",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -7,18 +7,18 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@ally-ai/capture": "*",
-    "@ally-ai/judgment": "*",
-    "@ally-ai/kb": "*",
-    "@ally-ai/reporting": "*",
-    "@ally-ai/shared": "*",
+    "@vedilo/capture": "*",
+    "@vedilo/judgment": "*",
+    "@vedilo/kb": "*",
+    "@vedilo/reporting": "*",
+    "@vedilo/shared": "*",
     "zod": "4.6.7"
   },
   "peerDependencies": {
     "playwright": "1.63.0"
   },
   "devDependencies": {
-    "@ally-ai/benchmark": "*",
-    "@ally-ai/discovery": "*"
+    "@vedilo/benchmark": "*",
+    "@vedilo/discovery": "*"
   }
 }

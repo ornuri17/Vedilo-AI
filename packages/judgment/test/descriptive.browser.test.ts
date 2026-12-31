@@ -6,8 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { observeDialog, observeView } from "@ally-ai/capture";
-import type { Observation } from "@ally-ai/shared";
+import { observeDialog, observeView } from "@vedilo/capture";
+import type { Observation } from "@vedilo/shared";
 import { CassetteStore, createModelPort, judge, MODEL_FREE_CHECKS, NOT_TESTED, requestKey, scrubRequest, type ModelPort, type ModelRequest } from "../src/index.ts";
 import { descriptive } from "../src/checks/descriptive.ts";
 import { keyOf, launch, openHtml, run, verdicts } from "./pages.ts";
@@ -45,7 +45,7 @@ async function view(body: string, viewport?: { width: number; height: number }):
 }
 
 function recorder(payload: unknown | ((prompt: string) => unknown), limits = { ...LIMITS, maxQuestionsPerCall: 40, maxInputBytes: 32768 }) {
-  const dir = mkdtempSync(join(tmpdir(), "ally-desc-"));
+  const dir = mkdtempSync(join(tmpdir(), "vedilo-desc-"));
   dirs.push(dir);
   const provider = fakeProvider(typeof payload === "function" ? (payload as (prompt: string) => unknown) : [payload]);
   const port: ModelPort = createModelPort({ mode: "record", limits, provider, cassettes: new CassetteStore(dir) });
@@ -200,7 +200,7 @@ describe("rule.labels.descriptive", () => {
 
   it("is inconclusive, one result per name, when nothing is recorded for the view", async () => {
     const observation = await view(SHARED_NAME);
-    const dir = mkdtempSync(join(tmpdir(), "ally-desc-"));
+    const dir = mkdtempSync(join(tmpdir(), "vedilo-desc-"));
     dirs.push(dir);
     const replay = createModelPort({ mode: "replay", limits: { ...LIMITS, maxQuestionsPerCall: 40, maxInputBytes: 32768 }, cassettes: new CassetteStore(dir) });
     const results = run(descriptive, [observation], { model: () => replay });

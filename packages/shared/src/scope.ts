@@ -30,7 +30,7 @@ export interface Phase1Criterion {
   /** Highest verdict phase 1 tree evidence can support. */
   cap: FailureVerdict;
   /**
-   * Set on a criterion Ally can at most flag (allyCan: flag in kb/criteria): a clean check never
+   * Set on a criterion Vedilo can at most flag (vediloCan: flag in kb/criteria): a clean check never
    * reads pass on it, a person decides. checkCriteria keeps it on exactly those rows. Decision 0054.
    */
   noPass?: true;

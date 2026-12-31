@@ -13,14 +13,14 @@ export async function focusedBackendId(page: Page): Promise<number | null> {
   const cdp = await cdpSession(page);
   const { result } = await cdp.send("Runtime.evaluate", {
     expression: "document.activeElement && document.activeElement !== document.body ? document.activeElement : null",
-    objectGroup: "ally-focus",
+    objectGroup: "vedilo-focus",
   });
   try {
     if (!result.objectId) return null;
     const { node } = await cdp.send("DOM.describeNode", { objectId: result.objectId });
     return node.backendNodeId;
   } finally {
-    await cdp.send("Runtime.releaseObjectGroup", { objectGroup: "ally-focus" }).catch(() => undefined);
+    await cdp.send("Runtime.releaseObjectGroup", { objectGroup: "vedilo-focus" }).catch(() => undefined);
   }
 }
 
@@ -57,7 +57,7 @@ const ACTIVE_IN_DOCUMENT = "function () { const active = this.activeElement; ret
 /** The backend id of the element focused in a frame's document, or null when focus is on that document itself. */
 async function focusedInFrame(frame: FrameRead): Promise<number | null> {
   const { session } = frame;
-  const group = `ally-focus-${Math.random().toString(36).slice(2)}`;
+  const group = `vedilo-focus-${Math.random().toString(36).slice(2)}`;
   try {
     const { object } = await session.send("DOM.resolveNode", { backendNodeId: frame.documentBackendId, objectGroup: group });
     const { result } = await session.send("Runtime.callFunctionOn", { functionDeclaration: ACTIVE_IN_DOCUMENT, objectId: object.objectId!, objectGroup: group });
