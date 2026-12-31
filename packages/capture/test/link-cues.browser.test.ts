@@ -107,11 +107,51 @@ describe("which links are read", () => {
     }
   });
 
+  // A page with thousands of links is read in one capped scan: the links past it are counted as not
+  // read, since any of them may be inside a sentence, and never as passed.
+  it.each([
+    { count: 500, layout: "list", notRead: 0 },
+    { count: 500, layout: "sentence", notRead: 500 - MAX_LINK_CUES },
+    { count: 3_000, layout: "list", notRead: 2_500 },
+    { count: 3_000, layout: "sentence", notRead: 3_000 - MAX_LINK_CUES },
+    { count: 10_000, layout: "list", notRead: 9_500 },
+    { count: 10_000, layout: "sentence", notRead: 10_000 - MAX_LINK_CUES },
+  ])("scans the first $count links once in a $layout, and counts the rest as not read", { timeout: 120_000 }, async ({ count, layout, notRead }) => {
+    const anchors = Array.from({ length: count }, (_, index) => `<a class="plain" href="/l${index}">link ${index}</a>`);
+    const body = layout === "list" ? `<ul>${anchors.map((anchor) => `<li>${anchor}</li>`).join("")}</ul>` : `<p>See ${anchors.join(" and ")} here.</p>`;
+    const { page: many, close: closeMany } = await openHtml(browser, `${STYLE}${body}`);
+    try {
+      const read = await readLinkCues(many, await captureTree(many));
+      expect(read.links).toHaveLength(layout === "list" ? 0 : MAX_LINK_CUES);
+      expect(read.linksNotRead).toBe(notRead);
+      expect(read.linksNotJudged).toBe(0);
+    } finally {
+      await closeMany();
+    }
+  });
+
+  it("counts a link inside a sentence it can't judge, and drops only an image link", async () => {
+    const html = `${STYLE}<style>a.hides:hover span { visibility: hidden; }</style>
+      <p>Read the <a class="plain hides" href="/t"><span>terms</span></a> now.</p>
+      <p>Read <a class="plain hides" href="/u"><span>more terms</span></a> today.</p>
+      <p>Just <a href="/pic"><img alt="a picture" width="20" height="20" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></a> here.</p>
+      <p>Then <a class="plain" href="/ok">a fine link</a> ends it.</p>`;
+    const { page: odd, close: closeOdd } = await openHtml(browser, html);
+    try {
+      const read = await readLinkCues(odd);
+      expect(read.links).toHaveLength(1);
+      expect(read.linksNotJudged).toBe(2);
+      expect(read.linksNotRead).toBe(0);
+    } finally {
+      await closeOdd();
+    }
+  });
+
   it("gives an empty group on a page with no link inside a sentence, which the view facts hold", async () => {
     const { page: none, close: closeNone } = await openHtml(browser, `<nav><a href="/a">Home</a></nav><p>No links here.</p>`);
     try {
-      expect(await readLinkCues(none)).toEqual({ links: [], linksNotRead: 0 });
-      expect((await readViewFacts(none, { resampleMs: 0 })).linkCues).toEqual({ links: [], linksNotRead: 0 });
+      expect(await readLinkCues(none)).toEqual({ links: [], linksNotRead: 0, linksNotJudged: 0 });
+      expect((await readViewFacts(none, { resampleMs: 0 })).linkCues).toEqual({ links: [], linksNotRead: 0, linksNotJudged: 0 });
     } finally {
       await closeNone();
     }

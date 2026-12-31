@@ -3,7 +3,8 @@
 // nothing else at rest (no decoration line the text lacks, no border, background, shadow, outline,
 // generated content, or other weight or style) and either its colour is under 3:1 against the text's,
 // or it is 3:1 or more but shows no other cue when hovered or when focused (technique G183 asks for
-// both). Where the colours can't be worked out the page gets ONE inconclusive. It is exported as
+// both). Where the colours can't be worked out, a link can't be judged, or links past the probe's
+// limit weren't read, the page gets ONE inconclusive. It is exported as
 // USE_OF_COLOR_CHECKS but is not in CHECKS: its rule lands with its own card, which also sets its cap.
 
 import type { LinkCueFacts, LinkCueStyle, TextCueStyle } from "@ally-ai/shared";
@@ -101,11 +102,12 @@ export const linksByColorOnly: Check = {
           }));
         }
       }
-      if (unknown.length > 0 || facts.linksNotRead > 0) {
+      if (unknown.length > 0 || facts.linksNotRead > 0 || facts.linksNotJudged > 0) {
         const reasons = [...new Set(unknown.flatMap((link) => link.unknown ?? []))].sort().join(", ");
         const parts = [
           ...(unknown.length > 0 ? [`${unknown.length} link(s) inside a sentence show no cue but colour, and their colours couldn't be worked out from computed styles (${reasons})`] : []),
-          ...(facts.linksNotRead > 0 ? [`${facts.linksNotRead} link(s) inside a sentence past the probe's limit weren't read`] : []),
+          ...(facts.linksNotJudged > 0 ? [`${facts.linksNotJudged} link(s) inside a sentence couldn't be judged: no shown text was found around them, or of theirs when hovered or focused`] : []),
+          ...(facts.linksNotRead > 0 ? [`${facts.linksNotRead} link(s) that may be inside a sentence, past the probe's limit, weren't read`] : []),
         ];
         out.push(result(this, rule, { observation, strength: "dom", verdict: "inconclusive", observed: parts.join("; ") }));
       }

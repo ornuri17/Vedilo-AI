@@ -70,6 +70,14 @@ export interface LinkCueFacts {
 export interface LinkCuesFacts {
   /** In tree order, at most 50. A link with no shown text (an image link) isn't one. */
   links: LinkCueFacts[];
-  /** How many links inside a sentence were past the limit and not read. */
+  /**
+   * How many links that may be inside a sentence weren't read: the links inside a sentence past the
+   * 50, and every link past the first 500 of the view, which isn't looked at to tell whether it is.
+   */
   linksNotRead: number;
+  /**
+   * How many links inside a sentence, of those read, couldn't be judged: no shown text around them,
+   * no shown text of theirs when hovered or focused, or a node that couldn't be resolved.
+   */
+  linksNotJudged: number;
 }

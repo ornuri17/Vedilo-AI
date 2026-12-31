@@ -27,12 +27,12 @@ const link = (overrides: Partial<LinkCueFacts> = {}): LinkCueFacts => ({
 });
 const unknownLink = (key: string, reason: "gradient" | "image") => link({ key, backgroundKnown: false, unknown: [reason], painted: undefined, aroundPainted: undefined });
 
-function observe(links: LinkCueFacts[], linksNotRead = 0, url?: string): Observation {
+function observe(links: LinkCueFacts[], linksNotRead = 0, url?: string, linksNotJudged = 0): Observation {
   const view = fakeSnapshot([{ key: "l1", role: "link", name: "the terms" }]);
   const observation = fakeObservation({ scenario: "initial-state", after: url ? { ...view, url } : view });
   observation.browser.facts = {
     page: { title: "T", hasTitleElement: true, lang: "en", xmlLang: null, media: [], skipLinks: [], linkCount: links.length },
-    linkCues: { links, linksNotRead },
+    linkCues: { links, linksNotRead, linksNotJudged },
   };
   return observation;
 }
@@ -107,13 +107,21 @@ describe("each link's verdict", () => {
 
 describe("the check over a run", () => {
   it("reports each failing link on its element, folds the unknowns and the uncounted into one inconclusive, and passes the rest once", () => {
-    const results = run(observe([link(), unknownLink("l2", "gradient"), unknownLink("l3", "image"), link({ key: "l4", rest: { ...plain, decorations: ["underline"] } })], 3));
+    const results = run(observe([link(), unknownLink("l2", "gradient"), unknownLink("l3", "image"), link({ key: "l4", rest: { ...plain, decorations: ["underline"] } })], 3, undefined, 1));
     expect(results.map((entry) => entry.verdict)).toEqual(["suspected_failure", "inconclusive", "pass"]);
     expect(results[0]!.element?.key).toBe("l1");
     expect(results[0]!.criteria).toEqual(["1.4.1"]);
     expect(results[0]!.assumptions).toHaveLength(1);
-    expect(results[1]!.observed).toBe("2 link(s) inside a sentence show no cue but colour, and their colours couldn't be worked out from computed styles (gradient, image); 3 link(s) inside a sentence past the probe's limit weren't read");
+    expect(results[1]!.observed).toBe("2 link(s) inside a sentence show no cue but colour, and their colours couldn't be worked out from computed styles (gradient, image); 1 link(s) inside a sentence couldn't be judged: no shown text was found around them, or of theirs when hovered or focused; 3 link(s) that may be inside a sentence, past the probe's limit, weren't read");
     expect(results[2]!.observed).toBe("1 link(s) inside a sentence show a cue besides colour, or 3:1 and a cue on hover and focus");
+  });
+
+  it("never lets a page with a link it couldn't judge or didn't read get only a pass", () => {
+    const passing = link({ key: "l4", rest: { ...plain, decorations: ["underline"] } });
+    for (const [notRead, notJudged] of [[0, 1], [1, 0], [5, 2]] as const) {
+      expect(run(observe([passing], notRead, undefined, notJudged)).map((entry) => entry.verdict)).toEqual(["inconclusive", "pass"]);
+    }
+    expect(run(observe([passing])).map((entry) => entry.verdict)).toEqual(["pass"]);
   });
 
   it("judges each page once, from its first observation with link cues", () => {

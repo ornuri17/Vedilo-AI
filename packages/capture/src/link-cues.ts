@@ -1,14 +1,16 @@
 // What tells a link inside a sentence apart from the text around it (1.4.1; decision #190, wave 2
-// card 3; decision #193). For each link that `ControlFacts.inline` marks, at most 50, it reads the
-// link's first shown text and the longest shown text of the same block outside any control: their
+// card 3; decision #193). For each link that `ControlFacts.inline` marks among the view's first 500
+// links, at most 50, it reads the link's first shown text and the longest shown text of the same block outside any control: their
 // colours as painted, and what else the link shows (decoration lines, a bottom border, a background,
 // a box shadow, an outline, generated content, font weight and style). It reads the link again with
 // :hover forced on it, then with :focus and :focus-visible, through CDP `CSS.forcePseudoState` in a
 // session of its own, and clears the forced states before it closes that session. Forcing a state
-// sends no input, moves no focus and changes nothing in the DOM. A transition the forced state starts
+// sends no input, moves no focus and changes nothing in the DOM; a page script can still see the
+// transition events (run, start, cancel) a forced state fires on a link that has them. A transition the forced state starts
 // is read at its end, from its keyframes, so a link that fades its underline in still shows one.
 // Where computed styles can't show what is painted (an image, a gradient, a filter, a blend mode, a
 // text shadow, another element painting there, a dark canvas), the colours are unknown, never guessed.
+// The links not looked at and the ones that can't be judged are counted, so none is skipped in silence.
 
 import type { CDPSession, Page } from "playwright";
 import type { BackgroundUnknownReason, LinkCueFacts, LinkCuesFacts, LinkCueStyle, Rgba, TextCueStyle } from "@ally-ai/shared";
@@ -22,8 +24,11 @@ export const MAX_LINK_CUES = 50;
 const FORCED_STATES = { hover: ["hover"], focus: ["focus", "focus-visible"] } as const;
 
 interface InPageRest {
-  /** The link has no shown text, or no shown text around it: it isn't judged. */
-  skipped: boolean;
+  /**
+   * Why the link isn't judged: it shows no text (an image link, which 1.4.1's link case leaves out),
+   * or it can't be: its node wasn't resolved, or no shown text of its block is found around it.
+   */
+  skipped?: "no-text" | "unresolved" | "no-around";
   style?: LinkCueStyle;
   around?: TextCueStyle;
   unknown?: BackgroundUnknownReason[];
@@ -321,23 +326,23 @@ function linkCuesInPage(options: { full: boolean }, ...links: (Node | null)[]): 
   };
 
   return links.map((link) => {
-    if (!(link instanceof Element)) return options.full ? { skipped: true } : null;
+    if (!(link instanceof Element)) return options.full ? { skipped: "unresolved" } : null;
     const text = textNodesOf(link, 200).find(shownText);
-    if (!text) return options.full ? { skipped: true } : null;
+    if (!text) return options.full ? { skipped: "no-text" } : null;
     const style = linkStyle(flatParent(text)!, link);
     if (!options.full) return style;
     const block = blockOf(link);
-    if (!block) return { skipped: true };
+    if (!block) return { skipped: "no-around" };
     let longest: Text | undefined;
     for (const node of textNodesOf(block, 500)) {
       if (link.contains(node) || inControl(node, block) || blockOf(node) !== block || !/[\p{L}\p{N}]/u.test(node.textContent ?? "") || !shownText(node)) continue;
       if (!longest || (node.textContent ?? "").trim().length > (longest.textContent ?? "").trim().length) longest = node;
     }
-    if (!longest) return { skipped: true };
+    if (!longest) return { skipped: "no-around" };
     const linkPaint = paintText(text, link);
     const aroundPaint = paintText(longest);
     const unknown = [...new Set([...linkPaint.unknown, ...aroundPaint.unknown])].sort() as BackgroundUnknownReason[];
-    const out: InPageRest = { skipped: false, style, around: textStyle(flatParent(longest)!) };
+    const out: InPageRest = { style, around: textStyle(flatParent(longest)!) };
     if (unknown.length > 0) out.unknown = unknown;
     else {
       out.painted = linkPaint.painted!;
@@ -350,17 +355,19 @@ function linkCuesInPage(options: { full: boolean }, ...links: (Node | null)[]): 
 /** The in-page function as sent, with a `__name` that does nothing for a loader that keeps names (see colors.ts). */
 const IN_PAGE_SOURCE = `function (...args) { const __name = (target) => target; return (${linkCuesInPage.toString()}).apply(this, args); }`;
 
-/** The keys of the view's links that are inside a sentence, in tree order, as `readControls` marks them. */
-async function inlineLinkKeys(page: Page, captured: CapturedTree): Promise<string[]> {
+/**
+ * The keys of the view's links that are inside a sentence, in tree order, as `readControls` marks
+ * them, among its first `MAX_CONTROLS` links, and how many links past those weren't looked at. One
+ * read of at most that many, so the time doesn't grow with the page's links past it.
+ */
+async function inlineLinkKeys(page: Page, captured: CapturedTree): Promise<{ inline: string[]; notScanned: number }> {
   const linkKeys = captured.snapshot.order.filter((key) => captured.snapshot.nodes[key]!.role === "link" && captured.backendIdForKey.has(key));
-  const inline: string[] = [];
-  // readControls reads the tree's order: a view of the tree with only its links in it reads only them.
-  for (let start = 0; start < linkKeys.length; start += MAX_CONTROLS) {
-    const order = linkKeys.slice(start, start + MAX_CONTROLS);
-    const { controls } = await readControls(page, { ...captured, snapshot: { ...captured.snapshot, order } });
-    inline.push(...controls.filter((control) => control.role === "link" && control.inline).map((control) => control.key));
-  }
-  return inline;
+  if (linkKeys.length === 0) return { inline: [], notScanned: 0 };
+  // readControls reads the tree's order: a view of the tree with only these links in it reads only them.
+  const order = linkKeys.slice(0, MAX_CONTROLS);
+  const { controls } = await readControls(page, { ...captured, snapshot: { ...captured.snapshot, order } });
+  const inline = controls.filter((control) => control.role === "link" && control.inline).map((control) => control.key);
+  return { inline, notScanned: linkKeys.length - order.length };
 }
 
 /** Calls the in-page function on the links and returns what it gives for each. */
@@ -413,8 +420,9 @@ async function readForcedStates(page: Page, cdp: CDPSession, group: string, back
  */
 export async function readLinkCues(page: Page, tree?: CapturedTree): Promise<LinkCuesFacts> {
   const captured = tree ?? (await captureTree(page));
-  const inline = await inlineLinkKeys(page, captured);
-  if (inline.length === 0) return { links: [], linksNotRead: 0 };
+  const { inline, notScanned } = await inlineLinkKeys(page, captured);
+  const linksNotRead = Math.max(0, inline.length - MAX_LINK_CUES) + notScanned;
+  if (inline.length === 0) return { links: [], linksNotRead, linksNotJudged: 0 };
   const keys = inline.slice(0, MAX_LINK_CUES);
   const backendIds = keys.map((key) => captured.backendIdForKey.get(key)!);
   const cdp = await cdpSession(page);
@@ -424,10 +432,16 @@ export async function readLinkCues(page: Page, tree?: CapturedTree): Promise<Lin
     const rest = await callInPage<InPageRest>(cdp, group, objectIds, true);
     const states = await readForcedStates(page, cdp, group, backendIds, objectIds);
     const links: LinkCueFacts[] = [];
+    let linksNotJudged = 0;
     rest.forEach((entry, index) => {
+      // An image link isn't one; any other link that can't be judged is counted, never dropped.
+      if (entry.skipped === "no-text") return;
       const hover = states.hover[index];
       const focus = states.focus[index];
-      if (entry.skipped || !entry.style || !entry.around || !hover || !focus) return;
+      if (entry.skipped || !entry.style || !entry.around || !hover || !focus) {
+        linksNotJudged++;
+        return;
+      }
       links.push({
         key: keys[index]!,
         rest: entry.style,
@@ -438,7 +452,7 @@ export async function readLinkCues(page: Page, tree?: CapturedTree): Promise<Lin
         ...(entry.unknown ? { unknown: entry.unknown } : { painted: entry.painted!, aroundPainted: entry.aroundPainted! }),
       });
     });
-    return { links, linksNotRead: inline.length - keys.length };
+    return { links, linksNotRead, linksNotJudged };
   } finally {
     await release(cdp, group);
   }
