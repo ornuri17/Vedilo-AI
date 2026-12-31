@@ -110,6 +110,17 @@ describe("rule.context.on-focus on a real page (3.2.1)", () => {
     expect(onFields.map(([, list]) => list)).toEqual([["inconclusive"]]);
   });
 
+  it("is inconclusive on the field, and never a pass, when the page moves focus as a Tab press goes down or comes up (decision #207)", { timeout: 60_000 }, async () => {
+    // Once each, as a timer would: as the key goes down on F3 (a keydown listener on window that
+    // runs before the walk's), and as it comes up on F4, after Tab put focus there.
+    const scripts = {
+      down: `let done = false; window.addEventListener("keydown", (event) => { if (!done && event.key === "Tab" && document.activeElement?.getAttribute("aria-label") === "F3") { done = true; ${moveFocus} } }, true);`,
+      up: `document.querySelector('[aria-label="F4"]').addEventListener("keyup", () => { ${moveFocus} }, { once: true });`,
+    };
+    const results = await overCases(Object.entries(scripts).map(([name, script]) => ({ name, script })), (entry) => onFocusVerdicts(withTimer(fields(8), entry.script)));
+    expect(results).toEqual({ down: { F3: ["inconclusive"] }, up: { F4: ["inconclusive"] } });
+  });
+
   it("still suspects a field, button or link whose own focus moves focus on or opens a popup, at once or up to 200 ms later", { timeout: 180_000 }, async () => {
     const later = (ms: number, action: string) => `setTimeout(() => { ${action} }, ${ms})`;
     const toLast = "document.getElementById('last').focus()";
