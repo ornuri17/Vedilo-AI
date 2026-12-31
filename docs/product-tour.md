@@ -64,7 +64,11 @@ Ally runs each approved test in a fresh browser with real key presses. A sign-up
 1. **Summary:** what was found, what couldn't be settled, how many criteria were tested.
 2. **Findings:** worst first. Each has what should happen, what happened, the element, the rule and version that decided, and the evidence files.
 3. **Inconclusive results** and **test failures:** what Ally couldn't settle, and where it was stopped. Neither is a finding, and neither is a pass.
-4. **Criteria ledger:** all 55 WCAG 2.2 A and AA criteria, each marked settled, needs a person, not built yet or not tested in this run.
+4. **Criteria ledger:** all 55 WCAG 2.2 A and AA criteria, each marked settled, flagged only, needs a person, not built yet or not tested in this run. A report with no findings still lists them, so it never reads as a pass.
+
+![The criteria ledger](images/report-ledger.webp)
+
+The five statuses, what each asks of you and where the ledger stops: [the criteria ledger](features/criteria-ledger.md).
 
 ![A finding](images/report-finding.webp)
 

@@ -19,6 +19,7 @@ import { parseArgs } from "node:util";
 import { chromium, type Browser, type BrowserContext, type CDPSession, type Page } from "playwright";
 import { approve, planView, runApproved } from "@ally-ai/approval";
 import { startFixtureServer } from "@ally-ai/benchmark";
+import { ledgerSummary } from "@ally-ai/reporting";
 import { CHECKS } from "@ally-ai/judgment";
 import { loadKnowledge, loadRunKnowledge } from "../../packages/approval/src/cli.ts";
 
@@ -182,11 +183,18 @@ async function record(page: DemoPage, out: string, origin: { pageUrl(f: string):
     }));
     const t0 = Math.min(...played.flatMap((s) => s.events.map((e) => e.at)));
     for (const flow of flows) for (const event of flow.events) event.at -= t0;
+    // The report's own ledger: the line it prints, the five counts and each criterion's status, reason and where it was tested.
+    const { ledger } = report;
+    if (!ledger) throw new Error(`${page.fixture}: the report has no ledger`);
     const data = {
       format: "ally-ai.demo-run/v1", ...page, viewport: proposal.viewport, recordedAt: new Date().toISOString(),
       approval: { flows: approved.plan.flows.length },
       flows, summary: { confirmed, suspected, criteriaTested: report.summary.criteriaTested },
       findings: report.findings.map(strip),
+      ledger: {
+        summary: ledgerSummary(ledger), total: ledger.total, counts: ledger.counts,
+        rows: ledger.rows.map(({ id, title, level, status, reason, testedIn }) => ({ id, title, level, status, reason, ...(testedIn ? { testedIn: testedIn.text } : {}) })),
+      },
       testFailures: report.testFailures.map(({ reason, detail, flowId, stepId }) => ({ reason, detail, flowId, stepId })),
     };
     frames.write(join(dir, "frames.mp4"), work);
