@@ -1,0 +1,49 @@
+{
+  "fixture": "fx-49",
+  "title": "A video below the form has sound and a picture, and no captions, no description and nothing near it",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-49.d1",
+      "wcag": "1.2.2",
+      "verdict": "suspected_failure",
+      "rule": "rule.media.captions-present",
+      "severity": "serious",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The video in a figure below the form plays a 1 s clip with a tone and a picture. It has no track element, and its figure holds no link or button and it has no aria-describedby or aria-details, so nothing may lead to captions."
+    },
+    {
+      "id": "fx-49.d2",
+      "wcag": "1.2.3",
+      "verdict": "suspected_failure",
+      "rule": "rule.media.description-or-alternative",
+      "severity": "serious",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The same video has no descriptions track and nothing near it may lead to an audio description or a media alternative."
+    },
+    {
+      "id": "fx-49.d3",
+      "wcag": "1.2.5",
+      "verdict": "suspected_failure",
+      "rule": "rule.media.description-or-alternative",
+      "severity": "serious",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The same defect under 1.2.5: no audio description. rule.media.description-or-alternative reports both criteria, so rule.media.audio-description gives no verdict and one defect gives one finding."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

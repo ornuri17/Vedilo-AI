@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { MediaElementFacts, ViewFacts } from "@ally-ai/shared";
-import { captureTree, readViewFacts } from "../src/index.ts";
+import { captureTree, MEDIA_LAUNCH_ARGS, readViewFacts } from "../src/index.ts";
 import { keyOf, launch, toneWav } from "./helpers.ts";
 
 const ORIGIN = "https://media-facts.test";
@@ -24,7 +24,7 @@ let tracksOn: Browser;
 beforeAll(async () => {
   browser = await launch();
   // The launch flag card L8 adds to the harness, so Chromium lists a file's audio and video tracks.
-  tracksOn = await launch({ args: ["--enable-blink-features=AudioVideoTracks"] });
+  tracksOn = await launch({ args: [...MEDIA_LAUNCH_ARGS] });
 });
 afterAll(async () => {
   await browser?.close();
