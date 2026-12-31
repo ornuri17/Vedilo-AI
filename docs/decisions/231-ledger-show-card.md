@@ -13,4 +13,4 @@ Date: 2026-12-31 · Status: Agent-decided (docs, issue #231)
 
 **What the page says about two gaps.** The one-line message counts "not tested" on two bases, and the reasons on a CAPTCHA-stopped run don't name the stop. The PM filed a card for both. The page and the demo describe today's behaviour and say so under "What it doesn't do yet", and do not hide the numbers.
 
-**Environment note.** Playwright's download host was blocked in this turn, so the demo was recorded with the image's own Chromium (one build newer than the one Playwright 1.63 asks for), reached through a temporary browsers folder outside the repo. Nothing in the repo changed for it.
+**Environment note.** The download host for Playwright's browser was blocked when the demo was first recorded, so that recording used the image's own Chromium. After Or allowed the host, the demo was recorded again with the browser Playwright 1.63 asks for, and every page gave the same result.
