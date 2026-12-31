@@ -9,11 +9,12 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { chromium, type Browser, type BrowserContext, type Route } from "playwright";
 import { captureTree, listCandidates, screenshot, scrubSnapshot, type Candidate } from "@vedilo/capture";
-import { discoverPlan, viewFacts, type Discovery } from "@vedilo/discovery";
-import type { InputPurpose, PatternEntry, RuleRegistry, ViewFact } from "@vedilo/kb";
+import { discoverPlan, scorePattern, viewFacts, type Discovery } from "@vedilo/discovery";
+import type { InputPurpose, PatternEntry, PatternSignal, RuleRegistry, ViewFact } from "@vedilo/kb";
 import type { A11ySnapshot, FingerprintEntry, PlanLimits } from "@vedilo/shared";
 import { isLoopbackUrl } from "@vedilo/site";
 import { targetFingerprint } from "./fingerprint.ts";
+import { PAGE_FILE, renderApprovalPage } from "./page.ts";
 
 export const PROPOSAL_FORMAT = "ally-ai.proposal/v1";
 export const PROPOSAL_FILE = "proposal.json";
@@ -28,8 +29,15 @@ export interface ProposalFacts {
   fields: number;
 }
 
-/** Discovery's answer as the proposal holds it: a plan comes with its target fingerprint. */
-export type ProposedDiscovery = Exclude<Discovery, { kind: "plan" }> | (Extract<Discovery, { kind: "plan" }> & { fingerprint: FingerprintEntry[] });
+/**
+ * Discovery's answer as the proposal holds it: a plan comes with its target fingerprint, and with
+ * the matched entry's version and the signals of it that held on the view, which the approval page
+ * shows as "what Vedilo saw" (decision #200). Both are optional, so a proposal written before them
+ * still reads.
+ */
+export type ProposedDiscovery =
+  | Exclude<Discovery, { kind: "plan" }>
+  | (Extract<Discovery, { kind: "plan" }> & { fingerprint: FingerprintEntry[]; held?: PatternSignal[]; patternVersion?: number });
 
 export interface Proposal {
   format: typeof PROPOSAL_FORMAT;
@@ -116,8 +124,12 @@ export type PlanResult = { ok: true; dir: string; proposal: Proposal } | { ok: f
 /** The proposal for a captured view: discovery's answer, the facts and the candidates. Pure, so tests can build one from a written snapshot. */
 export function proposalFor(snapshot: A11ySnapshot, candidates: Candidate[], options: Pick<PlanOptions, "patterns" | "rules" | "limits">): Proposal {
   const discovered = discoverPlan(snapshot, { patterns: options.patterns, rules: options.rules, ...(options.limits ? { limits: options.limits } : {}) });
-  const discovery: ProposedDiscovery = discovered.kind === "plan" ? { ...discovered, fingerprint: targetFingerprint(discovered.plan, snapshot) } : discovered;
   const facts = viewFacts(snapshot);
+  const entry = discovered.kind === "plan" ? options.patterns.find((pattern) => pattern.id === discovered.pattern) : undefined;
+  const discovery: ProposedDiscovery =
+    discovered.kind === "plan"
+      ? { ...discovered, fingerprint: targetFingerprint(discovered.plan, snapshot), ...(entry ? { held: scorePattern(facts, entry).held, patternVersion: entry.version } : {}) }
+      : discovered;
   return {
     format: PROPOSAL_FORMAT,
     url: snapshot.url,
@@ -172,5 +184,7 @@ export async function planView(options: PlanOptions): Promise<PlanResult> {
   writeFileSync(join(dir, SNAPSHOT_FILE), `${JSON.stringify(scrubSnapshot(captured.snapshot), null, 2)}\n`, { flag: "wx" });
   writeFileSync(join(dir, SCREENSHOT_FILE), captured.screenshot, { flag: "wx" });
   writeFileSync(join(dir, PROPOSAL_FILE), `${JSON.stringify(proposal, null, 2)}\n`, { flag: "wx" });
+  // The page the person approves on, next to the proposal it is built from (decision #200).
+  writeFileSync(join(dir, PAGE_FILE), renderApprovalPage({ proposal, screenshot: captured.screenshot, dir }), { flag: "wx" });
   return { ok: true, dir, proposal };
 }

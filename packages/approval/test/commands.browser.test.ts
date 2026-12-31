@@ -12,6 +12,7 @@ import { startFixtureServer, type FixtureServer } from "@vedilo/benchmark";
 import { approvalMatches, validatePlan, type Plan, type PlanApproval } from "@vedilo/shared";
 import { approve, APPROVAL_FILE, APPROVED_PLAN_FILE } from "../src/approve.ts";
 import { main, type Knowledge } from "../src/cli.ts";
+import { PAGE_FILE } from "../src/page.ts";
 import { planView, PROPOSAL_FILE, SCREENSHOT_FILE, SNAPSHOT_FILE, type Proposal } from "../src/plan.ts";
 import { PATTERNS, ROOT, RULES, tempDir } from "./helpers.ts";
 
@@ -48,12 +49,16 @@ describe("plan and approve on a loopback fixture page", () => {
     const out = join(tempDir(), "run");
     const result = await planView(options(fixtures.pageUrl("fx-01"), out));
     expect(result.ok).toBe(true);
-    expect(readdirSync(out).sort()).toEqual([PROPOSAL_FILE, SCREENSHOT_FILE, SNAPSHOT_FILE].sort());
+    expect(readdirSync(out).sort()).toEqual([PAGE_FILE, PROPOSAL_FILE, SCREENSHOT_FILE, SNAPSHOT_FILE].sort());
 
     const proposal = JSON.parse(readFileSync(join(out, PROPOSAL_FILE), "utf8")) as Proposal;
     expect(proposal.discovery).toMatchObject({ kind: "plan", pattern: "pattern.forms.signup", plan: { source: "discovery", target: { url: fixtures.pageUrl("fx-01") } } });
     expect(Array.isArray(proposal.candidates)).toBe(true);
     expect(readFileSync(join(out, SCREENSHOT_FILE)).subarray(1, 4).toString()).toBe("PNG");
+    const page = readFileSync(join(out, PAGE_FILE), "utf8");
+    expect(page).toContain(`data:image/png;base64,${readFileSync(join(out, SCREENSHOT_FILE)).toString("base64")}`);
+    expect(page).toContain(`data-dir="${out}"`);
+    expect(page).toContain("Export my answers");
 
     const before = readFileSync(join(out, PROPOSAL_FILE), "utf8");
     const again = await planView(options(fixtures.pageUrl("fx-01"), out));
@@ -77,6 +82,7 @@ describe("plan and approve on a loopback fixture page", () => {
     expect(result.ok && result.proposal.discovery).toMatchObject({ kind: "question", reason: "not-a-form" });
     expect(result.ok && result.proposal.discovery).not.toHaveProperty("plan");
     expect(existsSync(join(out, PROPOSAL_FILE))).toBe(true);
+    expect(readFileSync(join(out, PAGE_FILE), "utf8")).not.toMatch(/<input|<button|<script/);
   });
 
   it("refuses a page that redirects off loopback and writes no folder", async () => {

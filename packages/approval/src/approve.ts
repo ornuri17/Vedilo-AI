@@ -13,16 +13,15 @@ import { scrubText } from "@vedilo/capture";
 import type { RuleRegistry } from "@vedilo/kb";
 import { approvalMatches, planHash, validatePlan, type Plan, type PlanApproval, type PlanLimits, type ValidPlan } from "@vedilo/shared";
 import { fingerprintFor } from "./fingerprint.ts";
+import { MAX_ANSWER_TEXT, MAX_MISSING_FLOWS } from "./limits.ts";
 import { PROPOSAL_FILE, PROPOSAL_FORMAT, type Proposal, type ProposalFacts } from "./plan.ts";
 
 export const APPROVED_PLAN_FILE = "approved-plan.json";
 export const APPROVAL_FILE = "approval.json";
 export const EXAMPLES_FILE = "examples.json";
 export const EXAMPLES_FORMAT = "ally-ai.examples/v1";
-
-/** The longest text a person's answer may hold, per item, so a pasted page can't ride along. */
-export const MAX_ANSWER_TEXT = 1000;
-export const MAX_MISSING_FLOWS = 20;
+/** The answer limits, in limits.ts so the approval page can share them. */
+export { MAX_ANSWER_TEXT, MAX_MISSING_FLOWS };
 
 /** The person's answers to the three confirmations (brief, "Customer confirmations at the seam"). */
 export interface Answers {
