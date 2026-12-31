@@ -22,7 +22,8 @@
 // Playwright-side part still records the navigation. The keydown entries say where focus was as each
 // key went down, so a press's window starts at its key and the window before it can be closed there
 // (decision #207). The focusin entries are the elements that still had focus once the page's handlers
-// for focus landing there had run: where a key put focus, whatever a timer does after (decision #219).
+// for focus landing there had run, once each keydown's dispatch was over: where a key's own move put
+// focus, whatever a keydown handler did before it or a timer does after (decision #219).
 
 import type { Page, Request } from "playwright";
 import type { ContextChange } from "@ally-ai/shared";
@@ -35,8 +36,13 @@ const INSTALL = `(() => {
   log.active = () => { const element = document.activeElement; return element && element !== document.body ? element : null; };
   const onFocus = (event) => { if (event.target && event.target.nodeType === 1) log.focus.push(event.target); };
   const onSubmit = () => { log.submits += 1; };
-  const onKey = () => { log.keys.push({ at: log.focus.length, held: log.held.length, active: log.active() }); };
-  const onFocusIn = (event) => { if (event.target && event.target === log.active()) log.held.push(event.target); };
+  const onKey = (event) => { log.keys.push({ at: log.focus.length, held: log.held.length, active: log.active(), event }); };
+  const onFocusIn = (event) => {
+    if (!event.target || event.target !== log.active()) return;
+    const key = log.keys.at(-1);
+    if (key && key.event.eventPhase !== 0) key.during = event.target; // a keydown handler's move, before the key's own
+    else log.held.push(event.target);
+  };
   window.addEventListener("focus", onFocus, true);
   window.addEventListener("submit", onSubmit, true);
   window.addEventListener("keydown", onKey, true);
@@ -80,12 +86,17 @@ const KEY_DOWN = `function (keysAt, expected) {
   return [moved, key.active];
 }`;
 
-// arguments: the mark's key count. Returns [held]: the first element that still had focus after the
-// page handled focus landing there, since the first key after the mark went down (null for none).
-// Null when the top document got no key since the mark.
+// arguments: the mark's key count. Returns null when the top document got no key since the mark,
+// else [held]: the element the first key after the mark put focus on (null for none). That is the
+// first element that still had focus once the page handled focus landing there, after the keydown's
+// dispatch was over (its phase is back to none): the key's own move comes only then, so a move a
+// keydown handler made, wherever it is registered and whether or not it stopped the event, is not
+// it. A keydown whose default the page prevented makes no move of its own: then it is where the
+// page's keydown handlers last put focus (null when they put it nowhere).
 const HELD = `function (keysAt) {
   const key = this.keys[keysAt];
-  return key ? [this.held[key.held] ?? null] : null;
+  if (!key) return null;
+  return [(key.event.defaultPrevented ? key.during : this.held[key.held]) ?? null];
 }`;
 
 export interface WatchMark {
@@ -139,7 +150,9 @@ export interface ContextWatch {
    * The element the first key after `mark` put focus on: the first one that still had focus once
    * the page's own handlers for focus landing there (focus and focusin) had run. A move those
    * handlers make at once is the key's, so focus is where it went; a move made later (a timer, even
-   * of 0 ms) is not, whenever it comes. Undefined when no element held focus (focus went to the
+   * of 0 ms, or a keyup handler) is not, whenever it comes. Nor is a move a keydown handler makes
+   * before the key's own: the key moves on from there. When the page prevented the keydown's
+   * default, the key made no move, and it is where the keydown handlers last put focus. Undefined when no element held focus (focus went to the
    * document or into a frame), the top document got no key since the mark, the page stopped the
    * focusin, or there is no in-page log: then only a read of the focused element can tell.
    */
