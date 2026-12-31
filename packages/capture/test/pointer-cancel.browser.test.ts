@@ -7,6 +7,7 @@ import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Environment } from "@vedilo/shared";
 import { captureTree, changePlaces, changesOf, MemoryEvidenceStore, observePointerCancel, placeState, pointerCancelProbe, pointerTargets, shownAlone, type ObserveContext } from "../src/index.ts";
+import { cdpSession } from "../src/cdp.ts";
 import { keyOf, launch, openHtml, ORIGIN } from "./helpers.ts";
 
 let browser: Browser;
@@ -44,6 +45,27 @@ async function withPage<T>(body: string, run: (page: Page) => Promise<T>): Promi
 const log = (page: Page) => page.evaluate(() => JSON.parse(sessionStorage.getItem("log") || "[]") as string[]);
 const status = (page: Page) => page.evaluate(() => document.getElementById("status")!.textContent);
 const mainKey = async (page: Page) => keyOf((await captureTree(page)).snapshot, "main", "");
+
+/**
+ * Slows the probe down on `page`, as load does: each pointer move and release waits the next delay
+ * of `cycle` once it is made, and each read of the tree waits the next one before it reads. The input
+ * is still the browser's: the wrapper only waits around page.mouse.
+ */
+async function slowDown(page: Page, cycle: readonly number[]) {
+  let next = 0;
+  const wait = () => new Promise((resolve) => setTimeout(resolve, cycle[next++ % cycle.length]));
+  const { mouse } = page;
+  const move = mouse.move.bind(mouse);
+  const up = mouse.up.bind(mouse);
+  mouse.move = async (...args) => { await move(...args); await wait(); };
+  mouse.up = async (...args) => { await up(...args); await wait(); };
+  const cdp = await cdpSession(page);
+  const send = cdp.send.bind(cdp) as (method: string, params?: object) => Promise<unknown>;
+  (cdp as { send: typeof send }).send = async (method, params) => {
+    if (method === "Accessibility.getFullAXTree") await wait();
+    return send(method, params);
+  };
+}
 
 /** Runs the probe on `role` "`name`" (the main landmark when no name), and returns the run with the page's own state after it. */
 async function probe(page: Page, role = "main", name = "", options: Parameters<typeof pointerCancelProbe>[3] = {}) {
@@ -171,6 +193,30 @@ describe("what hovering does, or the page by itself, isn't the press's", () => {
         ...pairs.map(([open, close], index) => [`Item ${index} ${open}/${close}`, []]),
         ["Item 90 250/400", ["content"]],
       ]);
+      expect(facts(run).at(-1)).toEqual(["Item 90 250/400", ...KEPT]);
+      expect(run.notBack).toEqual([]);
+      expect(status).toBe("Ready");
+    }
+  });
+
+  it("passes hover menus however long the moves and captures take: the press and its control time from the leave the page saw (#262)", { timeout: 600_000 }, async () => {
+    // Load, made deterministic: each pointer move or release waits, after it is made, and each tree
+    // read waits before it reads, the next delay of a cycle. The cycles differ, so the press and its
+    // control drift by different amounts after the leave, as on a busy CI machine.
+    const CYCLES = [[60], [0, 250, 0, 0, 120, 40], [180, 0, 90, 0, 320]];
+    const SHORT_OPEN = [150, 250, 500];
+    const SHORT_CLOSE = [0, 400, 600];
+    const short = SHORT_OPEN.flatMap((open) => SHORT_CLOSE.map((close) => [open, close] as const));
+    const body = (tag: "a" | "button") => `${MENUS}${short.map(([open, close], index) => menu(tag, open, close, index)).join("")}${menu(tag, 250, 400, 90, true)}${MENU_SCRIPT}`;
+    const cases = CYCLES.flatMap((cycle) => (["a", "button"] as const).map((tag) => ({ cycle, tag })));
+    const runs = await Promise.all(cases.map(({ cycle, tag }) => withPage(body(tag), async (page) => {
+      await page.waitForTimeout(1500);
+      await slowDown(page, cycle);
+      return { label: `${tag} ${cycle.join(",")}`, ...(await probe(page, "main", "", { maxTargets: 30 })) };
+    })));
+    const expected = [...short.map(([open, close], index) => [`Item ${index} ${open}/${close}`, []]), ["Item 90 250/400", ["content"]]];
+    expect(runs.map(({ label, run }) => [label, facts(run).map(([name, , afterRelease]) => [name, afterRelease])])).toEqual(cases.map(({ cycle, tag }) => [`${tag} ${cycle.join(",")}`, expected]));
+    for (const { run, status } of runs) {
       expect(facts(run).at(-1)).toEqual(["Item 90 250/400", ...KEPT]);
       expect(run.notBack).toEqual([]);
       expect(status).toBe("Ready");

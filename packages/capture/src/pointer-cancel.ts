@@ -10,7 +10,9 @@
 // same hover and moves are made with no press (the control), at the page age of the press, held
 // longer: what they change, hover menus and tooltips on their own delays or content a page timer
 // shows after load, isn't the press's. Then the press is made a second time, after the control and
-// so at another page age, and has to change something outside the control's places again.
+// so at another page age, and has to change something outside the control's places again. The
+// press and its control time their captures from what the page itself saw, the pointer's enter
+// and leave in a log on the target, not from the probe's own moves (decision #262).
 //
 // The targets: the step's target when it is a control the pointer activates (a button, link,
 // checkbox, tab, menu item, option, or an element with a click or pointer handler), else the ones
@@ -34,7 +36,7 @@
 
 import type { Page } from "playwright";
 import type { A11ySnapshot, EvidenceRef, PointerCancelProbe, PointerCancelSkip, PointerCancelSkipReason, PointerCancelTarget, PointerChange } from "@vedilo/shared";
-import { callOn, cdpSession } from "./cdp.ts";
+import { callOn, cdpSession, release, resolveNodes } from "./cdp.ts";
 import { CONTEXT_TIMING, sleep, watchContext, type RawContextChange } from "./context.ts";
 import { diffSnapshots } from "./diff.ts";
 import type { EvidenceStore } from "./evidence.ts";
@@ -245,6 +247,80 @@ type Point = [number, number];
 
 /** How many times the control waits `waitMs` with the pointer off the target, capturing after each. */
 const CONTROL_OFF_WAITS = 3;
+/** How many times the pointer is nudged, at most, until the page has seen it off the target. */
+const NUDGES = 8;
+/** How long the probe looks for a move in the page's log after making it, and how often. */
+const ARRIVE_MS = 120;
+const ARRIVE_POLL_MS = 20;
+/** How many times the control runs again, at most, when it read the page off the target later after the leave than the press did. */
+const CONTROL_RETRIES = 2;
+
+// The page's own record of the pointer, kept on the target from before the pointer comes onto it
+// until it is off (decision #262): each trusted move as [time, x, y], and the time of each trusted
+// leave of the target, an element around it or one inside it, in the capture phase, before the
+// page's own handlers. The log is held by the probe through a remote object: no global is set,
+// nothing is dispatched and the page's handlers run as before.
+const TRACK_FN = `function () {
+  const target = this;
+  const log = { moves: [], leaves: [] };
+  const onMove = (event) => { if (event.isTrusted) log.moves.push([performance.now(), event.clientX, event.clientY]); };
+  const onLeave = (event) => {
+    const left = event.target;
+    if (event.isTrusted && left && typeof left.contains === "function" && (left === target || left.contains(target) || target.contains(left))) log.leaves.push(performance.now());
+  };
+  const types = [["mousemove", onMove], ["pointermove", onMove], ["mouseleave", onLeave], ["pointerleave", onLeave]];
+  for (const [type, listener] of types) window.addEventListener(type, listener, true);
+  log.stop = () => { for (const [type, listener] of types) window.removeEventListener(type, listener, true); };
+  return log;
+}`;
+const TRACK_COUNTS = "function () { return [this.moves.length, this.leaves.length]; }";
+// The first move since `from` the page got at one of `points` (within a pixel and a half), and the
+// last leave since `from` up to it: [arrived, left or null], or null when no move reached them.
+const TRACK_SEEN = `function (from, points) {
+  const near = (move) => points.some(([x, y]) => Math.abs(move[1] - x) <= 1.5 && Math.abs(move[2] - y) <= 1.5);
+  const move = this.moves.slice(from[0]).find(near);
+  if (!move) return null;
+  const left = this.leaves.slice(from[1]).filter((time) => time <= move[0]);
+  return [move[0], left.length > 0 ? Math.max(...left) : null];
+}`;
+
+/** The page's record of the pointer on one target. Every read is null once the document is gone (a press that navigated). */
+interface PointerTrack {
+  counts(): Promise<[number, number] | null>;
+  /** [arrived, left or null] as TRACK_SEEN, null when not seen yet, "gone" when the log is. */
+  seen(from: [number, number], points: Point[]): Promise<[number, number | null] | null | "gone">;
+  stop(): Promise<void>;
+}
+
+/** Starts the page's record of the pointer on the node `backendId`; null when it can't be started. */
+async function trackPointer(page: Page, backendId: number | undefined): Promise<PointerTrack | null> {
+  if (backendId === undefined) return null;
+  const cdp = await cdpSession(page);
+  const group = `vedilo-track-${Math.random().toString(36).slice(2)}`;
+  try {
+    const [target] = await resolveNodes(cdp, [backendId], group);
+    if (!target) throw new Error("gone");
+    const { result, exceptionDetails } = await cdp.send("Runtime.callFunctionOn", { functionDeclaration: TRACK_FN, objectId: target, objectGroup: group });
+    if (exceptionDetails || !result.objectId) throw new Error("not started");
+    const log = result.objectId;
+    const call = async <T>(fn: string, args: unknown[] = []): Promise<T> => {
+      const { result: value, exceptionDetails: failed } = await cdp.send("Runtime.callFunctionOn", { functionDeclaration: fn, objectId: log, arguments: args.map((arg) => ({ value: arg })), returnByValue: true });
+      if (failed) throw new Error(failed.text);
+      return value.value as T;
+    };
+    return {
+      counts: () => call<[number, number]>(TRACK_COUNTS).catch(() => null),
+      seen: (from, points) => call<[number, number | null] | null>(TRACK_SEEN, [from, points]).catch(() => "gone" as const),
+      stop: async () => {
+        await call("function () { this.stop(); }").catch(() => undefined);
+        await release(cdp, group);
+      },
+    };
+  } catch {
+    await release(cdp, group);
+    return null;
+  }
+}
 
 /** One press, as read: where the tree changed on the press and after the release, and what the context watch saw. */
 interface Press {
@@ -261,6 +337,11 @@ interface Press {
    * long as the control stays off it, and where it differs from the start.
    */
   late?: { tree: CapturedTree; places: Set<string> };
+  /** Page time, in ms, from the page seeing the pointer come onto the target to the move off; null when the page's log couldn't tell. */
+  onFor: number | null;
+  /** Page time from the page seeing the pointer leave to the capture after the release, and to the late one; null when not known. */
+  releasedAfter: number | null;
+  lateAfter: number | null;
 }
 
 /** What the same hover and moves changed with no press: the tree's places and the context's changes. */
@@ -271,6 +352,8 @@ interface Control {
   /** The trees with the pointer off it again, after its start and with it. */
   off: A11ySnapshot[];
   context: PointerChange[];
+  /** Page time from the page seeing the pointer leave to the control's first capture off the target; null when not known. */
+  offFrom: number | null;
 }
 
 const scrollOf = (page: Page) => page.evaluate(() => [scrollX, scrollY] as Point);
@@ -350,75 +433,133 @@ export async function pointerCancelProbe(page: Page, key: string, tree?: Capture
     reloadedNotBack = true;
     return false;
   };
-  /** Moves the pointer from on the target to `off`, as a press does. */
-  const leave = async (off: Point) => {
-    await page.mouse.move(...off, { steps: 5 });
+  /**
+   * Waits until the page's clock is `ms` past `from`, a time read from the page's own log; just `ms`
+   * when that time isn't known or the page has a new document since (its clock started again).
+   */
+  const until = async (from: number | null, ms: number) => {
+    const now = from === null ? null : await ageOf(page).catch(() => null);
+    if (from === null || now === null || now < from) return sleep(ms);
+    if (from + ms > now) await sleep(from + ms - now);
   };
-  /** Moves it once more by a pixel: after a link's drag the page sees the pointer leave only on the next move. */
-  const nudge = async (off: Point) => {
-    await page.mouse.move(off[0] + 1, off[1] + 1);
+  /** Page time since `from`, or null when it isn't known. */
+  const since = async (from: number | null) => {
+    const now = from === null ? null : await ageOf(page).catch(() => null);
+    return from === null || now === null || now < from ? null : now - from;
+  };
+  /** Looks in the page's log, for up to ARRIVE_MS, for a move since `from` at one of `points`. */
+  const arrived = async (log: PointerTrack, from: [number, number], points: Point[]) => {
+    for (const until = Date.now() + ARRIVE_MS; ;) {
+      const seen = await log.seen(from, points);
+      if (seen !== null || Date.now() >= until) return seen;
+      await sleep(ARRIVE_POLL_MS);
+    }
+  };
+  /** Moves the pointer onto `on` and returns the page time at which the page got it there, null when the log can't tell. */
+  const enter = async (log: PointerTrack | null, on: Point): Promise<number | null> => {
+    const from = await log?.counts();
+    await page.mouse.move(...on);
+    const seen = log && from ? await arrived(log, from, [on]) : null;
+    return Array.isArray(seen) ? seen[0] : null;
+  };
+  /**
+   * Moves the pointer from on the target to `off` in one jump, as a press does, releasing the button
+   * there when `up`, then once more by a pixel: after a link's drag the page may see the pointer leave
+   * only on the next move. One jump, because a step between could land on another hover menu, where a
+   * link's drag holds the pointer for the page until the drop while the control only crosses it. It
+   * nudges again, between the two points, until the page's log shows a move at one of them, NUDGES
+   * times at most. Returns the page time of the last leave the page saw before that move (the move's
+   * own time when it saw none), or null when the log can't tell: then the probe times from its own
+   * moves, as before.
+   */
+  const leave = async (log: PointerTrack | null, off: Point, up: boolean): Promise<number | null> => {
+    const from = await log?.counts();
+    await page.mouse.move(...off);
+    if (up) await page.mouse.up();
+    const nudged: Point = [off[0] + 1, off[1] + 1];
+    for (let tries = 0; tries < NUDGES; tries++) {
+      await page.mouse.move(...(tries % 2 === 0 ? nudged : off));
+      if (!log || !from) return null;
+      const seen = await arrived(log, from, [off, nudged]);
+      if (seen === "gone") return null;
+      if (seen) return seen[1] ?? seen[0];
+    }
+    return null;
   };
   /** One press on `on`, released at `off`, against the page at rest (`start`). Null when the point isn't on the target once hovered. */
   const press = async (targetKey: string, on: Point, off: Point, start: CapturedTree): Promise<Press | null> => {
     const age = await ageOf(page);
-    await page.mouse.move(...on);
-    await sleep(hoverMs);
-    const hovered = await captureTree(page);
-    const backendId = hovered.backendIdForKey.get(targetKey);
-    const cdp = await cdpSession(page);
-    if (backendId === undefined || (await callOn<boolean>(cdp, backendId, STILL_ON_FN(...on))) !== true) return null;
-    const watch = await watchContext(page);
+    const log = await trackPointer(page, start.backendIdForKey.get(targetKey));
     try {
-      const mark = await watch.mark();
-      await page.mouse.down();
-      await sleep(waitMs);
-      const pressed = await captureTree(page);
-      const onContext = await watch.since(mark, null, false);
-      await leave(off);
-      await page.mouse.up();
-      await nudge(off);
-      await sleep(waitMs);
-      const released = await captureTree(page);
-      const releaseContext = await watch.since(mark, null, false);
-      const releasePlaces = changePlaces(start.snapshot, released.snapshot);
-      let late: Press["late"];
-      if (changesOf(releasePlaces, noise, releaseContext).length > 0) {
-        await sleep((CONTROL_OFF_WAITS - 1) * waitMs);
-        const tree = await captureTree(page);
-        late = { tree, places: changePlaces(start.snapshot, tree.snapshot) };
+      const entered = await enter(log, on);
+      await until(entered, hoverMs);
+      const hovered = await captureTree(page);
+      const backendId = hovered.backendIdForKey.get(targetKey);
+      const cdp = await cdpSession(page);
+      if (backendId === undefined || (await callOn<boolean>(cdp, backendId, STILL_ON_FN(...on))) !== true) return null;
+      const watch = await watchContext(page);
+      try {
+        const mark = await watch.mark();
+        await page.mouse.down();
+        await sleep(waitMs);
+        const pressed = await captureTree(page);
+        const onContext = await watch.since(mark, null, false);
+        const onFor = await since(entered);
+        const left = await leave(log, off, true);
+        // The release's captures are timed from the leave the page saw, as the control's are.
+        await until(left, waitMs);
+        const releasedAfter = await since(left);
+        const released = await captureTree(page);
+        const releaseContext = await watch.since(mark, null, false);
+        const releasePlaces = changePlaces(start.snapshot, released.snapshot);
+        let late: Press["late"];
+        let lateAfter: number | null = null;
+        if (changesOf(releasePlaces, noise, releaseContext).length > 0) {
+          await until(left, CONTROL_OFF_WAITS * waitMs);
+          lateAfter = await since(left);
+          const tree = await captureTree(page);
+          late = { tree, places: changePlaces(start.snapshot, tree.snapshot) };
+        }
+        return { age, onPlaces: changePlaces(hovered.snapshot, pressed.snapshot), onContext, releasePlaces, releaseContext, pressed, released, ...(late ? { late } : {}), onFor, releasedAfter, lateAfter };
+      } finally {
+        await watch.stop();
       }
-      return { age, onPlaces: changePlaces(hovered.snapshot, pressed.snapshot), onContext, releasePlaces, releaseContext, pressed, released, ...(late ? { late } : {}) };
     } finally {
-      await watch.stop();
+      await log?.stop();
     }
   };
   /**
-   * The control for a press made at page age `age`: the same hover and moves with no press, from the
-   * same page age when the page gets there within `alignMs`. It stays on the target for the press's
-   * whole window and longer, and waits as long off it, capturing as it goes, so a hover menu that
-   * opens or closes on its own delay, or content a timer shows, is seen whichever capture it falls in.
+   * The control for the press `run`: the same hover and moves with no press, from the press's page
+   * age when the page gets there within `alignMs`. It stays on the target for the press's whole window
+   * and longer, and waits as long off it, capturing as it goes, so a hover menu that opens or closes on
+   * its own delay, or content a timer shows, is seen whichever capture it falls in. Its captures are
+   * timed from the page's own log, as the press's are: on from the enter the page saw, off from the
+   * leave it saw, the last no earlier after the leave than the press's late capture (decision #262).
    */
-  const control = async (on: Point, off: Point, age: number): Promise<Control> => {
-    const lead = age - (await ageOf(page));
+  const control = async (targetKey: string, on: Point, off: Point, start: CapturedTree, run: Press): Promise<Control> => {
+    const lead = run.age - (await ageOf(page));
     if (lead > 0 && lead <= alignMs) await sleep(lead);
-    const start = (await captureTree(page)).snapshot;
-    const onTrees = [start];
-    const offTrees = [start];
+    const first = (await captureTree(page)).snapshot;
+    const onTrees = [first];
+    const offTrees = [first];
+    const log = await trackPointer(page, start.backendIdForKey.get(targetKey));
     const watch = await watchContext(page);
     try {
       const mark = await watch.mark();
-      await page.mouse.move(...on);
-      await sleep(hoverMs);
-      onTrees.push((await captureTree(page)).snapshot);
-      for (let wait = 0; wait < 2; wait++) {
-        await sleep(waitMs);
+      const entered = await enter(log, on);
+      const onUntil = [hoverMs, hoverMs + waitMs, Math.max(hoverMs + 2 * waitMs, run.onFor ?? 0)];
+      for (const wait of onUntil) {
+        if (entered === null) await sleep(wait === hoverMs ? hoverMs : waitMs);
+        else await until(entered, wait);
         onTrees.push((await captureTree(page)).snapshot);
       }
-      await leave(off);
-      await nudge(off);
+      const left = await leave(log, off, false);
+      const offFrom = await since(left);
       offTrees.push((await captureTree(page)).snapshot);
-      for (let wait = 0; wait < CONTROL_OFF_WAITS; wait++) {
-        await sleep(waitMs);
+      for (let wait = 1; wait <= CONTROL_OFF_WAITS; wait++) {
+        const after = wait === CONTROL_OFF_WAITS ? Math.max(wait * waitMs, run.lateAfter ?? 0) : wait * waitMs;
+        if (left === null) await sleep(waitMs);
+        else await until(left, after);
         offTrees.push((await captureTree(page)).snapshot);
       }
       return {
@@ -426,9 +567,11 @@ export async function pointerCancelProbe(page: Page, key: string, tree?: Capture
         on: onTrees,
         off: offTrees,
         context: changesOf(new Set(), new Set(), await watch.since(mark, null, false)),
+        offFrom,
       };
     } finally {
       await watch.stop();
+      await log?.stop();
     }
   };
   /**
@@ -499,9 +642,14 @@ export async function pointerCancelProbe(page: Page, key: string, tree?: Capture
     if (found.afterRelease.length > 0) {
       // The control, from the page put back at the press's page age, then the press again, at a later one.
       // A page the reload didn't bring back may still show what the press did, so nothing on it can clear the press.
-      const back = await putBack();
-      const again = back ? await ready(targetKey) : "gone";
-      const alone = typeof again === "string" ? null : await control(again.on, again.off, once.age);
+      // A control whose first capture off the target came later after the leave than the press's
+      // capture after the release may have missed what the hover still showed then: it runs again.
+      let alone: Control | null = null;
+      for (let attempt = 0; attempt <= CONTROL_RETRIES; attempt++) {
+        const again = (await putBack()) ? await ready(targetKey) : "gone";
+        alone = typeof again === "string" ? null : await control(targetKey, again.on, again.off, again.start, once);
+        if (!alone || alone.offFrom === null || once.releasedAfter === null || alone.offFrom <= once.releasedAfter) break;
+      }
       if (alone) found = changes(once, alone);
       if (!alone) {
         repeated = false;
