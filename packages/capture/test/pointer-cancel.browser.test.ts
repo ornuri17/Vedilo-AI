@@ -167,16 +167,18 @@ describe("what hovering does, or the page by itself, isn't the press's", () => {
   // that do act on mousedown, under the same hover, which stay reported.
   const OPEN = [150, 200, 250, 300, 500];
   const CLOSE = [0, 200, 400, 600];
-  const menu = (tag: "a" | "button", open: number, close: number, index: number, down = false) => {
+  // A menu with `pin` opens on mousedown and stays open: the press keeps it, where the hover closes it.
+  const menu = (tag: "a" | "button", open: number, close: number, index: number, down = false, pin = false) => {
     const attributes = tag === "a" ? `href="/p${index}"` : `type="button"`;
     const press = down ? ` onmousedown="${say(`Pressed ${index}`)}"` : "";
-    return `<div class="m" data-open="${open}" data-close="${close}"><${tag} id="t${index}" ${attributes}${press}>Item ${index} ${open}/${close}</${tag}><div class="s" hidden>Submenu ${index}</div></div>`;
+    return `<div class="m" data-open="${open}" data-close="${close}"${pin ? " data-pin" : ""}><${tag} id="t${index}" ${attributes}${press}>Item ${index} ${open}/${close}</${tag}><div class="s" hidden>Submenu ${index}</div></div>`;
   };
   const MENUS = `<style>.m{position:relative;height:26px;width:240px}.s{position:absolute;left:300px;top:0}</style>`;
   const MENU_SCRIPT = `<script>for (const m of document.querySelectorAll(".m")) {
-    let timer; const s = m.querySelector(".s");
+    let timer, pinned = false; const s = m.querySelector(".s");
     m.addEventListener("mouseenter", () => { clearTimeout(timer); timer = setTimeout(() => { s.hidden = false; }, Number(m.dataset.open)); });
-    m.addEventListener("mouseleave", () => { clearTimeout(timer); timer = setTimeout(() => { s.hidden = true; }, Number(m.dataset.close)); });
+    m.addEventListener("mouseleave", () => { clearTimeout(timer); timer = setTimeout(() => { if (!pinned) s.hidden = true; }, Number(m.dataset.close)); });
+    m.addEventListener("mousedown", () => { if (m.hasAttribute("data-pin")) { pinned = true; s.hidden = false; } });
   }</script>`;
   const pairs = OPEN.flatMap((open) => CLOSE.map((close) => [open, close] as const));
 
@@ -199,22 +201,31 @@ describe("what hovering does, or the page by itself, isn't the press's", () => {
     }
   });
 
-  it("passes hover menus however long the moves and captures take: the press and its control time from the leave the page saw (#262)", { timeout: 600_000 }, async () => {
+  it("passes hover menus however long the moves and captures take, and still reports menus a press pins open: the press and its control time from the leave the page saw (#262)", { timeout: 900_000 }, async () => {
     // Load, made deterministic: each pointer move or release waits, after it is made, and each tree
     // read waits before it reads, the next delay of a cycle. The cycles differ, so the press and its
     // control drift by different amounts after the leave, as on a busy CI machine.
     const CYCLES = [[60], [0, 250, 0, 0, 120, 40], [180, 0, 90, 0, 320]];
-    const SHORT_OPEN = [150, 250, 500];
-    const SHORT_CLOSE = [0, 400, 600];
-    const short = SHORT_OPEN.flatMap((open) => SHORT_CLOSE.map((close) => [open, close] as const));
-    const body = (tag: "a" | "button") => `${MENUS}${short.map(([open, close], index) => menu(tag, open, close, index)).join("")}${menu(tag, 250, 400, 90, true)}${MENU_SCRIPT}`;
+    // Closes up to 600 ms, and past the late read's first try (decision #262): menus that close after
+    // the control's waits and around the times its reads take. Menus a press pins open, whose hover
+    // closes after up to 1.5 s, stay reported.
+    const hover = [
+      ...[150, 250, 500].flatMap((open) => [0, 400, 600].map((close) => [open, close] as const)),
+      ...[150, 700].flatMap((open) => [700, 800, 900, 1000, 1200].map((close) => [open, close] as const)),
+    ];
+    const PINNED = [0, 400, 800, 1200, 1500];
+    const body = (tag: "a" | "button") => `${MENUS}${hover.map(([open, close], index) => menu(tag, open, close, index)).join("")}${PINNED.map((close, index) => menu(tag, 150, close, 70 + index, false, true)).join("")}${menu(tag, 250, 400, 90, true)}${MENU_SCRIPT}`;
     const cases = CYCLES.flatMap((cycle) => (["a", "button"] as const).map((tag) => ({ cycle, tag })));
     const runs = await Promise.all(cases.map(({ cycle, tag }) => withPage(body(tag), async (page) => {
       await page.waitForTimeout(1500);
       await slowDown(page, cycle);
       return { label: `${tag} ${cycle.join(",")}`, ...(await probe(page, "main", "", { maxTargets: 30 })) };
     })));
-    const expected = [...short.map(([open, close], index) => [`Item ${index} ${open}/${close}`, []]), ["Item 90 250/400", ["content"]]];
+    const expected = [
+      ...hover.map(([open, close], index) => [`Item ${index} ${open}/${close}`, []]),
+      ...PINNED.map((close, index) => [`Item ${70 + index} 150/${close}`, ["content"]]),
+      ["Item 90 250/400", ["content"]],
+    ];
     expect(runs.map(({ label, run }) => [label, facts(run).map(([name, , afterRelease]) => [name, afterRelease])])).toEqual(cases.map(({ cycle, tag }) => [`${tag} ${cycle.join(",")}`, expected]));
     for (const { run, status } of runs) {
       expect(facts(run).at(-1)).toEqual(["Item 90 250/400", ...KEPT]);
