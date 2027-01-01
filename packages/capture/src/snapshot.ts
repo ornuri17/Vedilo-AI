@@ -8,6 +8,7 @@ import type { A11yNode, A11ySnapshot, Bounds, ClickSignal, FrameEntry, NameSourc
 import { callOn, callWithObjects, cdpSession, release, resolveNodes } from "./cdp.ts";
 import { MAX_FRAME_DEPTH, MAX_FRAMES, cutFrameUrl, frameOrigin, knownFrames, originLabel } from "./frames.ts";
 import { assignKeys, frameKey, framePath, normalizeLabel } from "./keys.ts";
+import { nextFrames, PLAYER_SETTLE_CAP_MS, PLAYER_SETTLE_MIN_REREADS, playerControlSets, playerId, type PlayerRef, sameControlSets, settledControlSets } from "./players.ts";
 
 interface AXValue {
   type: string;
@@ -48,6 +49,8 @@ interface PageFacts {
   delegated?: ClickSignal[];
   /** Set later, through CDP: a click or pointer listener registered on the element itself. */
   ownListener?: boolean;
+  /** An audio or video element with `controls`: the browser draws a player for it (#298). Not kept in the snapshot. */
+  player?: boolean;
 }
 
 /** A frame read into the tree: what focus needs to find the focused node inside it. */
@@ -142,6 +145,7 @@ const PAGE_FACTS = `function () {
       rect: r.width || r.height ? [r.left + scrollX, r.top + scrollY, r.width, r.height] : null,
       text: (node.textContent || "").slice(0, ${TEXT_LIMIT}),
       delegated: delegated(node),
+      player: (node.localName === "audio" || node.localName === "video") && node.hasAttribute("controls"),
     });
   }
   return out;
@@ -266,6 +270,8 @@ interface DocumentTree {
   backendIdForKey: Map<string, number>;
   /** The frame elements (iframe, frame) in the tree, in document order. */
   owners: { key: string; treePath: string; backendId: number }[];
+  /** The native media players (audio or video with `controls`) in the tree, in document order. */
+  players: PlayerRef[];
 }
 
 const FRAME_TAGS = new Set(["iframe", "frame"]);
@@ -365,6 +371,7 @@ async function readDocument(cdp: CDPSession, nodes: AXNode[], placement?: Placem
 
   const out: A11yNode[] = [];
   const owners: DocumentTree["owners"] = [];
+  const players: PlayerRef[] = [];
   let rootKey = "";
   let documentBackendId: number | undefined;
   for (const { draft, entry } of survivors) {
@@ -388,9 +395,10 @@ async function readDocument(cdp: CDPSession, nodes: AXNode[], placement?: Placem
       documentBackendId = entry.ax.backendDOMNodeId;
     }
     if (FRAME_TAGS.has(node.dom?.tag ?? "") && entry.ax.backendDOMNodeId !== undefined) owners.push({ key, treePath: node.treePath, backendId: entry.ax.backendDOMNodeId });
+    if (entry.ax.backendDOMNodeId !== undefined && factFor.get(entry.ax.backendDOMNodeId)?.player) players.push({ key, backendId: entry.ax.backendDOMNodeId });
     out.push(node);
   }
-  return { nodes: out, rootKey, ...(documentBackendId !== undefined ? { documentBackendId } : {}), keyForBackendId, backendIdForKey, owners };
+  return { nodes: out, rootKey, ...(documentBackendId !== undefined ? { documentBackendId } : {}), keyForBackendId, backendIdForKey, owners, players };
 }
 
 // The content-box corner of a frame element in its own document, and a document's scroll.
@@ -491,9 +499,41 @@ async function readFrames(page: Page, cdp: CDPSession, top: DocumentTree): Promi
   return { entries, reads, documents };
 }
 
-/** Captures the page's accessibility tree with semantic keys, plus a backend-id index for probes. */
+/**
+ * Captures the page's accessibility tree with semantic keys, plus a backend-id index for probes.
+ * On a page with a native media player (audio or video with `controls`, in the top document or a
+ * frame that is read), it reads again a few frames later until every player's control set is the
+ * same twice, so no read holds a half-built player (#298). When the sets are still changing after
+ * `PLAYER_SETTLE_CAP_MS` (and at least `PLAYER_SETTLE_MIN_REREADS` reads again), the snapshot's
+ * `playersBuilding` names those players. A page with no player is read once, as before.
+ */
 export async function captureTree(page: Page): Promise<CapturedTree> {
   const cdp = await cdpSession(page);
+  const started = Date.now();
+  let { tree, players } = await readTree(page, cdp);
+  if (players.length === 0) return tree;
+  const known = settledControlSets(page);
+  let sets = playerControlSets(tree.snapshot, players, INTERACTIVE_ROLES);
+  if (sameControlSets(sets, known)) return tree;
+  let changing: PlayerRef[] = players;
+  for (let rereads = 0; rereads < PLAYER_SETTLE_MIN_REREADS || Date.now() - started < PLAYER_SETTLE_CAP_MS; rereads += 1) {
+    await nextFrames(cdp);
+    ({ tree, players } = await readTree(page, cdp));
+    const again = playerControlSets(tree.snapshot, players, INTERACTIVE_ROLES);
+    if (sameControlSets(again, sets)) {
+      known.clear();
+      for (const [id, set] of again) known.set(id, set);
+      return tree;
+    }
+    changing = players.filter((player) => again.get(playerId(player)) !== sets.get(playerId(player)));
+    sets = again;
+  }
+  tree.snapshot.playersBuilding = changing.map((player) => player.key);
+  return tree;
+}
+
+/** One read of the page's tree, and the native media players in it. */
+async function readTree(page: Page, cdp: CDPSession): Promise<{ tree: CapturedTree; players: PlayerRef[] }> {
   const { nodes } = (await cdp.send("Accessibility.getFullAXTree")) as { nodes: AXNode[] };
   const top = await readDocument(cdp, nodes);
   // Only a page with a frame pays for reading frames, and only its snapshot gains `frames`.
@@ -531,5 +571,6 @@ export async function captureTree(page: Page): Promise<CapturedTree> {
   };
   const tree: CapturedTree = { snapshot, keyForBackendId: top.keyForBackendId, backendIdForKey: top.backendIdForKey };
   if (frames && frames.reads.length > 0) tree.frames = frames.reads;
-  return tree;
+  const players = [...top.players, ...[...(frames?.documents.values() ?? [])].flatMap((doc) => doc.players)];
+  return { tree, players };
 }

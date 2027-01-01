@@ -125,6 +125,12 @@ export interface A11ySnapshot {
   order: string[];
   /** Every frame of the page, read or not. Absent on a page with no frame, as on every snapshot before frames. */
   frames?: FrameEntry[];
+  /**
+   * The native media players (audio or video with `controls`) whose controls were still being built
+   * when capture stopped waiting for them (#298): the keys of their media elements. Their controls in
+   * this snapshot may be only some of the player's. Absent when every player was finished, or there is none.
+   */
+  playersBuilding?: string[];
 }
 
 export interface TreeDiff {
