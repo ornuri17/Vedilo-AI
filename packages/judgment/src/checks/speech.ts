@@ -37,8 +37,8 @@ const NOT_TESTED_WORDS: Record<SpeechNotTestedReason, string> = {
   "past-limit": "it is past the probe's cap on media elements",
 };
 
-const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
-const nameOf = (element: SpeechElement) => `the page's ${ordinal(element.index + 1)} ${element.tag} element`;
+export const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+export const nameOf = (element: Pick<SpeechElement, "tag" | "index">) => `the page's ${ordinal(element.index + 1)} ${element.tag} element`;
 const usableTracks = (media: MediaElementFacts) => media.tracks.filter((track) => !track.empty && (track.kind === "captions" || track.kind === "subtitles")).length;
 
 /** What near the element may lead to a text alternative. */
@@ -68,11 +68,15 @@ export function speechVerdict(element: SpeechElement, media: MediaElementFacts |
   return { verdict: "suspected_failure", observed: `${found}, and it has no caption or subtitle track and nothing near it that may lead to a text alternative` };
 }
 
-/** The media facts of the element, from the first observation of its page that read them: by key, else by its place in the page. */
+/** The media facts of one element among a page's: by key, else by its place in the page. */
+export function mediaFor(media: MediaElementFacts[], element: Pick<SpeechElement, "tag" | "index" | "key">): MediaElementFacts | undefined {
+  return (element.key !== undefined ? media.find((entry) => entry.key === element.key) : undefined) ?? media.find((entry) => entry.index === element.index && entry.tag === element.tag);
+}
+
+/** The media facts of the element, from the first observation of its page that read them. */
 function factsFor(pages: Map<string, MediaElementFacts[]>, url: string, element: SpeechElement): MediaElementFacts | undefined {
   const media = pages.get(url);
-  if (!media) return undefined;
-  return (element.key !== undefined ? media.find((entry) => entry.key === element.key) : undefined) ?? media.find((entry) => entry.index === element.index && entry.tag === element.tag);
+  return media ? mediaFor(media, element) : undefined;
 }
 
 /**

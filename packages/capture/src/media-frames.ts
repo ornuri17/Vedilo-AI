@@ -14,7 +14,7 @@
 // and handed back, and written only to an evidence store that keeps screenshots.
 
 import type { Locator } from "playwright";
-import type { EvidenceRef } from "@vedilo/shared";
+import type { EvidenceRef, MediaFramesStop } from "@vedilo/shared";
 import type { EvidenceStore } from "./evidence.ts";
 
 /**
@@ -59,16 +59,8 @@ export interface MediaFrame {
   height: number;
 }
 
-/**
- * Why sampling stopped: every time was sampled (`done`); the element has no data and isn't loading
- * any (`no_data`, as with `preload="none"`: the sampler doesn't load it); it has no end to seek in, as
- * a live stream (`live`); it has no picture (`no_picture`: an <audio>, or a video with no video
- * track); its picture can't be read, because it comes from another origin without CORS
- * (`cross_origin`); it can't be sought to the time, as when its server doesn't answer range requests
- * (`not_seekable`: its picture would stay at another time than the frame says); the wait ran out; or
- * it is gone. Every stop but `done` can come with fewer frames than asked, or none.
- */
-export type MediaFramesStop = "done" | "no_data" | "live" | "no_picture" | "cross_origin" | "not_seekable" | "timeout" | "gone";
+/** Why sampling stopped: the type is shared, because the media-frames probe stores it (decision #285). */
+export type { MediaFramesStop };
 
 export interface MediaFramesSample {
   frames: MediaFrame[];

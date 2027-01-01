@@ -73,9 +73,10 @@ export function actionRiskFloor(action: PlanAction): RiskClass {
  *
  * speech-check (decision #275) plays each audio and video element of the view with Space on its own
  * controls or on a button named "Play" near it, and transcribes the audio the browser already
- * received, so it only starts media: a read.
+ * received, so it only starts media: a read. media-frames (decision #285) pauses each video element of
+ * the view, seeks it to sample times and draws its picture, then puts it back: no input, a read.
  */
-export const PROBES = ["tab-sequence", "trap", "paste", "pointer-activation", "browse-walk", "hover-content", "widget-keys", "dialog-focus", "view-facts", "flash-record", "reflow", "orientation", "clock-advance", "text-resize", "text-spacing", "input-change", "motion-watch", "character-keys", "pointer-cancel", "device-motion", "speech-check"] as const;
+export const PROBES = ["tab-sequence", "trap", "paste", "pointer-activation", "browse-walk", "hover-content", "widget-keys", "dialog-focus", "view-facts", "flash-record", "reflow", "orientation", "clock-advance", "text-resize", "text-spacing", "input-change", "motion-watch", "character-keys", "pointer-cancel", "device-motion", "speech-check", "media-frames"] as const;
 export type ProbeName = (typeof PROBES)[number];
 
 /** Probes that activate the step's target (a click, or Enter on it): they need a target and carry submit risk. */

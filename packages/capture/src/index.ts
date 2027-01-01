@@ -44,3 +44,4 @@ export * from "./speech.ts";
 export * from "./speech-cassettes.ts";
 export { findSpeechTools, SPEECH_RUN_CAPS, SILENCE_DB, type HeardWord, type SpeechRunCaps, type SpeechTools, type Transcription } from "./speech-run.ts";
 export * from "./media-frames.ts";
+export * from "./media-frames-probe.ts";

@@ -90,6 +90,20 @@ export function takeTranscript(element: SpeechElement): string | undefined {
   return text;
 }
 
+/**
+ * The scrubbed transcript of an element the probe found speech in, left in place: for the 1.2.1
+ * check, which looks for its words in the page's text, in every judge call over the same run
+ * (decision #285). It goes away with the element record.
+ */
+export function heldTranscript(element: SpeechElement): string | undefined {
+  return transcripts.get(element);
+}
+
+/** Holds a transcript for an element record, as the probe does. For tests that build records by hand. */
+export function holdTranscript(element: SpeechElement, text: string): void {
+  transcripts.set(element, text);
+}
+
 interface MediaState {
   paused: boolean;
   time: number;

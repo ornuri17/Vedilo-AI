@@ -54,6 +54,13 @@ describe("the wave 2 probes", () => {
     expect(issues("speech-check", "read")).toEqual([]);
   });
 
+  it("media-frames (decision #285) only pauses, seeks and draws the media: a read with no target", () => {
+    expect(PROBES.at(-1)).toBe("media-frames");
+    expect(actionRiskFloor({ type: "probe", probe: "media-frames" })).toBe("read");
+    expect(activatesTarget("media-frames")).toBe(false);
+    expect(issues("media-frames", "read")).toEqual([]);
+  });
+
   it("leaves the risk floors of the probes before it as they were", () => {
     const floors = Object.fromEntries(PROBES.slice(0, PROBES.indexOf("motion-watch")).map((probe) => [probe, actionRiskFloor({ type: "probe", probe })]));
     expect(floors).toEqual({

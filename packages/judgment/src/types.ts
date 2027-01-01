@@ -42,6 +42,12 @@ export interface Check {
   emits: ResultVerdict[];
   /** True for a check that asks the model port. Such a check needs a recorded answer for every question it asks. */
   usesModel?: boolean;
+  /**
+   * True for a check that gives a failure verdict only when its rule defines it, and steps down to
+   * the next one the rule defines (decision #285): its `emits` may then list a failure verdict the rule
+   * leaves out. Every result is still checked against the rule.
+   */
+  verdictsFromRule?: boolean;
   /** Judges one page run. `observations` are in the order the harness ran them. */
   run(observations: Observation[], rule: Rule, context?: RunContext): CheckResult[];
 }
