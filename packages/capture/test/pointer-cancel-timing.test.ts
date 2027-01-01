@@ -42,6 +42,9 @@ function controlReads(close: number, lengths: number[], fraction: number, late: 
 
 describe("readsAround", () => {
   it("always holds the state the hover alone showed at each of the press's reads, and tells a pinned menu apart when the hover closes early enough", () => {
+    // The cases that go wrong, asserted once at the end: one expect per case would take seconds.
+    const misses: string[] = [];
+    let cases = 0;
     let pinnedChecked = 0;
     for (const close of CLOSES) {
       for (const lengths of READ_LENGTHS) {
@@ -55,7 +58,8 @@ describe("readsAround", () => {
                 for (const at of AT_FRACTIONS) {
                   // A hover menu, no press: the press read the menu as its own timer had it then.
                   const pressOpen = read[0] + (read[1] - read[0]) * at < close + skew;
-                  expect(seen, `close ${close}, reads ${lengths}, press read ${read}, skew ${skew}`).toContain(pressOpen);
+                  cases += 1;
+                  if (!seen.includes(pressOpen)) misses.push(`close ${close}, reads ${lengths}, at ${fraction}, press read ${read} at ${at}, skew ${skew}`);
                 }
               }
             }
@@ -63,12 +67,14 @@ describe("readsAround", () => {
             const longest = Math.max(...lengths);
             if (close + TIMER_SLACK_MS + OFF_POLL_MS + 2 * longest <= late[0]) {
               pinnedChecked += 1;
-              expect(around, `pinned, close ${close}, reads ${lengths}, late ${late}`).not.toContain(true);
+              if (around.includes(true)) misses.push(`pinned, close ${close}, reads ${lengths}, at ${fraction}, late ${late}`);
             }
           }
         }
       }
     }
+    expect(misses).toEqual([]);
+    expect(cases).toBe(CLOSES.length * READ_LENGTHS.length * AT_FRACTIONS.length * LATE_READS.length * (RELEASED_READS.length + 1) * SKEWS.length * AT_FRACTIONS.length);
     expect(pinnedChecked).toBeGreaterThan(800);
     // So with the default late read, a menu pinned open is reported whenever its hover closes within 1.5 s, with reads of up to 350 ms.
     expect(1500 + TIMER_SLACK_MS + OFF_POLL_MS + 2 * 350).toBeLessThanOrEqual(POINTER_CANCEL_DEFAULTS.lateMs);
