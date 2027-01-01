@@ -428,7 +428,8 @@ export type ProbeResult =
   | CharacterKeysProbe
   | PointerCancelProbe
   | DeviceMotionProbe
-  | SpeechProbe;
+  | SpeechProbe
+  | MediaFramesProbe;
 
 /**
  * Why the speech-check probe didn't transcribe a media element (decision #275):
@@ -500,6 +501,63 @@ export interface SpeechElement {
 export interface SpeechProbe {
   kind: "speech";
   elements: SpeechElement[];
+  evidence: EvidenceRef[];
+}
+
+/**
+ * Why the frame sampler stopped (decision #272): every time was sampled (`done`); the element has no
+ * data and isn't loading any (`no_data`, as with `preload="none"`: the sampler doesn't load it); it has
+ * no end to seek in, as a live stream (`live`); it has no picture (`no_picture`: an <audio>, or a video
+ * with no video track); its picture can't be read, because it comes from another origin without CORS
+ * (`cross_origin`); it can't be sought to the time, as when its server doesn't answer range requests
+ * (`not_seekable`: its picture would stay at another time than the frame says); the wait ran out; or
+ * it is gone. Every stop but `done` can come with fewer frames than asked, or none.
+ */
+export type MediaFramesStop = "done" | "no_data" | "live" | "no_picture" | "cross_origin" | "not_seekable" | "timeout" | "gone";
+
+/** One sampled frame as a result keeps it (decision #285): what the model call is keyed on (decision #272), never the picture. */
+export interface MediaFrameRef {
+  /** f1, f2, … in time order. */
+  id: string;
+  /** The media time it was sought to, in seconds. */
+  timeSec: number;
+  mediaType: "image/jpeg";
+  /** The JPEG's size and sha-256. */
+  bytes: number;
+  sha256: string;
+}
+
+/**
+ * One video element the media-frames probe looked at (decision #285). No picture, URL or page text
+ * is stored: the frames are refs. The pictures are held in memory for the run's checks only
+ * (capture's `heldMediaFrames`) and written only to an evidence store that keeps screenshots.
+ * - tag, index and key: the element, as in the media facts; key is absent when it isn't in the tree;
+ * - sound: whether it has sound, as the media facts read it: an input of the model questions;
+ * - times: where the sample times came from: `speech`, spread over the speech that the speech-check
+ *   probe of the same flow found in it, from its first word to its last (speechFromMs, speechToMs);
+ *   else `interval`, 0 and every 2 s;
+ * - frames: the frames taken, in time order; stop: why sampling ended; dropped: frames that didn't
+ *   fit the size cap even at the lowest quality and were not kept;
+ * - notSampled: why nothing was sampled: it is live, has no source, or is past the probe's cap.
+ */
+export interface SampledVideo {
+  tag: "video";
+  index: number;
+  key?: string;
+  sound: boolean | "unknown";
+  times: "speech" | "interval";
+  speechFromMs?: number;
+  speechToMs?: number;
+  frames: MediaFrameRef[];
+  stop?: MediaFramesStop;
+  dropped?: number;
+  notSampled?: "live" | "no-source" | "past-limit";
+}
+
+/** The media-frames probe (decision #285): still frames of each video element of the top document, up to its cap. */
+export interface MediaFramesProbe {
+  kind: "media-frames";
+  elements: SampledVideo[];
   evidence: EvidenceRef[];
 }
 

@@ -27,6 +27,7 @@ import {
   observePointer,
   observePointerCancel,
   observeReflow,
+  observeMediaFrames,
   observeSpeech,
   observeTextResize,
   observeTextSpacing,
@@ -54,6 +55,7 @@ import {
   type PlanFlow,
   type PlanStep,
   type Scenario,
+  type SpeechElement,
   type TargetRef,
   type TestFailure,
   type TraceStep,
@@ -274,7 +276,7 @@ async function runFlow(plan: ValidPlan, flow: PlanFlow, planOrigin: string, deps
 
       // 6. Act, settle and observe, through capture's trusted-input builders.
       const before = tree;
-      const observed = await act(session.page, context, flow, step, resolved, tree, guards, deps.open);
+      const observed = await act(session.page, context, flow, step, resolved, tree, guards, deps.open, run.observations);
       executed += 1;
       if (!observed) {
         trace.outcome = "skipped";
@@ -422,7 +424,14 @@ function resolveStep(step: PlanStep, tree: CapturedTree): Resolved {
   }
 }
 
-async function act(page: Page, context: ObserveContext, flow: PlanFlow, step: PlanStep, resolved: Resolved, tree: CapturedTree, guards: Guards, open: ExecutorDeps["open"]): Promise<Observed | null> {
+/** The speech-check results of a flow (and its follow-ups) so far, in run order. */
+function speechOfFlow(observations: Observation[], flowId: string): SpeechElement[] {
+  return observations
+    .filter((observation) => observation.context.flowId === flowId || observation.context.flowId.startsWith(`${flowId}/`))
+    .flatMap((observation) => observation.browser.probes.flatMap((probe) => (probe.kind === "speech" ? probe.elements : [])));
+}
+
+async function act(page: Page, context: ObserveContext, flow: PlanFlow, step: PlanStep, resolved: Resolved, tree: CapturedTree, guards: Guards, open: ExecutorDeps["open"], earlier: Observation[]): Promise<Observed | null> {
   const settle = settleBudgets(guards, step);
   const action = step.action;
   switch (action.type) {
@@ -491,6 +500,10 @@ async function act(page: Page, context: ObserveContext, flow: PlanFlow, step: Pl
           // Plays each audio and video element with Space on its own controls or a Play button near it, and transcribes
           // the audio the browser already received; the bytes stay in memory (decision #275). Only starts media: a read.
           return observeSpeech(page, context);
+        case "media-frames":
+          // Pauses each video element, seeks it to sample times and draws its picture, then puts it back; sends no input
+          // (decision #285). The times come from the speech this flow's speech-check steps found. Frames stay in memory.
+          return observeMediaFrames(page, context, { speech: speechOfFlow(earlier, flow.id) });
       }
       break;
     case "fill-view": {

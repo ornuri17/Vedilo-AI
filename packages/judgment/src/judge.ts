@@ -12,6 +12,7 @@ import {
   type Finding,
   type Phase1Criterion,
   type ProbeResult,
+  type Rule,
   type RuleLookup,
   type ValidFinding,
 } from "@vedilo/shared";
@@ -43,10 +44,12 @@ export interface JudgeInput {
 }
 
 /** Throws when a check returns something its contract doesn't allow: a programming error, never a verdict. */
-function assertContract(check: Check, result: CheckResult, ruleCriteria: string[]): void {
+function assertContract(check: Check, result: CheckResult, rule: Rule): void {
+  const ruleCriteria = rule.wcag;
   const where = `${check.ruleId} v${check.ruleVersion}`;
   if (result.ruleId !== check.ruleId || result.ruleVersion !== check.ruleVersion) throw new Error(`${where} returned a result for ${result.ruleId}`);
   if (!check.emits.includes(result.verdict)) throw new Error(`${where} returned ${result.verdict}, which it doesn't declare`);
+  if (result.verdict !== "pass" && result.verdict !== "inconclusive" && !ruleDefinesVerdict(rule, result.verdict)) throw new Error(`${where} returned ${result.verdict}, which the rule doesn't define`);
   if (result.criteria.length === 0 || result.criteria.some((criterion) => !ruleCriteria.includes(criterion))) {
     throw new Error(`${where} returned criteria ${result.criteria.join(", ")} outside the rule`);
   }
@@ -86,12 +89,15 @@ export function judge({ runId, observations, checks, rules, severity, model, not
     const rule = rules.get(check.ruleId, check.ruleVersion);
     if (!rule) throw new Error(`check for ${check.ruleId} v${check.ruleVersion}: the rule doesn't exist`);
     for (const verdict of check.emits) {
-      if (verdict !== "pass" && verdict !== "inconclusive" && !ruleDefinesVerdict(rule, verdict)) {
+      if (verdict !== "pass" && verdict !== "inconclusive" && !ruleDefinesVerdict(rule, verdict) && !check.verdictsFromRule) {
         throw new Error(`check for ${check.ruleId} declares ${verdict}, which the rule doesn't define`);
       }
     }
+    if (check.verdictsFromRule && !check.emits.some((verdict) => verdict !== "pass" && verdict !== "inconclusive" && ruleDefinesVerdict(rule, verdict))) {
+      throw new Error(`check for ${check.ruleId} gives failures only as its rule defines them, and the rule defines none of ${check.emits.join(", ")}`);
+    }
     for (const result of check.run(observations, rule, context)) {
-      assertContract(check, result, rule.wcag);
+      assertContract(check, result, rule);
       results.push(result);
     }
   }

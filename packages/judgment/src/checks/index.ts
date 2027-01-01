@@ -48,3 +48,5 @@ export { MEDIA_CHECKS, alternativePresent, captionsPresent, descriptionOrAlterna
 export { askMediaFrames, MEDIA_FRAMES_INSTRUCTIONS, MEDIA_FRAMES_PROMPT_VERSION, MEDIA_FRAMES_QUESTION_IDS, type MediaFramesAnswer, type MediaFramesElement, type MediaFrameFact, type MediaFramesOutcome, type MediaFramesRule } from "./media-frames.ts";
 export { REFRESH_CHECKS, metaRefresh, TWENTY_HOURS_S } from "./refresh.ts";
 export { ERROR_PREVENTION_CHECKS, errorPrevention, ERROR_PREVENTION_PROMPT_VERSION } from "./error-prevention.ts";
+// Not in CHECKS: the 1.2.x checks over the speech and frame answers, registered with their rules by card L12 (decision #285).
+export { MEDIA_VERDICT_CHECKS, MEDIA_FRAMES_RULE, speechCaptions, speechTranscript, descriptionOrAlternativeSeen, audioDescriptionSeen, withShownNeverSaid } from "./media-verdicts.ts";

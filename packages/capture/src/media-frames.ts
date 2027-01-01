@@ -13,8 +13,8 @@
 // element is put back at its time, and played again if it was playing. Frames are kept in memory
 // and handed back, and written only to an evidence store that keeps screenshots.
 
-import type { Locator } from "playwright";
-import type { EvidenceRef } from "@vedilo/shared";
+import type { ElementHandle, Locator } from "playwright";
+import type { EvidenceRef, MediaFramesStop } from "@vedilo/shared";
 import type { EvidenceStore } from "./evidence.ts";
 
 /**
@@ -59,16 +59,8 @@ export interface MediaFrame {
   height: number;
 }
 
-/**
- * Why sampling stopped: every time was sampled (`done`); the element has no data and isn't loading
- * any (`no_data`, as with `preload="none"`: the sampler doesn't load it); it has no end to seek in, as
- * a live stream (`live`); it has no picture (`no_picture`: an <audio>, or a video with no video
- * track); its picture can't be read, because it comes from another origin without CORS
- * (`cross_origin`); it can't be sought to the time, as when its server doesn't answer range requests
- * (`not_seekable`: its picture would stay at another time than the frame says); the wait ran out; or
- * it is gone. Every stop but `done` can come with fewer frames than asked, or none.
- */
-export type MediaFramesStop = "done" | "no_data" | "live" | "no_picture" | "cross_origin" | "not_seekable" | "timeout" | "gone";
+/** Why sampling stopped: the type is shared, because the media-frames probe stores it (decision #285). */
+export type { MediaFramesStop };
 
 export interface MediaFramesSample {
   frames: MediaFrame[];
@@ -247,13 +239,14 @@ export function sampleTimes(options: Pick<MediaFramesOptions, "times" | "interva
  * Samples still frames of the video element `media` at the sample times, in the media's own time,
  * seeking to each. Stops early and says why when the element has no data, is live, has no picture or
  * one it may not read, can't be sought, is gone or the wait runs out. The element is put back at
- * its time and play state.
+ * its time and play state. A handle given stays the caller's to dispose.
  */
-export async function sampleMediaFrames(media: Locator, options: MediaFramesOptions = {}): Promise<MediaFramesSample> {
+export async function sampleMediaFrames(media: Locator | ElementHandle<Node>, options: MediaFramesOptions = {}): Promise<MediaFramesSample> {
   const deadline = Date.now() + (options.timeoutMs ?? MEDIA_FRAME_TIMEOUT_MS);
   const left = () => Math.max(0, deadline - Date.now());
   const store = options.evidence && options.evidence.accepts?.("screenshot") !== false ? options.evidence : undefined;
-  const handle = await media.elementHandle({ timeout: 1000 }).catch(() => null);
+  const owned = "elementHandle" in media;
+  const handle = owned ? await media.elementHandle({ timeout: 1000 }).catch(() => null) : media;
   if (!handle) return { frames: [], stop: "gone", dropped: 0, evidence: [] };
   const frames: MediaFrame[] = [];
   let dropped = 0;
@@ -278,7 +271,7 @@ export async function sampleMediaFrames(media: Locator, options: MediaFramesOpti
     }
   } finally {
     if (start?.state === "ready") await handle.evaluate(IN_PAGE_RESTORE, { time: start.time, playing: start.playing, waitMs: RESTORE_WAIT_MS }).catch(() => undefined);
-    await handle.dispose().catch(() => undefined);
+    if (owned) await handle.dispose().catch(() => undefined);
   }
   const evidence: EvidenceRef[] = [];
   if (store) for (const frame of frames) evidence.push(await store.put("screenshot", `${options.name ?? "media"}-frame-${frame.id}.jpg`, Buffer.from(frame.data, "base64")));

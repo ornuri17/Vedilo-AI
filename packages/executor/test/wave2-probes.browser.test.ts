@@ -141,4 +141,21 @@ describe("an unbuilt wave 2 probe", () => {
     expect(run.flows.map((entry) => [entry.flowId, entry.status])).toEqual([["speech", "completed"]]);
     expect(run.observations.flatMap((observation) => observation.browser.probes)).toEqual([{ kind: "speech", elements: [], evidence: [] }]);
   });
+
+  // Decision #285: after a speech-check step, the media-frames step reads the view and, with no video, samples nothing.
+  it("media-frames completes its flow after speech-check with one media-frames observation and no element on a page with no media", async () => {
+    const steps: PlanFlow["steps"] = [
+      { id: "s1", intent: "look for speech", action: { type: "probe", probe: "speech-check" }, risk: "read", pre: [], post: [], settleBudgetMs: 500, expect: [] },
+      { id: "s2", intent: "take frames of the video", action: { type: "probe", probe: "media-frames" }, risk: "read", pre: [], post: [], settleBudgetMs: 500, expect: [] },
+    ];
+    const flows: PlanFlow[] = [{ id: "frames", scenario: "initial-state", goal: "take frames of the video", dependsOn: [], allowedSensitiveActions: [], stop: { kind: "all-steps" }, steps }];
+    const candidate: Plan = { format: "ally-ai.plan/v1", planId: "plan_frames_test", target: { url: `${APP}/`, classification: "form", confidence: 1 }, source: "reference-planner", createdAt: "2027-01-01T00:00:00Z", flows };
+    const validation = validatePlan(candidate, rules);
+    if (!validation.ok) throw new Error(JSON.stringify(validation.issues));
+    const approval = { planHash: planHash(candidate), kind: "fixture" as const, approvedBy: "test", approvedAt: "2027-01-01T00:00:00Z", fingerprint: [] };
+    const run = await runPlan(validation.value, approval, { runId: "run_frames_test", open, evidence: new MemoryEvidenceStore("run_frames_test"), environment: ENVIRONMENT, guards, allowFixtureApprovals: true });
+    expect(run.testFailures).toEqual([]);
+    expect(run.flows.map((entry) => [entry.flowId, entry.status])).toEqual([["frames", "completed"]]);
+    expect(run.observations.flatMap((observation) => observation.browser.probes)).toEqual([{ kind: "speech", elements: [], evidence: [] }, { kind: "media-frames", elements: [], evidence: [] }]);
+  });
 });
