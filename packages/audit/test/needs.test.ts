@@ -4,7 +4,6 @@
 import { describe, expect, it } from "vitest";
 import { CHECKS, TIMING_CHECKS } from "@vedilo/judgment";
 import { createRegistry } from "@vedilo/kb";
-import type { Rule } from "@vedilo/shared";
 import { knowledge, NEED_REASONS, NEEDS, NOT_OFFERED, PROBE_REASONS, selectChecks, unmetNeed } from "../src/index.ts";
 
 const { rules } = knowledge();
@@ -34,7 +33,7 @@ describe("needs.ts", () => {
 describe("selectChecks for one view", () => {
   const { run, notTested } = selectChecks(rules, VIEW);
 
-  it("runs the eleven one-view rules and nothing that asks a model", () => {
+  it("runs the twelve one-view rules and nothing that asks a model", () => {
     expect(run.map((check) => check.ruleId).sort()).toEqual([
       "rule.controls.accessible-name",
       "rule.forms.input-purpose",
@@ -47,6 +46,7 @@ describe("selectChecks for one view", () => {
       "rule.media.live-captions",
       "rule.reading.meaningful-sequence",
       "rule.tables.structure",
+      "rule.timing.meta-refresh",
     ]);
     expect(run.some((check) => check.usesModel)).toBe(false);
   });
@@ -90,16 +90,12 @@ describe("selectChecks for one view", () => {
 });
 
 describe("a probe audit doesn't offer (decision #103)", () => {
-  // The 2.2.1 rule lands in its own card; this stand-in has only its id and criterion.
-  const PAGE_TIMER: Rule = {
-    id: "rule.timing.page-timer", version: 1, wcag: ["2.2.1"], appliesWhen: ["test"], preconditions: [],
-    requiredEvidence: { suspected_failure: ["test"], pass: ["test"] }, acceptedImplementations: [], notThisRule: [], inconclusiveWhen: [], limitations: ["test rule"], minEvidenceStrength: "browser_interaction",
-  };
-  const registry = createRegistry([...rules.all(), PAGE_TIMER]);
+  // The 2.2.1 rule is in kb/rules since issue #180.
+  const registry = rules;
   const everything = new Set(["view", "step", "keyboard", "keyboard-focus", "tab-reach", "paste", "hover", "widgets", "inputs", "pointer", "model"] as const);
 
   it("lists the clock-advance rule as not tested, with the reason, whatever the call offers and with or without its check", () => {
-    for (const checks of [CHECKS, [...CHECKS, ...TIMING_CHECKS]]) {
+    for (const checks of [CHECKS, CHECKS.filter((check) => !TIMING_CHECKS.includes(check))]) {
       for (const met of [VIEW, everything]) {
         const result = selectChecks(registry, met, checks);
         expect(result.run.map((check) => check.ruleId)).not.toContain("rule.timing.page-timer");
@@ -112,7 +108,7 @@ describe("a probe audit doesn't offer (decision #103)", () => {
   });
 
   it("changes nothing while the rule isn't loaded", () => {
-    expect(rules.has("rule.timing.page-timer")).toBe(false);
-    expect(selectChecks(rules, VIEW).notTested.some((entry) => entry.ruleId === "rule.timing.page-timer")).toBe(false);
+    const without = createRegistry(rules.all().filter((rule) => rule.id !== "rule.timing.page-timer"));
+    expect(selectChecks(without, VIEW, CHECKS.filter((check) => !TIMING_CHECKS.includes(check))).notTested.some((entry) => entry.ruleId === "rule.timing.page-timer")).toBe(false);
   });
 });

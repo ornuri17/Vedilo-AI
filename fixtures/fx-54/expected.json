@@ -1,0 +1,23 @@
+{
+  "fixture": "fx-54",
+  "title": "A meta refresh reloads the sign-up page after 600 s",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-54.d1",
+      "wcag": "2.2.1",
+      "verdict": "confirmed_failure",
+      "rule": "rule.timing.meta-refresh",
+      "severity": "serious",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The head has <meta http-equiv=\"refresh\" content=\"600\">: the page reloads after 10 minutes, losing what was typed, and the user can't turn it off, adjust or extend it (W3C failure F41)."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

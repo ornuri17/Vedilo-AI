@@ -421,6 +421,35 @@
         "fx-41.p3",
         "fx-43.p4"
       ]
+    },
+    "rule.timing.meta-refresh": {
+      "fixtures": [
+        "fx-53",
+        "fx-54"
+      ],
+      "defects": [
+        "fx-53.d1",
+        "fx-54.d1"
+      ],
+      "passes": []
+    },
+    "rule.timing.page-timer": {
+      "fixtures": [
+        "fx-53",
+        "fx-55",
+        "fx-56",
+        "fx-57",
+        "fx-58"
+      ],
+      "defects": [
+        "fx-55.d1",
+        "fx-56.d1"
+      ],
+      "passes": [
+        "fx-53.p1",
+        "fx-57.p1",
+        "fx-58.p1"
+      ]
     }
   }
 }

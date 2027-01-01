@@ -20,9 +20,9 @@ describe("a perfect run", () => {
   it("is valid and detects every seeded defect with the expected verdict", () => {
     expect(card.invalid).toEqual([]);
     expect(card.warnings).toEqual([]);
-    expect(card.suite.recall).toEqual({ num: 41, den: 41 });
-    expect(card.suite.recallCriticalSerious).toEqual({ num: 24, den: 24 });
-    expect(card.suite.verdictAgreement).toEqual({ num: 41, den: 41 });
+    expect(card.suite.recall).toEqual({ num: 45, den: 45 });
+    expect(card.suite.recallCriticalSerious).toEqual({ num: 28, den: 28 });
+    expect(card.suite.verdictAgreement).toEqual({ num: 45, den: 45 });
     expect(card.falsePositives).toEqual([]);
   });
 
@@ -43,8 +43,8 @@ describe("a perfect run", () => {
     });
   });
 
-  it("reports a row for each of the 23 criteria", () => {
-    expect(card.criteria).toHaveLength(23);
+  it("reports a row for each of the 24 criteria", () => {
+    expect(card.criteria).toHaveLength(24);
     expect(card.criteria.every((entry) => rate(entry.recall) === 1)).toBe(true);
     // label-present cites 1.3.1 and 3.3.2, so its four findings count in both rows
     expect(row(card, "3.3.2").confirmedPrecision).toEqual({ num: 5, den: 5 });
@@ -70,7 +70,7 @@ describe("an empty run", () => {
   const card = score([load(emptyResults(suite, rules))], suite, targets);
 
   it("has zero recall, no precision to speak of, and fails recall targets", () => {
-    expect(card.suite.recall).toEqual({ num: 0, den: 41 });
+    expect(card.suite.recall).toEqual({ num: 0, den: 45 });
     expect(card.suite.confirmedPrecision).toEqual({ num: 0, den: 0 });
     expect(status(card)).toMatchObject({ recallOverallMin: "fail", confirmedPrecisionMin: "n/a", inconclusiveRateMax: "n/a" });
     expect(card.testFailures).toEqual([
@@ -91,8 +91,8 @@ describe("the imperfect run", () => {
 
   it("misses the dropped defect and the one reported from the wrong scenario", () => {
     expect(card.defects.filter((defect) => defect.detectedRuns < defect.runs).map((defect) => defect.id)).toEqual(["fx-13.d1", "fx-18.d1"]);
-    expect(card.suite.recall).toEqual({ num: 39, den: 41 });
-    expect(card.suite.recallCriticalSerious).toEqual({ num: 23, den: 24 });
+    expect(card.suite.recall).toEqual({ num: 43, den: 45 });
+    expect(card.suite.recallCriticalSerious).toEqual({ num: 27, den: 28 });
     expect(row(card, "2.4.3").recall).toEqual({ num: 3, den: 4 }); // fx-23, fx-37 and fx-38 are still found
   });
 
@@ -111,7 +111,7 @@ describe("the imperfect run", () => {
       ["fx-18", "2.4.3", "page, scenario empty-submit", null],
     ]);
     expect(card.suite.correctFixtureFalsePositives).toEqual({ confirmed: 0, suspected: 1 });
-    expect(card.suite.confirmedPrecision).toEqual({ num: 24, den: 25 });
+    expect(card.suite.confirmedPrecision).toEqual({ num: 26, den: 27 });
     // 95.7%: one confirmed false positive in 23 still passes the 95% target
     expect(status(card).confirmedPrecisionMin).toBe("pass");
   });
@@ -119,7 +119,7 @@ describe("the imperfect run", () => {
   it("counts a downgraded verdict toward recall but reports the disagreement", () => {
     const fx03 = card.defects.find((defect) => defect.id === "fx-03.d1")!;
     expect(fx03).toMatchObject({ detectedRuns: 1, verdicts: ["suspected_failure"], expectedVerdict: "confirmed_failure" });
-    expect(card.suite.verdictAgreement).toEqual({ num: 38, den: 39 });
+    expect(card.suite.verdictAgreement).toEqual({ num: 42, den: 43 });
   });
 
   it("reports partly found defects and findings under a different rule id", () => {
@@ -131,7 +131,7 @@ describe("the imperfect run", () => {
   });
 
   it("counts inconclusive checks, unexpected test failures and incomplete flows", () => {
-    expect(card.suite.inconclusiveRate).toEqual({ num: 3, den: 104 });
+    expect(card.suite.inconclusiveRate).toEqual({ num: 3, den: 111 });
     expect(card.testFailures).toEqual([{ run: "run_imperfect", fixture: "fx-15", reason: "budget_exceeded", problem: "unexpected" }]);
     expect(card.suite.flowCompletion.den - card.suite.flowCompletion.num).toBe(1);
   });
@@ -141,18 +141,18 @@ describe("several runs", () => {
   const card = score([load(perfectResults(suite, rules)), load(flippedResults(suite, rules))], suite, targets);
 
   it("pools recall and measures stability and reproducibility", () => {
-    expect(card.suite.recall).toEqual({ num: 81, den: 82 });
+    expect(card.suite.recall).toEqual({ num: 89, den: 90 });
     expect(row(card, "4.1.3").recall).toEqual({ num: 1, den: 2 });
     expect(row(card, "4.1.3").stability).toEqual({ num: 4, den: 5 });
-    expect(card.suite.verdictStability).toEqual({ num: 98, den: 99 });
-    expect(card.suite.reproducibility).toEqual({ num: 60, den: 61 });
+    expect(card.suite.verdictStability).toEqual({ num: 105, den: 106 });
+    expect(card.suite.reproducibility).toEqual({ num: 64, den: 65 });
     expect(card.defects.find((defect) => defect.id === "fx-08.d1")).toMatchObject({ runs: 2, detectedRuns: 1 });
   });
 
   it("is stable across identical runs", () => {
     const twice = score([load(perfectResults(suite, rules)), load(perfectResults(suite, rules, "run_again"))], suite, targets);
-    expect(twice.suite.verdictStability).toEqual({ num: 99, den: 99 });
-    expect(twice.suite.reproducibility).toEqual({ num: 61, den: 61 });
+    expect(twice.suite.verdictStability).toEqual({ num: 106, den: 106 });
+    expect(twice.suite.reproducibility).toEqual({ num: 65, den: 65 });
     expect(status(twice)).toMatchObject({ verdictStabilityMin: "pass", reproducibilityMin: "pass" });
   });
 });
@@ -207,7 +207,7 @@ describe("run states (issue #146)", () => {
     expect(withSmall.suite.verdictStability).toEqual(twoDesktop.suite.verdictStability);
     expect(withSmall.suite.reproducibility).toEqual(twoDesktop.suite.reproducibility);
     expect(score([load(desktop), load(small)], suite, targets).suite.verdictStability).toBeNull();
-    expect(withSmall.suite.recall).toEqual({ num: 83, den: 83 });
+    expect(withSmall.suite.recall).toEqual({ num: 91, den: 91 });
   });
 });
 
@@ -274,8 +274,21 @@ describe("model-judged rules find their seeded defects and nothing else (issue #
   });
 
   it("checks only the fixtures a run's state scores", () => {
-    const card = scoreAgainstItself(() => undefined, "small-320");
+    // Desktop entries put in the 320 run, which doesn't score them: fx-17 without its 2.4.6 finding,
+    // and fx-01 with one. Either would be a problem if the check read fixtures outside the state.
+    const desktop = perfectResults(suite, rules, "run_model", "desktop-1280");
+    const fx17 = structuredClone(fixtureIn(desktop, "fx-17"));
+    const extra = fx17.findings.find((finding) => finding.rule.id === "rule.labels.descriptive")!;
+    fx17.findings = fx17.findings.filter((finding) => finding !== extra);
+    const fx01 = structuredClone(fixtureIn(desktop, "fx-01"));
+    fx01.findings.push({ ...extra, id: "fx-01-extra", flowId: fx01.flows[0]!.flowId, element: { ...extra.element!, name: "Next", semanticKey: "fx-01:button:Next" } });
+    const card = scoreAgainstItself((results) => results.fixtures.push(fx17, fx01), "small-320");
+    expect(card.suite.recall).toEqual({ num: 1, den: 1 });
     expect(card.modelRuleProblems).toEqual([]);
+    // The same two entries in the desktop run are both reported.
+    const inDesktop = structuredClone(desktop);
+    inDesktop.fixtures = inDesktop.fixtures.map((fixture) => (fixture.fixture === "fx-17" ? fx17 : fixture.fixture === "fx-01" ? fx01 : fixture));
+    expect(score([load(inDesktop)], suite, targets).modelRuleProblems.map((problem) => `${problem.fixture} ${problem.problem}`)).toEqual(["fx-01 finding_without_seeded_defect", "fx-17 seeded_defect_missed"]);
   });
 });
 
@@ -385,12 +398,12 @@ describe("duplicate findings", () => {
   it("counts only the first finding per pair key as a true positive", () => {
     expect(card.invalid).toEqual([]);
     expect(row(card, "1.3.5").confirmedPrecision).toEqual({ num: 1, den: 3 });
-    expect(card.suite.confirmedPrecision).toEqual({ num: 35, den: 37 });
+    expect(card.suite.confirmedPrecision).toEqual({ num: 37, den: 39 });
     expect(status(card).confirmedPrecisionMin).toBe("fail");
   });
 
   it("still detects the defect once and reports the repeats as duplicates, not false positives", () => {
-    expect(card.suite.recall).toEqual({ num: 41, den: 41 });
+    expect(card.suite.recall).toEqual({ num: 45, den: 45 });
     expect(card.defects.find((defect) => defect.id === "fx-14.d1")).toMatchObject({ detectedRuns: 1, verdicts: ["confirmed_failure"] });
     expect(card.falsePositives).toEqual([]);
     expect(card.duplicates.map((duplicate) => [duplicate.findingId, duplicate.duplicateOf, duplicate.defectId, duplicate.key])).toEqual([
@@ -403,7 +416,7 @@ describe("duplicate findings", () => {
   it("judges duplicates within each run, not across runs", () => {
     const twice = score([load(perfectResults(suite, rules)), load(perfectResults(suite, rules, "run_again"))], suite, targets);
     expect(twice.duplicates).toEqual([]);
-    expect(twice.suite.confirmedPrecision).toEqual({ num: 70, den: 70 });
+    expect(twice.suite.confirmedPrecision).toEqual({ num: 74, den: 74 });
   });
 });
 
@@ -427,7 +440,7 @@ describe("additional instances of a page-scope defect", () => {
     const card = score([load(results)], suite, targets);
     expect(card.invalid).toEqual([]);
     expect(row(card, "2.4.7").suspectedPrecision).toEqual({ num: 1, den: 1 });
-    expect(card.suite.suspectedPrecision).toEqual({ num: 26, den: 26 });
+    expect(card.suite.suspectedPrecision).toEqual({ num: 28, den: 28 });
     expect(card.additionalInstances.map((instance) => [instance.findingId, instance.instanceOf, instance.defectId, instance.target])).toEqual([
       ["fx-11-f2", firstId, "fx-11.d1", 'textbox "Work email"'],
       ["fx-11-f3", firstId, "fx-11.d1", 'textbox "Password"'],

@@ -31,6 +31,8 @@ defaults:
   rule.media.description-or-alternative: serious
   rule.media.audio-description: moderate
   rule.media.live-captions: serious
+  rule.timing.meta-refresh: serious
+  rule.timing.page-timer: serious
 # A finding whose defect stops a keyboard user completing the flow is raised to this severity.
 escalations:
   blocksKeyboardCompletion: critical

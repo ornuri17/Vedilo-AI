@@ -1,0 +1,21 @@
+{
+  "fixture": "fx-58",
+  "title": "Correct alternative: after 3 minutes a newsletter dialog appears, which is no time limit",
+  "kind": "correct",
+  "page": "index.html",
+  "defects": [],
+  "passes": [
+    {
+      "id": "fx-58.p1",
+      "wcag": "2.2.1",
+      "rule": "rule.timing.page-timer",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "A modal dialog, Get planning tips, with Subscribe and No thanks, appears after 3 minutes. It says nothing about time running out. The clock probe stops at it, at 5 minutes, so it reads not_tested, needing a person, with the reason that a time limit after it wasn't reached."
+    }
+  ],
+  "testFailures": []
+}

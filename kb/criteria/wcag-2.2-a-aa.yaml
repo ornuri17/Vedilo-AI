@@ -8,7 +8,7 @@
 #   vediloCan: flag    Vedilo can at most flag it; a person must check it (personReason, lookAt).
 # A new rule also edits this list and bumps `version`; so does any other change to it.
 format: ally-ai.criteria/v1
-version: 5
+version: 6
 criteria:
   - id: "1.1.1"
     title: Non-text Content
@@ -163,7 +163,7 @@ criteria:
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable
     vediloCan: flag
-    rules: []
+    rules: [rule.timing.meta-refresh, rule.timing.page-timer]
     personReason: The browser sees page timers, not server timers; and whether a limit is essential or real-time (the criterion's exceptions) is a judgement.
     lookAt: Timers, timed redirects and session-expiry warnings, and any control to turn off, adjust or extend them.
   - id: "2.2.2"

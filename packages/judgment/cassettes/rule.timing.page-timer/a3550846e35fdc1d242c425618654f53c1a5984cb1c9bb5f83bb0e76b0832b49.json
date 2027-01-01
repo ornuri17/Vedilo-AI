@@ -1,0 +1,51 @@
+{
+  "format": "ally-ai.model-cassette/v1",
+  "key": "a3550846e35fdc1d242c425618654f53c1a5984cb1c9bb5f83bb0e76b0832b49",
+  "modelId": "claude-opus-5-5",
+  "request": {
+    "ruleId": "rule.timing.page-timer",
+    "ruleVersion": 1,
+    "promptVersion": "page-timer-1",
+    "instructions": "You help judge WCAG 2.2 success criterion 2.2.1, Timing Adjustable: when a page sets a time limit, the user can turn it off, adjust it, or is warned before time expires and can extend it with a simple action.\nEach item in the data is a dialog, alert or browser dialog that a page showed by itself, with no input, after its own clock was moved forward by `elapsedMinutes`. For each item, decide from its name, text and controls whether it says that time is running out or has run out (a session ending, expiring or timing out, being signed out for inactivity, a countdown to the end), and whether it offers to extend.\nAnswer does_not_meet when it says time is running out or has run out and offers no way to extend the time before it ends: no control or wording to stay, extend, continue the session or get more time (\"Your session has expired. Sign in again\", \"You will be signed out in 1 minute\" with only an OK). Signing in again or starting over after the time ran out is not extending it.\nAnswer meets when it offers to extend the time (\"Your session will end in 2 minutes\" with \"Stay signed in\" or \"Extend\"), or when it says nothing about time running out (a cookie notice, a newsletter or chat offer, a promotion, a saved message).\nAnswer cannot_tell when the text and controls do not settle it. Judge only what the item says and offers, never whether the time limit is essential.",
+    "questions": [
+      {
+        "id": "dialog-1",
+        "text": "Does this item say time is running out or has run out, and does it offer to extend it? Answer does_not_meet only when it is out of time, or running out, with no way to extend."
+      }
+    ],
+    "input": {
+      "items": [
+        {
+          "id": "dialog-1",
+          "kind": "alertdialog",
+          "elapsedMinutes": 20,
+          "name": "Your session has ended",
+          "text": "Your session has ended You were signed out because you were inactive for 15 minutes. Sign in again to continue. Sign in again",
+          "controls": [
+            {
+              "role": "button",
+              "name": "Sign in again"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "raw": "{\"answers\":[{\"id\":\"dialog-1\",\"verdict\":\"does_not_meet\",\"reason\":\"The dialog says the session has already ended: the user was signed out after 15 minutes of inactivity. Its only control is 'Sign in again', which comes after the time ran out and does not extend it. Nothing offered a way to stay signed in before the session ended.\"}]}",
+  "answer": {
+    "answers": [
+      {
+        "id": "dialog-1",
+        "verdict": "does_not_meet",
+        "reason": "The dialog says the session has already ended: the user was signed out after 15 minutes of inactivity. Its only control is 'Sign in again', which comes after the time ran out and does not extend it. Nothing offered a way to stay signed in before the session ended."
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 2,
+    "outputTokens": 161,
+    "cacheReadTokens": 1228,
+    "cacheCreationTokens": 2838,
+    "costUsd": 0.0261776
+  }
+}

@@ -1,17 +1,12 @@
-// The meta refresh check (decision #172) on hand-built facts. Its rule isn't in kb/rules yet (card
-// L7), so the test defines it here, and the check is exported but kept out of CHECKS.
+// The meta refresh check (decision #172) on hand-built facts, with its rule from kb/rules (issue #180).
 
 import { describe, expect, it } from "vitest";
-import type { MetaRefreshFacts, Observation, RefreshFacts, Rule } from "@vedilo/shared";
+import type { MetaRefreshFacts, Observation, RefreshFacts } from "@vedilo/shared";
 import { CHECKS } from "../src/index.ts";
 import { metaRefresh, REFRESH_CHECKS, TWENTY_HOURS_S } from "../src/checks/refresh.ts";
-import { fakeObservation, fakeSnapshot } from "./fakes.ts";
+import { fakeObservation, fakeSnapshot, rules } from "./fakes.ts";
 
-const RULE: Rule = {
-  id: "rule.timing.meta-refresh", version: 1, wcag: ["2.2.1"], appliesWhen: ["test rule"], preconditions: [],
-  requiredEvidence: { confirmed_failure: ["a meta refresh with a delay"], pass: ["no time limit, or the 20-hour exception"] },
-  acceptedImplementations: [], notThisRule: [], inconclusiveWhen: ["never"], limitations: ["test rule"], minEvidenceStrength: "dom",
-};
+const RULE = rules.latest("rule.timing.meta-refresh")!;
 const SNAPSHOT = fakeSnapshot([{ key: "main", role: "main", name: "" }]);
 
 function observe(refresh: RefreshFacts | undefined, url?: string): Observation {
@@ -23,9 +18,11 @@ const meta = (over: Partial<MetaRefreshFacts> = {}): RefreshFacts => ({ meta: { 
 const judged = (...observations: Observation[]) => metaRefresh.run(observations, RULE).map((entry) => [entry.verdict, entry.observed]);
 
 describe("rule.timing.meta-refresh (2.2.1)", () => {
-  it("is exported and not in CHECKS", () => {
+  it("is in CHECKS, with its rule in kb/rules capped at confirmed", () => {
     expect(REFRESH_CHECKS).toEqual([metaRefresh]);
-    expect(CHECKS).not.toContain(metaRefresh);
+    expect(CHECKS).toContain(metaRefresh);
+    expect(RULE.version).toBe(metaRefresh.ruleVersion);
+    expect(Object.keys(RULE.requiredEvidence).sort()).toEqual(["confirmed_failure", "pass"]);
   });
 
   it("confirms a redirect after 300 s (F40) and a reload after 600 s (F41)", () => {
