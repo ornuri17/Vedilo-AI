@@ -14,5 +14,5 @@ Why not the card's other ideas:
 
 **Tested** (`packages/capture/test/character-keys.browser.test.ts`). The test wraps the fresh page so each `popup` event reaches the probe late (`holdingPopups`):
 - x opens a page by `window.open`, by `window.open` with `noopener`, and by a page script clicking a `target="_blank"` link, with the event held back 300 ms, 1 s and 3 s (12 times the key's wait). x is credited with one popup in all nine. A `window.open` into `_self` is a navigation and no popup.
-- A timer opens a popup once, in the watch with no key, or every 1.5 s, with the event on time or held back 2 s into the keys' waits. Each time the popup is in `ownChanges`, and no key is credited or left unconfirmed.
+- A timer opens a popup once, in the watch with no key (made 7 s long in this test, so that the popup is in it also when the page settles seconds late, as on CI), or every 1.5 s, with the event on time or held back 6 s, past the watch into the keys' waits. Each time the popup is in `ownChanges`, and no key is credited or left unconfirmed.
 - Both tests fail on the code before this change, and the existing popup-and-alert test still gives `[a: native alert, x: popup]`.

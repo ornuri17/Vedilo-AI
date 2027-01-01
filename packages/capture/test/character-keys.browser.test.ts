@@ -167,16 +167,20 @@ describe("character-keys on pages built in the test", () => {
   });
 
   it("never credits a key with a popup the page opens by itself, however late Playwright reports it", { timeout: 300_000 }, async () => {
-    // A popup a timer opens once in the probe's watch with no key (about 3.75 s after the load), or
-    // every 1.5 s; its report on time, or held back 2 s, into the keys' waits. It is the page's own
-    // change each time: no key is credited with it or followed up for it.
+    // A popup a timer opens once in the probe's watch with no key, or every 1.5 s; its report on
+    // time, or held back past the watch's end, into the keys' waits. It is the page's own change
+    // each time: no key is credited with it or followed up for it.
+    // The timer counts from the load, but the watch starts only once the page has settled, which on a
+    // busy machine is seconds after its 2.5 s least age (the CI run of PR #267, at 3.75 s): a watch of
+    // 7 s, with the popup 4 s into its earliest start, takes a settle up to 4 s late. The held report
+    // comes 6 s after the popup, past the watch's end when the settle is up to 3 s late.
     const timers = {
-      once: '<script>addEventListener("load", () => setTimeout(() => window.open("/ad"), 3750));</script>',
+      once: '<script>addEventListener("load", () => setTimeout(() => window.open("/ad"), 6500));</script>',
       every: '<script>setInterval(() => window.open("/ad"), 1500);</script>',
     };
-    const cases = (["once", "every"] as const).flatMap((timer) => [0, 2000].map((hold) => ({ timer, hold })));
+    const cases = (["once", "every"] as const).flatMap((timer) => [0, 6000].map((hold) => ({ timer, hold })));
     const outcomes = await Promise.all(cases.map(async ({ timer, hold }) => {
-      const run = await pressCharacterKeys(opener(`<p>Page</p>${timers[timer]}`, hold).open, { keys: ["a", "s", "x", "/"] });
+      const run = await pressCharacterKeys(opener(`<p>Page</p>${timers[timer]}`, hold).open, { keys: ["a", "s", "x", "/"], watchMs: 7000 });
       return { timer, hold, stopped: run.stopped, shortcuts: run.shortcuts, unconfirmed: run.unconfirmed, ownChanges: run.ownChanges };
     }));
     expect(outcomes).toEqual(cases.map((entry) => ({ ...entry, stopped: "done", shortcuts: [], unconfirmed: [], ownChanges: [{ kind: "popup" }] })));
