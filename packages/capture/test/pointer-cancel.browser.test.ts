@@ -48,10 +48,11 @@ const mainKey = async (page: Page) => keyOf((await captureTree(page)).snapshot, 
 
 /**
  * Slows the probe down on `page`, as load does: each pointer move and release waits the next delay
- * of `cycle` once it is made, and each read of the tree waits the next one before it reads. The input
- * is still the browser's: the wrapper only waits around page.mouse.
+ * of `cycle` once it is made, and each read of the tree waits the next one before it reads, or, with
+ * `readThenWait`, once it has read (as when the probe's own work on the tree is slow). The input is
+ * still the browser's: the wrapper only waits around page.mouse.
  */
-async function slowDown(page: Page, cycle: readonly number[]) {
+async function slowDown(page: Page, cycle: readonly number[], readThenWait = false) {
   let next = 0;
   const wait = () => new Promise((resolve) => setTimeout(resolve, cycle[next++ % cycle.length]));
   const { mouse } = page;
@@ -62,8 +63,11 @@ async function slowDown(page: Page, cycle: readonly number[]) {
   const cdp = await cdpSession(page);
   const send = cdp.send.bind(cdp) as (method: string, params?: object) => Promise<unknown>;
   (cdp as { send: typeof send }).send = async (method, params) => {
-    if (method === "Accessibility.getFullAXTree") await wait();
-    return send(method, params);
+    if (method !== "Accessibility.getFullAXTree") return send(method, params);
+    if (!readThenWait) await wait();
+    const result = await send(method, params);
+    if (readThenWait) await wait();
+    return result;
   };
 }
 
@@ -227,6 +231,32 @@ describe("what hovering does, or the page by itself, isn't the press's", () => {
       ["Item 90 250/400", ["content"]],
     ];
     expect(runs.map(({ label, run }) => [label, facts(run).map(([name, , afterRelease]) => [name, afterRelease])])).toEqual(cases.map(({ cycle, tag }) => [`${tag} ${cycle.join(",")}`, expected]));
+    for (const { run, status } of runs) {
+      expect(facts(run).at(-1)).toEqual(["Item 90 250/400", ...KEPT]);
+      expect(run.notBack).toEqual([]);
+      expect(status).toBe("Ready");
+    }
+  });
+
+  it("still reports menus a press pins open, and passes hover menus, when every read of the tree takes 650 ms (#262)", { timeout: 900_000 }, async () => {
+    // As on CI's runners: a read this long, which reads the page at its start, can start before the
+    // hover's close and end after it, so the reads around the press's late read can't say what the
+    // hover showed then. The probe presses again,
+    // read late once the control's state had settled (lateAlone).
+    const hover = [[150, 400], [150, 1200]] as const;
+    const PINNED = [0, 400, 800, 1200, 1500];
+    const body = (tag: "a" | "button") => `${MENUS}${hover.map(([open, close], index) => menu(tag, open, close, index)).join("")}${PINNED.map((close, index) => menu(tag, 150, close, 70 + index, false, true)).join("")}${menu(tag, 250, 400, 90, true)}${MENU_SCRIPT}`;
+    const runs = await Promise.all((["a", "button"] as const).map((tag) => withPage(body(tag), async (page) => {
+      await page.waitForTimeout(1500);
+      await slowDown(page, [650], true);
+      return { tag, ...(await probe(page, "main", "", { maxTargets: 30 })) };
+    })));
+    const expected = [
+      ...hover.map(([open, close], index) => [`Item ${index} ${open}/${close}`, []]),
+      ...PINNED.map((close, index) => [`Item ${70 + index} 150/${close}`, ["content"]]),
+      ["Item 90 250/400", ["content"]],
+    ];
+    expect(runs.map(({ tag, run }) => [tag, facts(run).map(([name, , afterRelease]) => [name, afterRelease])])).toEqual(["a", "button"].map((tag) => [tag, expected]));
     for (const { run, status } of runs) {
       expect(facts(run).at(-1)).toEqual(["Item 90 250/400", ...KEPT]);
       expect(run.notBack).toEqual([]);
