@@ -6,9 +6,11 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { MemoryEvidenceStore } from "@vedilo/capture";
+import { readFileSync } from "node:fs";
+import { captureTree, MemoryEvidenceStore, resolveTarget } from "@vedilo/capture";
 import { loadGuards, loadRules, type Guards } from "@vedilo/kb";
 import { planHash, validatePlan, type Plan, type PlanApproval, type PlanFlow, type PlanStep, type ValidPlan } from "@vedilo/shared";
+import { toneWav } from "../../capture/test/helpers.ts";
 import { runPlan, type PlanRun } from "../src/index.ts";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
@@ -83,6 +85,83 @@ describe("approval", () => {
     expect(reasons(run)).toEqual(["f:site_changed"]);
     expect(run.testFailures[0]!.evidence).toEqual([expect.objectContaining({ kind: "tree_diff" })]);
     expect(run.observations).toEqual([]);
+  });
+});
+
+// A native player (#289): the browser builds its controls a moment after load and renames play to
+// pause while it plays. A 60 px wide audio player shows what an early snapshot holds: only the
+// scrubber and "show more media controls".
+const TONE = `data:audio/wav;base64,${toneWav(2).toString("base64")}`;
+const CLIP = `data:video/webm;base64,${readFileSync(new URL("../../capture/test/media/tone-and-picture.webm", import.meta.url)).toString("base64")}`;
+const audio = (style = "") => `<figure><audio src="${TONE}" controls style="${style}"></audio></figure>`;
+const video = (autoplay: boolean) => `<figure><video src="${CLIP}" controls muted loop ${autoplay ? "autoplay" : ""} style="width: 400px"></video></figure>`;
+
+/** The fingerprint of `targets` on `body` once every one of them resolves there, as approval takes it. */
+async function fingerprintOn(body: string, targets: PlanApproval["fingerprint"][number]["target"][]): Promise<PlanApproval["fingerprint"]> {
+  const session = await opener(body)();
+  try {
+    for (let tries = 0; ; tries++) {
+      const { snapshot } = await captureTree(session.page);
+      const resolved = targets.map((target) => resolveTarget(snapshot, target));
+      if (resolved.every((resolution) => resolution.ok)) return targets.map((target, index) => ({ target, key: (resolved[index] as { key: string }).key }));
+      if (tries === 40) throw new Error(`not every target resolves on the approval page: ${JSON.stringify(resolved)}`);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  } finally {
+    await session.close();
+  }
+}
+
+/** The names of the controls in the player of the page's one media element. */
+async function playerControls(body: string): Promise<string[]> {
+  const session = await opener(body)();
+  try {
+    const { snapshot } = await captureTree(session.page);
+    const media = snapshot.order.find((key) => ["audio", "video"].includes(snapshot.nodes[key]!.dom?.tag ?? ""))!;
+    return snapshot.nodes[media]!.children.map((key) => snapshot.nodes[key]!.name);
+  } finally {
+    await session.close();
+  }
+}
+
+describe("approval of a page with a native media player (#289)", () => {
+  const button = (name: string) => ({ role: "button", name });
+  const cases = [
+    {
+      name: "the player now holds only the scrubber and \"show more media controls\"",
+      approved: form("Create account", audio()), live: form("Create account", audio("width: 60px")),
+      targets: [button("play"), button("mute"), { role: "slider", name: "audio time scrubber" }, button("show more media controls")],
+      missing: ["play", "mute"],
+    },
+    {
+      name: "the player that played at approval (pause) is paused now (play)",
+      approved: form("Create account", video(true)), live: form("Create account", video(false)),
+      targets: [button("pause")],
+      missing: ["pause"],
+    },
+  ];
+  for (const example of cases) {
+    it(`keeps the approval when ${example.name}`, { timeout: 60_000 }, async () => {
+      const fingerprint = await fingerprintOn(example.approved, [...example.targets, button("Create account")]);
+      const live = await playerControls(example.live);
+      for (const name of example.missing) expect(live).not.toContain(name);
+      const { run } = await execute(example.live, [flow("f", fillAndSubmit)], { fingerprint });
+      expect(reasons(run)).toEqual([]);
+      expect(status(run)).toEqual({ f: "completed" });
+    });
+  }
+
+  it("still voids the approval when a control outside the player is gone", { timeout: 60_000 }, async () => {
+    const fingerprint = await fingerprintOn(form("Create account", `${audio()}<p><button type="button">Help</button></p>`), [button("play"), button("Help")]);
+    const { run } = await execute(form("Create account", audio()), [flow("f", fillAndSubmit)], { fingerprint });
+    expect(reasons(run)).toEqual(["f:site_changed"]);
+    expect(run.testFailures[0]!.detail).toMatch(/button "Help" no longer resolves/);
+  });
+
+  it("still voids the approval when the media element itself is gone", { timeout: 60_000 }, async () => {
+    const fingerprint = await fingerprintOn(form("Create account", audio()), [button("play")]);
+    const { run } = await execute(form("Create account"), [flow("f", fillAndSubmit)], { fingerprint });
+    expect(reasons(run)).toEqual(["f:site_changed"]);
   });
 });
 

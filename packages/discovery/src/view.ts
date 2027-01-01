@@ -4,7 +4,7 @@
 // (fill-view, submit-view) on views that appear only after an earlier step.
 
 import type { A11yNode, A11ySnapshot, TargetRef } from "@vedilo/shared";
-import { targetRefFor } from "@vedilo/capture";
+import { mediaElementOf, targetRefFor } from "@vedilo/capture";
 import { roleExposedCandidates } from "@vedilo/judgment";
 
 const FIELD_ROLES = new Set(["textbox", "searchbox", "combobox", "spinbutton", "checkbox", "radio"]);
@@ -73,12 +73,17 @@ export function implicitSubmitField(snapshot: A11ySnapshot, containerKey: string
   return fieldsIn(snapshot, containerKey).filter((key) => TEXT_ENTRY_ROLES.has(snapshot.nodes[key]!.role)).at(-1);
 }
 
-/** Buttons other than the submit control, each one that resolves uniquely by role and name. */
+/**
+ * Buttons other than the submit control, each one that resolves uniquely by role and name. The
+ * buttons of a native media player (play, mute, "show more media controls") are the browser's own,
+ * open no dialog of the page, and are built a moment after load, so they are left out (#289).
+ */
 export function dialogOpeners(snapshot: A11ySnapshot, submitKey: string | undefined): TargetRef[] {
   const submitName = submitKey ? snapshot.nodes[submitKey]!.name : undefined;
   return snapshot.order
     .map((key) => snapshot.nodes[key]!)
-    .filter((node) => node.role === "button" && node.key !== submitKey && node.name.trim() !== "" && node.name !== submitName && isVisible(node) && !node.states.disabled)
+    .filter((node) => node.role === "button" && node.key !== submitKey && node.name.trim() !== "" && node.name !== submitName && isVisible(node) && !node.states.disabled
+      && !mediaElementOf(snapshot, node.key))
     .map((node) => targetRefFor(snapshot, node.key));
 }
 

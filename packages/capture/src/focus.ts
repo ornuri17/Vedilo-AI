@@ -124,7 +124,9 @@ export async function focusByKeyboard(page: Page, targetKey: string, tree?: Capt
 
 /**
  * Presses Tab until focus is back on the element with `backendId`, or on the document when it is
- * null, up to `maxPresses`. Stops once Tab has gone all the way round. An element Tab never reaches
+ * null, up to `maxPresses`. Stops once Tab has gone all the way round: it left the element of its
+ * first stop and came back to it. The stops of a native media player's controls all read as its media
+ * element, so Tab moving from one to the next is not a round (#289). An element Tab never reaches
  * (tabindex -1, removed or hidden since) can't be returned to, and `returned` is then false.
  * `pressTab` makes each press; the tab walk passes one that presses again when the page never got the key.
  */
@@ -136,12 +138,14 @@ export async function returnFocus(
 ): Promise<{ returned: boolean; presses: number }> {
   if ((await focusedBackendId(page)) === backendId) return { returned: true, presses: 0 };
   let first: number | null | undefined;
+  let leftFirst = false;
   for (let presses = 1; presses <= maxPresses; presses++) {
     await pressTab();
     const now = await focusedBackendId(page);
     if (now === backendId) return { returned: true, presses };
     if (first === undefined) first = now;
-    else if (now === first) return { returned: false, presses };
+    else if (now !== first) leftFirst = true;
+    else if (leftFirst) return { returned: false, presses };
   }
   return { returned: false, presses: maxPresses };
 }

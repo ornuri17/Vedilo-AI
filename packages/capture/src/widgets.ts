@@ -22,6 +22,7 @@ import { callWithObjects, cdpSession, release, resolveNodes } from "./cdp.ts";
 import { diffSnapshots } from "./diff.ts";
 import type { EvidenceStore } from "./evidence.ts";
 import { focusByKeyboard, focusedBackendId, returnFocus } from "./focus.ts";
+import { mediaElementOf } from "./players.ts";
 import { nextStepId, stepObservation, type ObserveContext, type Observed } from "./observe.ts";
 import { fieldValueFacts, scrollTo } from "./probes.ts";
 import { captureTree, type CapturedTree } from "./snapshot.ts";
@@ -180,12 +181,14 @@ async function activeDescendantKey(page: Page, tree: CapturedTree): Promise<stri
 /**
  * The widgets in the view, in document order: tab lists and listboxes with items, ARIA comboboxes
  * (a native select or an input with a datalist is the browser's own and is left out), and buttons
- * whose aria-haspopup says they open a menu. A listbox a combobox controls, or one inside it, is
+ * whose aria-haspopup says they open a menu. The controls of a native media player are the
+ * browser's own too (its "show more media controls" menu button), and Tab can't confirm focus on one:
+ * focus reads as the media element, so they are left out (#289). A listbox a combobox controls, or one inside it, is
  * the combobox's popup and is tried through it.
  */
 async function findWidgets(page: Page, tree: CapturedTree, limit: number): Promise<Widget[]> {
   const { nodes, order } = tree.snapshot;
-  const usable = (key: string) => tree.backendIdForKey.has(key) && visible(tree.snapshot, key) && !nodes[key]!.states.disabled;
+  const usable = (key: string) => tree.backendIdForKey.has(key) && visible(tree.snapshot, key) && !nodes[key]!.states.disabled && !mediaElementOf(tree.snapshot, key);
   const comboboxes = order.filter((key) => nodes[key]!.role === "combobox" && nodes[key]!.dom?.attributes.role === "combobox" && usable(key));
   const popupOfCombobox = (key: string) => comboboxes.some((combobox) => isWithin(tree.snapshot, key, combobox) || nodes[combobox]!.relations.controls.some((target) => target.key === key));
   const buttons = order.filter((key) => nodes[key]!.role === "button" && usable(key));

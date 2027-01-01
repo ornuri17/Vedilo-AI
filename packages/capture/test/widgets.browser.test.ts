@@ -8,8 +8,8 @@ import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fixturePageIds, lockedPageIds } from "../../shared/test/fixture-pages.ts";
 import type { Environment } from "@vedilo/shared";
-import { MemoryEvidenceStore, observeWidgetKeys, widgetKeysProbe, type ObserveContext, type WidgetKeysProbe } from "../src/index.ts";
-import { keyOf, launch, openHtml } from "./helpers.ts";
+import { captureTree, focusedBackendId, MemoryEvidenceStore, observeWidgetKeys, widgetKeysProbe, type ObserveContext, type WidgetKeysProbe } from "../src/index.ts";
+import { keyOf, launch, openHtml, toneWav } from "./helpers.ts";
 
 let browser: Browser;
 beforeAll(async () => (browser = await launch()));
@@ -197,6 +197,56 @@ describe("widget-keys probe from focus below the widget", () => {
     expect(outcome.end).toEqual({ ...outcome.start, focus: "BUTTON", activated: 0 });
     expect(outcome.probe.restore).toEqual({ focus: false, scroll: true, viewport: true, fields: true, selection: true, expanded: true, popups: true });
     await outcome.close();
+  });
+});
+
+// A native player (#289): Chromium's controls in the audio element's shadow root are Tab stops that
+// all read as the audio element, and its "show more media controls" button opens a menu.
+const TONE = `data:audio/wav;base64,${toneWav(2).toString("base64")}`;
+const WITH_PLAYER = (attributes: string) => MENU().replace("</main>", `<figure><audio src="${TONE}" ${attributes}></audio></figure></main>`);
+
+describe("widget-keys probe on a page with a native media player", () => {
+  /** Tabs from the top until the control named `name` of the player has focus. */
+  const tabInto = async (tab: Page, name: string) => {
+    for (let presses = 0; presses < 20; presses++) {
+      await tab.keyboard.press("Tab");
+      const { snapshot } = await captureTree(tab);
+      if (snapshot.nodes[snapshot.focusedKey]?.name === name) return;
+    }
+    throw new Error(`Tab never reached the player's ${name}`);
+  };
+  const starts: { name: string; focus: (tab: Page) => Promise<void> }[] = [
+    { name: "below the player", focus: (tab) => tab.focus(BELOW) },
+    { name: "on the player's mute button", focus: (tab) => tabInto(tab, "mute") },
+    { name: "on the player's \"show more media controls\"", focus: (tab) => tabInto(tab, "show more media controls") },
+  ];
+  for (const attributes of ["controls", "controls autoplay loop"]) {
+    for (const start of starts) {
+      it(`puts focus back from ${start.name} (<audio ${attributes}>), and leaves the player's own menu alone`, async () => {
+        const { page: tab, close } = await openHtml(browser, WITH_PLAYER(attributes));
+        // Chromium builds the player's controls a moment after load.
+        await tab.waitForTimeout(300);
+        await start.focus(tab);
+        const before = await focusedBackendId(tab);
+        const probe = await widgetKeysProbe(tab, { waitMs: 60 });
+        const snapshot = probe.baseline.snapshot;
+        // The page's menu button is walked; the player's menu button isn't a widget of the page.
+        expect(probe.results.map((result) => result.key)).toEqual([keyOf(snapshot, "button", "Actions")]);
+        expect(probe.results[0]).toMatchObject({ entered: true, popup: { opened: true, closedWithEscape: true } });
+        expect(probe.restore).toEqual({ focus: true, scroll: true, viewport: true, fields: true, selection: true, expanded: true, popups: true });
+        expect(await focusedBackendId(tab)).toBe(before);
+        expect(await tab.evaluate(() => (window as unknown as { activated: number }).activated)).toBe(0);
+        await close();
+      });
+    }
+  }
+
+  it("runs as a step with no error on a page with a player", async () => {
+    const { page: tab, close } = await openHtml(browser, WITH_PLAYER("controls autoplay loop"));
+    await tab.waitForTimeout(300);
+    await tab.focus(BELOW);
+    await expect(observeWidgetKeys(tab, contextFor("player"), { waitMs: 60 })).resolves.toMatchObject({ observation: expect.anything() });
+    await close();
   });
 });
 
