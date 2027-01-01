@@ -1,13 +1,15 @@
 // The checks for rule.text.resize v1 (1.4.4 Resize Text) and rule.text.spacing v1 (1.4.12 Text
-// Spacing), over the text-resize and text-spacing probes (decision #144). They are exported as
-// TEXT_CHECKS but not in CHECKS: judge() throws for a check whose rule isn't loaded, and the rule
-// files land in their own card. Every result carries the state it was reached in (zoom-200 or
+// Spacing), over the text-resize and text-spacing probes (decision #144), in CHECKS since their
+// rules landed (issue #188). Every result carries the state it was reached in (zoom-200 or
 // text-spacing), so coverage says where it was tested.
 //
 // - Text cut off in the state and not in the run's layout: suspected. A box or the view's edge
 //   hides part of it, but the probe can't tell what a person loses: a line, or only a descender.
 // - Texts that overlap in the state and not in the run's layout: suspected, for the same reason.
 // - A state the page didn't get into: inconclusive, with why.
+// - 200% zoom in a window so narrow that the page is laid out under 320 CSS px wide (a small-320
+//   run): inconclusive. WCAG asks no content to work below 320 CSS px (1.4.10), so text cut off
+//   there is no 1.4.4 failure; 1.4.4 is tested in a desktop window (issue #188).
 // - Nothing found, but text the probe couldn't compare (the page replaced it, or it is past the
 //   cap), text shown in the run's layout and not in the state, or no text at all: inconclusive.
 //   Nothing is passed that wasn't measured.
@@ -15,10 +17,13 @@
 // No result is stronger than suspected: the probe measures boxes, not what a reader can still read.
 
 import type { Observation, Rule, TextComparison } from "@vedilo/shared";
-import { describeState } from "@vedilo/shared";
+import { describeState, RUN_STATES } from "@vedilo/shared";
 import { probesOf } from "../judge.ts";
 import type { Check, CheckResult, ResultVerdict } from "../types.ts";
 import { result } from "./util.ts";
+
+/** The narrowest layout WCAG asks content to work at: 320 CSS px (1.4.10), the small-320 state's width. */
+export const MIN_LAYOUT_WIDTH = RUN_STATES["small-320"].viewport.width;
 
 /** How many items an observed text names before it says how many more. */
 const NAMED = 5;
@@ -40,6 +45,11 @@ function judgeText(check: Check, rule: Rule, observations: Observation[], kind: 
         const element = key !== undefined && observation.browser.after.nodes[key] ? { element: { key } } : {};
         out.push({ ...result(check, rule, { observation, verdict, observed, evidence: probe.evidence, strength: "browser_interaction", ...element }), state: probe.state });
       };
+      const layoutWidth = Math.round(probe.state.viewport.width / (probe.state.zoom ?? 1));
+      if (layoutWidth < MIN_LAYOUT_WIDTH) {
+        emit("inconclusive", `${where} this ${probe.state.viewport.width} px window lays the page out ${layoutWidth} CSS px wide, narrower than the ${MIN_LAYOUT_WIDTH} CSS px WCAG asks content to work at (1.4.10), so what is cut off there isn't measured against the rule; it is tested in a desktop window`);
+        continue;
+      }
       if (!probe.reached) {
         emit("inconclusive", `the page couldn't be put in ${describeState(probe.state)}: ${probe.problems.join("; ") || "no reason given"}`);
         continue;

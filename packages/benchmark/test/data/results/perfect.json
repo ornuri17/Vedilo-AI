@@ -5336,6 +5336,197 @@
           "findingIds": []
         }
       ]
+    },
+    {
+      "fixture": "fx-66",
+      "flows": [
+        {
+          "flowId": "fx-66-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-66-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-66-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-66-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-66-f1",
+          "runId": "run_perfect",
+          "flowId": "fx-66-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.text.resize",
+            "version": 1
+          },
+          "wcag": [
+            "1.4.4"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "expected": "at 200% zoom no text shown whole in the run's layout is cut off or overlaps another, every text shown in the run's layout is shown there, and every text was compared; this holds for the run's window size only",
+          "observed": "The notice Scheduled maintenance on Sunday from 02:00 to 04:00 UTC. Your saved work is kept. is one 20 px line in a box 4vh tall with 6 px padding and overflow: hidden: 32 px at 1280 by 800 and 36 px at 1440 by 900, so the line fits. At 200% zoom the window is half as many CSS px tall, the box is 16 or 18 px tall, and at least a third of the line is cut off. Below 480 px wide the box grows with its text, so at 320 CSS px (1.4.10) nothing of it is cut off. Suspected, the rule's cap: the probe measures boxes, not what a reader can still read. Page scope, since the finding names a text node.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-66/fx-66-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "zoom is emulated as full-page browser zoom (the device metrics of a window half as wide and half as tall, at twice the pixel ratio), not as text-only zoom, so text that scales with the page and not with the user's text size setting isn't told apart",
+            "the probe measures boxes, not what a reader can still read, so a finding is at most suspected; whether the lost part (a line, or a few descenders) matters is a person's",
+            "only whether a text is cut off is compared, not how much, so text cut off in the run's layout and cut off more at 200% is not reported",
+            "clip-path, mask and an element covered by an opaque one are not read as cutting text off, and text drawn over a control or an image is not counted as overlap",
+            "text inside a form field (its value or placeholder) is not measured",
+            "only the view as loaded is measured at 200%; states reached later in a flow (errors, dialogs, next steps) are not",
+            "at most 50 items are kept in each list of a result"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "1.4.4",
+          "ruleId": "rule.text.resize",
+          "scenario": "initial-state",
+          "outcome": "suspected_failure",
+          "findingIds": [
+            "fx-66-f1"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-67",
+      "flows": [
+        {
+          "flowId": "fx-67-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-67-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-67-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-67-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-67-f1",
+          "runId": "run_perfect",
+          "flowId": "fx-67-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.text.spacing",
+            "version": 1
+          },
+          "wcag": [
+            "1.4.12"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "expected": "with the 1.4.12 spacing no text shown whole with the page's own spacing is cut off or overlaps another, every text shown with the page's own spacing is shown with it, and every text was compared; this holds for the run's window size only",
+          "observed": "The summary Free plan, Up to 3 projects, 2 GB of storage is three lines at line-height 1.25 in a paragraph 3.8em tall with overflow: hidden. With the 1.4.12 line height of 1.5 the three lines need 4.5em, and close to half of the last line, 2 GB of storage, is cut off. Zoom doesn't change it, since the height is in em. Suspected, the rule's cap. Page scope, since the finding names a text node.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-67/fx-67-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "the spacing is applied as one style sheet on every element; a language or script the criterion exempts is not told apart",
+            "the probe measures boxes, not what a reader can still read, so a finding is at most suspected; whether the lost part matters is a person's",
+            "only whether a text is cut off is compared, not how much, so text cut off with the page's own spacing and cut off more with the 1.4.12 spacing is not reported",
+            "clip-path, mask and an element covered by an opaque one are not read as cutting text off, and text drawn over a control or an image is not counted as overlap",
+            "text inside a form field (its value or placeholder) is not measured",
+            "only the view as loaded is measured with the spacing; states reached later in a flow (errors, dialogs, next steps) are not",
+            "at most 50 items are kept in each list of a result"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "1.4.12",
+          "ruleId": "rule.text.spacing",
+          "scenario": "initial-state",
+          "outcome": "suspected_failure",
+          "findingIds": [
+            "fx-67-f1"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-68",
+      "flows": [
+        {
+          "flowId": "fx-68-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-68-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-68-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-68-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "1.4.4",
+          "ruleId": "rule.text.resize",
+          "scenario": "initial-state",
+          "outcome": "pass",
+          "findingIds": []
+        },
+        {
+          "wcag": "1.4.12",
+          "ruleId": "rule.text.spacing",
+          "scenario": "initial-state",
+          "outcome": "pass",
+          "findingIds": []
+        }
+      ]
     }
   ]
 }

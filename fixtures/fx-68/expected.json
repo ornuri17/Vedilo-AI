@@ -1,0 +1,32 @@
+{
+  "fixture": "fx-68",
+  "title": "Correct alternative: fx-01 with fx-66's maintenance notice and fx-67's plan summary in boxes that grow with their text",
+  "kind": "correct",
+  "page": "index.html",
+  "defects": [],
+  "passes": [
+    {
+      "id": "fx-68.p1",
+      "wcag": "1.4.4",
+      "rule": "rule.text.resize",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The notice has a min-height of 4vh and no overflow: hidden, so at 200% zoom its box grows with its line, and the summary's min-height is in em. No text is cut off or overlaps at 200%."
+    },
+    {
+      "id": "fx-68.p2",
+      "wcag": "1.4.12",
+      "rule": "rule.text.spacing",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The summary has a min-height of 3.8em and no overflow: hidden, so with the 1.4.12 line height its box grows to hold its three lines. No text is cut off or overlaps with the spacing."
+    }
+  ],
+  "testFailures": []
+}

@@ -1,0 +1,23 @@
+{
+  "fixture": "fx-66",
+  "title": "fx-01 with a maintenance notice above the header whose box is 4% of the window tall and hides its overflow, so at 200% zoom its text is cut off",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-66.d1",
+      "wcag": "1.4.4",
+      "verdict": "suspected_failure",
+      "rule": "rule.text.resize",
+      "severity": "serious",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The notice Scheduled maintenance on Sunday from 02:00 to 04:00 UTC. Your saved work is kept. is one 20 px line in a box 4vh tall with 6 px padding and overflow: hidden: 32 px at 1280 by 800 and 36 px at 1440 by 900, so the line fits. At 200% zoom the window is half as many CSS px tall, the box is 16 or 18 px tall, and at least a third of the line is cut off. Below 480 px wide the box grows with its text, so at 320 CSS px (1.4.10) nothing of it is cut off. Suspected, the rule's cap: the probe measures boxes, not what a reader can still read. Page scope, since the finding names a text node."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

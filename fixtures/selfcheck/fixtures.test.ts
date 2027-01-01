@@ -165,7 +165,7 @@ describe("every fixture", () => {
 
   it("has a valid expected.json", () => {
     expect(issues).toEqual([]);
-    expect(fixtures).toHaveLength(65);
+    expect(fixtures).toHaveLength(68);
   });
 
   it("is served page-only: expected.json and other files are refused", async () => {
@@ -2079,5 +2079,157 @@ describe("reflow and orientation fixtures (1.4.10 and 1.3.4, issue #187)", () =>
       await p.keyboard.press("Tab");
       expect(await p.evaluate(() => document.activeElement?.id)).toBe("full-name");
     });
+  });
+});
+
+describe("text resize and text spacing fixtures (1.4.4 and 1.4.12, issue #188)", () => {
+  // Measured with plain Playwright on each page's own boxes and styles, not with capture's text probes
+  // or the checks. 200% zoom is a window half as many CSS px wide and tall at twice the pixel ratio (a
+  // browser window of 1280 by 800 at 200% lays the page out in 640 by 400 CSS px). The 1.4.12 spacing
+  // is the criterion's values written out here as a user style sheet.
+  const page = (id: string) => readFileSync(join(FIXTURES_DIR, id, "index.html"), "utf8");
+  const STYLE_END = "</style>";
+  const HEADER = "<body>\n<header>\n";
+  const LEAD = '  <p class="lead">Plan projects with your team. Setup takes about a minute.</p>\n';
+  const NOTICE = '<div class="notice">Scheduled maintenance on Sunday from 02:00 to 04:00 UTC. Your saved work is kept.</div>\n';
+  const SUMMARY = '  <p class="summary">Free plan<br>Up to 3 projects<br>2 GB of storage</p>\n';
+  const NOTICE_FIXED = "  .notice { height: 4vh; padding: 6px 24px; overflow: hidden; font-size: 14px; line-height: 20px; color: #fff; background: var(--ink); }\n  @media (max-width: 480px) { .notice { height: auto; } }\n";
+  const NOTICE_GROWS = "  .notice { min-height: 4vh; padding: 6px 24px; font-size: 14px; line-height: 20px; color: #fff; background: var(--ink); }\n";
+  const SUMMARY_FIXED = "  .summary { height: 3.8em; margin: 0 0 24px; overflow: hidden; font-size: 14px; line-height: 1.25; }\n";
+  const SUMMARY_GROWS = "  .summary { min-height: 3.8em; margin: 0 0 24px; font-size: 14px; line-height: 1.25; }\n";
+  const SPACING = "*, *::before, *::after { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }";
+  const WINDOWS = VIEWPORTS.map((viewport) => ({ normal: { viewport, deviceScaleFactor: 1 }, zoomed: { viewport: { width: viewport.width / 2, height: viewport.height / 2 }, deviceScaleFactor: 2 } }));
+  /**
+   * 320 CSS px wide, where 1.4.10 asks that nothing is lost: the reflow probe's small-320 window, and
+   * a window of 1280 by 800 or 1280 by 1024 at 400% zoom.
+   */
+  const NARROW = [
+    { viewport: { width: 320, height: 568 }, deviceScaleFactor: 1 },
+    { viewport: { width: 320, height: 200 }, deviceScaleFactor: 4 },
+    { viewport: { width: 320, height: 256 }, deviceScaleFactor: 4 },
+  ];
+  /**
+   * Text fits when its line boxes run past the content box by less than a quarter of a line, the
+   * rules' own threshold: a line box taller than its glyphs can run a pixel past a box that cuts off
+   * none of them (fx-66's one 21 px spaced line in 20 px at 1280).
+   */
+  const fits = (fit: Fit) => fit.linesBelow < parseFloat(fit.lineHeight) / 4;
+
+  /** The page with its seeded styles, notice and summary taken out: fx-01, when that is all that was seeded. */
+  function seededOut(id: string, styles: string, notice: boolean, summary: boolean): string {
+    let text = page(id);
+    expect(text.split(styles + STYLE_END)).toHaveLength(2);
+    text = text.replace(styles + STYLE_END, STYLE_END);
+    if (notice) {
+      expect(text.split("<body>\n" + NOTICE + "<header>\n")).toHaveLength(2);
+      text = text.replace("<body>\n" + NOTICE + "<header>\n", HEADER);
+    }
+    if (summary) {
+      expect(text.split(LEAD + SUMMARY)).toHaveLength(2);
+      text = text.replace(LEAD + SUMMARY, LEAD);
+    }
+    return text;
+  }
+
+  /**
+   * How a box and its text sit: its height, whether it hides its overflow, its computed line height,
+   * how many lines its text takes and how far those line boxes run past its content box (which is
+   * what a box cuts off, whatever the font), and how far its last text runs past its inner bottom edge
+   * as a share of that text's own height (its glyph box, from a Range, as a reader sees it).
+   */
+  type Fit = { height: number; overflowY: string; lineHeight: string; lines: number; linesBelow: number; glyphsBelow: number };
+  async function fitIn(id: string, selector: string, options: { viewport: { width: number; height: number }; deviceScaleFactor: number }, spaced: boolean): Promise<Fit> {
+    const context = await browser.newContext(options);
+    try {
+      const p = await context.newPage();
+      await p.goto(server.pageUrl(id));
+      if (spaced) await p.addStyleTag({ content: SPACING });
+      await p.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      expect(await p.evaluate(() => [innerWidth, innerHeight, devicePixelRatio])).toEqual([options.viewport.width, options.viewport.height, options.deviceScaleFactor]);
+      return await p.locator(selector).evaluate((box) => {
+        const rect = box.getBoundingClientRect();
+        const style = getComputedStyle(box);
+        const px = (value: string) => parseFloat(value);
+        const contentHeight = rect.height - px(style.borderTopWidth) - px(style.borderBottomWidth) - px(style.paddingTop) - px(style.paddingBottom);
+        const range = document.createRange();
+        range.selectNodeContents(box);
+        const glyphs = Array.from(range.getClientRects()).filter((glyph) => glyph.width > 0);
+        const lines = new Set(glyphs.map((glyph) => Math.round(glyph.top))).size;
+        const last = glyphs.reduce((lowest, glyph) => (glyph.bottom > lowest.bottom ? glyph : lowest));
+        return {
+          height: rect.height,
+          overflowY: style.overflowY,
+          lineHeight: style.lineHeight,
+          lines,
+          linesBelow: lines * px(style.lineHeight) - contentHeight,
+          glyphsBelow: (last.bottom - (rect.top + box.clientTop + box.clientHeight)) / last.height,
+        };
+      });
+    } finally {
+      await context.close();
+    }
+  }
+
+  it("fx-66 to fx-68 are fx-01 plus their seeded styles, notice and summary; nothing else differs", () => {
+    const fx01 = page("fx-01");
+    expect(seededOut("fx-66", NOTICE_FIXED, true, false)).toBe(fx01);
+    expect(seededOut("fx-67", SUMMARY_FIXED, false, true)).toBe(fx01);
+    expect(seededOut("fx-68", NOTICE_GROWS + SUMMARY_GROWS, true, true)).toBe(fx01);
+  });
+
+  it("fx-66: the notice's line fits its 4vh box at 1280 and 1440, with or without the spacing, and at 200% zoom a third of it or more runs past the box, which hides it", async () => {
+    for (const window of WINDOWS) {
+      for (const spaced of [false, true]) {
+        const fit = await fitIn("fx-66", ".notice", window.normal, spaced);
+        expect(fit.overflowY).toBe("hidden");
+        expect(fit.height).toBeCloseTo(window.normal.viewport.height * 0.04, 1);
+        expect(fit.lines, `${window.normal.viewport.width} spaced=${spaced}`).toBe(1);
+        expect(fits(fit), `${window.normal.viewport.width} spaced=${spaced}: ${fit.linesBelow} px`).toBe(true);
+      }
+      const zoomed = await fitIn("fx-66", ".notice", window.zoomed, false);
+      expect(zoomed.height).toBeCloseTo(window.zoomed.viewport.height * 0.04, 1);
+      expect(zoomed.glyphsBelow, `${window.normal.viewport.width} at 200%`).toBeGreaterThanOrEqual(1 / 3);
+    }
+  });
+
+  it("fx-66: at 320 CSS px wide (1.4.10) the notice wraps, and its box grows with its lines, so nothing of it is hidden, with or without the spacing", async () => {
+    for (const options of NARROW) {
+      for (const spaced of [false, true]) {
+        const label = `${options.viewport.width} by ${options.viewport.height} at ${options.deviceScaleFactor}x spaced=${spaced}`;
+        const fit = await fitIn("fx-66", ".notice", options, spaced);
+        // More than one line: a 4vh box would cut the notice off here, so the narrow rule is what keeps it whole.
+        expect(fit.lines, label).toBeGreaterThan(1);
+        expect(fit.height, label).toBeGreaterThan(options.viewport.height * 0.04 + 1);
+        expect(fit.linesBelow, label).toBeLessThanOrEqual(0.01);
+        expect(fit.glyphsBelow, label).toBeLessThan(1 / 4);
+      }
+    }
+  });
+
+  it("fx-67: the summary's three lines fit its 3.8em box at 1280 and 1440, also at 200% zoom, and with the 1.4.12 spacing over a third of the last line runs past the box, which hides it", async () => {
+    for (const window of WINDOWS) {
+      for (const options of [window.normal, window.zoomed]) {
+        const fit = await fitIn("fx-67", ".summary", options, false);
+        expect(fit.overflowY).toBe("hidden");
+        expect(fit.lines, `${options.viewport.width}`).toBe(3);
+        expect(fits(fit), `${options.viewport.width}: ${fit.linesBelow} px`).toBe(true);
+      }
+      const spaced = await fitIn("fx-67", ".summary", window.normal, true);
+      expect(spaced.lineHeight).toBe("21px");
+      expect(spaced.linesBelow, `${window.normal.viewport.width} spaced`).toBeGreaterThan(21 / 3);
+      expect(spaced.glyphsBelow, `${window.normal.viewport.width} spaced`).toBeGreaterThan(1 / 3);
+    }
+  });
+
+  it("fx-68: at 200% zoom and with the 1.4.12 spacing both boxes grow with their text, which nothing hides", async () => {
+    for (const window of WINDOWS) {
+      for (const [options, spaced] of [[window.normal, false], [window.zoomed, false], [window.normal, true]] as const) {
+        for (const selector of [".notice", ".summary"]) {
+          const fit = await fitIn("fx-68", selector, options, spaced);
+          expect(fit.overflowY).toBe("visible");
+          expect(fit.linesBelow, `${selector} ${options.viewport.width} spaced=${spaced}`).toBeLessThanOrEqual(0.01);
+        }
+      }
+    }
   });
 });

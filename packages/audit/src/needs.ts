@@ -26,10 +26,13 @@
  * - layout: the reflow and orientation probes, which resize the window to 320 px wide or turn it to
  *   portrait and put it back (decision #143). audit doesn't run them: it works on the team's page at
  *   the size the team's test set, and no probe option asks for them yet (issue #187).
+ * - text-states: the text-resize and text-spacing probes, which put the page at 200% zoom or give it
+ *   the 1.4.12 text spacing and put it back (decision #144). audit doesn't run them: it works on the
+ *   team's page as the team's test set it, and no probe option asks for them yet (issue #188).
  * - pointer: a real pointer click, which audit never performs.
  * - model: a model pass, which sends the page's text, scrubbed, to Claude: only with model: "claude-code".
  */
-export type Need = "view" | "step" | "keyboard" | "keyboard-focus" | "tab-reach" | "paste" | "hover" | "widgets" | "inputs" | "dialog" | "recording" | "layout" | "pointer" | "model";
+export type Need = "view" | "step" | "keyboard" | "keyboard-focus" | "tab-reach" | "paste" | "hover" | "widgets" | "inputs" | "dialog" | "recording" | "layout" | "text-states" | "pointer" | "model";
 
 export const NEEDS: Record<string, readonly Need[]> = {
   "rule.forms.label-present": ["view"],
@@ -75,6 +78,9 @@ export const NEEDS: Record<string, readonly Need[]> = {
   // The window resized to 320 px wide, or turned to portrait, and put back (issue #187).
   "rule.layout.reflow": ["layout"],
   "rule.layout.orientation": ["layout"],
+  // The page put at 200% zoom, or given the 1.4.12 spacing, and put back (issue #188).
+  "rule.text.resize": ["text-states"],
+  "rule.text.spacing": ["text-states"],
   // rule.forms.error-prevention (3.3.4) judges the executor's pay and delete tags, which only a planned
   // run reads, so it is in NOT_OFFERED (probes.ts) too (issue #181).
 };
@@ -93,6 +99,7 @@ export const NEED_REASONS: Record<Need, string> = {
   dialog: "needs the dialog-focus probe, which presses Enter on a button to open a dialog; audit doesn't run it, because it would press buttons on the page",
   recording: "needs the flash-record probe, which records the view for up to 10 s and counts its flashes; audit doesn't run it",
   layout: "needs the reflow and orientation probes, which resize the window to 320 px wide or turn it to portrait, compare the page with its own layout and put it back; audit doesn't run them, since it works on the page at the size the test set",
+  "text-states": "needs the text-resize and text-spacing probes, which put the page at 200% zoom or give every element the 1.4.12 text spacing, compare its text with its own layout and put it back; audit doesn't run them, since it works on the page as the test set it",
   pointer: "needs a pointer click, which audit never performs",
   model: "needs a model pass, which is off by default because it sends the page's text, scrubbed, to Claude; turn it on with model: \"claude-code\" (it uses the claude CLI logged in on this machine)",
 };

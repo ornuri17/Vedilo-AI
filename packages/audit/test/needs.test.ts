@@ -73,6 +73,9 @@ describe("selectChecks for one view", () => {
     // Issue #187: the window resized or turned, which no probe option offers.
     expect(reason("rule.layout.reflow")).toBe(NEED_REASONS.layout);
     expect(reason("rule.layout.orientation")).toBe(NEED_REASONS.layout);
+    // Issue #188: the page zoomed or respaced, which no probe option offers either.
+    expect(reason("rule.text.resize")).toBe(NEED_REASONS["text-states"]);
+    expect(reason("rule.text.spacing")).toBe(NEED_REASONS["text-states"]);
   });
 
   it("reports a check that asks a model as not tested even when its table entry is met", () => {

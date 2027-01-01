@@ -36,6 +36,8 @@ const SCENARIO_RULES: Record<Scenario, string[]> = {
     "rule.forms.error-prevention",
     "rule.layout.reflow",
     "rule.layout.orientation",
+    "rule.text.resize",
+    "rule.text.spacing",
   ],
   "keyboard-traversal": ["rule.keyboard.operable", "rule.focus.order", "rule.focus.visible", "rule.focus.not-obscured", "rule.keyboard.widget-keys", "rule.controls.state-exposed"],
   "fill-form": ["rule.keyboard.operable", "rule.auth.paste-allowed"],
@@ -96,9 +98,10 @@ export function planFor(snapshot: A11ySnapshot, options: PlannerOptions): Plan {
   //    appears on hover or focus (1.4.13), then the view recorded for flashes (2.3.1), then the view's
   //    facts read, whose media and meta refresh facts 1.2.1 to 1.2.5 and 2.2.1 are judged from, then
   //    the page loaded again with a fake clock whose timers are moved forward (2.2.1), then the page
-  //    put at 320 px wide (1.4.10) and in the other orientation (1.3.4), each compared with its own
-  //    layout and put back, then each element presented as a control without a control's role,
-  //    activated with the pointer on a fresh page.
+  //    put at 320 px wide (1.4.10) and in the other orientation (1.3.4), then at 200% zoom (1.4.4)
+  //    and with the 1.4.12 text spacing (1.4.12), each compared with its own layout and put back, then
+  //    each element presented as a control without a control's role, activated with the pointer on a
+  //    fresh page.
   flows.push(
     flow("initial-state", "initial-state", "Read the view as loaded", [
       step("s1", "initial-state", { intent: "Read the view and its reading order", action: { type: "probe", probe: "browse-walk" }, risk: "read" }),
@@ -108,6 +111,8 @@ export function planFor(snapshot: A11ySnapshot, options: PlannerOptions): Plan {
       step("s5", "initial-state", { intent: "Load the page again with a fake clock and move its own timers forward", action: { type: "probe", probe: "clock-advance" }, risk: "read" }),
       step("s6", "initial-state", { intent: "Put the page at 320 pixels wide and compare it with its own layout", action: { type: "probe", probe: "reflow" }, risk: "read" }),
       step("s7", "initial-state", { intent: "Put the page in the other orientation and compare it with its own", action: { type: "probe", probe: "orientation" }, risk: "read" }),
+      step("s8", "initial-state", { intent: "Put the page at 200% zoom and compare its text with its own layout", action: { type: "probe", probe: "text-resize" }, risk: "read" }),
+      step("s9", "initial-state", { intent: "Apply the 1.4.12 text spacing and compare the page's text with its own layout", action: { type: "probe", probe: "text-spacing" }, risk: "read" }),
     ]),
   );
   roleExposedCandidates(snapshot)

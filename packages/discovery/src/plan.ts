@@ -240,8 +240,9 @@ function buildFlows(snapshot: A11ySnapshot, facts: ViewFacts, held: readonly Sou
   // initial-state: the view as loaded, then the hover-content probe (1.4.13), then the flash-record
   // probe (2.3.1), then the view-facts probe, whose media and meta refresh facts 1.2.1 to 1.2.5 and
   // 2.2.1 are judged from, then the clock-advance probe (2.2.1), then the reflow probe at 320 px
-  // (1.4.10) and the orientation probe (1.3.4), then each element presented as a control without a
-  // control's role, activated with the pointer on a fresh page.
+  // (1.4.10) and the orientation probe (1.3.4), then the text-resize probe at 200% zoom (1.4.4) and
+  // the text-spacing probe (1.4.12), then each element presented as a control without a control's
+  // role, activated with the pointer on a fresh page.
   if (planned("initial-state")) {
     add("initial-state", "initial-state", [
       step("s1", "initial-state", { intent: "Read the view and its reading order", action: { type: "probe", probe: "browse-walk" }, risk: "read" }),
@@ -251,6 +252,8 @@ function buildFlows(snapshot: A11ySnapshot, facts: ViewFacts, held: readonly Sou
       step("s5", "initial-state", { intent: "Load the page again with a fake clock and move its own timers forward", action: { type: "probe", probe: "clock-advance" }, risk: "read" }),
       step("s6", "initial-state", { intent: "Put the page at 320 pixels wide and compare it with its own layout", action: { type: "probe", probe: "reflow" }, risk: "read" }),
       step("s7", "initial-state", { intent: "Put the page in the other orientation and compare it with its own", action: { type: "probe", probe: "orientation" }, risk: "read" }),
+      step("s8", "initial-state", { intent: "Put the page at 200% zoom and compare its text with its own layout", action: { type: "probe", probe: "text-resize" }, risk: "read" }),
+      step("s9", "initial-state", { intent: "Apply the 1.4.12 text spacing and compare the page's text with its own layout", action: { type: "probe", probe: "text-spacing" }, risk: "read" }),
     ]);
     facts.roleExposedCandidates.slice(0, maxPointerCandidates).forEach((target, index) => {
       add(`initial-state-pointer-${index + 1}`, "initial-state", [

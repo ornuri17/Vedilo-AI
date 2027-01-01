@@ -16,13 +16,14 @@ import { MEDIA_CHECKS } from "./media.ts";
 import { READING_CHECKS } from "./reading.ts";
 import { REFRESH_CHECKS } from "./refresh.ts";
 import { STATUS_CHECKS } from "./status.ts";
+import { TEXT_CHECKS } from "./text.ts";
 import { TIMING_CHECKS } from "./timing.ts";
 import { WIDGET_CHECKS } from "./widgets.ts";
 
 export const CHECKS: Check[] = [
   ...FORMS_CHECKS, ...CONTROLS_CHECKS, ...KEYBOARD_CHECKS, ...FOCUS_CHECKS, ...READING_CHECKS, ...AUTH_CHECKS, ...STATUS_CHECKS,
   ...ERROR_SUGGESTION_CHECKS, ...DESCRIPTIVE_CHECKS, contentOnHover, ...WIDGET_CHECKS, ...FLASH_CHECKS,
-  ...MEDIA_CHECKS, ...REFRESH_CHECKS, ...TIMING_CHECKS, ...ERROR_PREVENTION_CHECKS, ...SCREEN_CHECKS,
+  ...MEDIA_CHECKS, ...REFRESH_CHECKS, ...TIMING_CHECKS, ...ERROR_PREVENTION_CHECKS, ...SCREEN_CHECKS, ...TEXT_CHECKS,
 ];
 
 /** The checks that never ask a model: for tests on inline pages, which have no recorded answers. */
@@ -40,7 +41,6 @@ export { DESCRIPTIVE_PROMPT_VERSION } from "./descriptive.ts";
 export { contentOnHover };
 export { FLASH_CHECKS, threeFlashes } from "./flash.ts";
 export { SCREEN_CHECKS, reflow, orientation } from "./layout.ts";
-// Exported but not in CHECKS until their rules are in kb/rules (decision #144).
 export { TEXT_CHECKS, textResize, textSpacing } from "./text.ts";
 export { TIMING_CHECKS, pageTimer, PAGE_TIMER_PROMPT_VERSION } from "./timing.ts";
 export { MEDIA_CHECKS, alternativePresent, captionsPresent, descriptionOrAlternative, audioDescription, liveCaptions } from "./media.ts";
