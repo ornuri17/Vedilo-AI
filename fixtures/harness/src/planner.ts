@@ -34,6 +34,8 @@ const SCENARIO_RULES: Record<Scenario, string[]> = {
     "rule.timing.meta-refresh",
     "rule.timing.page-timer",
     "rule.forms.error-prevention",
+    "rule.layout.reflow",
+    "rule.layout.orientation",
   ],
   "keyboard-traversal": ["rule.keyboard.operable", "rule.focus.order", "rule.focus.visible", "rule.focus.not-obscured", "rule.keyboard.widget-keys", "rule.controls.state-exposed"],
   "fill-form": ["rule.keyboard.operable", "rule.auth.paste-allowed"],
@@ -93,9 +95,10 @@ export function planFor(snapshot: A11ySnapshot, options: PlannerOptions): Plan {
   // 1. initial-state: the view as loaded, then the pointer and Tab onto its elements for content that
   //    appears on hover or focus (1.4.13), then the view recorded for flashes (2.3.1), then the view's
   //    facts read, whose media and meta refresh facts 1.2.1 to 1.2.5 and 2.2.1 are judged from, then
-  //    the page loaded again with a fake clock whose timers are moved forward (2.2.1), then each
-  //    element presented as a control without a control's role, activated with the pointer on a
-  //    fresh page.
+  //    the page loaded again with a fake clock whose timers are moved forward (2.2.1), then the page
+  //    put at 320 px wide (1.4.10) and in the other orientation (1.3.4), each compared with its own
+  //    layout and put back, then each element presented as a control without a control's role,
+  //    activated with the pointer on a fresh page.
   flows.push(
     flow("initial-state", "initial-state", "Read the view as loaded", [
       step("s1", "initial-state", { intent: "Read the view and its reading order", action: { type: "probe", probe: "browse-walk" }, risk: "read" }),
@@ -103,6 +106,8 @@ export function planFor(snapshot: A11ySnapshot, options: PlannerOptions): Plan {
       step("s3", "initial-state", { intent: "Record the view for flashes", action: { type: "probe", probe: "flash-record" }, risk: "read" }),
       step("s4", "initial-state", { intent: "Read the view's media and its alternatives", action: { type: "probe", probe: "view-facts" }, risk: "read" }),
       step("s5", "initial-state", { intent: "Load the page again with a fake clock and move its own timers forward", action: { type: "probe", probe: "clock-advance" }, risk: "read" }),
+      step("s6", "initial-state", { intent: "Put the page at 320 pixels wide and compare it with its own layout", action: { type: "probe", probe: "reflow" }, risk: "read" }),
+      step("s7", "initial-state", { intent: "Put the page in the other orientation and compare it with its own", action: { type: "probe", probe: "orientation" }, risk: "read" }),
     ]),
   );
   roleExposedCandidates(snapshot)

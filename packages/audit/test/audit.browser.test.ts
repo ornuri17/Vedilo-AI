@@ -170,8 +170,9 @@ describe("what audit reports", () => {
     // 1.2.1 to 1.2.5 have their rules now (#179); this page has no media, so they are not tested either.
     // So has 2.2.1 (#180): this page has no meta refresh, and audit never runs the clock probe.
     // And 3.3.4 (#181), whose consequence tags only a planned run reads: no criterion is left to a person.
+    // 1.4.10 and 1.3.4 have their rules now (#187), which audit never runs: two fewer not built yet.
     expect(counts["needs a person"]).toBe(0);
-    expect(counts["not built yet"]).toBe(30);
+    expect(counts["not built yet"]).toBe(28);
   });
 });
 

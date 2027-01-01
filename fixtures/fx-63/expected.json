@@ -1,0 +1,23 @@
+{
+  "fixture": "fx-63",
+  "title": "fx-01 with a row of three steps under the lead in fixed 136 px columns, so at 320 px the page scrolls sideways to read them",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-63.d1",
+      "wcag": "1.4.10",
+      "verdict": "confirmed_failure",
+      "rule": "rule.layout.reflow",
+      "severity": "serious",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The list Create your account, Invite your team, Plan your first project is a grid of three 136 px columns with 12 px gaps, 432 px wide at every size: the width of the form's column at 1280 and 1440. At 320 px the page is wider than the view and scrolls sideways, and the third step's text is past its edge. The list is no table, image, map or toolbar. Page scope, since which step's text is past the edge first follows the layout."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

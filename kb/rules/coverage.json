@@ -338,6 +338,32 @@
         "fx-28.p1"
       ]
     },
+    "rule.layout.orientation": {
+      "fixtures": [
+        "fx-64",
+        "fx-65"
+      ],
+      "defects": [
+        "fx-64.d1"
+      ],
+      "passes": [
+        "fx-65.p2"
+      ]
+    },
+    "rule.layout.reflow": {
+      "fixtures": [
+        "fx-62",
+        "fx-63",
+        "fx-65"
+      ],
+      "defects": [
+        "fx-62.d1",
+        "fx-63.d1"
+      ],
+      "passes": [
+        "fx-65.p1"
+      ]
+    },
     "rule.media.alternative-present": {
       "fixtures": [
         "fx-50"

@@ -351,12 +351,18 @@ export type ProbeResult =
   | ({ kind: "reflow"; documentWidth: number; viewportWidth: number; overflow: LayoutOverflow[]; allowedOverflow: number; offscreen: number } & LayoutComparison)
   /**
    * The orientation probe (decision #143, 1.3.4): the page put in the other orientation (portrait,
-   * or a desktop landscape when the run is in portrait), compared with the run's own, then put back.
-   * `rotation` is the largest turn, in degrees from 0 to 90, that a transform gives the root, the
-   * body or a child of the body, in the run's orientation (`from`) and in the other one (`to`): a
-   * page that turns itself a quarter turn shows landscape on a portrait screen.
+   * or a desktop landscape when the run is in portrait), and in `sameWidth`, the other orientation's
+   * width in the run's orientation and shape (issue #187), then put back. The two differ in
+   * orientation only: `lost` is content shown in the run's layout and in `sameWidth` and not in
+   * `state`, and `addedControls` are shown in `state` and not in `sameWidth`, so content a page shows
+   * or hides by width isn't counted. `reached` is true only when the page got to both views. `rotation`
+   * is the largest turn, in degrees from 0 to 90, that a transform or rotate gives
+   * an element carrying the page (the root, the body, or a child of the body holding more than half
+   * of the content): `from` in the run's orientation (the larger of the run's layout and
+   * `sameWidth`), `to` in the other one. A page that turns itself a quarter turn shows landscape on
+   * a portrait screen. `evidence` has the tree in `state`, then in `sameWidth`.
    */
-  | ({ kind: "orientation"; rotation: { from: number; to: number } } & LayoutComparison)
+  | ({ kind: "orientation"; rotation: { from: number; to: number }; sameWidth: { width: number; height: number } } & LayoutComparison)
   /**
    * The text-resize probe (decision #144, 1.4.4): the page put in the zoom-200 state (200% browser
    * zoom at the desktop size), its text compared with the run's own layout, then put back.
