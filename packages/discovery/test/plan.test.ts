@@ -209,6 +209,19 @@ describe("intents whose requires don't hold", () => {
     expect(discovery.intents.some((planned) => planned.scenario === "open-dialog")).toBe(false);
   });
 
+  it("leave a native media player's buttons out of the dialog openers (#289)", () => {
+    const withPlayer = snapshot([
+      ...Object.values(SIGN_UP_VIEW.nodes).filter((node) => node.key !== "root"),
+      { key: "audio", role: "Audio", tag: "audio" },
+      { key: "play", role: "button", name: "play", tag: "input", attributes: { type: "button" }, parent: "audio" },
+      { key: "mute", role: "button", name: "mute", tag: "input", attributes: { type: "button" }, parent: "audio" },
+      { key: "more", role: "button", name: "show more media controls", tag: "input", attributes: { type: "button" }, parent: "audio" },
+    ]);
+    expect(viewFacts(withPlayer).dialogOpeners).toEqual([{ role: "button", name: "Read the terms" }]);
+    const flows = planOf(discoverPlan(withPlayer, { patterns: PATTERNS, rules: RULES })).plan.flows;
+    expect(flows.filter((flow) => flow.scenario === "open-dialog").flatMap((flow) => flow.steps.map((step) => step.target?.name))).toEqual(["Read the terms", "Read the terms"]);
+  });
+
   it("list an intent with no requires that finds nothing to act on", () => {
     const anyView = entry("pattern.views.any-view", [], [intent("keyboard-traversal", ["rule.keyboard.operable"]), intent("open-dialog", ["rule.keyboard.no-trap"])]);
     const signup = entry("pattern.forms.signup", FORM_ONLY, [intent("fill-form", ["rule.keyboard.operable"]), intent("invalid-submit", ERROR_RULES)]);

@@ -4,7 +4,9 @@
 //   key = hash(structural ancestors, role, label, index)
 //
 // - label: the normalized accessible name, or the text for an unnamed node
-// - structural ancestors: landmarks, forms, dialogs, groups, lists and the like, each with its own label and index
+// - structural ancestors: landmarks, forms, dialogs, groups, lists and the like, each with its own label and index.
+//   A native media player (Chromium's Audio and Video roles) is one too: its controls are the media
+//   element's, so their keys say which player they are in (#289).
 // - index: position among nodes with the same role and label under the same structural ancestor
 //
 // Generic wrappers are left out of the path and the index only counts same-role, same-label nodes,
@@ -12,9 +14,11 @@
 
 import { createHash } from "node:crypto";
 
+/** Chromium's roles for an audio and a video element, whose children are its player's controls. */
+export const MEDIA_PLAYER_ROLES: ReadonlySet<string> = new Set(["Audio", "Video"]);
 const STRUCTURAL_ROLES = new Set([
   "banner", "main", "contentinfo", "navigation", "complementary", "region", "form", "search", "dialog", "alertdialog",
-  "group", "radiogroup", "tablist", "menu", "menubar", "listbox", "tree", "grid", "table", "list",
+  "group", "radiogroup", "tablist", "menu", "menubar", "listbox", "tree", "grid", "table", "list", ...MEDIA_PLAYER_ROLES,
 ]);
 const LABEL_LIMIT = 80;
 
