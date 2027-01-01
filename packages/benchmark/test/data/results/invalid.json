@@ -5378,7 +5378,7 @@
           "evidenceStrength": "browser_interaction",
           "ruleApplicationConfidence": 0.9,
           "expected": "at 200% zoom no text shown whole in the run's layout is cut off or overlaps another, every text shown in the run's layout is shown there, and every text was compared; this holds for the run's window size only",
-          "observed": "The notice Scheduled maintenance on Sunday from 02:00 to 04:00 UTC. Your saved work is kept. is one 20 px line in a box 4vh tall with 6 px padding and overflow: hidden: 32 px at 1280 by 800 and 36 px at 1440 by 900, so the line fits. At 200% zoom the window is half as many CSS px tall, the box is 16 or 18 px tall, and at least a third of the line is cut off. Suspected, the rule's cap: the probe measures boxes, not what a reader can still read. Page scope, since the finding names a text node.",
+          "observed": "The notice Scheduled maintenance on Sunday from 02:00 to 04:00 UTC. Your saved work is kept. is one 20 px line in a box 4vh tall with 6 px padding and overflow: hidden: 32 px at 1280 by 800 and 36 px at 1440 by 900, so the line fits. At 200% zoom the window is half as many CSS px tall, the box is 16 or 18 px tall, and at least a third of the line is cut off. Below 480 px wide the box grows with its text, so at 320 CSS px (1.4.10) nothing of it is cut off. Suspected, the rule's cap: the probe measures boxes, not what a reader can still read. Page scope, since the finding names a text node.",
           "evidence": [
             {
               "kind": "tree_diff",
