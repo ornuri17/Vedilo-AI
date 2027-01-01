@@ -7,9 +7,29 @@ const sessions = new WeakMap<Page, Promise<CDPSession>>();
 export function cdpSession(page: Page): Promise<CDPSession> {
   let session = sessions.get(page);
   if (!session) {
-    session = page.context().newCDPSession(page);
+    const crashed = crashOf(page);
+    session = page.context().newCDPSession(page).then((created) => failOnCrash(created, crashed));
     sessions.set(page, session);
   }
+  return session;
+}
+
+/** Rejects once `page` crashes. */
+function crashOf(page: Page): Promise<never> {
+  const crashed = new Promise<never>((_, reject) => page.once("crash", () => reject(new Error("Target crashed"))));
+  crashed.catch(() => undefined);
+  return crashed;
+}
+
+/**
+ * Makes every call on `session` fail once its page crashes. A call on a CDP session of a crashed
+ * page never gets an answer (Playwright's own page calls fail with "Target crashed"), so a probe
+ * waiting on one would wait for ever, as when the system kills a renderer that is out of memory
+ * (decision #223).
+ */
+function failOnCrash(session: CDPSession, crashed: Promise<never>): CDPSession {
+  const send = session.send.bind(session);
+  session.send = ((method, params) => Promise.race([send(method, params), crashed])) as CDPSession["send"];
   return session;
 }
 
