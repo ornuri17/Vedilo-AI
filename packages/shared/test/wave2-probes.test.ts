@@ -47,6 +47,13 @@ describe("the wave 2 probes", () => {
     expect(issues("character-keys", "submit", false)).toEqual([]);
   });
 
+  it("speech-check (decision #275) only starts media: a read with no target", () => {
+    expect(PROBES).toContain("speech-check");
+    expect(actionRiskFloor({ type: "probe", probe: "speech-check" })).toBe("read");
+    expect(activatesTarget("speech-check")).toBe(false);
+    expect(issues("speech-check", "read")).toEqual([]);
+  });
+
   it("leaves the risk floors of the probes before it as they were", () => {
     const floors = Object.fromEntries(PROBES.slice(0, PROBES.indexOf("motion-watch")).map((probe) => [probe, actionRiskFloor({ type: "probe", probe })]));
     expect(floors).toEqual({

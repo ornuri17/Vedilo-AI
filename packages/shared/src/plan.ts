@@ -70,8 +70,12 @@ export function actionRiskFloor(action: PlanAction): RiskClass {
  * and orientation (2.5.4): either can set off one of the page's actions, so both carry submit risk.
  * pointer-cancel presses the pointer down on its target and moves off before release (2.5.2), so it
  * needs a target and carries submit risk too.
+ *
+ * speech-check (decision #275) plays each audio and video element of the view with Space on its own
+ * controls or on a button named "Play" near it, and transcribes the audio the browser already
+ * received, so it only starts media: a read.
  */
-export const PROBES = ["tab-sequence", "trap", "paste", "pointer-activation", "browse-walk", "hover-content", "widget-keys", "dialog-focus", "view-facts", "flash-record", "reflow", "orientation", "clock-advance", "text-resize", "text-spacing", "input-change", "motion-watch", "character-keys", "pointer-cancel", "device-motion"] as const;
+export const PROBES = ["tab-sequence", "trap", "paste", "pointer-activation", "browse-walk", "hover-content", "widget-keys", "dialog-focus", "view-facts", "flash-record", "reflow", "orientation", "clock-advance", "text-resize", "text-spacing", "input-change", "motion-watch", "character-keys", "pointer-cancel", "device-motion", "speech-check"] as const;
 export type ProbeName = (typeof PROBES)[number];
 
 /** Probes that activate the step's target (a click, or Enter on it): they need a target and carry submit risk. */

@@ -6,7 +6,7 @@ provenance:
   author: engineer
   derivedFrom: [reference planner scenario-to-rule map, fixtures/harness/src/planner.ts]
 status: active
-version: 7
+version: 8
 signals: []
 intents:
   - scenario: initial-state
@@ -31,6 +31,8 @@ intents:
       - rule.timing.meta-refresh
       - rule.timing.page-timer
       - rule.forms.error-prevention
+      - rule.layout.reflow
+      - rule.layout.orientation
   - scenario: keyboard-traversal
     goal: Move through the view with Tab and Shift+Tab
     requires: []
@@ -54,6 +56,6 @@ intents:
 
 The flows every view gets, whatever it is classified as. It has no signals, so it is never a classification; its intents join the matched entry's.
 
-- **Initial state.** The view as loaded, read in order, then the pointer moved onto its elements and Tab through it, testing content that appears on hover or focus, then the view recorded for up to 10 s and its flashes counted. Then the view's facts are read, its audio and video elements are judged for an alternative, captions and an audio description (1.2.1 to 1.2.5), and its meta refresh for a time limit (2.2.1). Then the page is loaded again in a context of its own with a fake clock, and its own timers are moved forward up to 20 hours: a redirect, or a dialog that says time ran out with no way to extend it, is a time limit (2.2.1). On every view a flow reaches, the controls that would pay or delete are tagged, never pressed, and judged for a review, a confirmation or an undo (3.3.4); they are expected here, where a page is first read. Each element presented as a control without a control's role (a pointer cursor or a click listener on a `div`) also gets a flow of its own: it is activated with the pointer on a fresh page, and what changes is recorded. Those flows carry the same rules. The rules about labels, instructions and input purpose find nothing to judge on a view with no fields.
+- **Initial state.** The view as loaded, read in order, then the pointer moved onto its elements and Tab through it, testing content that appears on hover or focus, then the view recorded for up to 10 s and its flashes counted. Then the view's facts are read, its audio and video elements are judged for an alternative, captions and an audio description (1.2.1 to 1.2.5), and its meta refresh for a time limit (2.2.1). Then the page is loaded again in a context of its own with a fake clock, and its own timers are moved forward up to 20 hours: a redirect, or a dialog that says time ran out with no way to extend it, is a time limit (2.2.1). Then the page is put at 320 CSS px wide and in the other orientation, each compared with its own layout and put back: text past the page's edge, content that is lost, or a page that turns itself (1.4.10 and 1.3.4). On every view a flow reaches, the controls that would pay or delete are tagged, never pressed, and judged for a review, a confirmation or an undo (3.3.4); they are expected here, where a page is first read. Each element presented as a control without a control's role (a pointer cursor or a click listener on a `div`) also gets a flow of its own: it is activated with the pointer on a fresh page, and what changes is recorded. Those flows carry the same rules. The rules about labels, instructions and input purpose find nothing to judge on a view with no fields.
 - **Keyboard traversal.** Tab through every focusable element until focus cycles, then back with Shift+Tab: focus order, a visible focus indicator and focus that isn't hidden behind sticky content. Then each tab list, listbox, combobox and menu button is reached with Tab and only its navigation keys are pressed: can its items be reached, and does it expose its state? The tree's ARIA tables are judged in the initial state, from the tree alone.
 - **Dialogs.** Each button other than the submit control that resolves to one element is activated by keyboard on a fresh page. If a dialog opens, the trap probe tries to leave it. Each such button also gets a flow of its own, on a fresh page, that opens the dialog with Enter and closes it with Escape: does focus move into it, and back to the button? Planned only when the view has such a button.

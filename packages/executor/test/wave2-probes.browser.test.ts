@@ -127,4 +127,18 @@ describe("an unbuilt wave 2 probe", () => {
     expect(run.flows.map((entry) => [entry.flowId, entry.status])).toEqual([["motion", "completed"]]);
     expect(run.observations.flatMap((observation) => observation.browser.probes)).toEqual([{ kind: "device-motion", listeners: { devicemotion: 0, deviceorientation: 0, deviceorientationabsolute: 0 }, frameMotion: { frames: 0, read: 0, motion: { devicemotion: 0, deviceorientation: 0, deviceorientationabsolute: 0 } }, outcome: "no-listener", sensorsUsed: [], evidence: [] }]);
   });
+
+  // Decision #275: on a page with no audio or video the step plays nothing and runs no program.
+  it("speech-check completes its flow with one speech observation and no element on a page with no media", async () => {
+    const steps: PlanFlow["steps"] = [{ id: "s1", intent: "look for speech", action: { type: "probe", probe: "speech-check" }, risk: "read", pre: [], post: [], settleBudgetMs: 500, expect: [] }];
+    const flows: PlanFlow[] = [{ id: "speech", scenario: "initial-state", goal: "look for speech", dependsOn: [], allowedSensitiveActions: [], stop: { kind: "all-steps" }, steps }];
+    const candidate: Plan = { format: "ally-ai.plan/v1", planId: "plan_speech_test", target: { url: `${APP}/`, classification: "form", confidence: 1 }, source: "reference-planner", createdAt: "2027-01-01T00:00:00Z", flows };
+    const validation = validatePlan(candidate, rules);
+    if (!validation.ok) throw new Error(JSON.stringify(validation.issues));
+    const approval = { planHash: planHash(candidate), kind: "fixture" as const, approvedBy: "test", approvedAt: "2027-01-01T00:00:00Z", fingerprint: [] };
+    const run = await runPlan(validation.value, approval, { runId: "run_speech_test", open, evidence: new MemoryEvidenceStore("run_speech_test"), environment: ENVIRONMENT, guards, allowFixtureApprovals: true });
+    expect(run.testFailures).toEqual([]);
+    expect(run.flows.map((entry) => [entry.flowId, entry.status])).toEqual([["speech", "completed"]]);
+    expect(run.observations.flatMap((observation) => observation.browser.probes)).toEqual([{ kind: "speech", elements: [], evidence: [] }]);
+  });
 });

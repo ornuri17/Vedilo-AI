@@ -351,12 +351,18 @@ export type ProbeResult =
   | ({ kind: "reflow"; documentWidth: number; viewportWidth: number; overflow: LayoutOverflow[]; allowedOverflow: number; offscreen: number } & LayoutComparison)
   /**
    * The orientation probe (decision #143, 1.3.4): the page put in the other orientation (portrait,
-   * or a desktop landscape when the run is in portrait), compared with the run's own, then put back.
-   * `rotation` is the largest turn, in degrees from 0 to 90, that a transform gives the root, the
-   * body or a child of the body, in the run's orientation (`from`) and in the other one (`to`): a
-   * page that turns itself a quarter turn shows landscape on a portrait screen.
+   * or a desktop landscape when the run is in portrait), and in `sameWidth`, the other orientation's
+   * width in the run's orientation and shape (issue #187), then put back. The two differ in
+   * orientation only: `lost` is content shown in the run's layout and in `sameWidth` and not in
+   * `state`, and `addedControls` are shown in `state` and not in `sameWidth`, so content a page shows
+   * or hides by width isn't counted. `reached` is true only when the page got to both views. `rotation`
+   * is the largest turn, in degrees from 0 to 90, that a transform or rotate gives
+   * an element carrying the page (the root, the body, or a child of the body holding more than half
+   * of the content): `from` in the run's orientation (the larger of the run's layout and
+   * `sameWidth`), `to` in the other one. A page that turns itself a quarter turn shows landscape on
+   * a portrait screen. `evidence` has the tree in `state`, then in `sameWidth`.
    */
-  | ({ kind: "orientation"; rotation: { from: number; to: number } } & LayoutComparison)
+  | ({ kind: "orientation"; rotation: { from: number; to: number }; sameWidth: { width: number; height: number } } & LayoutComparison)
   /**
    * The text-resize probe (decision #144, 1.4.4): the page put in the zoom-200 state (200% browser
    * zoom at the desktop size), its text compared with the run's own layout, then put back.
@@ -421,7 +427,81 @@ export type ProbeResult =
   | MotionWatchProbe
   | CharacterKeysProbe
   | PointerCancelProbe
-  | DeviceMotionProbe;
+  | DeviceMotionProbe
+  | SpeechProbe;
+
+/**
+ * Why the speech-check probe didn't transcribe a media element (decision #275):
+ * - no-sound: the media facts say it has no sound;
+ * - no-source: it has no source to play;
+ * - live: it is a live stream or a MediaStream, which the probe doesn't record;
+ * - not-a-file: its source is not a file the browser fetched whole or holds in the page (a
+ *   MediaSource or blob URL, which the page builds from pieces);
+ * - no-control: no control Vedilo can reach starts it (it has no native controls, and no button
+ *   named "Play" is near it);
+ * - control-leaves-page: every button named "Play" near it submits a form or is in a link, so
+ *   nothing was pressed (the probe only reads);
+ * - not-reached: Tab didn't put focus on its control, so no key was pressed;
+ * - autoplay-blocked: the browser refused to play it after Space on its control (the page reported
+ *   a NotAllowedError, which is what the autoplay policy gives);
+ * - not-started: Space on its control, with focus confirmed on it, didn't start it;
+ * - media-error: the browser couldn't decode or load it;
+ * - no-response: the browser's copy of the file couldn't be read: not in its recent requests, still
+ *   loading after the wait, or only part of the file;
+ * - too-large: the file is over the probe's size cap, so it wasn't read;
+ * - bad-data-url: its data: URL doesn't decode (no comma, or base64 that isn't);
+ * - not-decoded: ffmpeg found no audio it could read in the file;
+ * - no-recorded-transcript: no recorded transcript for this audio, and whisper-cli wasn't used to
+ *   make one (replay mode, or whisper-cli or its model isn't installed);
+ * - transcriber-failed: ffmpeg or whisper-cli failed or ran out of time;
+ * - past-limit: past the probe's cap on elements.
+ */
+export const SPEECH_NOT_TESTED_REASONS = [
+  "no-sound", "no-source", "live", "not-a-file", "no-control", "control-leaves-page", "not-reached", "autoplay-blocked", "not-started", "media-error", "no-response", "too-large", "bad-data-url", "not-decoded",
+  "no-recorded-transcript", "transcriber-failed", "past-limit",
+] as const;
+export type SpeechNotTestedReason = (typeof SPEECH_NOT_TESTED_REASONS)[number];
+
+/**
+ * One audio or video element the speech-check probe tried (decision #275). No transcript text, URL
+ * or byte of the media is stored: only whether speech was found, how much and when.
+ * - tag, index and key: the element, as in the media facts (`ViewFacts.media`); key is absent when
+ *   it isn't in the tree;
+ * - control: what Space was pressed on: the element's own controls, or a button named "Play" near it;
+ * - playedMs: how far it played while the probe watched;
+ * - durationMs: its length, null when the browser doesn't know it;
+ * - transcribedMs: the length of the audio transcribed; partial is set when that is less than the
+ *   whole (the probe's length cap);
+ * - speech: "found" when the transcript has at least two words the model is sure of, "none" when the
+ *   audio is silent or the transcript has no word, "unclear" when it has only words the model isn't
+ *   sure of (what it makes of music or noise);
+ * - words, firstWordMs and lastWordMs: the words it is sure of and when the first starts and the last
+ *   ends, in ms from the start of the media. Only when speech is "found". A recorded transcript and
+ *   one whisper-cli makes in the run give the same fields, so a replay gives the same result;
+ * - notTested: why it wasn't transcribed. The other transcript fields are then absent.
+ */
+export interface SpeechElement {
+  tag: "audio" | "video";
+  index: number;
+  key?: string;
+  control?: { key: string; kind: "own-controls" | "play-button" };
+  playedMs: number;
+  durationMs: number | null;
+  transcribedMs?: number;
+  partial?: true;
+  speech?: "found" | "none" | "unclear";
+  words?: number;
+  firstWordMs?: number;
+  lastWordMs?: number;
+  notTested?: SpeechNotTestedReason;
+}
+
+/** The speech-check probe (decision #275): each audio and video element of the top document, up to its cap, played by keyboard and transcribed. */
+export interface SpeechProbe {
+  kind: "speech";
+  elements: SpeechElement[];
+  evidence: EvidenceRef[];
+}
 
 /**
  * A change of context that a key press, or focus landing on an element, caused (decision #96). It

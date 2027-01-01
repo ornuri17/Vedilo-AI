@@ -11,6 +11,7 @@ import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Environment } from "@vedilo/shared";
 import { CHARACTER_KEY_DEFAULTS, CHARACTER_KEYS, MemoryEvidenceStore, observeCharacterKeys, pressCharacterKeys, type FreshPage, type ObserveContext } from "../src/index.ts";
+import { PageEvents } from "../src/character-keys.ts";
 import { launch, openHtml, ORIGIN } from "./helpers.ts";
 
 const ENVIRONMENT: Environment = { browser: "chromium", userAgent: "character-keys-test", viewport: { width: 1000, height: 700 }, locale: "en-US", timezone: "UTC", featureFlags: [] };
@@ -83,6 +84,44 @@ function startingTimers(page: Page, from: number, ms: number): Page {
   });
 }
 
+/**
+ * `page` itself, but every focus read of the probe (`focusedBackendId`'s evaluate) is `ms` slower:
+ * the time between a window's read of the page's events and the next window's start, where an event
+ * once fell between two windows (card #278). In that time, after the read's answer, the page's own
+ * `inGap()` runs when the page has one, so what it does is sent while the probe waits.
+ */
+function slowFocusReads(page: Page, ms: number): Page {
+  const real = page.context();
+  const context = new Proxy(real, {
+    get(target, prop) {
+      if (prop !== "newCDPSession") {
+        const value: unknown = Reflect.get(target, prop, target);
+        return typeof value === "function" ? value.bind(target) : value;
+      }
+      return async () => {
+        const session = await target.newCDPSession(page);
+        const send = session.send.bind(session) as (method: string, params?: { objectGroup?: string; expression?: string }) => Promise<unknown>;
+        session.send = (async (method: string, params?: { objectGroup?: string; expression?: string }) => {
+          const answer = await send(method, params);
+          if (method === "Runtime.evaluate" && params?.objectGroup === "vedilo-focus") {
+            await send("Runtime.evaluate", { expression: "globalThis.inGap && globalThis.inGap()" }).catch(() => undefined);
+            await new Promise((resolve) => setTimeout(resolve, ms));
+          }
+          return answer;
+        }) as typeof session.send;
+        return session;
+      };
+    },
+  });
+  return new Proxy(page, {
+    get(target, prop) {
+      if (prop === "context") return () => context;
+      const value: unknown = Reflect.get(target, prop, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+}
+
 interface OpenerOptions {
   /** Each popup Playwright reports reaches the probe this late. */
   holdPopupsMs?: number;
@@ -90,6 +129,8 @@ interface OpenerOptions {
   lateMs?: number;
   /** The page's `startTimers` runs the first time the probe touches the page this long after it got it. */
   startTimersAfterMs?: number;
+  /** Each focus read of the probe is this much slower (see `slowFocusReads`). */
+  slowFocusMs?: number;
 }
 
 /**
@@ -104,6 +145,7 @@ function opener(body: string, options: OpenerOptions = {}): Spied {
     let page = fresh.page;
     if (options.startTimersAfterMs !== undefined) page = startingTimers(page, Date.now(), options.startTimersAfterMs);
     if (options.holdPopupsMs !== undefined) page = holdingPopups(page, options.holdPopupsMs);
+    if (options.slowFocusMs !== undefined) page = slowFocusReads(page, options.slowFocusMs);
     return {
       page,
       close: async () => {
@@ -364,6 +406,77 @@ describe("character-keys on pages built in the test", () => {
       return content || reported !== (shortcut ? "o" : "") || shortcut !== helps || run.stopped !== "done" || run.unconfirmed.length > 0 || !run.changesAlone;
     });
     expect(wrong.map(({ period, ticker, shortcut, run }) => ({ period, ticker, shortcut, stopped: run.stopped, pressed: run.pressed.length, shortcuts: run.shortcuts, unconfirmed: run.unconfirmed, changesAlone: run.changesAlone }))).toEqual([]);
+  });
+
+  it("reads each event the page sends once, also one sent between two reads", { timeout: 60_000 }, async () => {
+    // Between two reads the page opens a popup, shows an alert, changes its address' fragment or does
+    // nothing, in turn, and the test waits as a slow focus read would (card #278). Each read holds
+    // just what came in since the one before: nothing is lost, nothing is read twice.
+    const fresh = await openHtml(browser, "<p>Page</p>");
+    try {
+      const events = await PageEvents.start(fresh.page, ORIGIN);
+      const actions = {
+        popup: 'window.open("/ad")',
+        alert: 'alert("Ad")',
+        address: 'location.hash = "moved-" + Math.random()',
+        nothing: "0",
+      } as const;
+      const expected = { popup: [{ kind: "popup" }], alert: [{ kind: "native-dialog", type: "alert", message: "Ad" }], address: [{ kind: "navigation", sameOrigin: true, newDocument: false }], nothing: [] };
+      const turns = (["popup", "alert", "address", "nothing"] as const).flatMap((action) => [action, action, "nothing" as const]);
+      const reads: { action: string; read: unknown }[] = [];
+      expect(await events.read()).toEqual([]);
+      for (const action of turns) {
+        await fresh.page.evaluate(`setTimeout(() => { ${actions[action]}; }, 0)`);
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        reads.push({ action, read: await events.read() });
+      }
+      events.stop();
+      expect(reads).toEqual(turns.map((action) => ({ action, read: expected[action] })));
+    } finally {
+      await fresh.close();
+    }
+  });
+
+  it("sees what the page does while the probe reads focus, in the settle, the watch and the keys' waits, and credits no key with it", { timeout: 300_000 }, async () => {
+    // Each focus read is 300 ms slower, and in that time, after the window's events were read, the
+    // page opens a popup, shows an alert or changes the fragment of its address (card #278):
+    // - in every such time before a key: the page is never quiet, so no key is pressed;
+    // - once, 6.5 s after its load, in the watch with no key (7 s here, as in the test above);
+    // - once, in the first or the second such time after the first key: its own window's, or just
+    //   before the next key's press. It is the page's own, not a key's, and no key is followed up.
+    // k, a real shortcut, still shows its help.
+    const actions = {
+      popup: 'window.open("/ad")',
+      alert: 'alert("Ad")',
+      address: 'location.hash = "moved-" + (sessionStorage.moves = Number(sessionStorage.moves || 0) + 1)',
+    };
+    const changes = { popup: { kind: "popup" }, alert: { kind: "native-dialog", type: "alert", message: "Ad" }, address: { kind: "navigation", sameOrigin: true, newDocument: false } };
+    const when = {
+      settle: "true",
+      watch: "performance.now() >= 6500 && !sessionStorage.fired",
+      "key, 1st": "sessionStorage.pressed && !sessionStorage.fired && (sessionStorage.gaps = Number(sessionStorage.gaps || 0) + 1) === 1",
+      "key, 2nd": "sessionStorage.pressed && !sessionStorage.fired && (sessionStorage.gaps = Number(sessionStorage.gaps || 0) + 1) === 2",
+    };
+    const help = `<div role="dialog" id="help" aria-label="Keyboard help" hidden>Shortcuts</div>${onKey('sessionStorage.pressed = "1"; if (event.key === "k") help.hidden = false;')}`;
+    const cases = (Object.keys(when) as (keyof typeof when)[]).flatMap((phase) => (Object.keys(actions) as (keyof typeof actions)[]).map((action) => ({ phase, action })));
+    const outcomes: { phase: string; action: string; stopped: string; pressed: number; shortcuts: unknown; unconfirmed: string[]; ownChanges: unknown }[] = [];
+    const queue = [...cases];
+    await Promise.all(Array.from({ length: 4 }, async () => {
+      for (let next = queue.shift(); next; next = queue.shift()) {
+        const gap = `<script>globalThis.inGap = () => { if (${when[next.phase]}) { sessionStorage.fired = "1"; setTimeout(() => { ${actions[next.action]}; }, 0); } };</script>`;
+        const run = await pressCharacterKeys(opener(`<h1>Shop</h1>${help}${gap}`, { slowFocusMs: 300 }).open, { keys: ["a", "s", "k", "x"], watchMs: next.phase === "watch" ? 7000 : undefined });
+        const shortcuts = run.shortcuts.map((entry) => ({ key: entry.key, help: entry.changes.some((change) => change.kind === "dialog" && change.name === "Keyboard help") }));
+        outcomes.push({ ...next, stopped: run.stopped, pressed: run.pressed.length, shortcuts, unconfirmed: run.unconfirmed, ownChanges: run.ownChanges });
+      }
+    }));
+    const key = (entry: { phase: string; action: string }) => `${entry.phase} ${entry.action}`;
+    outcomes.sort((a, b) => key(a).localeCompare(key(b)));
+    const expected = cases.map(({ phase, action }) =>
+      phase === "settle"
+        ? { phase, action, stopped: "unsettled", pressed: 0, shortcuts: [], unconfirmed: [], ownChanges: [] }
+        : { phase, action, stopped: "done", pressed: 4, shortcuts: [{ key: "k", help: true }], unconfirmed: [], ownChanges: [changes[action]] },
+    );
+    expect(outcomes).toEqual(expected.sort((a, b) => key(a).localeCompare(key(b))));
   });
 
   it("goes through a beforeunload guard on its own loads, and counts a key that tries to leave", { timeout: 60_000 }, async () => {
