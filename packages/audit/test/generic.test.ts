@@ -17,7 +17,7 @@ const FORBIDDEN: [string, RegExp][] = [
   ["a fixture id", new RegExp(["fx", "-?\\d"].join(""), "i")],
   ["expected.json", new RegExp(["expected", "\\.json"].join(""))],
   ["the expected-data loaders", /\b(loadFixtures|validateSuite|buildCoverage|writeCoverage|checkCoverage|expected\w*Schema|Expected(Fixture|Defect|Pass|Entry|Element|TestFailure))\b/],
-  ["a product or brand name", /brightlane|monday\.com/i],
+  ["a product or brand name", /brightlane/i],
 ];
 
 const sources = SOURCE_DIRS.flatMap((dir) =>

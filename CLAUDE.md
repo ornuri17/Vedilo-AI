@@ -1,6 +1,6 @@
 # Vedilo — autonomous accessibility testing agent
 
-Vedilo takes a product URL, explores it like a keyboard and screen-reader user, and reports WCAG 2.2 AA issues with evidence. Later phases add real NVDA verification and remediation PRs. The first target is the monday.com sign-up flow, but no code may be specific to it.
+Vedilo takes a product URL, explores it like a keyboard and screen-reader user, and reports WCAG 2.2 AA issues with evidence. Later phases add real NVDA verification and remediation PRs. The first target is a sign-up flow, and no code may be specific to one site.
 
 Full design: `docs/architecture-brief.md`. What to build first and how it is judged: `docs/poc-spec.md`. Read both before starting a milestone. What exists today: `docs/product-tour.md` (what a person does with it) and `docs/architecture.md` (how it works). Where the design and those two differ, the design is what is still to come.
 
@@ -20,7 +20,7 @@ The agent decides **where and when** to test. It never decides **what counts as 
 
 ## Non-negotiables
 
-- **Agnostic.** No string, selector or flow in `packages/` refers to a specific customer. Product knowledge lives only in `kb/products/`.
+- **Agnostic.** No string, selector or flow in `packages/` refers to a specific customer. Product knowledge lives only in `kb/products/`. Docs, issues and PRs name no real company or site as a customer or a target.
 - **Evidence before verdict.** Every finding has a verdict, an evidence strength, a rule id and version, and at least one evidence reference. Enforce this in code, not prompts (see the schema in `docs/poc-spec.md`).
 - **Test failures are not product failures.** A blocked flow (CAPTCHA, SSO, ambiguous target, budget) is a `TestFailure` and never counts as a finding.
 - **Deterministic first.** Code settles what it can; the LLM handles only semantic questions, once per step.

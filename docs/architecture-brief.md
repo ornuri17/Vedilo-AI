@@ -4,9 +4,9 @@ Oct 9, 2026 · @Or Nuri
 
 ## Overview and goals
 
-The product takes a URL, explores the product behind it like a real user, and reports every WCAG and screen-reader issue it finds with its source. Later it raises PRs that fix them. The first customer is monday.com, and the first slice is its sign-up flow.
+The product takes a URL, explores the product behind it like a real user, and reports every WCAG and screen-reader issue it finds with its source. Later it raises PRs that fix them. It works on any website, and the first slice is a sign-up flow.
 
-**Problem.** Today issues are found by vendors whose testers include blind NVDA users. That work is manual, slow and dependent on a third party. Static analysis is already covered; the gap is dynamic, interactive issues.
+**Problem.** Today these issues are found by audit vendors whose testers include blind NVDA users. That work is manual, slow and dependent on a third party. Static analysis is already covered; the gap is dynamic, interactive issues.
 
 **Goals**
 
@@ -45,9 +45,9 @@ Phase 1 proves the loop on Chrome's accessibility tree, phase 2 swaps in real NV
 
 | Phase | Source of truth | Scope | Exit criterion |
 | --- | --- | --- | --- |
-| 1. POC: tree analysis | Chrome accessibility tree, via CDP | Discovery, execution, judgment, reporting, knowledge base read path; monday.com sign-up | Benchmark thresholds met on fixtures, then adjudicated findings on monday.com sign-up |
+| 1. POC: tree analysis | Chrome accessibility tree, via CDP | Discovery, execution, judgment, reporting, knowledge base read path; a sign-up flow | Benchmark thresholds met on fixtures, then adjudicated findings on a real site's sign-up flow |
 | 2. NVDA verification | NVDA on Windows cloud instances, speech logged as text | Same pipeline, plus checks on what was actually spoken | Phase 1 findings re-verified against real NVDA speech and navigation |
-| 3. Remediation | Customer codebase | Map each issue to its source, raise PRs, auto-merge at high confidence | Reuses a remediation pattern that already runs elsewhere |
+| 3. Remediation | Customer codebase | Map each issue to its source, raise PRs, auto-merge at high confidence | Fixes merged and confirmed by a new run |
 
 ## System architecture
 
@@ -113,7 +113,7 @@ Discovery turns an unknown view into a flow-level plan that the customer can rev
 
 - **Match.** "Is this a sign-up view?" If not, re-classify or ask what the view is.
 - **Completeness.** "Are these all the flows you need?" The customer can add the missing ones.
-- **Goal for complex views.** When confidence is low or the view is open-ended, such as a monday.com board, ask for a concrete goal instead of proposing.
+- **Goal for complex views.** When confidence is low or the view is open-ended, such as a board or a dashboard, ask for a concrete goal instead of proposing.
 
 All three are confidence-gated. As confidence grows they move from "please confirm" to "proceeding unless you object", and every correction is saved as a labeled example.
 
@@ -121,7 +121,7 @@ All three are confidence-gated. As confidence grows they move from "please confi
 
 A plan is a tree of flows and steps, and every step carries the accessible result it expects. The approved plan is execution's script, and its checks point at versioned rules rather than defining them.
 
-An illustrative step (element names are examples, not monday.com's real labels):
+An illustrative step (element names are examples, not a real site's labels):
 
 ```json
 {
@@ -310,7 +310,7 @@ kb/
     forms/          signup.md, login.md, validation.md
     widgets/        dropdown.md, modal.md, datepicker.md
   products/
-    monday.com/     overview.md, signup.md
+    <product>/      overview.md, signup.md
   plans/            approved plans, grouped by pattern
   resolutions/      escalation outcomes
 ```
@@ -380,7 +380,7 @@ Traces will contain verification codes, session tokens, emails and customer data
 - Knowledge base entries are written from scrubbed traces only, and never contain raw trace data or customer content.
 - Storage is separated per customer. Raw screenshots, sanitized traces, findings and reusable knowledge each have their own retention period and access rules, and raw evidence is the most restricted. Requests to model providers carry only scrubbed data.
 
-This must be in place before milestone 7, the first live run on monday.com.
+This must be in place before milestone 7, the first live run on a real site.
 
 ## Security boundaries
 
@@ -433,7 +433,7 @@ The POC is an experiment: the benchmark and its pass thresholds are defined befo
 
 1. **Controlled fixtures.** Known-bad pages (duplicate names, wrong labels, focus traps, validation timing, keyboard failures, unannounced changes, reading-order bugs) and known-good pages, including valid alternative implementations that must not be flagged.
 2. **Repeatability.** The same scenarios run repeatedly under varied timing, viewport, network latency and UI state, to measure flakiness.
-3. **Real-world validation.** monday.com sign-up compared with the vendor's report. Disagreements are adjudicated by experienced NVDA users, ideally the vendor's own testers, so the vendor moves from finding issues to judging them.
+3. **Real-world validation.** A real site's sign-up flow compared with an audit vendor's report on the same flow. Disagreements are adjudicated by experienced NVDA users, ideally the vendor's own testers, so the vendor moves from finding issues to judging them.
 
 | Metric | Why it matters |
 | --- | --- |
@@ -448,9 +448,9 @@ The POC is an experiment: the benchmark and its pass thresholds are defined befo
 
 Target values for each metric are still open and get set before the first benchmark run.
 
-## First slice: monday.com sign-up
+## First slice: a sign-up flow
 
-The POC succeeds when the system, given only the monday.com sign-up URL, reports real accessibility issues in that flow with no monday.com-specific code.
+The POC succeeds when the system, given only the URL of a sign-up page, reports real accessibility issues in that flow with no code specific to the site.
 
 **Supported surface**
 
@@ -463,9 +463,9 @@ The POC succeeds when the system, given only the monday.com sign-up URL, reports
 
 - Discovery classifies the view and proposes flows, and a person approves them on a simple web page.
 - Execution runs the approved flows keyboard-first in cloud containers, including email verification.
-- A CAPTCHA or SSO is escalated, or a test account from monday.com is used.
+- A CAPTCHA or SSO is escalated, or a test account from the customer is used.
 - Judgment produces findings with verdicts, evidence strength and WCAG mappings, plus a coverage report.
-- The knowledge base is seeded with generic sign-up and form sections, and a monday.com section grows from the run.
+- The knowledge base is seeded with generic sign-up and form sections, and a section for the tested product grows from the run.
 
 **Seed checklist for sign-up (WCAG 2.2 AA)**
 
@@ -482,7 +482,7 @@ The POC succeeds when the system, given only the monday.com sign-up URL, reports
 
 - [ ] Benchmark thresholds pass on the fixtures before the live run.
 - [ ] Customer authorization for the live run is recorded.
-- [ ] No string in the codebase refers to monday.com; product context comes only from the knowledge base.
+- [ ] No string in the codebase refers to a specific customer or site; product context comes only from the knowledge base.
 - [ ] A person confirmed the classification and the proposed flows at least once.
 - [ ] Every approved flow completes, or ends as a test failure with a recorded reason.
 - [ ] Every finding has a verdict, evidence strength, WCAG criterion and a reproducible trace.
@@ -490,7 +490,7 @@ The POC succeeds when the system, given only the monday.com sign-up URL, reports
 
 ## Build order
 
-Each milestone is a slice Claude Code can build and test on its own. monday.com is touched only at milestone 7, after the benchmark thresholds pass on fixtures.
+Each milestone is a slice Claude Code can build and test on its own. A real site is touched only at milestone 7, after the benchmark thresholds pass on fixtures.
 
 1. **Oracle and benchmark.** Supported criteria, rule definitions with preconditions and accepted alternatives, verdict levels, known-bad and known-good fixtures, and metric targets.
 2. **Capture and deterministic checks.** `ChromeTreeProvider`, the observation contract, semantic node keys, tree-diff and focus checks, and the Browse Mode walker, measured on the fixtures.
@@ -498,7 +498,7 @@ Each milestone is a slice Claude Code can build and test on its own. monday.com 
 4. **LLM judgment and reporting.** Structured verdicts with evidence references, inconclusive results and a coverage report, evaluated on the benchmark.
 5. **Knowledge base read path and discovery.** Seed rules, retrieval, classification, flow selection, plan validation and a simple approval page, with plan quality measured on the benchmark.
 6. **Hardening.** Egress limits, untrusted-content handling, scrubbing, quotas, identity cleanup, the parallel queue, parking, escalation cards and checkpoint resume.
-7. **Live run on monday.com sign-up.** Only with recorded authorization and after the benchmark passes; vendor comparison with adjudication.
+7. **Live run on a real site's sign-up flow.** Only with the site owner's recorded authorization and after the benchmark passes; vendor comparison with adjudication.
 8. **Knowledge base write path.** Suggestion-only PRs, the ARIA lint, the regression gate, typed feedback and rollback. Auto-merge comes later and is earned separately from remediation.
 
 ## Risks and open questions
@@ -516,7 +516,7 @@ The biggest risk is the oracle itself: findings that look authoritative but aren
 **Open questions**
 
 - [ ] Is WCAG 2.2 AA the target (assumed), and should phase 1 cover more than the seed criteria?
-- [ ] Can the vendor's latest sign-up report be the reference, and will its NVDA testers adjudicate disagreements?
-- [ ] Will monday.com provide a CAPTCHA-free test path or test accounts, and allowlist our test traffic in its bot defenses?
+- [ ] Which site does the live run test, which audit vendor's report is the reference, and will that vendor's NVDA testers adjudicate disagreements?
+- [ ] Will the site's owner provide a CAPTCHA-free test path or test accounts, and allowlist our test traffic in its bot defenses?
 - [ ] Where does the knowledge base repo live, and who reviews flagged PRs?
 - [ ] Target values for each benchmark metric, and a working name for the product.

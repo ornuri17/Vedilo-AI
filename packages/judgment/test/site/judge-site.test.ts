@@ -265,7 +265,7 @@ describe("the site check source", () => {
   const dir = fileURLToPath(new URL("../../src/site/", import.meta.url));
   for (const file of readdirSync(dir)) {
     it(`${file} names no product or customer`, () => {
-      expect(/brightlane|monday/i.test(readFileSync(join(dir, file), "utf8"))).toBe(false);
+      expect(/brightlane/i.test(readFileSync(join(dir, file), "utf8"))).toBe(false);
     });
   }
 });
