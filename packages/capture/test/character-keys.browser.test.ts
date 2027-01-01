@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Environment } from "@vedilo/shared";
-import { CHARACTER_KEYS, MemoryEvidenceStore, observeCharacterKeys, pressCharacterKeys, type FreshPage, type ObserveContext } from "../src/index.ts";
+import { CHARACTER_KEY_DEFAULTS, CHARACTER_KEYS, MemoryEvidenceStore, observeCharacterKeys, pressCharacterKeys, type FreshPage, type ObserveContext } from "../src/index.ts";
 import { PageEvents } from "../src/character-keys.ts";
 import { launch, openHtml, ORIGIN } from "./helpers.ts";
 
@@ -65,6 +65,26 @@ function holdingPopups(page: Page, ms: number): Page {
 }
 
 /**
+ * `page` itself, but the page's own `startTimers` runs the first time the probe touches the page once
+ * `ms` have passed since `from`, when the probe got the page. A probe that waits with no key until
+ * the page is `ms` old reads the page then in the settle's last step or in the step after it, so a
+ * timer started there counts from the end of the settle, however late the settle comes (card #276).
+ */
+function startingTimers(page: Page, from: number, ms: number): Page {
+  let started = false;
+  return new Proxy(page, {
+    get(target, prop) {
+      if (!started && Date.now() - from >= ms) {
+        started = true;
+        void target.evaluate(() => (window as unknown as { startTimers?: () => void }).startTimers?.()).catch(() => undefined);
+      }
+      const value: unknown = Reflect.get(target, prop, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+}
+
+/**
  * `page` itself, but every focus read of the probe (`focusedBackendId`'s evaluate) is `ms` slower:
  * the time between a window's read of the page's events and the next window's start, where an event
  * once fell between two windows (card #278). In that time, after the read's answer, the page's own
@@ -102,17 +122,32 @@ function slowFocusReads(page: Page, ms: number): Page {
   });
 }
 
+interface OpenerOptions {
+  /** Each popup Playwright reports reaches the probe this late. */
+  holdPopupsMs?: number;
+  /** The page goes to the probe this long after its load, so the probe's settle ends this much later past the load. */
+  lateMs?: number;
+  /** The page's `startTimers` runs the first time the probe touches the page this long after it got it. */
+  startTimersAfterMs?: number;
+  /** Each focus read of the probe is this much slower (see `slowFocusReads`). */
+  slowFocusMs?: number;
+}
+
 /**
- * Opens `body` (with the spy) in a context of its own each time, as the run's opener does, with
- * each popup reported `holdPopupsMs` late when it is given, and each focus read `slowFocusMs` slower.
+ * Opens `body` (with the spy) in a context of its own each time, as the run's opener does, changed as
+ * `options` say.
  */
-function opener(body: string, holdPopupsMs?: number, slowFocusMs?: number): Spied {
+function opener(body: string, options: OpenerOptions = {}): Spied {
   const counts: Spied["counts"] = [];
   const open = async (): Promise<FreshPage> => {
     const fresh = await openHtml(browser, `${SPY}${body}`);
-    const held = holdPopupsMs === undefined ? fresh.page : holdingPopups(fresh.page, holdPopupsMs);
+    if (options.lateMs) await new Promise((resolve) => setTimeout(resolve, options.lateMs));
+    let page = fresh.page;
+    if (options.startTimersAfterMs !== undefined) page = startingTimers(page, Date.now(), options.startTimersAfterMs);
+    if (options.holdPopupsMs !== undefined) page = holdingPopups(page, options.holdPopupsMs);
+    if (options.slowFocusMs !== undefined) page = slowFocusReads(page, options.slowFocusMs);
     return {
-      page: slowFocusMs === undefined ? held : slowFocusReads(held, slowFocusMs),
+      page,
       close: async () => {
         const read = await fresh.page.evaluate(() => ({ offBody: Number(sessionStorage.offBody || 0), typed: Number(sessionStorage.typed || 0) })).catch(() => ({ offBody: -1, typed: -1 }));
         counts.push({ ...read, opened: fresh.page.context().pages().length });
@@ -195,7 +230,7 @@ describe("character-keys on pages built in the test", () => {
     const queue = [...cases];
     await Promise.all(Array.from({ length: 4 }, async () => {
       for (let next = queue.shift(); next; next = queue.shift()) {
-        const spied = opener(`${page}${onKey(`if (event.key === "x") { ${next.script} }`)}`, next.hold);
+        const spied = opener(`${page}${onKey(`if (event.key === "x") { ${next.script} }`)}`, { holdPopupsMs: next.hold });
         const run = await pressCharacterKeys(spied.open, { keys: ["s", "x"] });
         outcomes.push({ how: next.how, hold: next.hold, stopped: run.stopped, shortcuts: run.shortcuts, unconfirmed: run.unconfirmed });
       }
@@ -206,24 +241,37 @@ describe("character-keys on pages built in the test", () => {
     expect(outcomes).toEqual(expected.sort((a, b) => key(a).localeCompare(key(b))));
   });
 
-  it("never credits a key with a popup the page opens by itself, however late Playwright reports it", { timeout: 300_000 }, async () => {
+  it("never credits a key with a popup the page opens by itself, however late Playwright reports it or the page settles", { timeout: 300_000 }, async () => {
     // A popup a timer opens once in the probe's watch with no key, or every 1.5 s; its report on
-    // time, or held back past the watch's end, into the keys' waits. It is the page's own change
-    // each time: no key is credited with it or followed up for it.
-    // The timer counts from the load, but the watch starts only once the page has settled, which on a
-    // busy machine is seconds after its 2.5 s least age (the CI run of PR #267, at 3.75 s): a watch of
-    // 7 s, with the popup 4 s into its earliest start, takes a settle up to 4 s late. The held report
-    // comes 6 s after the popup, past the watch's end when the settle is up to 3 s late.
+    // time, or held back 6 s, into the keys' waits. It is the page's own change each time: no key is
+    // credited with it or followed up for it.
+    // The once timer starts as the settle ends (`startingTimers`), not at the load, and opens the
+    // popup 2 s later, in the 7 s watch however late the settle comes. The test makes it late: the
+    // page goes to the probe up to 7.5 s after its load, so the settle ends 6 and 10 s after the load,
+    // where a timer from the load (6.5 s, before card #276) opened the popup in the settle or before
+    // the probe had the page. The held report comes 8 s after the settle, past the watch's end.
     const timers = {
-      once: '<script>addEventListener("load", () => setTimeout(() => window.open("/ad"), 6500));</script>',
+      once: '<script>window.startTimers = () => setTimeout(() => window.open("/ad"), 2000);</script>',
       every: '<script>setInterval(() => window.open("/ad"), 1500);</script>',
     };
-    const cases = (["once", "every"] as const).flatMap((timer) => [0, 6000].map((hold) => ({ timer, hold })));
-    const outcomes = await Promise.all(cases.map(async ({ timer, hold }) => {
-      const run = await pressCharacterKeys(opener(`<p>Page</p>${timers[timer]}`, hold).open, { keys: ["a", "s", "x", "/"], watchMs: 7000 });
-      return { timer, hold, stopped: run.stopped, shortcuts: run.shortcuts, unconfirmed: run.unconfirmed, ownChanges: run.ownChanges };
+    const cases = [
+      ...[0, 3500, 7500].flatMap((late) => [0, 6000].map((hold) => ({ timer: "once" as const, late, hold }))),
+      ...[0, 6000].map((hold) => ({ timer: "every" as const, late: 0, hold })),
+    ];
+    const outcomes: ((typeof cases)[number] & { stopped: string; shortcuts: unknown; unconfirmed: string[]; ownChanges: unknown })[] = [];
+    const queue = [...cases];
+    await Promise.all(Array.from({ length: 4 }, async () => {
+      for (let next = queue.shift(); next; next = queue.shift()) {
+        const { timer, late, hold } = next;
+        const spied = opener(`<p>Page</p>${timers[timer]}`, { holdPopupsMs: hold, lateMs: late, startTimersAfterMs: CHARACTER_KEY_DEFAULTS.settleMs });
+        const run = await pressCharacterKeys(spied.open, { keys: ["a", "s", "x", "/"], watchMs: 7000 });
+        outcomes.push({ timer, late, hold, stopped: run.stopped, shortcuts: run.shortcuts, unconfirmed: run.unconfirmed, ownChanges: run.ownChanges });
+      }
     }));
-    expect(outcomes).toEqual(cases.map((entry) => ({ ...entry, stopped: "done", shortcuts: [], unconfirmed: [], ownChanges: [{ kind: "popup" }] })));
+    const key = (entry: { timer: string; late: number; hold: number }) => `${entry.timer} ${entry.late} ${entry.hold}`;
+    outcomes.sort((a, b) => key(a).localeCompare(key(b)));
+    const expected = cases.map((entry) => ({ ...entry, stopped: "done", shortcuts: [], unconfirmed: [], ownChanges: [{ kind: "popup" }] }));
+    expect(outcomes).toEqual(expected.sort((a, b) => key(a).localeCompare(key(b))));
   });
 
   it("reports a key that only shows a panel, as a change of content", { timeout: 60_000 }, async () => {
@@ -416,7 +464,7 @@ describe("character-keys on pages built in the test", () => {
     await Promise.all(Array.from({ length: 4 }, async () => {
       for (let next = queue.shift(); next; next = queue.shift()) {
         const gap = `<script>globalThis.inGap = () => { if (${when[next.phase]}) { sessionStorage.fired = "1"; setTimeout(() => { ${actions[next.action]}; }, 0); } };</script>`;
-        const run = await pressCharacterKeys(opener(`<h1>Shop</h1>${help}${gap}`, undefined, 300).open, { keys: ["a", "s", "k", "x"], watchMs: next.phase === "watch" ? 7000 : undefined });
+        const run = await pressCharacterKeys(opener(`<h1>Shop</h1>${help}${gap}`, { slowFocusMs: 300 }).open, { keys: ["a", "s", "k", "x"], watchMs: next.phase === "watch" ? 7000 : undefined });
         const shortcuts = run.shortcuts.map((entry) => ({ key: entry.key, help: entry.changes.some((change) => change.kind === "dialog" && change.name === "Keyboard help") }));
         outcomes.push({ ...next, stopped: run.stopped, pressed: run.pressed.length, shortcuts, unconfirmed: run.unconfirmed, ownChanges: run.ownChanges });
       }
