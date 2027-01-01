@@ -3,7 +3,7 @@
 // CHECKS since their rules landed (issue #187). Every result carries the state it was reached in (small-320, or the
 // other orientation), so coverage says where it was tested.
 //
-// Reflow:
+// Reflow (content that isn't painted, at opacity 0 or scale 0, is none of these):
 // - Text past the page's edge at 320, with the page scrolling sideways to it, outside the regions
 //   that may scroll in two dimensions: confirmed. It is measured on the page's own boxes.
 // - Only controls or preformatted text past the page's edge, or content in a box of its own that
@@ -13,10 +13,13 @@
 //   box fixed to the view), and content shown in the run's layout and not shown at 320 (gone from
 //   the tree, or parked outside the view): suspected when no new control appeared, inconclusive when
 //   one did, because the probe doesn't open it to see what it reveals.
-// Orientation:
-// - The page turns itself a quarter turn in the other orientation only: confirmed. It shows the
-//   run's orientation on a screen in the other one.
-// - Content gone in the other orientation: suspected or inconclusive, as for reflow.
+// Orientation, against the same width in the run's orientation too, so only what changes with the
+// orientation counts (issue #187):
+// - The root, the body or a child of the body holding most of the content turns itself a quarter
+//   turn in the other orientation only: confirmed. It shows the run's orientation on a screen in
+//   the other one.
+// - Content shown in the run's layout and at the same width, and gone in the other orientation:
+//   suspected or inconclusive, as for reflow.
 // For both, a state the page didn't get into is inconclusive, and nothing found is a pass for that
 // state only.
 
@@ -73,11 +76,14 @@ function emitUnreached(probe: LayoutComparison, observed: string, count: number,
   }
 }
 
-/** The content the probe saw go, and what it can say about it, or nothing when none went. */
-function judgeLost(observation: Observation, probe: LayoutComparison, where: string, emit: Emit): boolean {
+/**
+ * The content the probe saw go, and what it can say about it, or nothing when none went.
+ * `alsoShownAt` names the other view that showed it, when the probe compares with one.
+ */
+function judgeLost(observation: Observation, probe: LayoutComparison, where: string, emit: Emit, alsoShownAt = ""): boolean {
   if (probe.lost.length === 0) return false;
   const view = observation.browser.after;
-  const lost = `${plural(probe.lost.length, "piece")} of content shown at ${probe.runLayout.width} by ${probe.runLayout.height} pixels ${probe.lost.length === 1 ? "is" : "are"} gone from the page or out of view ${where}: ${listed(probe.lost, (key) => nodeName(view.nodes[key], key))}`;
+  const lost = `${plural(probe.lost.length, "piece")} of content shown at ${probe.runLayout.width} by ${probe.runLayout.height} pixels${alsoShownAt} ${probe.lost.length === 1 ? "is" : "are"} gone from the page or out of view ${where}: ${listed(probe.lost, (key) => nodeName(view.nodes[key], key))}`;
   emitUnreached(probe, lost, probe.lost.length, emit, probe.lost[0]);
   return true;
 }
@@ -159,8 +165,9 @@ export const orientation: Check = {
           found = true;
           emit("confirmed_failure", `${where} the page turns itself ${probe.rotation.to} degrees, so it shows ${portrait ? "landscape" : "portrait"} on a ${portrait ? "portrait" : "landscape"} screen; in its own orientation it turns ${probe.rotation.from} degrees`);
         }
-        if (judgeLost(observation, probe, where, emit)) found = true;
-        if (!found) emit("pass", `${where} the page shows the content it shows at ${probe.runLayout.width} by ${probe.runLayout.height} pixels, and doesn't turn itself`);
+        const sameWidth = `${probe.sameWidth.width} by ${probe.sameWidth.height} pixels (the same width in its own orientation)`;
+        if (judgeLost(observation, probe, where, emit, ` and at ${sameWidth}`)) found = true;
+        if (!found) emit("pass", `${where} the page shows the content it shows at ${probe.runLayout.width} by ${probe.runLayout.height} pixels and at ${sameWidth}, and doesn't turn itself`);
       }
     }
     return out;

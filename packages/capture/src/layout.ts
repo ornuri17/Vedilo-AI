@@ -138,6 +138,18 @@ function layoutInPage(options: InPageOptions, ...nodes: (Node | null)[]): InPage
     }
     return false;
   };
+  // Whether the element, or a box around it, isn't painted: opacity 0, or a transform or scale that
+  // flattens it (scale(0)). A tooltip or menu kept at opacity 0 for its fade is not seen.
+  const flattened = (matrix: DOMMatrixReadOnly) => Math.abs(matrix.a * matrix.d - matrix.b * matrix.c) < 1e-6;
+  const unpainted = (element: Element) => {
+    for (let current: Element | null = element; current; current = current.parentElement) {
+      const style = getComputedStyle(current);
+      if (Number.parseFloat(style.opacity) === 0) return true;
+      if (style.transform && style.transform !== "none" && flattened(new DOMMatrixReadOnly(style.transform))) return true;
+      if (style.scale && style.scale !== "none" && style.scale.trim().split(/\s+/).slice(0, 2).some((value) => Number.parseFloat(value) === 0)) return true;
+    }
+    return false;
+  };
   const items: InPageItem[] = [];
   const offscreen: number[] = [];
   for (const index of options.items) {
@@ -152,7 +164,7 @@ function layoutInPage(options: InPageOptions, ...nodes: (Node | null)[]): InPage
       range.selectNodeContents(node);
       rect = range.getBoundingClientRect();
     } else rect = element.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) continue;
+    if (rect.width <= 0 || rect.height <= 0 || unpainted(element)) continue;
     let left = rect.left;
     let right = rect.right;
     let region: Element | null = null;
@@ -195,7 +207,9 @@ function layoutInPage(options: InPageOptions, ...nodes: (Node | null)[]): InPage
     if (where === "offscreen") offscreen.push(index);
     else items.push({ index, where, region: -1, past: Math.round(over), allowed: allowed(element), preformatted });
   }
-  // The largest turn a transform gives the root, the body or a child of the body, from 0 to 90 degrees.
+  // The largest turn a transform or rotate gives an element that carries the page, from 0 to 90
+  // degrees: the root, the body, or a child of the body that holds more than half of the content
+  // measured. A turned icon, badge or side tab holds little of it, so its turn isn't the page's.
   const turnOf = (element: Element) => {
     const style = getComputedStyle(element);
     let degrees = 0;
@@ -211,7 +225,9 @@ function layoutInPage(options: InPageOptions, ...nodes: (Node | null)[]): InPage
     const folded = Math.abs(degrees) % 180;
     return folded > 90 ? 180 - folded : folded;
   };
-  const turned = [html, ...(body ? [body, ...Array.from(body.children)] : [])];
+  const content = options.items.flatMap((index) => (nodes[index] ? [nodes[index]!] : []));
+  const carriesPage = (element: Element) => content.filter((node) => element.contains(node)).length * 2 > content.length;
+  const turned = [html, ...(body ? [body, ...Array.from(body.children).filter(carriesPage)] : [])];
   const rotation = Math.round(Math.max(0, ...turned.map(turnOf)));
   return { documentWidth, viewportWidth, items, offscreen, rotation };
 }
@@ -280,14 +296,18 @@ const NONE_PARKED: Parked = { before: new Set(), other: new Set() };
  * name: a repeat counts. Content that changed between the two run-layout reads (a timer, a rotating
  * banner) is not counted, because nothing ties its going to the state. Content parked outside the
  * view (a closed drawer) isn't shown, so a drawer moved off screen is lost as one that is
- * `display: none` is. The read after the probe isn't measured, so the read before it limits the count.
+ * `display: none` is. With `alsoIn`, content counts only as often as that view shows it too: the
+ * orientation probe's same-width view, so content that goes with the width isn't lost to the
+ * orientation. The read after the probe isn't measured, so the read before it limits the count.
  */
-export function lostContent(before: A11ySnapshot, back: A11ySnapshot, other: A11ySnapshot, parked: Parked = NONE_PARKED): string[] {
+export function lostContent(before: A11ySnapshot, back: A11ySnapshot, other: A11ySnapshot, parked: Parked = NONE_PARKED, alsoIn?: { snapshot: A11ySnapshot; parked: ReadonlySet<string> }): string[] {
   const inBack = shownContent(back, isContent, new Set());
   const inOther = shownContent(other, isContent, parked.other);
+  const inAlso = alsoIn ? shownContent(alsoIn.snapshot, isContent, alsoIn.parked) : undefined;
   const lost: string[] = [];
   for (const [sig, keys] of shownContent(before, isContent, parked.before)) {
-    const count = Math.min(keys.length, inBack.get(sig)?.length ?? 0) - (inOther.get(sig)?.length ?? 0);
+    const shownInAll = Math.min(keys.length, inBack.get(sig)?.length ?? 0, inAlso ? (inAlso.get(sig)?.length ?? 0) : Infinity);
+    const count = shownInAll - (inOther.get(sig)?.length ?? 0);
     if (count > 0) lost.push(...pick(keys, count, other));
   }
   const order = new Map(before.order.map((key, index) => [key, index]));
@@ -388,58 +408,80 @@ export async function notBackProblems(page: Page, start: PageLayout, viewport: {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-interface StateVisit {
-  before: CapturedTree;
-  /** The page in the other state; undefined when it didn't get there. */
-  other?: CapturedTree;
-  back: CapturedTree;
-  check: { reached: boolean; problems: string[] };
-  runLayout: { width: number; height: number };
-  /** What `read` returned before the state and in it (undefined when not reached). */
-  readBefore: Measured;
-  readOther?: Measured;
+/** The page read in one state: whether it got there, and its tree and layout there when it did. */
+interface StateRead {
+  state: RunState;
+  reached: boolean;
+  problems: string[];
+  tree?: CapturedTree;
+  read?: Measured;
 }
 
-/**
- * Reads the page, puts it in `state`, reads it there when it got there, puts it back, and checks
- * it is back at its size. Throws when it isn't: nothing measured after that can be trusted.
- */
-async function visitState(page: Page, name: string, chooseState: (layout: PageLayout) => RunState, options: LayoutOptions): Promise<StateVisit & { state: RunState }> {
-  const waitMs = options.waitMs ?? LAYOUT_DEFAULTS.waitMs;
-  const apply = options.apply ?? applyState;
-  const viewport = page.viewportSize();
-  const start = await pageLayout(page);
-  const state = chooseState(start);
-  const before = await captureTree(page);
-  const readBefore = await measureLayout(page, before);
-  const applied = await apply(page, state);
-  let other: CapturedTree | undefined;
-  let readOther: Measured | undefined;
-  let check: StateVisit["check"];
+interface StateVisit {
+  state: RunState;
+  before: CapturedTree;
+  /** What `measureLayout` read before the probe, in the run's layout. */
+  readBefore: Measured;
+  /** The page in `state`. */
+  other: StateRead;
+  /** The page in the view it is compared with there, when that isn't the run's layout (orientation: see `sameWidthView`). */
+  control?: StateRead;
+  back: CapturedTree;
+  runLayout: { width: number; height: number };
+}
+
+/** Puts the page in `state`, reads it there when it got there, and puts it back. */
+async function readIn(page: Page, state: RunState, options: LayoutOptions): Promise<StateRead> {
+  const applied = await (options.apply ?? applyState)(page, state);
   try {
-    await sleep(waitMs);
-    check = await stateReached(page, state);
-    if (check.reached) {
-      other = await captureTree(page);
-      readOther = await measureLayout(page, other);
-    }
+    await sleep(options.waitMs ?? LAYOUT_DEFAULTS.waitMs);
+    const check = await stateReached(page, state);
+    if (!check.reached) return { state, reached: false, problems: check.problems };
+    const tree = await captureTree(page);
+    return { state, reached: true, problems: check.problems, tree, read: await measureLayout(page, tree) };
   } finally {
     await applied.undo();
   }
-  await sleep(waitMs);
+}
+
+/**
+ * Reads the page, puts it in `state` and then in `control` (when there is one), reads it in each
+ * that it got to, puts it back each time, and checks it is back at its size. Throws when it isn't:
+ * nothing measured after that can be trusted.
+ */
+async function visitState(page: Page, name: string, chooseStates: (layout: PageLayout) => { state: RunState; control?: RunState }, options: LayoutOptions): Promise<StateVisit> {
+  const viewport = page.viewportSize();
+  const start = await pageLayout(page);
+  const { state, control } = chooseStates(start);
+  const before = await captureTree(page);
+  const readBefore = await measureLayout(page, before);
+  const other = await readIn(page, state, options);
+  const controlRead = control ? await readIn(page, control, options) : undefined;
+  await sleep(options.waitMs ?? LAYOUT_DEFAULTS.waitMs);
   const problems = await notBackProblems(page, start, viewport);
   if (problems.length > 0) throw new Error(`the ${name} probe couldn't put the page back: ${problems.join("; ")}`);
   const back = await captureTree(page);
-  return { state, before, back, check: { reached: check.reached, problems: check.problems }, runLayout: { width: start.width, height: start.height }, readBefore, ...(other ? { other } : {}), ...(readOther ? { readOther } : {}) };
+  return { state, before, readBefore, other, ...(controlRead ? { control: controlRead } : {}), back, runLayout: { width: start.width, height: start.height } };
 }
 
-/** What both probes compare: the content lost in the other state, and the controls it added. */
-function comparison(visit: StateVisit & { state: RunState }) {
-  const other = visit.other?.snapshot;
-  const parked: Parked = { before: new Set(visit.readBefore.offscreen), other: new Set(visit.readOther?.offscreen ?? []) };
-  const lost = other ? lostContent(visit.before.snapshot, visit.back.snapshot, other, parked).slice(0, MAX_LAYOUT_ITEMS) : [];
-  const added = other ? addedControls(visit.before.snapshot, other, parked).slice(0, MAX_LAYOUT_ITEMS).map((key) => layoutItem(other, key)) : [];
-  return { state: visit.state, runLayout: visit.runLayout, reached: visit.check.reached, problems: visit.check.problems, lost, addedControls: added };
+/**
+ * What both probes compare: the content lost in the other state, and the controls it added. With a
+ * control view, content counts as lost only when the control view shows it too, and a control as
+ * added only when the control view doesn't show it. A control view the page didn't get to leaves
+ * the probe not reached, with no comparison.
+ */
+function comparison(visit: StateVisit) {
+  const { other, control } = visit;
+  const reached = other.reached && (control?.reached ?? true);
+  const problems = [...other.problems, ...(control && !control.reached ? control.problems.map((problem) => `at ${control.state.viewport.width} by ${control.state.viewport.height} pixels, the view it is compared with: ${problem}`) : [])];
+  const base = { state: visit.state, runLayout: visit.runLayout, reached, problems };
+  if (!reached || !other.tree) return { ...base, lost: [] as string[], addedControls: [] as LayoutItem[] };
+  const otherParked = new Set(other.read?.offscreen ?? []);
+  const alsoIn = control?.tree ? { snapshot: control.tree.snapshot, parked: new Set(control.read?.offscreen ?? []) } : undefined;
+  const lost = lostContent(visit.before.snapshot, visit.back.snapshot, other.tree.snapshot, { before: new Set(visit.readBefore.offscreen), other: otherParked }, alsoIn).slice(0, MAX_LAYOUT_ITEMS);
+  const [addedBase, addedBaseParked] = alsoIn ? [alsoIn.snapshot, alsoIn.parked] : [visit.before.snapshot, new Set(visit.readBefore.offscreen)];
+  const added = addedControls(addedBase, other.tree.snapshot, { before: addedBaseParked, other: otherParked }).slice(0, MAX_LAYOUT_ITEMS).map((key) => layoutItem(other.tree!.snapshot, key));
+  return { ...base, lost, addedControls: added };
 }
 
 /**
@@ -447,32 +489,41 @@ function comparison(visit: StateVisit & { state: RunState }) {
  * to the view) that was out of view the same way in the run's layout too (a slide parked past the
  * edge) isn't counted: 320 didn't hide it.
  */
-export function reflowResult(visit: StateVisit & { state: RunState }): Omit<ReflowProbe, "evidence"> {
+export function reflowResult(visit: StateVisit): Omit<ReflowProbe, "evidence"> {
   const base = comparison(visit);
-  const read = visit.readOther;
-  if (!read || !visit.other) return { kind: "reflow", documentWidth: 0, viewportWidth: 0, overflow: [], allowedOverflow: 0, offscreen: 0, ...base };
+  const read = visit.other.read;
+  const other = visit.other.tree?.snapshot;
+  if (!read || !other) return { kind: "reflow", documentWidth: 0, viewportWidth: 0, overflow: [], allowedOverflow: 0, offscreen: 0, ...base };
   const outOfView = (entry: LayoutOverflow) => entry.where === "clipped" || entry.where === "fixed";
   const outOfViewKey = (entry: LayoutOverflow, snapshot: A11ySnapshot) => `${entry.where}|${signature(snapshot.nodes[entry.key]!)}`;
   const hiddenBefore = new Set(visit.readBefore.overflow.filter(outOfView).map((entry) => outOfViewKey(entry, visit.before.snapshot)));
-  const counted = read.overflow.filter((entry) => !(outOfView(entry) && hiddenBefore.has(outOfViewKey(entry, visit.other!.snapshot))));
-  const outer = new Set(outermost(visit.other.snapshot, counted.filter((entry) => !entry.allowed).map((entry) => entry.key)));
+  const counted = read.overflow.filter((entry) => !(outOfView(entry) && hiddenBefore.has(outOfViewKey(entry, other))));
+  const outer = new Set(outermost(other, counted.filter((entry) => !entry.allowed).map((entry) => entry.key)));
   const overflow = counted.filter((entry) => !entry.allowed && outer.has(entry.key)).slice(0, MAX_LAYOUT_ITEMS).map(({ allowed: _allowed, ...entry }) => entry);
-  const offscreen = outermost(visit.other.snapshot, read.offscreen).length;
+  const offscreen = outermost(other, read.offscreen).length;
   return { kind: "reflow", documentWidth: read.documentWidth, viewportWidth: read.viewportWidth, overflow, allowedOverflow: counted.filter((entry) => entry.allowed).length, offscreen, ...base };
 }
 
-async function observeLayout(page: Page, context: ObserveContext, name: "reflow" | "orientation", chooseState: (layout: PageLayout) => RunState, options: LayoutOptions): Promise<Observed> {
+/**
+ * The orientation probe's result. `rotation.from` is the larger turn of the run's layout and the
+ * same-width view, so a turn that follows the width rather than the orientation isn't the page's.
+ */
+export function orientationResult(visit: StateVisit): Omit<OrientationProbe, "evidence"> {
+  const from = Math.max(visit.readBefore.rotation, visit.control?.read?.rotation ?? 0);
+  return { kind: "orientation", rotation: { from, to: visit.other.read?.rotation ?? 0 }, sameWidth: visit.control?.state.viewport ?? visit.runLayout, ...comparison(visit) };
+}
+
+async function observeLayout(page: Page, context: ObserveContext, name: "reflow" | "orientation", chooseStates: (layout: PageLayout) => { state: RunState; control?: RunState }, options: LayoutOptions): Promise<Observed> {
   const stepId = nextStepId(context);
-  const visit = await visitState(page, name, chooseState, options);
+  const visit = await visitState(page, name, chooseStates, options);
   const prefix = `${context.flowId}-${stepId}`;
   const evidence = [await context.evidence.putSnapshot(`${prefix}-after.json`, visit.before.snapshot)];
-  const probeEvidence = visit.other ? [await context.evidence.putSnapshot(`${prefix}-${name}-${visit.state.id}.json`, visit.other.snapshot)] : [];
-  const probe: ProbeResult = name === "reflow"
-    ? { ...reflowResult(visit), evidence: probeEvidence }
-    : { kind: "orientation", rotation: { from: visit.readBefore.rotation, to: visit.readOther?.rotation ?? 0 }, ...comparison(visit), evidence: probeEvidence };
+  const probeEvidence = visit.other.tree ? [await context.evidence.putSnapshot(`${prefix}-${name}-${visit.state.id}.json`, visit.other.tree.snapshot)] : [];
+  if (visit.control?.tree) probeEvidence.push(await context.evidence.putSnapshot(`${prefix}-${name}-${visit.control.state.id}.json`, visit.control.tree.snapshot));
+  const probe: ProbeResult = name === "reflow" ? { ...reflowResult(visit), evidence: probeEvidence } : { ...orientationResult(visit), evidence: probeEvidence };
   const intent = name === "reflow"
     ? `compare the page at ${visit.state.viewport.width} pixels wide with its layout at ${visit.runLayout.width}`
-    : `compare the page in ${visit.state.viewport.height > visit.state.viewport.width ? "portrait" : "landscape"} with its own orientation`;
+    : `compare the page in ${visit.state.viewport.height > visit.state.viewport.width ? "portrait" : "landscape"} with its own orientation at the same width`;
   return { observation: stepObservation(context, stepId, intent, { after: visit.before.snapshot, probes: [probe], evidence: [...evidence, ...probeEvidence] }), tree: visit.back };
 }
 
@@ -481,13 +532,31 @@ async function observeLayout(page: Page, context: ObserveContext, name: "reflow"
  * the page as the probe found it. Throws when the page isn't back at its size afterwards.
  */
 export function observeReflow(page: Page, context: ObserveContext, options: LayoutOptions = {}): Promise<Observed> {
-  return observeLayout(page, context, "reflow", () => RUN_STATES["small-320"], options);
+  return observeLayout(page, context, "reflow", () => ({ state: RUN_STATES["small-320"] }), options);
 }
 
 /**
- * The orientation plan probe: the page in portrait next to the run's landscape layout, or in a
- * desktop landscape when the run is in portrait. Throws when the page isn't back at its size.
+ * The view the orientation probe compares the other orientation with: the other orientation's
+ * width, in the run's orientation and at the run's shape (800 by 500 next to portrait's 800 by
+ * 1280, for a run at 1280 by 800). The two differ in orientation only, so content a page shows or
+ * hides by width (a sidebar below 1024 px, an app bar below 600 px) reads the same in both.
+ * CSS calls a view portrait when it is at least as tall as it is wide.
+ */
+export function sameWidthView(run: { width: number; height: number }, other: RunState): RunState {
+  const width = other.viewport.width;
+  const shaped = Math.round((width * run.height) / run.width);
+  const height = run.height >= run.width ? Math.max(shaped, width) : Math.min(shaped, width - 1);
+  return { id: "same-width", viewport: { width, height } };
+}
+
+/**
+ * The orientation plan probe: the page in portrait, or in a desktop landscape when the run is in
+ * portrait, next to the same width in the run's orientation (`sameWidthView`). Throws when the page
+ * isn't back at its size.
  */
 export function observeOrientation(page: Page, context: ObserveContext, options: LayoutOptions = {}): Promise<Observed> {
-  return observeLayout(page, context, "orientation", (layout) => (layout.height > layout.width ? RUN_STATES["desktop-1280"] : RUN_STATES.portrait), options);
+  return observeLayout(page, context, "orientation", (layout) => {
+    const state = layout.height > layout.width ? RUN_STATES["desktop-1280"] : RUN_STATES.portrait;
+    return { state, control: sameWidthView(layout, state) };
+  }, options);
 }

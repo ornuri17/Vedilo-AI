@@ -1,6 +1,6 @@
-// The 1.4.10 and 1.3.4 checks on hand-built reflow and orientation probes (decision #143). Their
-// rules aren't in kb/rules yet, so the tests define them here, and the checks are exported but kept
-// out of CHECKS.
+// The 1.4.10 and 1.3.4 checks on hand-built reflow and orientation probes (decision #143). The
+// tests define a rule of their own, so a change to the wording in kb/rules/layout/ doesn't move them;
+// the checks are in CHECKS since issue #187.
 
 import { describe, expect, it } from "vitest";
 import { RUN_STATES, type LayoutOverflow, type ProbeResult, type Rule } from "@vedilo/shared";
@@ -37,7 +37,7 @@ const VIEW = fakeSnapshot([
 ]);
 const common = { runLayout: { width: 1280, height: 800 }, reached: true, problems: [], lost: [], addedControls: [], evidence: EVIDENCE };
 const reflowProbe = (over: Partial<ReflowProbe> = {}): ReflowProbe => ({ kind: "reflow", state: RUN_STATES["small-320"], documentWidth: 320, viewportWidth: 320, overflow: [], allowedOverflow: 0, offscreen: 0, ...common, ...over });
-const orientationProbe = (over: Partial<OrientationProbe> = {}): OrientationProbe => ({ kind: "orientation", state: RUN_STATES.portrait, rotation: { from: 0, to: 0 }, ...common, ...over });
+const orientationProbe = (over: Partial<OrientationProbe> = {}): OrientationProbe => ({ kind: "orientation", state: RUN_STATES.portrait, rotation: { from: 0, to: 0 }, sameWidth: { width: 800, height: 500 }, ...common, ...over });
 const past = (key: string, role: string, name: string, where: LayoutOverflow["where"], extra: Partial<LayoutOverflow> = {}): LayoutOverflow => ({ key, role, name, where, past: 580, preformatted: false, ...extra });
 const observe = (...probes: ProbeResult[]) => fakeObservation({ scenario: "initial-state", after: VIEW, probes });
 const runReflow = (probe: ReflowProbe) => reflow.run([observe(probe)], REFLOW_RULE);
@@ -141,13 +141,13 @@ describe("rule.layout.orientation check", () => {
   it("suspects content gone in portrait, and is inconclusive when a new control may show it", () => {
     const [locked] = runOrientation(orientationProbe({ lost: ["text"] }));
     expect(locked).toMatchObject({ verdict: "suspected_failure", element: { key: "text" }, state: RUN_STATES.portrait });
-    expect(locked!.observed).toMatch(/^1 piece of content shown at 1280 by 800 pixels is gone from the page or out of view in portrait \(800 by 1280 pixels\): StaticText "A line of text"/);
+    expect(locked!.observed).toMatch(/^1 piece of content shown at 1280 by 800 pixels and at 800 by 500 pixels \(the same width in its own orientation\) is gone from the page or out of view in portrait \(800 by 1280 pixels\): StaticText "A line of text"/);
     expect(runOrientation(orientationProbe({ lost: ["text"], addedControls: [{ key: "more", role: "button", name: "More" }] }))[0]!.verdict).toBe("inconclusive");
   });
 
   it("names landscape when the run was in portrait", () => {
-    const [result] = runOrientation(orientationProbe({ state: RUN_STATES["desktop-1280"], runLayout: { width: 800, height: 1280 } }));
-    expect(result!.observed).toBe("in landscape (1280 by 800 pixels) the page shows the content it shows at 800 by 1280 pixels, and doesn't turn itself");
+    const [result] = runOrientation(orientationProbe({ state: RUN_STATES["desktop-1280"], runLayout: { width: 800, height: 1280 }, sameWidth: { width: 1280, height: 2048 } }));
+    expect(result!.observed).toBe("in landscape (1280 by 800 pixels) the page shows the content it shows at 800 by 1280 pixels and at 1280 by 2048 pixels (the same width in its own orientation), and doesn't turn itself");
   });
 
   it("is inconclusive when the page couldn't be put in portrait", () => {

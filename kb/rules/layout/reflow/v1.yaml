@@ -5,7 +5,7 @@ appliesWhen:
   - the view as loaded is put in the small-320 run state (320 by 568 CSS px, as 1280 px at 400% zoom) with the reflow probe, and compared with the run's own layout
 preconditions:
   - the reflow probe put the page in small-320, measured that it got there, read it there, and put it back at its own size; a page it can't put back ends the flow in environment_error, never in a finding
-  - content is text, a control or a named image, in the tree with a box of some size; each piece's box is clipped to every box around it that clips sideways
+  - content is text, a control or a named image, in the tree with a box of some size and painted (not at opacity 0 or scale 0, itself or in a box around it); each piece's box is clipped to every box around it that clips sideways
 requiredEvidence:
   confirmed_failure:
     - at 320 px the page scrolls sideways, and text that isn't preformatted reaches past the page's end edge
@@ -22,7 +22,7 @@ acceptedImplementations:
   - a data table, image, map, video, diagram or toolbar that scrolls in two dimensions, in its own region or with the page
   - content parked outside the view at 320 px behind a control that shows it, such as a navigation drawer behind a Menu button (reported inconclusive, since the probe doesn't open the control)
   - content that changes by itself between the two reads in the run's layout (a timer, a rotating banner), which nothing ties to the size
-  - a page wider than the view at 320 px that scrolls sideways onto empty space only
+  - a page wider than the view at 320 px that scrolls sideways onto empty space only, or onto content that isn't painted, such as a tooltip or menu kept at opacity 0 for its fade
 notThisRule:
   - text that doesn't scale to 200% or is clipped at 200% zoom (1.4.4, outside phase 1)
   - text clipped or overlapping with WCAG text spacing applied (1.4.12, outside phase 1)

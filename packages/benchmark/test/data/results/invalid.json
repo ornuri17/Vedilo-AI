@@ -5271,7 +5271,8 @@
           "assumptions": [],
           "limitations": [
             "the page sees the other orientation through its size and media queries only; screen.orientation and window.orientation still say landscape, and the Screen Orientation API's lock() is not tested",
-            "a turn on an element deeper than a child of the body is not read",
+            "a turn on an element deeper than a child of the body is not read, nor the turn of a child of the body that holds half of the content or less",
+            "content a page shows or hides by height alone (min-height or max-height media queries) can read as lost in the other orientation, since the two same-width views differ in height",
             "whether a locked orientation is essential (a piano app, a bank cheque) is the criterion's exception, and a person decides it",
             "the probe opens no menu or drawer, so what a new control shows in the other orientation is not known",
             "only the view as loaded is compared; states reached later in a flow are not",
