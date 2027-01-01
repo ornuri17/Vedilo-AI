@@ -27,6 +27,7 @@ import {
   observePointer,
   observePointerCancel,
   observeReflow,
+  observeSpeech,
   observeTextResize,
   observeTextSpacing,
   observeTraversal,
@@ -486,6 +487,10 @@ async function act(page: Page, context: ObserveContext, flow: PlanFlow, step: Pl
         case "device-motion":
           // Sets the browser's emulated device motion and orientation, then clears them (submit risk). Card 8.
           return observeDeviceMotion(page, context);
+        case "speech-check":
+          // Plays each audio and video element with Space on its own controls or a Play button near it, and transcribes
+          // the audio the browser already received; the bytes stay in memory (decision #275). Only starts media: a read.
+          return observeSpeech(page, context);
       }
       break;
     case "fill-view": {
