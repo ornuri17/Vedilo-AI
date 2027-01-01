@@ -2398,6 +2398,23 @@ describe("page fixtures (2.4.2, 3.1.1, 2.4.1, 1.4.2 and 2.5.3, issue #201)", () 
       });
     }
 
+    it("fx-77: Space on the player's Tab stop pauses the sound, and Space again plays it", async () => {
+      const context = await autoplayOn.newContext({ viewport: VIEWPORTS[0]! });
+      try {
+        const tab = await context.newPage();
+        await tab.goto(server.pageUrl("fx-77"));
+        const paused = () => tab.locator("#welcome").evaluate((audio: HTMLAudioElement) => audio.paused);
+        await expect.poll(paused).toBe(false);
+        expect(await tabSequence(tab, 7)).toEqual(["full-name", "email", "password", "tips", "open-terms", "Create account", "welcome"]);
+        await tab.keyboard.press("Space");
+        await expect.poll(paused).toBe(true);
+        await tab.keyboard.press("Space");
+        await expect.poll(paused).toBe(false);
+      } finally {
+        await context.close();
+      }
+    });
+
     it("fx-72 has no control on the page to pause, stop or mute it; fx-77's player is a Tab stop after the form and fits 320 px", async () => {
       const soundWords = /\b(pause|stop|mute|unmute|sound|audio|volume|play)\b/i;
       await withFixture("fx-72", async (page) => {
