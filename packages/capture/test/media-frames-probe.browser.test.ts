@@ -21,6 +21,8 @@ import {
   observeMediaFrames,
   SpeechCassetteStore,
   speechProbe,
+  sampleMediaFrames,
+  SPEECH_FRAME_GAP_MS,
   speechSampleTimes,
   type EvidenceStore,
   type ObserveContext,
@@ -77,7 +79,7 @@ describe("media-frames: where the frames are taken", () => {
       expect(rest).toEqual([]);
       expect(element).toMatchObject({ tag: "video", index: 0, times: "speech", speechFromMs: 120, speechToMs: 1500, stop: "done", dropped: 0 });
       expect(element!.frames.map((frame) => frame.timeSec)).toEqual(speechSampleTimes(speech.elements[0]!));
-      expect(element!.frames.map((frame) => frame.timeSec)).toEqual([0.12, 0.81, 1.5]);
+      expect(element!.frames.map((frame) => frame.timeSec)).toEqual([0.465, 1.155]);
       const held = heldMediaFrames(element!)!;
       expect(held.map((frame) => ({ id: frame.id, timeSec: frame.timeSec, mediaType: frame.mediaType, bytes: Buffer.from(frame.data, "base64").length, sha256: sha(frame.data) }))).toEqual(element!.frames);
       // The record is refs and facts only: no picture, no URL.
@@ -102,17 +104,48 @@ describe("media-frames: where the frames are taken", () => {
     }
   });
 
-  it("spreads the times over the speech at most 8 and at least 0.5 s apart", () => {
+  it("takes each time in the middle of an equal part of the speech, off its edges, at most 8 and at least 0.5 s apart", () => {
     const cases: [number, number, number[]][] = [
       [1000, 1000, [1]],
-      [1000, 1400, [1]],
-      [0, 500, [0, 0.5]],
-      [120, 1480, [0.12, 0.8, 1.48]],
-      [0, 60_000, [0, 8.571, 17.143, 25.714, 34.286, 42.857, 51.429, 60]],
+      [1000, 1400, [1.2]],
+      [0, 500, [0.25]],
+      [0, 1000, [0.25, 0.75]],
+      [120, 1480, [0.46, 1.14]],
+      [0, 60_000, [3.75, 11.25, 18.75, 26.25, 33.75, 41.25, 48.75, 56.25]],
     ];
     for (const [firstWordMs, lastWordMs, times] of cases) expect(speechSampleTimes({ speech: "found", firstWordMs, lastWordMs })).toEqual(times);
     expect(speechSampleTimes({ speech: "none" })).toBeUndefined();
     expect(speechSampleTimes({ speech: "unclear" })).toBeUndefined();
+  });
+
+  it("keeps every time inside the speech and off its edges, for spans from 0 to 60 s", () => {
+    const wrong: string[] = [];
+    for (const from of [0, 37, 1000, 12_345]) {
+      for (let span = 0; span <= 60_000; span += 7) {
+        const times = speechSampleTimes({ speech: "found", firstWordMs: from, lastWordMs: from + span })!.map((time) => time * 1000);
+        // Off the edges by at least half a part: a quarter second, or half the span when it is shorter than the gap.
+        const margin = Math.min(span / 2, SPEECH_FRAME_GAP_MS / 2) - 1;
+        const gaps = times.slice(1).map((time, index) => time - times[index]!);
+        const ok = times.length >= 1 && times.length <= MEDIA_FRAME_LIMITS.maxFramesPerCall && times[0]! - from >= margin && from + span - times.at(-1)! >= margin && gaps.every((gap) => gap >= SPEECH_FRAME_GAP_MS - 1);
+        if (!ok) wrong.push(`${from}+${span}: ${times.join(", ")}`);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it("samples the video its record names when a video in an open shadow root comes before it", async () => {
+    const shadow = `<div id="host"></div><script>document.getElementById("host").attachShadow({ mode: "open" }).innerHTML = "<video muted></video>";</script>`;
+    const { page, close } = await open(`${shadow}<video id="light" controls preload="auto" src="/colours.webm" style="width:320px;height:180px"></video>`);
+    try {
+      expect(await page.locator("audio, video").count()).toBe(2); // a locator would count the shadow video first
+      const probe = await mediaFramesProbe(page, await captureTree(page));
+      expect(probe.elements).toMatchObject([{ index: 0, times: "interval", stop: "done" }]);
+      const direct = await sampleMediaFrames(page.locator("#light"), { times: probe.elements[0]!.frames.map((frame) => frame.timeSec) });
+      expect(probe.elements[0]!.frames.map((frame) => frame.sha256)).toEqual(direct.frames.map((frame) => sha(frame.data)));
+      expect(probe.elements[0]!.frames.length).toBeGreaterThan(0);
+    } finally {
+      await close();
+    }
   });
 });
 

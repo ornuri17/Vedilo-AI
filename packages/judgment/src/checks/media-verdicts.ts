@@ -7,7 +7,8 @@
 //   sees no burned-in captions, fails for the part played. Any other case is inconclusive or nothing.
 // - 1.2.1 (speechTranscript): audio-only media whose audio holds speech fails only when nothing on
 //   the page may be its transcript or text alternative: nothing near it, no ARIA reference or text
-//   track, no node of the view that mentions a transcript, and no three words of its speech in a row
+//   track, no node of the view that mentions a transcript, no control of the view that hides content
+//   until used (collapsed, or a tab list), and no three words of its speech in a row
 //   in the view's text. Any candidate is inconclusive.
 // - 1.2.3 and 1.2.5 (descriptionOrAlternativeSeen, audioDescriptionSeen): the media checks of #179 as
 //   they are, with the model's "shown, never said" flag added to a suspected finding's assumptions and
@@ -22,7 +23,7 @@
 // and the check is inconclusive. One question per element per model port, however many checks ask.
 
 import { heldMediaFrames, heldTranscript } from "@vedilo/capture";
-import { ruleDefinesVerdict, type A11ySnapshot, type EvidenceRef, type MediaElementFacts, type Observation, type Rule, type SampledVideo, type SpeechElement } from "@vedilo/shared";
+import { ruleDefinesVerdict, type A11yNode, type A11ySnapshot, type EvidenceRef, type MediaElementFacts, type Observation, type Rule, type SampledVideo, type SpeechElement } from "@vedilo/shared";
 import { probesOf } from "../judge.ts";
 import type { ModelPort } from "../model/types.ts";
 import type { Check, CheckResult, RunContext } from "../types.ts";
@@ -174,6 +175,18 @@ function textHoldsSpeech(snapshot: A11ySnapshot, transcript: string): boolean {
   return false;
 }
 
+/**
+ * A control anywhere in the view that shows content the page holds but keeps out of the tree until
+ * it is used, whatever its label says: a collapsed disclosure or any control with
+ * aria-expanded="false" (expanded false), or a tab of a tab list with two or more, which hides the
+ * panels of the tabs not selected. Such content may be a transcript that code can't read.
+ */
+function hidingControl(snapshot: A11ySnapshot): A11yNode | undefined {
+  const nodes = snapshot.order.map((key) => snapshot.nodes[key]!);
+  const tabs = nodes.filter((node) => node.role === "tab");
+  return nodes.find((node) => node.states.expanded === false) ?? (tabs.length >= 2 ? tabs[0] : undefined);
+}
+
 /** 1.2.1 on one element whose audio holds speech. */
 function judgeTranscript(speaking: Speaking, page: MediaPage): Judged {
   const { element } = speaking;
@@ -191,13 +204,15 @@ function judgeTranscript(speaking: Speaking, page: MediaPage): Judged {
   if (!lang || !/^en\b/i.test(lang)) return { verdict: "inconclusive", observed: `${found}; the page isn't marked as English, and code looks for a transcript's name in English only` };
   const mention = view.order.map((key) => view.nodes[key]!).find((node) => TRANSCRIPT_WORDS.test(`${node.name} ${node.description} ${node.text ?? ""}`));
   if (mention) return { verdict: "inconclusive", observed: `${found}; a ${mention.role} on the page mentions a transcript, captions or a text version, which may be its alternative` };
+  const hiding = hidingControl(view);
+  if (hiding) return { verdict: "inconclusive", observed: `${found}; ${hiding.role === "tab" ? "a tab list on the page hides the panels of the tabs not selected" : `a collapsed ${hiding.role} on the page hides content until it is used`}, which may be its transcript and which code can't read` };
   const transcript = heldTranscript(element);
   if (transcript === undefined) return { verdict: "inconclusive", observed: `${found}; its transcript isn't in memory (the run's result was read back), so code couldn't look for its words in the page's text` };
   if (textHoldsSpeech(view, transcript)) return { verdict: "inconclusive", observed: `${found}; the page's text holds words of its speech, which may be its transcript` };
   return {
     verdict: "failure",
-    observed: `${found}, and no transcript or text alternative is on the page: nothing near it (no other link or button in its section, no aria-describedby or aria-details target, no text track), nothing on the page mentions a transcript, and the page's text holds no ${RUN_WORDS} words in a row of its speech`,
-    assumptions: ["the speech model's words are taken as the speech's words", "a transcript on another page that nothing here leads to isn't seen"],
+    observed: `${found}, and no transcript or text alternative is on the page: nothing near it (no other link or button in its section, no aria-describedby or aria-details target, no text track), nothing on the page mentions a transcript, no collapsed control or tab list hides content, and the page's text holds no ${RUN_WORDS} words in a row of its speech`,
+    assumptions: ["the speech model's words are taken as the speech's words", "a transcript on another page that nothing here leads to isn't seen", "content that a control shows without stating it (no aria-expanded, no tab) isn't seen"],
   };
 }
 

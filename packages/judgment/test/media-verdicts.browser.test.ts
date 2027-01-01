@@ -124,10 +124,10 @@ describe("1.2.2 end to end", () => {
   it("confirms a video with speech, no track and no captions in its frames, asking once; and never confirms one with captions in the picture", async () => {
     const { observations } = await runOn(`<figure>${VIDEO}</figure>`);
     const frames = observations[2]!.browser.probes[0];
-    expect(frames).toMatchObject({ kind: "media-frames", elements: [{ times: "speech", stop: "done", frames: [{ timeSec: 0.05 }, { timeSec: 0.9 }] }] });
+    expect(frames).toMatchObject({ kind: "media-frames", elements: [{ times: "speech", stop: "done", frames: [{ timeSec: 0.475 }] }] });
     const none = model(answer("does_not_meet"));
     const [found] = speechCaptions.run(observations, RULES.get(speechCaptions)!, none.context);
-    expect(found).toMatchObject({ verdict: "confirmed_failure", observed: expect.stringMatching(/^for the part played, 0\.0 s to 1\.0 s of its audio, .* in 2 frame\(s\) sampled over that speech \(at 0\.05, 0\.9 s\)$/) });
+    expect(found).toMatchObject({ verdict: "confirmed_failure", observed: expect.stringMatching(/^for the part played, 0\.0 s to 1\.0 s of its audio, .* in 1 frame\(s\) sampled over that speech \(at 0\.475 s\)$/) });
     expect(none.calls()).toBe(1);
     expect(verdictsOf(speechCaptions, observations, model(answer("meets")).context)).toEqual(["inconclusive"]);
     expect(verdictsOf(speechCaptions, observations, replay().context)).toEqual(["inconclusive"]);
@@ -163,6 +163,18 @@ describe("1.2.1 end to end", () => {
     expect(verdictsOf(speechTranscript, (await runOn(`${audio}<p>More episodes soon.</p>`)).observations)).toEqual(["confirmed_failure"]);
     expect(verdictsOf(speechTranscript, (await runOn(`${audio}<footer><a href="/t">Transcripts</a></footer>`)).observations)).toEqual(["inconclusive"]);
     expect(verdictsOf(speechTranscript, (await runOn(`${audio}<div><p>Welcome to the sign-up page, where you make an account.</p></div>`)).observations)).toEqual(["inconclusive"]);
+  });
+
+  it("is inconclusive for a transcript the page hides until a control anywhere is used, whatever the control's label", async () => {
+    const audio = `<section><h2>Episode 1</h2><audio controls preload="auto" src="/talk.wav"></audio></section>`;
+    const hidden = [
+      `<footer><details><summary>Read it</summary><p>Welcome to the sign-up page</p></details></footer>`,
+      `<footer><div role="tablist"><button role="tab" aria-selected="true">Listen</button><button role="tab" aria-selected="false">Words</button></div><div role="tabpanel">Player notes</div><div role="tabpanel" hidden>Welcome to the sign-up page</div></footer>`,
+      `<footer><button type="button" aria-expanded="false" aria-controls="w">More</button><div id="w" hidden>Welcome to the sign-up page</div></footer>`,
+    ];
+    for (const body of hidden) expect({ body, verdicts: verdictsOf(speechTranscript, (await runOn(`${audio}${body}`)).observations) }).toEqual({ body, verdicts: ["inconclusive"] });
+    // An open disclosure hides nothing: its text is in the tree, and here it isn't the speech.
+    expect(verdictsOf(speechTranscript, (await runOn(`${audio}<footer><details open><summary>Notes</summary><p>More episodes soon.</p></details></footer>`)).observations)).toEqual(["confirmed_failure"]);
   });
 });
 

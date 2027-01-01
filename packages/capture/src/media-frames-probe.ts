@@ -4,7 +4,8 @@
 //
 // For each video element of the top document, up to a small cap, the sampler (media-frames.ts) takes
 // frames at the times of the speech that the speech-check probe of the same flow found in it, spread
-// from its first word to its last, so the captions question is asked while someone speaks; without a
+// inside the span from its first word to its last, off its edges, so the captions question is asked
+// while someone speaks; without a
 // speech result it takes 0 and every 2 s. It sends no input: it pauses the element, seeks it and puts
 // it back, so it is a read.
 //
@@ -17,7 +18,7 @@ import { createHash } from "node:crypto";
 import type { Page } from "playwright";
 import type { MediaFrameRef, MediaFramesProbe, SampledVideo, SpeechElement } from "@vedilo/shared";
 import { readMediaAlternatives } from "./media.ts";
-import { MEDIA_FRAME_LIMITS, sampleMediaFrames, type MediaFrame } from "./media-frames.ts";
+import { MEDIA_FRAME_LIMITS, sampleMediaFrames, type MediaFrame, type MediaFramesOptions, type MediaFramesSample } from "./media-frames.ts";
 import { nextStepId, stepObservation, type ObserveContext, type Observed } from "./observe.ts";
 import { captureTree, type CapturedTree } from "./snapshot.ts";
 
@@ -46,17 +47,19 @@ export function mediaFrameRef(frame: MediaFrame): MediaFrameRef {
 }
 
 /**
- * The sample times over the speech found in an element, in seconds: from its first word to its last,
- * evenly spaced, at most `max` and at least SPEECH_FRAME_GAP_MS apart, to the millisecond. Undefined
- * when no speech was found.
+ * The sample times over the speech found in an element, in seconds, to the millisecond: the span
+ * from its first word's start to its last word's end is cut into equal parts, at most `max` and none
+ * shorter than SPEECH_FRAME_GAP_MS (one part when the span is shorter), and a frame is taken in the
+ * middle of each. So no frame sits on an edge of the speech, where the speech model's rough word
+ * times make a caption least likely to be on screen, and frames are at least the gap apart.
+ * Undefined when no speech was found.
  */
 export function speechSampleTimes(element: Pick<SpeechElement, "speech" | "firstWordMs" | "lastWordMs">, max: number = MEDIA_FRAME_LIMITS.maxFramesPerCall): number[] | undefined {
   if (element.speech !== "found" || element.firstWordMs === undefined || element.lastWordMs === undefined) return undefined;
   const from = element.firstWordMs;
   const span = Math.max(0, element.lastWordMs - from);
-  const count = Math.max(1, Math.min(max, Math.floor(span / SPEECH_FRAME_GAP_MS) + 1));
-  if (count === 1) return [from / 1000];
-  return Array.from({ length: count }, (_, index) => Math.round(from + (index * span) / (count - 1)) / 1000);
+  const count = Math.max(1, Math.min(max, Math.floor(span / SPEECH_FRAME_GAP_MS)));
+  return Array.from({ length: count }, (_, index) => Math.round(from + ((index + 0.5) * span) / count) / 1000);
 }
 
 export interface MediaFramesProbeOptions {
@@ -74,6 +77,22 @@ export interface MediaFramesProbeOptions {
 function speechFor(speech: SpeechElement[], element: { tag: string; index: number; key?: string }): SpeechElement | undefined {
   const matching = speech.filter((entry) => entry.tag === element.tag && (element.key !== undefined && entry.key !== undefined ? entry.key === element.key : entry.index === element.index));
   return matching.at(-1);
+}
+
+/**
+ * Samples the `index`th media element of the top document as the media facts and the speech probe
+ * count them (document.querySelectorAll, which stays out of shadow roots), so the element sampled
+ * is the one whose facts, key and speech its record carries. A Playwright locator would pierce open
+ * shadow roots and count a different list.
+ */
+async function sampleNth(page: Page, index: number, options: MediaFramesOptions): Promise<MediaFramesSample> {
+  const found = await page.evaluateHandle(`document.querySelectorAll("audio, video")[${index}] ?? null`).catch(() => null);
+  try {
+    const element = found?.asElement();
+    return element ? await sampleMediaFrames(element, options) : { frames: [], stop: "gone", dropped: 0, evidence: [] };
+  } finally {
+    await found?.dispose().catch(() => undefined);
+  }
 }
 
 /** Samples the frames of each video element of the view, up to the cap. `tree` is the view's tree. */
@@ -94,7 +113,7 @@ export async function mediaFramesProbe(page: Page, tree: CapturedTree, options: 
       sampled += 1;
       const speech = speechFor(options.speech ?? [], media);
       const times = speech ? speechSampleTimes(speech) : undefined;
-      const sample = await sampleMediaFrames(page.locator("audio, video").nth(media.index), {
+      const sample = await sampleNth(page, media.index, {
         ...(times ? { times } : {}),
         ...(options.evidence ? { evidence: options.evidence } : {}),
         name: `${options.name ?? "media"}-${media.index}`,

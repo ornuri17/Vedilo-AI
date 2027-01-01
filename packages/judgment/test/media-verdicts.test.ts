@@ -207,6 +207,9 @@ describe("1.2.1: audio-only media with speech", () => {
       ["a transcript link elsewhere on the page", audioPage({ view: view({ key: "far", role: "link", name: "Read the transcript" }) })],
       ["a heading that names the text version", audioPage({ view: view({ key: "h", role: "heading", name: "Text version" }) })],
       ["the speech's words in the page's text", audioPage({ view: view({ key: "p", role: "StaticText", name: "Welcome to the quarterly update, everyone." }) })],
+      ["a collapsed disclosure anywhere, whatever its label", audioPage({ view: view({ key: "sum", role: "DisclosureTriangle", name: "Read it", states: { expanded: false } }) })],
+      ["a button with aria-expanded=false anywhere", audioPage({ view: view({ key: "more", role: "button", name: "More", states: { focusable: true, expanded: false } }) })],
+      ["a tab list anywhere", audioPage({ view: view({ key: "t1", role: "tab", name: "Listen" }, { key: "t2", role: "tab", name: "Words" }) })],
       ["a page not marked as English", audioPage({ lang: "fr" })],
       ["a page with no language", audioPage({ lang: null })],
       ["a transcript not in memory", audioPage({ transcript: null })],
@@ -224,6 +227,18 @@ describe("1.2.1: audio-only media with speech", () => {
     expect(speechTranscript.run(unrelated, TRANSCRIPT_CONFIRMED).map((found) => found.verdict)).toEqual(["confirmed_failure"]);
     const across = audioPage({ view: view({ key: "a", role: "StaticText", name: "the planning" }, { key: "b", role: "StaticText", name: "team" }) });
     expect(speechTranscript.run(across, TRANSCRIPT_CONFIRMED).map((found) => found.verdict)).toEqual(["inconclusive"]);
+  });
+
+  it("counts an open disclosure, an expanded control or a lone tab as hiding nothing", () => {
+    const cases: [string, Observation[]][] = [
+      ["an open disclosure", audioPage({ view: view({ key: "sum", role: "DisclosureTriangle", name: "Notes", states: { expanded: true } }) })],
+      ["an expanded button", audioPage({ view: view({ key: "menu", role: "button", name: "Menu", states: { expanded: true } }) })],
+      ["one tab", audioPage({ view: view({ key: "t1", role: "tab", name: "Listen" }) })],
+    ];
+    for (const [label, observations] of cases) {
+      const verdicts = speechTranscript.run(observations, TRANSCRIPT_CONFIRMED).map((found) => found.verdict);
+      expect({ label, verdicts }).toEqual({ label, verdicts: ["confirmed_failure"] });
+    }
   });
 
   it("leaves a video with a picture to 1.2.2, and says nothing without speech", () => {
