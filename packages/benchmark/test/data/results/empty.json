@@ -2110,6 +2110,90 @@
       "findings": [],
       "testFailures": [],
       "coverage": []
+    },
+    {
+      "fixture": "fx-74",
+      "flows": [
+        {
+          "flowId": "fx-74-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-74-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-74-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-74-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": []
+    },
+    {
+      "fixture": "fx-75",
+      "flows": [
+        {
+          "flowId": "fx-75-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-75-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-75-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-75-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": []
+    },
+    {
+      "fixture": "fx-76",
+      "flows": [
+        {
+          "flowId": "fx-76-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-76-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-76-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-76-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": []
     }
   ]
 }

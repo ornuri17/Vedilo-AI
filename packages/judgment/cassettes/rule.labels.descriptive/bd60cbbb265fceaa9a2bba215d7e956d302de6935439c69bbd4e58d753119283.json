@@ -1,0 +1,298 @@
+{
+  "format": "ally-ai.model-cassette/v1",
+  "key": "bd60cbbb265fceaa9a2bba215d7e956d302de6935439c69bbd4e58d753119283",
+  "modelId": "claude-opus-5-5",
+  "request": {
+    "ruleId": "rule.labels.descriptive",
+    "ruleVersion": 1,
+    "promptVersion": "descriptive-2",
+    "instructions": "You help judge WCAG 2.2 success criterion 2.4.6, Headings and Labels: headings and labels describe their topic or purpose.\nEach item in the data is one name in one view of a page, with every element in that view that has the name: a control's accessible name (for a form field, usually its label) or a heading's text. For each element the data gives its role, HTML tag and type, where its name came from, the form it is in (forms are numbered in the view), its link target, and the nearest heading before it.\nA link target is a place in the same page (such as \"#help\"), \"not recorded\" when the link goes to an address the data does not give, or null when the element is not a link. Two targets that are both \"not recorded\" may be the same place or different places.\nAnswer meets when the name describes the topic or purpose of every element that has it, and elements that share it do the same thing, such as identical submit buttons at the top and bottom of one form, or links to the same place.\nAnswer does_not_meet when the name does not describe the topic or purpose (\"Click here\", \"Field 1\", \"Button\"), or when elements that share the name do different things: they submit different forms, go to different places, or one submits a form while another starts something else.\nAnswer cannot_tell when the data does not settle it, for example when what the elements that share a name do cannot be compared, as when one of them is a link whose target is \"not recorded\".\nJudge only whether the names describe and tell apart what they name, never whether a name exists, is associated with its field, or is visible.",
+    "questions": [
+      {
+        "id": "name-1",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-2",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-3",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-4",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-5",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-6",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-7",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-8",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-9",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      },
+      {
+        "id": "name-10",
+        "text": "Does this item's name describe the topic or purpose of every element that has it, with elements that share it doing the same thing?"
+      }
+    ],
+    "input": {
+      "items": [
+        {
+          "id": "name-1",
+          "kind": "heading",
+          "name": "Create your account",
+          "elements": [
+            {
+              "role": "heading",
+              "tag": "h1",
+              "type": null,
+              "nameFrom": "contents",
+              "level": 1,
+              "form": null,
+              "linkTarget": null,
+              "nearestHeading": null
+            }
+          ]
+        },
+        {
+          "id": "name-2",
+          "kind": "control",
+          "name": "Full name",
+          "elements": [
+            {
+              "role": "textbox",
+              "tag": "input",
+              "type": "text",
+              "nameFrom": "label",
+              "form": {
+                "number": 1,
+                "name": null
+              },
+              "linkTarget": null,
+              "nearestHeading": "Create your account"
+            }
+          ]
+        },
+        {
+          "id": "name-3",
+          "kind": "control",
+          "name": "Work email",
+          "elements": [
+            {
+              "role": "textbox",
+              "tag": "input",
+              "type": "email",
+              "nameFrom": "label",
+              "form": {
+                "number": 1,
+                "name": null
+              },
+              "linkTarget": null,
+              "nearestHeading": "Create your account"
+            }
+          ]
+        },
+        {
+          "id": "name-4",
+          "kind": "control",
+          "name": "Password",
+          "elements": [
+            {
+              "role": "textbox",
+              "tag": "input",
+              "type": "password",
+              "nameFrom": "label",
+              "form": {
+                "number": 1,
+                "name": null
+              },
+              "linkTarget": null,
+              "nearestHeading": "Create your account"
+            }
+          ]
+        },
+        {
+          "id": "name-5",
+          "kind": "control",
+          "name": "Email me product tips (optional)",
+          "elements": [
+            {
+              "role": "checkbox",
+              "tag": "input",
+              "type": "checkbox",
+              "nameFrom": "label",
+              "form": {
+                "number": 1,
+                "name": null
+              },
+              "linkTarget": null,
+              "nearestHeading": "Create your account"
+            }
+          ]
+        },
+        {
+          "id": "name-6",
+          "kind": "control",
+          "name": "Terms of Service, opens in a dialog",
+          "elements": [
+            {
+              "role": "button",
+              "tag": "button",
+              "type": "button",
+              "nameFrom": "aria-label",
+              "form": {
+                "number": 1,
+                "name": null
+              },
+              "linkTarget": null,
+              "nearestHeading": "Create your account"
+            }
+          ]
+        },
+        {
+          "id": "name-7",
+          "kind": "control",
+          "name": "Create account",
+          "elements": [
+            {
+              "role": "button",
+              "tag": "button",
+              "type": "submit",
+              "nameFrom": "contents",
+              "form": {
+                "number": 1,
+                "name": null
+              },
+              "linkTarget": null,
+              "nearestHeading": "Create your account"
+            }
+          ]
+        },
+        {
+          "id": "name-8",
+          "kind": "control",
+          "name": "Privacy",
+          "elements": [
+            {
+              "role": "link",
+              "tag": "a",
+              "type": null,
+              "nameFrom": "contents",
+              "form": null,
+              "linkTarget": "#privacy",
+              "nearestHeading": "Create your account"
+            }
+          ]
+        },
+        {
+          "id": "name-9",
+          "kind": "control",
+          "name": "Help",
+          "elements": [
+            {
+              "role": "link",
+              "tag": "a",
+              "type": null,
+              "nameFrom": "contents",
+              "form": null,
+              "linkTarget": "#help",
+              "nearestHeading": "Create your account"
+            }
+          ]
+        },
+        {
+          "id": "name-10",
+          "kind": "control",
+          "name": "Contact",
+          "elements": [
+            {
+              "role": "link",
+              "tag": "a",
+              "type": null,
+              "nameFrom": "contents",
+              "form": null,
+              "linkTarget": "#contact",
+              "nearestHeading": "Create your account"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "raw": "{\"answers\":[{\"id\":\"name-1\",\"verdict\":\"meets\",\"reason\":\"This is the only h1, and its text says what the page is about: signing up for an account.\"},{\"id\":\"name-2\",\"verdict\":\"meets\",\"reason\":\"Only one field has this name, and 'Full name' says plainly what to type in the sign-up form.\"},{\"id\":\"name-3\",\"verdict\":\"meets\",\"reason\":\"Only one field has this name, and 'Work email' says plainly what to type.\"},{\"id\":\"name-4\",\"verdict\":\"meets\",\"reason\":\"Only one field has this name, and in a form headed 'Create your account', 'Password' clearly means the password for the new account.\"},{\"id\":\"name-5\",\"verdict\":\"meets\",\"reason\":\"Only one checkbox has this name, and it describes what checking it does and that it is optional.\"},{\"id\":\"name-6\",\"verdict\":\"meets\",\"reason\":\"Only one button has this name, and it says what the button shows (the Terms of Service) and how (in a dialog).\"},{\"id\":\"name-7\",\"verdict\":\"meets\",\"reason\":\"Only one submit button has this name, and 'Create account' describes what submitting form 1 does.\"},{\"id\":\"name-8\",\"verdict\":\"meets\",\"reason\":\"Only one link has this name. It goes to #privacy on the same page, and 'Privacy' describes where it leads.\"},{\"id\":\"name-9\",\"verdict\":\"meets\",\"reason\":\"Only one link has this name. It goes to #help on the same page, and 'Help' describes where it leads.\"},{\"id\":\"name-10\",\"verdict\":\"meets\",\"reason\":\"Only one link has this name. It goes to #contact on the same page, and 'Contact' describes where it leads.\"}]}",
+  "answer": {
+    "answers": [
+      {
+        "id": "name-1",
+        "verdict": "meets",
+        "reason": "This is the only h1, and its text says what the page is about: signing up for an account."
+      },
+      {
+        "id": "name-2",
+        "verdict": "meets",
+        "reason": "Only one field has this name, and 'Full name' says plainly what to type in the sign-up form."
+      },
+      {
+        "id": "name-3",
+        "verdict": "meets",
+        "reason": "Only one field has this name, and 'Work email' says plainly what to type."
+      },
+      {
+        "id": "name-4",
+        "verdict": "meets",
+        "reason": "Only one field has this name, and in a form headed 'Create your account', 'Password' clearly means the password for the new account."
+      },
+      {
+        "id": "name-5",
+        "verdict": "meets",
+        "reason": "Only one checkbox has this name, and it describes what checking it does and that it is optional."
+      },
+      {
+        "id": "name-6",
+        "verdict": "meets",
+        "reason": "Only one button has this name, and it says what the button shows (the Terms of Service) and how (in a dialog)."
+      },
+      {
+        "id": "name-7",
+        "verdict": "meets",
+        "reason": "Only one submit button has this name, and 'Create account' describes what submitting form 1 does."
+      },
+      {
+        "id": "name-8",
+        "verdict": "meets",
+        "reason": "Only one link has this name. It goes to #privacy on the same page, and 'Privacy' describes where it leads."
+      },
+      {
+        "id": "name-9",
+        "verdict": "meets",
+        "reason": "Only one link has this name. It goes to #help on the same page, and 'Help' describes where it leads."
+      },
+      {
+        "id": "name-10",
+        "verdict": "meets",
+        "reason": "Only one link has this name. It goes to #contact on the same page, and 'Contact' describes where it leads."
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 2,
+    "outputTokens": 580,
+    "cacheReadTokens": 1271,
+    "cacheCreationTokens": 4592,
+    "costUsd": 0.048598199999999994
+  }
+}

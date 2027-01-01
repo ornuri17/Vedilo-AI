@@ -176,6 +176,7 @@ describe(`the page checks over the ${FIXTURE_IDS.length} fixture pages`, () => {
       "fx-70 rule.page.language confirmed_failure",
       "fx-71 rule.page.bypass-blocks suspected_failure",
       "fx-72 rule.media.audio-control inconclusive",
+      "fx-74 rule.page.language confirmed_failure",
     ]);
     for (const [id, json] of first) {
       expect(json).toMatch(/rule\.page\.title/);

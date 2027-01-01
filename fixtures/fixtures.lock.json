@@ -147,6 +147,12 @@
     "fx-72/expected.json": "39c6aa3b7f9aca9c43598423c741dfa50f4be3e9d3c26c7cd44c9635ff5610b6",
     "fx-72/index.html": "7c90c43731fb4d3d5198e94f7f0f632c4f9d22f98c5895ccc9ffd7cbd3f4837e",
     "fx-73/expected.json": "cc809024944da90cbccfc828ba4cf8d309d70dcacbd61e6e7a5bca7665f61deb",
-    "fx-73/index.html": "cd67cec3076ec949c7f80822ecc14669d775b03e8db0dd4ff594beab0a2878a3"
+    "fx-73/index.html": "cd67cec3076ec949c7f80822ecc14669d775b03e8db0dd4ff594beab0a2878a3",
+    "fx-74/expected.json": "825a72774d89f2c0beaad1973cce04edff70b13d39a35fe0e8205d2c79aac946",
+    "fx-74/index.html": "4cce12ad066ef8e6b90d724003d73fad43a6d9f41cf0b0f920b3f1f49259325d",
+    "fx-75/expected.json": "ed5ef9211830eb23385f83dc341a2545d9acf39219c1422ac528ac8bb59d3809",
+    "fx-75/index.html": "0abf84e47c37e9e9fa70a3800d3997999b5b196b12dcb1e3daef67b7c59abd28",
+    "fx-76/expected.json": "7b351144cd92745123224e0b0d4af8f8661515e04b6c0ef9f97885a44882031f",
+    "fx-76/index.html": "f2db7dd6d7fb88e470e50afb97eee314ecdb78492e456495e606bcad43ac194e"
   }
 }

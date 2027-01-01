@@ -1,0 +1,21 @@
+{
+  "fixture": "fx-75",
+  "title": "Correct alternative: fx-71's navigation links with a skip link to the sign-up form before them",
+  "kind": "correct",
+  "page": "index.html",
+  "defects": [],
+  "passes": [
+    {
+      "id": "fx-75.p1",
+      "wcag": "2.4.1",
+      "rule": "rule.page.bypass-blocks",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "fx-71 plus a link, Skip to the sign-up form, shown at the top of the page before the header, to #content, the div that holds the form. The page still has no main landmark and no heading, so it is the skip link that lets a keyboard user move past the six navigation links."
+    }
+  ],
+  "testFailures": []
+}
