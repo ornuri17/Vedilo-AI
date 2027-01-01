@@ -16,6 +16,7 @@
 import type { Page, Request, Response } from "playwright";
 import type { MediaElementFacts, SpeechElement, SpeechNotTestedReason, SpeechProbe } from "@vedilo/shared";
 import { basename } from "node:path";
+import { cdpSession } from "./cdp.ts";
 import { focusByKeyboard, focusedKey } from "./focus.ts";
 import { readMediaAlternatives } from "./media.ts";
 import { nextStepId, stepObservation, type ObserveContext, type Observed } from "./observe.ts";
@@ -64,9 +65,14 @@ export interface SpeechOptions {
   maxBytes?: number;
 }
 
-/** Whether a transcription holds speech, and its words and times, as the probe stores them. */
-export function speechSummary(transcription: Transcription): Pick<SpeechElement, "transcribedMs" | "partial" | "speech" | "words" | "firstWordMs" | "lastWordMs"> {
-  const partial = transcription.sourceMs !== null && transcription.sourceMs > transcription.audioMs + 250;
+/**
+ * Whether a transcription holds speech, and its words and times, as the probe stores them. The
+ * whole length is what ffmpeg read from the file, else the element's (`durationMs`), as when a
+ * streamed file says no length.
+ */
+export function speechSummary(transcription: Transcription, durationMs: number | null = null): Pick<SpeechElement, "transcribedMs" | "partial" | "speech" | "words" | "firstWordMs" | "lastWordMs"> {
+  const wholeMs = transcription.sourceMs ?? durationMs;
+  const partial = wholeMs !== null && wholeMs > transcription.audioMs + 250;
   const base = { transcribedMs: transcription.audioMs, ...(partial ? { partial: true as const } : {}) };
   if (transcription.silent || transcription.words.length === 0) return { ...base, speech: "none" };
   const sure = transcription.words.filter((word) => word.p >= SPEECH_SURE_P);
@@ -109,15 +115,55 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
   return Promise.race([promise.catch(() => null), new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), ms)))]).finally(() => clearTimeout(timer));
 }
 
-/** The control Space is pressed on: the element itself with its own controls, or the first button near it whose name has the word "play". */
-function controlFor(media: MediaElementFacts, tree: CapturedTree): SpeechElement["control"] | undefined {
+/**
+ * Whether Space on the element may leave the page or send data: a submit button of a form (a
+ * `<button>` of type submit, or an `<input type=submit|image>`, in a form, also by `form=`) or
+ * anything in a link. An element that can't be read counts as one. The probe is risk read, so it
+ * never presses one.
+ */
+const LEAVES_PAGE = `function () {
+  if (this.closest("a[href], area[href]")) return true;
+  const name = this.localName;
+  if (name === "button") return this.type === "submit" && this.form !== null;
+  if (name === "input") return (this.type === "submit" || this.type === "image") && this.form !== null;
+  return false;
+}`;
+
+async function leavesPage(page: Page, tree: CapturedTree, key: string): Promise<boolean> {
+  const backendNodeId = tree.backendIdForKey.get(key);
+  if (backendNodeId === undefined) return true;
+  const cdp = await cdpSession(page);
+  const group = "vedilo-speech-control";
+  try {
+    const { object } = await cdp.send("DOM.resolveNode", { backendNodeId, objectGroup: group });
+    if (!object.objectId) return true;
+    const { result, exceptionDetails } = await cdp.send("Runtime.callFunctionOn", { functionDeclaration: LEAVES_PAGE, objectId: object.objectId, returnByValue: true, objectGroup: group });
+    return Boolean(exceptionDetails) || result.value !== false;
+  } catch {
+    return true;
+  } finally {
+    await cdp.send("Runtime.releaseObjectGroup", { objectGroup: group }).catch(() => undefined);
+  }
+}
+
+type ControlChoice = { control: NonNullable<SpeechElement["control"]> } | { reason: SpeechNotTestedReason };
+
+/**
+ * The control Space is pressed on: the element itself with its own controls, or the first button
+ * near it whose name has the word "play" and that neither submits a form nor is in a link. When
+ * every such button would (decision #275), the reason is control-leaves-page, else no-control.
+ */
+async function controlFor(page: Page, media: MediaElementFacts, tree: CapturedTree): Promise<ControlChoice> {
   const nodes = tree.snapshot.nodes;
-  if (media.controls && media.key !== undefined && nodes[media.key]?.states.focusable) return { key: media.key, kind: "own-controls" };
+  if (media.controls && media.key !== undefined && nodes[media.key]?.states.focusable) return { control: { key: media.key, kind: "own-controls" } };
+  let leaves = false;
   for (const near of media.nearby) {
     const node = near.key === undefined ? undefined : nodes[near.key];
-    if (node && node.role === "button" && !node.states.disabled && /\bplay\b/i.test(node.name) && !/\b(pause|stop)\b/i.test(node.name)) return { key: node.key, kind: "play-button" };
+    if (!node || node.role !== "button" || node.states.disabled || !/\bplay\b/i.test(node.name) || /\b(pause|stop)\b/i.test(node.name)) continue;
+    if (!(await leavesPage(page, tree, node.key))) return { control: { key: node.key, kind: "play-button" } };
+    leaves = true;
   }
-  return undefined;
+  return { reason: leaves ? "control-leaves-page" : "no-control" };
 }
 
 /** The size a response says the whole file has, and whether it holds the whole file; null size when it doesn't say. */
@@ -138,15 +184,46 @@ function wholeFile(response: Response): { whole: boolean; size: number | null } 
 
 type Bytes = { ok: true; bytes: Buffer } | { ok: false; reason: SpeechNotTestedReason };
 
-/** The bytes of a data: URL, or too-large before decoding one over the cap. */
-function dataUrlBytes(url: string, maxBytes: number): Bytes {
+/**
+ * The bytes of a string percent-decoded as the URL standard does it: each %XX is its byte, anything
+ * else is its UTF-8 bytes, and a % not followed by two hex digits stays a %. It never throws.
+ */
+export function percentDecodeBytes(text: string): Buffer {
+  const raw = Buffer.from(text, "utf8");
+  const out = Buffer.alloc(raw.length);
+  let length = 0;
+  const hex = (byte: number | undefined) => byte !== undefined && ((byte >= 0x30 && byte <= 0x39) || (byte >= 0x41 && byte <= 0x46) || (byte >= 0x61 && byte <= 0x66));
+  for (let at = 0; at < raw.length; at++) {
+    if (raw[at] === 0x25 && hex(raw[at + 1]) && hex(raw[at + 2])) {
+      out[length++] = Number.parseInt(String.fromCharCode(raw[at + 1]!, raw[at + 2]!), 16);
+      at += 2;
+    } else out[length++] = raw[at]!;
+  }
+  return out.subarray(0, length);
+}
+
+/** Forgiving base64 as the standard has it: ASCII whitespace dropped, at most two "=" that make the length a multiple of 4. */
+function base64Bytes(data: Buffer): Buffer | null {
+  let text = data.toString("latin1").replace(/[\t\n\f\r ]/g, "");
+  if (text.length % 4 === 0) text = text.replace(/={1,2}$/, "");
+  if (text.length % 4 === 1 || !/^[A-Za-z0-9+/]*$/.test(text)) return null;
+  return Buffer.from(text, "base64");
+}
+
+/**
+ * The bytes of a data: URL, decoded as the browser decodes it: percent-decoded, then base64 when
+ * it says so, so a file gets the same bytes, and key, either way. too-large before decoding a URL
+ * far over the cap (a byte takes at most 4 characters), and bad-data-url when it won't decode.
+ */
+export function dataUrlBytes(url: string, maxBytes: number): Bytes {
   const comma = url.indexOf(",");
-  if (comma < 0) return { ok: false, reason: "not-a-file" };
+  if (comma < 0) return { ok: false, reason: "bad-data-url" };
   const meta = url.slice(5, comma);
   const payload = url.slice(comma + 1);
-  const base64 = /;base64$/i.test(meta);
-  if ((base64 ? Math.floor((payload.length * 3) / 4) : payload.length) > maxBytes) return { ok: false, reason: "too-large" };
-  const bytes = base64 ? Buffer.from(payload, "base64") : Buffer.from(decodeURIComponent(payload), "latin1");
+  if (payload.length > maxBytes * 4) return { ok: false, reason: "too-large" };
+  const decoded = percentDecodeBytes(payload);
+  const bytes = /;\s*base64\s*$/i.test(meta) ? base64Bytes(decoded) : decoded;
+  if (!bytes) return { ok: false, reason: "bad-data-url" };
   return bytes.length > maxBytes ? { ok: false, reason: "too-large" } : { ok: true, bytes };
 }
 
@@ -193,9 +270,10 @@ async function play(page: Page, media: MediaElementFacts, tree: CapturedTree, el
   if (!before) return fail("no-source");
   element.durationMs = before.duration === null ? null : Math.round(before.duration * 1000);
   const alreadyPlaying = !before.paused;
-  const control = alreadyPlaying ? undefined : controlFor(media, tree);
   if (!alreadyPlaying) {
-    if (!control) return fail("no-control");
+    const choice = await controlFor(page, media, tree);
+    if ("reason" in choice) return fail(choice.reason);
+    const { control } = choice;
     element.control = control;
     const attempt = await focusByKeyboard(page, control.key, tree);
     // Focus is confirmed on the control right before the key, so Space goes nowhere else.
@@ -312,7 +390,7 @@ async function tryElement(page: Page, media: MediaElementFacts, element: SpeechE
     if (trying.mode === "record") trying.cassettes.writeFirst(key, outcome.transcription);
     transcription = scrubTranscription(outcome.transcription);
   }
-  const done: SpeechElement = { ...played.element, ...speechSummary(transcription) };
+  const done: SpeechElement = { ...played.element, ...speechSummary(transcription, played.element.durationMs) };
   if (done.speech === "found") transcripts.set(done, transcription.words.map((word) => word.text).join(" "));
   return done;
 }

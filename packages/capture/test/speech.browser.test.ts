@@ -142,6 +142,52 @@ describe("speech-check: starting the media by keyboard", () => {
     }
   });
 
+  it("presses no Play control that submits a form or is in a link, and names why", { timeout: 120_000 }, async () => {
+    // Each page logs a submit and a click on its Play control; the probe must give neither, nor leave the page.
+    const SUBMITS = `<script>window.submits = 0; window.clicks = 0; addEventListener("submit", () => (window.submits += 1), true); addEventListener("click", () => (window.clicks += 1), true);</script>`;
+    const cases: [string, string][] = [
+      ["a button with no type in a form", `<form action="/submitted"><video src="/clip.wav"></video><button>Play</button></form>`],
+      ["a type=submit button in a form", `<form action="/submitted"><audio src="/clip.wav"></audio><button type="submit">Play</button></form>`],
+      ["a submit button of a form by form=", `<audio src="/clip.wav"></audio><button form="f">Play</button><form id="f" action="/submitted" method="post"></form>`],
+      ["an input type=submit in a form", `<form action="/submitted"><audio src="/clip.wav"></audio><input type="submit" value="Play"></form>`],
+      ["an input type=image in a form", `<form action="/submitted"><audio src="/clip.wav"></audio><input type="image" alt="Play" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></form>`],
+      ["a role=button link", `<audio src="/clip.wav"></audio><a href="/submitted" role="button">Play</a>`],
+      ["a button inside a link", `<audio src="/clip.wav"></audio><a href="/submitted"><span role="button" tabindex="0">Play</span></a>`],
+    ];
+    for (const [name, body] of cases) {
+      const { page, close } = await open(SUBMITS + body);
+      try {
+        const url = page.url();
+        const probe = await probeOn(page);
+        expect(probe.elements.map((element) => element.notTested), name).toEqual(["control-leaves-page"]);
+        expect(probe.elements[0]!.control, name).toBeUndefined();
+        expect(page.url(), name).toBe(url);
+        expect(await page.evaluate(() => [(window as unknown as { submits: number }).submits, (window as unknown as { clicks: number }).clicks]), name).toEqual([0, 0]);
+        expect((await pageLog(page)).keys, name).toEqual([]);
+      } finally {
+        await close();
+      }
+    }
+  });
+
+  it("passes over a Play that submits to a Play button that doesn't, and submits nothing", async () => {
+    tools.set({ tokens: SPOKEN, maxVolumeDb: -8 });
+    const body = `<form action="/submitted"><audio id="a" src="/clip.wav"></audio><button>Play and send</button><button type="button" id="b">Play</button></form>
+<script>window.submits = 0; addEventListener("submit", () => (window.submits += 1), true);
+document.getElementById("b").addEventListener("click", () => { const a = document.getElementById("a"); if (a.paused) a.play(); else a.pause(); });</script>`;
+    const { page, close } = await open(body);
+    try {
+      const url = page.url();
+      const probe = await probeOn(page);
+      expect(probe.elements[0]).toMatchObject({ control: { kind: "play-button" }, speech: "found" });
+      expect(page.url()).toBe(url);
+      expect(await page.evaluate(() => (window as unknown as { submits: number }).submits)).toBe(0);
+      expect(await page.evaluate(() => document.activeElement!.id)).toBe("b");
+    } finally {
+      await close();
+    }
+  });
+
   it("doesn't press media that already plays, and reads it as it is", async () => {
     tools.set({ tokens: SPOKEN, maxVolumeDb: -8 });
     // Chromium lets a muted video (not a muted audio element) play by itself with no press.
@@ -247,6 +293,31 @@ describe("speech-check: caps, silence and stored results", () => {
       expect(tools.calls().filter((call) => call.program === "ffmpeg").at(-1)!.inputBytes).toBe(audio.length);
     } finally {
       await close();
+    }
+  });
+
+  it("reads a percent-encoded binary data: URL as the same file as its base64 form", async () => {
+    tools.set({ tokens: SPOKEN, maxVolumeDb: -8 });
+    const audio = toneWav(2);
+    const encoded = [...audio].map((byte) => `%${byte.toString(16).padStart(2, "0").toUpperCase()}`).join("");
+    const store = new SpeechCassetteStore(join(cassetteDir, "percent"));
+    const { page, close } = await open(`<audio controls src="data:audio/wav,${encoded}"></audio>`);
+    try {
+      const probe = await probeOn(page, { mode: "record", cassettes: store });
+      expect(probe.elements[0]).toMatchObject({ speech: "found" });
+      expect(tools.calls().filter((call) => call.program === "ffmpeg").at(-1)!.inputBytes).toBe(audio.length);
+    } finally {
+      await close();
+    }
+    // The base64 form of the same file replays the transcript recorded from the percent-encoded one.
+    const again = await open(`<audio controls src="data:audio/wav;base64,${audio.toString("base64")}"></audio>`);
+    try {
+      const before = calls("whisper-cli");
+      const probe = await probeOn(again.page, { mode: "replay", cassettes: store });
+      expect(probe.elements[0]).toMatchObject({ speech: "found" });
+      expect(calls("whisper-cli")).toBe(before);
+    } finally {
+      await again.close();
     }
   });
 });

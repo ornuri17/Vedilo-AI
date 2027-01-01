@@ -433,6 +433,8 @@ export type ProbeResult =
  *   MediaSource or blob URL, which the page builds from pieces);
  * - no-control: no control Vedilo can reach starts it (it has no native controls, and no button
  *   named "Play" is near it);
+ * - control-leaves-page: every button named "Play" near it submits a form or is in a link, so
+ *   nothing was pressed (the probe only reads);
  * - not-reached: Tab didn't put focus on its control, so no key was pressed;
  * - autoplay-blocked: the browser refused to play it after Space on its control (the page reported
  *   a NotAllowedError, which is what the autoplay policy gives);
@@ -441,6 +443,7 @@ export type ProbeResult =
  * - no-response: the browser's copy of the file couldn't be read: not in its recent requests, still
  *   loading after the wait, or only part of the file;
  * - too-large: the file is over the probe's size cap, so it wasn't read;
+ * - bad-data-url: its data: URL doesn't decode (no comma, or base64 that isn't);
  * - not-decoded: ffmpeg found no audio it could read in the file;
  * - no-recorded-transcript: no recorded transcript for this audio, and whisper-cli wasn't used to
  *   make one (replay mode, or whisper-cli or its model isn't installed);
@@ -448,7 +451,7 @@ export type ProbeResult =
  * - past-limit: past the probe's cap on elements.
  */
 export const SPEECH_NOT_TESTED_REASONS = [
-  "no-sound", "no-source", "live", "not-a-file", "no-control", "not-reached", "autoplay-blocked", "not-started", "media-error", "no-response", "too-large", "not-decoded",
+  "no-sound", "no-source", "live", "not-a-file", "no-control", "control-leaves-page", "not-reached", "autoplay-blocked", "not-started", "media-error", "no-response", "too-large", "bad-data-url", "not-decoded",
   "no-recorded-transcript", "transcriber-failed", "past-limit",
 ] as const;
 export type SpeechNotTestedReason = (typeof SPEECH_NOT_TESTED_REASONS)[number];

@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { scrubTranscription, SPEECH_CASSETTE_FORMAT, SpeechCassetteStore, speechKey, speechModeFromEnv, speechSummary } from "../src/index.ts";
+import { dataUrlBytes, percentDecodeBytes, scrubTranscription, SPEECH_CASSETTE_FORMAT, SpeechCassetteStore, speechKey, speechModeFromEnv, speechSummary } from "../src/index.ts";
 import { ffmpegArgs, findSpeechTools, maxVolumeDb, sourceDurationMs, transcribe, wavDurationMs, whisperArgs, wordsOf, type Transcription } from "../src/speech-run.ts";
 import { fakeTools, silentWav, SPOKEN } from "./speech-fakes.ts";
 
@@ -80,6 +80,65 @@ describe("the stored summary", () => {
   it("marks a transcription cut at the cap as partial", () => {
     expect(speechSummary({ ...base, audioMs: 60_000, sourceMs: 95_000 })).toEqual({ transcribedMs: 60_000, partial: true, speech: "none" });
     expect(speechSummary({ ...base, audioMs: 60_000, sourceMs: null })).toEqual({ transcribedMs: 60_000, speech: "none" });
+  });
+
+  it("takes the element's length when ffmpeg reads none, as for a streamed file", () => {
+    expect(speechSummary({ ...base, audioMs: 60_000, sourceMs: null }, 75_000)).toEqual({ transcribedMs: 60_000, partial: true, speech: "none" });
+    expect(speechSummary({ ...base, audioMs: 60_000, sourceMs: null }, 60_100)).toEqual({ transcribedMs: 60_000, speech: "none" });
+    // What ffmpeg read wins over the element's length.
+    expect(speechSummary({ ...base, audioMs: 60_000, sourceMs: 60_000 }, 75_000)).toEqual({ transcribedMs: 60_000, speech: "none" });
+  });
+});
+
+describe("data: URLs", () => {
+  /** Every byte value, twice, as a WAV-like file holds them. */
+  const ALL_BYTES = Buffer.from([...Array.from({ length: 256 }, (_, byte) => byte), ...Array.from({ length: 256 }, (_, byte) => 255 - byte)]);
+  const percentAll = (bytes: Buffer) => [...bytes].map((byte) => `%${byte.toString(16).padStart(2, "0")}`).join("");
+  const bytesOf = (url: string, max = 1 << 20) => {
+    const read = dataUrlBytes(url, max);
+    return read.ok ? read.bytes : read.reason;
+  };
+
+  it("gives the exact bytes for every way a page may write the same file, so they share one key", () => {
+    const cases: [string, string][] = [
+      ["base64", `data:audio/wav;base64,${ALL_BYTES.toString("base64")}`],
+      ["base64 with spaces and line breaks", `data:audio/wav;base64,${ALL_BYTES.toString("base64").replace(/(.{60})/g, "$1\r\n ")}`],
+      ["base64 with percent-encoded + / =", `data:audio/wav;base64,${ALL_BYTES.toString("base64").replace(/\+/g, "%2B").replace(/\//g, "%2F").replace(/=/g, "%3D")}`],
+      ["base64 with no padding", `data:audio/wav;base64,${ALL_BYTES.toString("base64").replace(/=+$/, "")}`],
+      ["every byte percent-encoded, lower-case hex", `data:audio/wav,${percentAll(ALL_BYTES)}`],
+      ["every byte percent-encoded, upper-case hex", `data:audio/wav,${percentAll(ALL_BYTES).toUpperCase()}`],
+      ["printable ASCII as itself, the rest encoded", `data:audio/wav;codecs=1,${[...ALL_BYTES].map((byte) => (byte > 0x20 && byte < 0x7f && byte !== 0x25 ? String.fromCharCode(byte) : `%${byte.toString(16).padStart(2, "0")}`)).join("")}`],
+    ];
+    const key = speechKey(ALL_BYTES);
+    for (const [name, url] of cases) {
+      const bytes = bytesOf(url);
+      expect(Buffer.isBuffer(bytes), name).toBe(true);
+      expect(speechKey(bytes as Buffer), name).toBe(key);
+    }
+  });
+
+  it("decodes as the URL standard does and never throws: a stray % stays, other characters are their UTF-8 bytes", () => {
+    const cases: [string, number[]][] = [
+      ["%", [0x25]],
+      ["%G1%4", [0x25, 0x47, 0x31, 0x25, 0x34]],
+      ["%ff%FE%00", [0xff, 0xfe, 0x00]],
+      ["é", [0xc3, 0xa9]],
+      ["%C3%A9", [0xc3, 0xa9]],
+      ["%E9", [0xe9]],
+      ["😀", [0xf0, 0x9f, 0x98, 0x80]],
+      ["", []],
+    ];
+    for (const [text, bytes] of cases) expect([...percentDecodeBytes(text)], text).toEqual(bytes);
+  });
+
+  it("names a data: URL that won't decode, and one over the cap", () => {
+    expect(bytesOf("data:audio/wav;base64")).toBe("bad-data-url");
+    expect(bytesOf("data:audio/wav;base64,AAAA*AAA")).toBe("bad-data-url");
+    expect(bytesOf("data:audio/wav;base64,AAAAA")).toBe("bad-data-url");
+    expect(bytesOf("data:audio/wav;base64,AA=A")).toBe("bad-data-url");
+    expect(bytesOf(`data:audio/wav,${percentAll(ALL_BYTES)}`, ALL_BYTES.length - 1)).toBe("too-large");
+    expect(bytesOf(`data:audio/wav;base64,${ALL_BYTES.toString("base64")}`, ALL_BYTES.length - 1)).toBe("too-large");
+    expect(Buffer.isBuffer(bytesOf(`data:audio/wav,${percentAll(ALL_BYTES)}`, ALL_BYTES.length))).toBe(true);
   });
 });
 
