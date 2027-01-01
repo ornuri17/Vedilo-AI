@@ -5997,6 +5997,42 @@
           "findingIds": []
         }
       ]
+    },
+    {
+      "fixture": "fx-77",
+      "flows": [
+        {
+          "flowId": "fx-77-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-77-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-77-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-77-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "1.4.2",
+          "ruleId": "rule.media.audio-control",
+          "scenario": "initial-state",
+          "outcome": "pass",
+          "findingIds": []
+        }
+      ]
     }
   ]
 }

@@ -1,0 +1,21 @@
+{
+  "fixture": "fx-77",
+  "title": "Correct alternative: fx-72's looping autoplay audio with the browser's controls to pause or mute it",
+  "kind": "correct",
+  "page": "index.html",
+  "defects": [],
+  "passes": [
+    {
+      "id": "fx-77.p1",
+      "wcag": "1.4.2",
+      "rule": "rule.media.audio-control",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The audio element of fx-72 with the controls attribute: the browser's own player, with a play and pause button, a mute button and a volume slider, reached with Tab, set to the column's width so that at 320 CSS px the page doesn't scroll sideways. Its sound lasts more than 3 s and can be paused or muted."
+    }
+  ],
+  "testFailures": []
+}

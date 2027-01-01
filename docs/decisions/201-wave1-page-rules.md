@@ -10,7 +10,7 @@ Date: 2027-01-01 · Status: Agent-decided (tech lead on #70, "Card 7"; engineer,
 - The initial-state flow's `s4` (`view-facts`) already read every fact these checks need, so no step is added. The five rules join the initial-state expectations in the reference planner, in discovery and in `kb/patterns/views/any-view.md` (v10). `s4`'s intent now says what it reads: "Read the view's facts: its title, language, media, links and control labels".
 - In `audit`, all five need only `view`: `audit()` adds the view facts to every view it records (decision #93).
 - The harness launches Chromium with `--autoplay-policy=no-user-gesture-required` (`fixtures/harness/src/cli.ts`), so a page's autoplaying audio plays with sound, as in a browser that allows it, and 1.4.2 is judged rather than read as blocked. It is a launch option; no page script starts the media.
-- Fixtures fx-69 to fx-76, and fx-77 once #289 is fixed (see below).
+- Fixtures fx-69 to fx-77.
 
 ## Caps (a rule may lower the card's cap, never raise it)
 
@@ -36,13 +36,13 @@ Date: 2027-01-01 · Status: Agent-decided (tech lead on #70, "Card 7"; engineer,
   - fx-74: `lang="en_US"` (3.1.1, confirmed). An underscore is never allowed in a BCP 47 tag, so the self-check establishes the fact from RFC 5646's grammar, not from the check's `Intl` test.
   - fx-75 (correct): fx-71 plus a visible link, Skip to the sign-up form, to `#content`, first in the body. The page still has no main landmark and no heading, so the skip link is what passes it. The skip link is always shown, not only on focus, so the hover probe doesn't see content appearing on focus.
   - fx-76 (correct): the terms button named `Terms of Service, opens in a dialog`, which holds the text it shows and adds to it.
-  - fx-77 (correct, in the last PR): fx-72 with `controls`, the browser's own player, which is the one pass of the #93 check for sound that lasts. It waits for #289 (see below).
-- **Recorded answers.** fx-71, fx-73, fx-75 and fx-76 ask 2.4.6 new questions (new links, a new name, no heading). Their four answers were recorded with `record_answers`, every one `meets`. The other pages ask fx-01's questions.
+  - fx-77 (correct, in the last PR): fx-72 with `controls`, the browser's own player, which is the one pass of the #93 check for sound that lasts. The player is set to `display: block; width: 100%`: its default 300 px width made the page 364 px wide at 320 CSS px, a 1.4.10 failure fx-77 isn't meant to seed. It landed after #289 (see below). The harness reads 2.4.7 inconclusive on it (the player draws its own focus ring, which changes the screenshot and no computed style) and 1.2.1 inconclusive (the transcript), and no failure.
+- **Recorded answers.** fx-71, fx-73, fx-75, fx-76 and fx-77 ask 2.4.6 new questions (new links, a new name, no heading, the player's controls). Their five answers were recorded with `record_answers`, every one `meets`. The other pages ask fx-01's questions.
 - **Three PRs.** The merger reads at most 300,000 characters of diff, and nine fixtures with their synthetic results entries and answers don't fit in one PR. The first PR holds the rules, the code and the five seeded pages fx-69 to fx-73, one failing page for each criterion, which `validate` needs. The second, based on the first, holds fx-74 to fx-76. The third holds fx-77.
 
 ## What waits for #289
 
-On a page with the browser's own player, `<audio controls>` (with autoplay or without), the harness can't finish on main: the keyboard-traversal flow's widget-keys step ends in `environment_error` ("couldn't put the page back: focus"), every run. With autoplay, the plan's approval is also sometimes void for every flow, because the player's buttons are built a moment after load. This is a bug outside this card (decision `bug-outside-the-pr`). The PM filed it as #289, and fx-77 lands after it.
+On a page with the browser's own player, `<audio controls>` (with autoplay or without), the harness can't finish on main: the keyboard-traversal flow's widget-keys step ends in `environment_error` ("couldn't put the page back: focus"), every run. With autoplay, the plan's approval is also sometimes void for every flow, because the player's buttons are built a moment after load. This is a bug outside this card (decision `bug-outside-the-pr`). The PM filed it as #289, and fx-77 landed after it: with #289 merged, fx-77 runs every flow at 1280 and 1440 with no test failure.
 
 ## The 68 fixtures
 

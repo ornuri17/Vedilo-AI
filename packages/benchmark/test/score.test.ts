@@ -134,7 +134,7 @@ describe("the imperfect run", () => {
   });
 
   it("counts inconclusive checks, unexpected test failures and incomplete flows", () => {
-    expect(card.suite.inconclusiveRate).toEqual({ num: 3, den: 135 });
+    expect(card.suite.inconclusiveRate).toEqual({ num: 3, den: 136 });
     expect(card.testFailures).toEqual([{ run: "run_imperfect", fixture: "fx-15", reason: "budget_exceeded", problem: "unexpected" }]);
     expect(card.suite.flowCompletion.den - card.suite.flowCompletion.num).toBe(1);
   });
@@ -147,14 +147,14 @@ describe("several runs", () => {
     expect(card.suite.recall).toEqual({ num: 115, den: 116 });
     expect(row(card, "4.1.3").recall).toEqual({ num: 1, den: 2 });
     expect(row(card, "4.1.3").stability).toEqual({ num: 4, den: 5 });
-    expect(card.suite.verdictStability).toEqual({ num: 129, den: 130 });
+    expect(card.suite.verdictStability).toEqual({ num: 130, den: 131 });
     expect(card.suite.reproducibility).toEqual({ num: 77, den: 78 });
     expect(card.defects.find((defect) => defect.id === "fx-08.d1")).toMatchObject({ runs: 2, detectedRuns: 1 });
   });
 
   it("is stable across identical runs", () => {
     const twice = score([load(perfectResults(suite, rules)), load(perfectResults(suite, rules, "run_again"))], suite, targets);
-    expect(twice.suite.verdictStability).toEqual({ num: 130, den: 130 });
+    expect(twice.suite.verdictStability).toEqual({ num: 131, den: 131 });
     expect(twice.suite.reproducibility).toEqual({ num: 78, den: 78 });
     expect(status(twice)).toMatchObject({ verdictStabilityMin: "pass", reproducibilityMin: "pass" });
   });
