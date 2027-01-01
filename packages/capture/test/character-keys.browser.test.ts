@@ -122,6 +122,53 @@ function slowFocusReads(page: Page, ms: number): Page {
   });
 }
 
+/**
+ * `page` itself, but each `evaluate` the probe makes waits `ms` first: the probe's start (its check of
+ * the body, before it watches the page's events) as slow as on a busy machine. Before card #284 a page
+ * that left 800 ms after its load did so before a start this slow watched it, and the probe pressed a
+ * key on the page it went to.
+ */
+function slowEvaluates(page: Page, ms: number): Page {
+  return new Proxy(page, {
+    get(target, prop) {
+      const value: unknown = Reflect.get(target, prop, target);
+      if (typeof value !== "function") return value;
+      if (prop !== "evaluate") return value.bind(target);
+      return async (...args: unknown[]) => {
+        await new Promise((resolve) => setTimeout(resolve, ms));
+        return (value as (...args: unknown[]) => unknown).apply(target, args);
+      };
+    },
+  });
+}
+
+/**
+ * `page` itself, but the page's own `leave` runs the first time the probe touches the page once `ms`
+ * have passed since the probe began to watch the page's requests (its `on("request")`). The page then
+ * moves by itself at a time set by the probe's own watch, so in the settle or in the watch with no
+ * key, before any key, however fast or slow the probe starts (card #284).
+ */
+function leavingOnceWatched(page: Page, ms: number): Page {
+  let watchedAt: number | undefined;
+  let left = false;
+  return new Proxy(page, {
+    get(target, prop) {
+      if (!left && watchedAt !== undefined && Date.now() - watchedAt >= ms) {
+        left = true;
+        void target.evaluate(() => (window as unknown as { leave?: () => void }).leave?.()).catch(() => undefined);
+      }
+      const value: unknown = Reflect.get(target, prop, target);
+      if (typeof value !== "function") return value;
+      if (prop !== "on") return value.bind(target);
+      return (event: string, listener: Listener) => {
+        const listening = (value as Listen).call(target, event, listener);
+        if (event === "request") watchedAt ??= Date.now();
+        return listening;
+      };
+    },
+  });
+}
+
 interface OpenerOptions {
   /** Each popup Playwright reports reaches the probe this late. */
   holdPopupsMs?: number;
@@ -131,6 +178,10 @@ interface OpenerOptions {
   startTimersAfterMs?: number;
   /** Each focus read of the probe is this much slower (see `slowFocusReads`). */
   slowFocusMs?: number;
+  /** Each `evaluate` of the probe waits this long first (see `slowEvaluates`). */
+  slowEvaluateMs?: number;
+  /** The page's `leave` runs this long after the probe began to watch its requests (see `leavingOnceWatched`). */
+  leaveAfterWatchedMs?: number;
 }
 
 /**
@@ -146,6 +197,8 @@ function opener(body: string, options: OpenerOptions = {}): Spied {
     if (options.startTimersAfterMs !== undefined) page = startingTimers(page, Date.now(), options.startTimersAfterMs);
     if (options.holdPopupsMs !== undefined) page = holdingPopups(page, options.holdPopupsMs);
     if (options.slowFocusMs !== undefined) page = slowFocusReads(page, options.slowFocusMs);
+    if (options.leaveAfterWatchedMs !== undefined) page = leavingOnceWatched(page, options.leaveAfterWatchedMs);
+    if (options.slowEvaluateMs !== undefined) page = slowEvaluates(page, options.slowEvaluateMs);
     return {
       page,
       close: async () => {
@@ -492,10 +545,25 @@ describe("character-keys on pages built in the test", () => {
     expect(run.shortcuts[1]!.changes).toEqual([{ kind: "native-dialog", type: "beforeunload", message: "" }]);
   });
 
-  it("stops when the page goes to another address by itself after it loads", { timeout: 60_000 }, async () => {
-    const spied = opener(`<p>Redirecting</p><script>addEventListener("load", () => setTimeout(() => { if (location.pathname === "/") location.href = "/elsewhere"; }, 800));</script>${onKey('document.title = event.key;')}`);
-    const run = await pressCharacterKeys(spied.open, FEW);
-    expect(run).toMatchObject({ stopped: "unsettled", pressed: [], notPressed: FEW.keys, shortcuts: [] });
+  it("stops when the page goes to another address by itself after it loads, before any key, however fast the probe starts", { timeout: 120_000 }, async () => {
+    // The page leaves as the probe begins to watch it, 800 ms into the settle, or as the settle ends,
+    // each time after a start with no extra time or 1.5 s more. Before card #284 the page left 800 ms
+    // after its load, a timer a start that slow outlasted. Every key changes the title, so a key
+    // pressed on the page it went to changes content and is followed up.
+    const body = `<p>Redirecting</p><script>window.leave = () => { if (location.pathname === "/") location.href = "/elsewhere"; };</script>${onKey("document.title = event.key;")}`;
+    const cases = [0, 1500].flatMap((slow) => [0, 800, CHARACTER_KEY_DEFAULTS.settleMs].map((leave) => ({ slow, leave })));
+    const outcomes: ((typeof cases)[number] & Pick<Awaited<ReturnType<typeof pressCharacterKeys>>, "stopped" | "pressed" | "notPressed" | "shortcuts" | "unconfirmed">)[] = [];
+    const queue = [...cases];
+    await Promise.all(Array.from({ length: 3 }, async () => {
+      for (let next = queue.shift(); next; next = queue.shift()) {
+        const { slow, leave } = next;
+        const spied = opener(body, { slowEvaluateMs: slow, leaveAfterWatchedMs: leave });
+        const run = await pressCharacterKeys(spied.open, FEW);
+        outcomes.push({ slow, leave, stopped: run.stopped, pressed: run.pressed, notPressed: run.notPressed, shortcuts: run.shortcuts, unconfirmed: run.unconfirmed });
+      }
+    }));
+    outcomes.sort((a, b) => cases.findIndex((entry) => entry.slow === a.slow && entry.leave === a.leave) - cases.findIndex((entry) => entry.slow === b.slow && entry.leave === b.leave));
+    expect(outcomes).toEqual(cases.map((entry) => ({ ...entry, stopped: "unsettled", pressed: [], notPressed: FEW.keys, shortcuts: [], unconfirmed: [] })));
   });
 
   it("closes the fresh context whatever happens", { timeout: 60_000 }, async () => {
