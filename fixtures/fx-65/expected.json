@@ -1,0 +1,32 @@
+{
+  "fixture": "fx-65",
+  "title": "Correct alternative: fx-01 with a plan comparison table wider than 320 px that scrolls sideways in a named region of its own",
+  "kind": "correct",
+  "page": "index.html",
+  "defects": [],
+  "passes": [
+    {
+      "id": "fx-65.p1",
+      "wcag": "1.4.10",
+      "rule": "rule.layout.reflow",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The table What each plan includes has a min-width of 400 px inside a div with role region, the name Plan comparison, tabindex 0 and overflow-x: auto. At 320 px the region scrolls sideways and the page doesn't: a data table needs two dimensions, which 1.4.10 allows. Everything else stacks as fx-01 does."
+    },
+    {
+      "id": "fx-65.p2",
+      "wcag": "1.3.4",
+      "rule": "rule.layout.orientation",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "In portrait at 800 by 1280 the page shows the same content as in landscape and doesn't turn itself."
+    }
+  ],
+  "testFailures": []
+}

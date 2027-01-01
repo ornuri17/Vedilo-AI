@@ -5039,6 +5039,268 @@
           "findingIds": []
         }
       ]
+    },
+    {
+      "fixture": "fx-62",
+      "flows": [
+        {
+          "flowId": "fx-62-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-62-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-62-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-62-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-62-f1",
+          "runId": "run_flipped",
+          "flowId": "fx-62-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.layout.reflow",
+            "version": 1
+          },
+          "wcag": [
+            "1.4.10"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "expected": "at 320 px no text, control or image outside the allowed regions is past the page's edge, in a box that scrolls sideways, or out of view, and all the content shown in the run's layout is shown; this holds for small-320 only",
+          "observed": "The paragraph Every plan includes unlimited projects, shared calendars and 10 GB of file storage for each person. is shown at 1280 and 1440 and at 800 wide in portrait, and a media query (max-width: 600px) sets display: none on it, so at 320 px it is gone from the tree and no new control appears that could show it. Suspected: whether the paragraph's information is needed, or said elsewhere, is a person's. Page scope, since the finding names the paragraph's text, not a control.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-62/fx-62-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "text cut with an ellipsis inside a box that hides its overflow is not counted",
+            "the probe opens no menu or drawer, so what a new control shows at 320 px is not known",
+            "only the view as loaded is measured at 320 px; states reached later in a flow (errors, dialogs, next steps) are not",
+            "content past the page's start edge (the left, in a left-to-right page) is where pages park what they hide, so it is not counted",
+            "small-320 is also portrait, so content hidden in portrait only is reported here too",
+            "at most 50 items are kept in each list of a result"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "1.4.10",
+          "ruleId": "rule.layout.reflow",
+          "scenario": "initial-state",
+          "outcome": "suspected_failure",
+          "findingIds": [
+            "fx-62-f1"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-63",
+      "flows": [
+        {
+          "flowId": "fx-63-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-63-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-63-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-63-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-63-f1",
+          "runId": "run_flipped",
+          "flowId": "fx-63-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.layout.reflow",
+            "version": 1
+          },
+          "wcag": [
+            "1.4.10"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "expected": "at 320 px no text, control or image outside the allowed regions is past the page's edge, in a box that scrolls sideways, or out of view, and all the content shown in the run's layout is shown; this holds for small-320 only",
+          "observed": "The list Create your account, Invite your team, Plan your first project is a grid of three 136 px columns with 12 px gaps, 432 px wide at every size: the width of the form's column at 1280 and 1440. At 320 px the page is wider than the view and scrolls sideways, and the third step's text is past its edge. The list is no table, image, map or toolbar. Page scope, since which step's text is past the edge first follows the layout.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-63/fx-63-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "text cut with an ellipsis inside a box that hides its overflow is not counted",
+            "the probe opens no menu or drawer, so what a new control shows at 320 px is not known",
+            "only the view as loaded is measured at 320 px; states reached later in a flow (errors, dialogs, next steps) are not",
+            "content past the page's start edge (the left, in a left-to-right page) is where pages park what they hide, so it is not counted",
+            "small-320 is also portrait, so content hidden in portrait only is reported here too",
+            "at most 50 items are kept in each list of a result"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "1.4.10",
+          "ruleId": "rule.layout.reflow",
+          "scenario": "initial-state",
+          "outcome": "confirmed_failure",
+          "findingIds": [
+            "fx-63-f1"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-64",
+      "flows": [
+        {
+          "flowId": "fx-64-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-64-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-64-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-64-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-64-f1",
+          "runId": "run_flipped",
+          "flowId": "fx-64-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.layout.orientation",
+            "version": 1
+          },
+          "wcag": [
+            "1.3.4"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "expected": "in the other orientation the page doesn't turn itself, and all the content shown in the run's layout is shown; this holds for the orientation tested only",
+          "observed": "A media query (orientation: portrait) and (min-width: 480px) gives the body transform: rotate(90deg), with its width and height swapped, so in portrait at 800 by 1280 the page shows its landscape layout turned on its side. At 1280 and 1440 in landscape, and at 320 by 568 (portrait, but narrower than 480 px), it isn't turned. Nothing about a sign-up form needs one orientation. Page scope: the turn is the page's, not an element's.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-64/fx-64-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "the page sees the other orientation through its size and media queries only; screen.orientation and window.orientation still say landscape, and the Screen Orientation API's lock() is not tested",
+            "a turn on an element deeper than a child of the body is not read",
+            "whether a locked orientation is essential (a piano app, a bank cheque) is the criterion's exception, and a person decides it",
+            "the probe opens no menu or drawer, so what a new control shows in the other orientation is not known",
+            "only the view as loaded is compared; states reached later in a flow are not",
+            "at most 50 items are kept in each list of a result"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "1.3.4",
+          "ruleId": "rule.layout.orientation",
+          "scenario": "initial-state",
+          "outcome": "confirmed_failure",
+          "findingIds": [
+            "fx-64-f1"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-65",
+      "flows": [
+        {
+          "flowId": "fx-65-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-65-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-65-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-65-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "1.4.10",
+          "ruleId": "rule.layout.reflow",
+          "scenario": "initial-state",
+          "outcome": "pass",
+          "findingIds": []
+        },
+        {
+          "wcag": "1.3.4",
+          "ruleId": "rule.layout.orientation",
+          "scenario": "initial-state",
+          "outcome": "pass",
+          "findingIds": []
+        }
+      ]
     }
   ]
 }

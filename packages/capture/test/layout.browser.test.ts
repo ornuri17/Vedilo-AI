@@ -260,10 +260,16 @@ describe(`reflow and orientation probes over the ${FIXTURE_IDS.length} fixture p
     }));
     outcomes.sort((a, b) => a.id.localeCompare(b.id));
     expect(outcomes.filter((outcome) => outcome.error)).toEqual([]);
-    // Every fixture is a sign-up page that stacks at 320 and adapts in portrait; a new result here
-    // needs a look before the rules land (decision 0007 if a frozen fixture fails one).
-    for (const outcome of outcomes) {
-      expect(outcome.results, outcome.id).toEqual(["reflow reached=true overflow= lost=0 added=0", "orientation reached=true turn=0 lost=0 added=0"]);
-    }
+    // Every fixture is a sign-up page that stacks at 320 and adapts in portrait, but the reflow and
+    // orientation fixtures (issue #187), which seed what their pages say. fx-65's table scrolls in its
+    // own region, which is allowed, so it reads as the others do. A new result elsewhere needs a look
+    // (decision 0007 if a frozen fixture fails a rule).
+    const clean = ["reflow reached=true overflow= lost=0 added=0", "orientation reached=true turn=0 lost=0 added=0"];
+    const seeded: Record<string, string[]> = {
+      "fx-62": ["reflow reached=true overflow= lost=1 added=0", clean[1]!],
+      "fx-63": ["reflow reached=true overflow=page:StaticText lost=0 added=0", clean[1]!],
+      "fx-64": [clean[0]!, "orientation reached=true turn=90 lost=0 added=0"],
+    };
+    for (const outcome of outcomes) expect(outcome.results, outcome.id).toEqual(seeded[outcome.id] ?? clean);
   });
 });

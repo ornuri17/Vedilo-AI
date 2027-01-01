@@ -1,0 +1,23 @@
+{
+  "fixture": "fx-62",
+  "title": "fx-01 with a paragraph under the lead that a screen narrower than 600 px hides, with no control to show it",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-62.d1",
+      "wcag": "1.4.10",
+      "verdict": "suspected_failure",
+      "rule": "rule.layout.reflow",
+      "severity": "serious",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The paragraph Every plan includes unlimited projects, shared calendars and 10 GB of file storage for each person. is shown at 1280 and 1440 and at 800 wide in portrait, and a media query (max-width: 600px) sets display: none on it, so at 320 px it is gone from the tree and no new control appears that could show it. Suspected: whether the paragraph's information is needed, or said elsewhere, is a person's. Page scope, since the finding names the paragraph's text, not a control."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

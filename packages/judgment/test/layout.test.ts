@@ -44,9 +44,9 @@ const runReflow = (probe: ReflowProbe) => reflow.run([observe(probe)], REFLOW_RU
 const runOrientation = (probe: OrientationProbe) => orientation.run([observe(probe)], ORIENTATION_RULE);
 
 describe("the screen checks", () => {
-  it("are exported and not in CHECKS, since their rules aren't loaded yet", () => {
+  it("are in CHECKS, since their rules are in kb/rules (issue #187)", () => {
     expect(SCREEN_CHECKS.map((check) => check.ruleId)).toEqual(["rule.layout.reflow", "rule.layout.orientation"]);
-    for (const check of SCREEN_CHECKS) expect(CHECKS).not.toContain(check);
+    for (const check of SCREEN_CHECKS) expect(CHECKS).toContain(check);
   });
 
   it("read only their own probe kind", () => {

@@ -1,0 +1,34 @@
+id: rule.layout.orientation
+version: 1
+wcag: ["1.3.4"]
+appliesWhen:
+  - the view as loaded is put in the other orientation with the orientation probe (portrait, the desktop size turned on its side, or a desktop landscape when the run is in portrait), and compared with the run's own layout
+preconditions:
+  - the orientation probe put the page in the other orientation, measured that it got there, read it there, and put it back at its own size; a page it can't put back ends the flow in environment_error, never in a finding
+  - content is text, a control or a named image, in the tree with a box of some size
+requiredEvidence:
+  confirmed_failure:
+    - in the other orientation only, a transform or rotate turns the root, the body or a child of the body a quarter turn (90 degrees, to within 10), and in the run's orientation it is turned less than 10 degrees, so the page shows its own orientation on a screen in the other
+  suspected_failure:
+    - content shown in the run's layout, before and after the probe, is not shown in the other orientation (gone from the tree, or parked outside the view), with no new control there that could show it
+  pass:
+    - in the other orientation the page doesn't turn itself, and all the content shown in the run's layout is shown; this holds for the orientation tested only
+acceptedImplementations:
+  - a layout that rearranges its content for portrait and landscape, such as columns that stack
+  - content parked outside the view in the other orientation behind a control that shows it, such as a navigation drawer behind a Menu button (reported inconclusive, since the probe doesn't open the control)
+  - a page that shows the same content in both orientations and lets the device turn it
+notThisRule:
+  - content that doesn't reflow at 320 px (rule.layout.reflow, 1.4.10)
+  - text that doesn't scale to 200% or is clipped at 200% zoom (1.4.4, outside phase 1)
+  - a fixed bar that covers the focused element in one orientation (rule.focus.not-obscured, 2.4.11)
+inconclusiveWhen:
+  - the page couldn't be put in the other orientation, or stateReached measured a different size there
+  - content is lost in the other orientation and a control appeared there that wasn't in the run's layout, which may show it, and the probe doesn't open it
+limitations:
+  - the page sees the other orientation through its size and media queries only; screen.orientation and window.orientation still say landscape, and the Screen Orientation API's lock() is not tested
+  - a turn on an element deeper than a child of the body is not read
+  - whether a locked orientation is essential (a piano app, a bank cheque) is the criterion's exception, and a person decides it
+  - the probe opens no menu or drawer, so what a new control shows in the other orientation is not known
+  - only the view as loaded is compared; states reached later in a flow are not
+  - at most 50 items are kept in each list of a result
+minEvidenceStrength: browser_interaction

@@ -1,7 +1,6 @@
 // The checks for rule.layout.reflow v1 (1.4.10 Reflow) and rule.layout.orientation v1 (1.3.4
-// Orientation), over the reflow and orientation probes (decision #143). They are exported as
-// SCREEN_CHECKS but not in CHECKS: judge() throws for a check whose rule isn't loaded, and the rule
-// files land in their own card. Every result carries the state it was reached in (small-320, or the
+// Orientation), over the reflow and orientation probes (decision #143). They are SCREEN_CHECKS, in
+// CHECKS since their rules landed (issue #187). Every result carries the state it was reached in (small-320, or the
 // other orientation), so coverage says where it was tested.
 //
 // Reflow:

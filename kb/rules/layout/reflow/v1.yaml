@@ -1,0 +1,41 @@
+id: rule.layout.reflow
+version: 1
+wcag: ["1.4.10"]
+appliesWhen:
+  - the view as loaded is put in the small-320 run state (320 by 568 CSS px, as 1280 px at 400% zoom) with the reflow probe, and compared with the run's own layout
+preconditions:
+  - the reflow probe put the page in small-320, measured that it got there, read it there, and put it back at its own size; a page it can't put back ends the flow in environment_error, never in a finding
+  - content is text, a control or a named image, in the tree with a box of some size; each piece's box is clipped to every box around it that clips sideways
+requiredEvidence:
+  confirmed_failure:
+    - at 320 px the page scrolls sideways, and text that isn't preformatted reaches past the page's end edge
+    - and that text is not in, and is not, a table, image, map, video, canvas, frame, math, grid, toolbar or application, the regions whose content may need two dimensions
+  suspected_failure:
+    - at 320 px only controls or preformatted text (pre, code) reach past the page's edge with the page scrolling sideways, which may be content that needs two dimensions
+    - or content scrolls sideways in a box of its own that is none of the regions allowed to
+    - or content is past the page's or the view's edge where it can't be scrolled to (the root or the body hides what overflows sideways, or it is in a box fixed to the view), and wasn't out of view the same way in the run's layout, with no new control at 320 that could show it
+    - or content shown in the run's layout, before and after the probe, is not shown at 320 (gone from the tree, or parked outside the view), with no new control at 320 that could show it
+  pass:
+    - at 320 px no text, control or image outside the allowed regions is past the page's edge, in a box that scrolls sideways, or out of view, and all the content shown in the run's layout is shown; this holds for small-320 only
+acceptedImplementations:
+  - a layout that stacks its columns in one column at 320 px
+  - a data table, image, map, video, diagram or toolbar that scrolls in two dimensions, in its own region or with the page
+  - content parked outside the view at 320 px behind a control that shows it, such as a navigation drawer behind a Menu button (reported inconclusive, since the probe doesn't open the control)
+  - content that changes by itself between the two reads in the run's layout (a timer, a rotating banner), which nothing ties to the size
+  - a page wider than the view at 320 px that scrolls sideways onto empty space only
+notThisRule:
+  - text that doesn't scale to 200% or is clipped at 200% zoom (1.4.4, outside phase 1)
+  - text clipped or overlapping with WCAG text spacing applied (1.4.12, outside phase 1)
+  - content lost, or a page that turns itself, in the other orientation (rule.layout.orientation, 1.3.4)
+  - a fixed bar that covers the focused element at 320 px (rule.focus.not-obscured, 2.4.11)
+inconclusiveWhen:
+  - the page couldn't be put in small-320, or stateReached measured a different size or zoom there
+  - content is lost or out of reach at 320 px and a control appeared at 320 px that wasn't in the run's layout (a Menu button), which may show it, and the probe doesn't open it
+limitations:
+  - text cut with an ellipsis inside a box that hides its overflow is not counted
+  - the probe opens no menu or drawer, so what a new control shows at 320 px is not known
+  - only the view as loaded is measured at 320 px; states reached later in a flow (errors, dialogs, next steps) are not
+  - content past the page's start edge (the left, in a left-to-right page) is where pages park what they hide, so it is not counted
+  - small-320 is also portrait, so content hidden in portrait only is reported here too
+  - at most 50 items are kept in each list of a result
+minEvidenceStrength: browser_interaction

@@ -70,6 +70,9 @@ describe("selectChecks for one view", () => {
     expect(reason("rule.keyboard.widget-keys")).toBe(NEED_REASONS.widgets);
     expect(reason("rule.controls.state-exposed")).toBe(NEED_REASONS.widgets);
     expect(reason("rule.focus.dialog")).toBe(NEED_REASONS.dialog);
+    // Issue #187: the window resized or turned, which no probe option offers.
+    expect(reason("rule.layout.reflow")).toBe(NEED_REASONS.layout);
+    expect(reason("rule.layout.orientation")).toBe(NEED_REASONS.layout);
   });
 
   it("reports a check that asks a model as not tested even when its table entry is met", () => {

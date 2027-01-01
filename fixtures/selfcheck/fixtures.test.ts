@@ -1938,3 +1938,135 @@ describe("error prevention fixtures (3.3.4, issue #181)", () => {
     });
   });
 });
+
+describe("reflow and orientation fixtures (1.4.10 and 1.3.4, issue #187)", () => {
+  // Measured with plain Playwright on each page's own boxes and styles at each size, not with
+  // capture's layout probe or the checks. 320 by 568 is the small-320 run state, 800 by 1280 the
+  // portrait one (the desktop size on its side).
+  const page = (id: string) => readFileSync(join(FIXTURES_DIR, id, "index.html"), "utf8");
+  const SIZES = { desktop1280: { width: 1280, height: 800 }, desktop1440: { width: 1440, height: 900 }, portrait: { width: 800, height: 1280 }, small: { width: 320, height: 568 } };
+  const STYLE_END = "</style>";
+  const LEAD = '  <p class="lead">Plan projects with your team. Setup takes about a minute.</p>\n';
+
+  /** The page with one block of styles before `</style>` and one block after the lead taken out: fx-01, when that is all that was seeded. */
+  function seededInto(id: string, styles: string, block: string): string {
+    const text = page(id);
+    expect(text.split(styles + STYLE_END)).toHaveLength(2);
+    expect(text.split(LEAD + block)).toHaveLength(2);
+    return text.replace(styles + STYLE_END, STYLE_END).replace(LEAD + block, LEAD);
+  }
+
+  const resize = async (p: Page, size: { width: number; height: number }) => {
+    await p.setViewportSize(size);
+    // Two frames, so media queries and layout follow the new size.
+    await p.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    expect(await p.evaluate(() => [innerWidth, innerHeight])).toEqual([size.width, size.height]);
+  };
+
+  /** The page's sideways scroll, and the visible controls it shows, at the current size. */
+  const layoutFacts = (p: Page) =>
+    p.evaluate(() => {
+      const root = document.scrollingElement!;
+      const shown = (element: Element) => {
+        const box = element.getBoundingClientRect();
+        return box.width > 0 && box.height > 0 && getComputedStyle(element).visibility !== "hidden";
+      };
+      return {
+        scrollsSideways: root.scrollWidth > root.clientWidth,
+        overflowX: [getComputedStyle(document.documentElement).overflowX, getComputedStyle(document.body).overflowX],
+        controls: Array.from(document.querySelectorAll("a[href], button, input, select, textarea, [tabindex]")).filter(shown).map((element) => element.id || element.textContent?.trim()),
+        transform: getComputedStyle(document.body).transform,
+      };
+    });
+
+  it("fx-62 to fx-65 are fx-01 plus their seeded styles and block; nothing else differs", () => {
+    const fx01 = page("fx-01");
+    const between = (text: string, start: string, end: string) => text.slice(text.indexOf(start), text.indexOf(end, text.indexOf(start)) + end.length);
+    const p62 = page("fx-62");
+    expect(seededInto("fx-62", between(p62, "  .included {", "display: none; } }\n"), '  <p class="included">Every plan includes unlimited projects, shared calendars and 10 GB of file storage for each person.</p>\n')).toBe(fx01);
+    const p63 = page("fx-63");
+    expect(seededInto("fx-63", between(p63, "  .steps {", "border-radius: 6px; }\n"), between(p63, '  <ol class="steps">', "</ol>\n"))).toBe(fx01);
+    const p64 = page("fx-64");
+    expect(seededInto("fx-64", between(p64, "  @media (orientation: portrait)", "  }\n"), "")).toBe(fx01);
+    const p65 = page("fx-65");
+    expect(seededInto("fx-65", between(p65, "  .plans {", "border-bottom: 0; }\n"), between(p65, '  <div class="plans"', "  </div>\n"))).toBe(fx01);
+  });
+
+  it("fx-62: the paragraph is shown at 1280, 1440 and in portrait, and at 320 it is display: none with no control added", async () => {
+    await withFixture("fx-62", async (p) => {
+      const paragraph = p.locator("p.included");
+      await expect(paragraph.textContent()).resolves.toBe("Every plan includes unlimited projects, shared calendars and 10 GB of file storage for each person.");
+      const wide = await layoutFacts(p);
+      for (const size of [SIZES.desktop1280, SIZES.desktop1440, SIZES.portrait]) {
+        await resize(p, size);
+        expect(await paragraph.evaluate((element) => [getComputedStyle(element).display, element.getBoundingClientRect().height > 0])).toEqual(["block", true]);
+      }
+      await resize(p, SIZES.small);
+      expect(await paragraph.evaluate((element) => getComputedStyle(element).display)).toBe("none");
+      const small = await layoutFacts(p);
+      expect(small.controls).toEqual(wide.controls);
+      expect(small.scrollsSideways).toBe(false);
+    });
+  });
+
+  it("fx-63: the steps span 432 px at every size; the page scrolls sideways at 320 only, with the third step past its edge", async () => {
+    await withFixture("fx-63", async (p) => {
+      const steps = p.locator("ol.steps");
+      // From the first step's start to the third's end: the grid's tracks, not the list's own box.
+      const stepsWidth = () => steps.evaluate((list) => { const items = Array.from(list.children, (item) => item.getBoundingClientRect()); return items.at(-1)!.right - items[0]!.left; });
+      await expect(steps.locator("li").allTextContents()).resolves.toEqual(["Create your account", "Invite your team", "Plan your first project"]);
+      expect(await steps.evaluate((list) => list.closest("table, figure, [role]"))).toBeNull();
+      for (const size of [SIZES.desktop1280, SIZES.desktop1440, SIZES.portrait]) {
+        await resize(p, size);
+        expect(await stepsWidth()).toBe(432);
+        expect((await layoutFacts(p)).scrollsSideways).toBe(false);
+      }
+      await resize(p, SIZES.small);
+      expect(await stepsWidth()).toBe(432);
+      const small = await layoutFacts(p);
+      expect(small).toMatchObject({ scrollsSideways: true, overflowX: ["visible", "visible"] });
+      const third = await steps.locator("li").nth(2).evaluate((item) => ({ right: item.getBoundingClientRect().right, view: document.scrollingElement!.clientWidth }));
+      expect(third.right).toBeGreaterThan(third.view);
+    });
+  });
+
+  it("fx-64: in portrait at 800 by 1280 the body is turned 90 degrees and fills the view; at 1280, 1440 and 320 by 568 it isn't turned", async () => {
+    await withFixture("fx-64", async (p) => {
+      for (const size of [SIZES.desktop1280, SIZES.desktop1440, SIZES.small]) {
+        await resize(p, size);
+        expect((await layoutFacts(p)).transform, `${size.width}x${size.height}`).toBe("none");
+      }
+      await resize(p, SIZES.portrait);
+      const turned = await p.evaluate(() => {
+        const matrix = new DOMMatrixReadOnly(getComputedStyle(document.body).transform);
+        return { degrees: Math.round((Math.atan2(matrix.b, matrix.a) * 180) / Math.PI), box: document.body.getBoundingClientRect().toJSON() as DOMRect };
+      });
+      expect(turned.degrees).toBe(90);
+      expect([turned.box.left, turned.box.top, turned.box.width, turned.box.height].map(Math.round)).toEqual([0, 0, 800, 1280]);
+    });
+  });
+
+  it("fx-65: the table scrolls sideways in its named region at 320, the page doesn't, and the region is a Tab stop before the form", async () => {
+    await withFixture("fx-65", async (p) => {
+      const region = p.getByRole("region", { name: "Plan comparison" });
+      await expect(region.getAttribute("tabindex")).resolves.toBe("0");
+      await expect(region.locator("table caption").textContent()).resolves.toBe("What each plan includes");
+      await expect(region.locator("th[scope=col]").allTextContents()).resolves.toEqual(["Plan", "Projects", "Storage", "Price"]);
+      await expect(region.locator("th[scope=row]").allTextContents()).resolves.toEqual(["Free", "Team"]);
+      const scrolls = () => region.evaluate((box) => ({ region: box.scrollWidth > box.clientWidth, overflowX: getComputedStyle(box).overflowX }));
+      for (const size of [SIZES.desktop1280, SIZES.desktop1440, SIZES.portrait]) {
+        await resize(p, size);
+        expect(await scrolls()).toEqual({ region: false, overflowX: "auto" });
+        expect(await layoutFacts(p)).toMatchObject({ scrollsSideways: false, transform: "none" });
+      }
+      await resize(p, SIZES.small);
+      expect(await scrolls()).toEqual({ region: true, overflowX: "auto" });
+      expect((await layoutFacts(p)).scrollsSideways).toBe(false);
+      await resize(p, SIZES.desktop1280);
+      await p.keyboard.press("Tab");
+      expect(await p.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("Plan comparison");
+      await p.keyboard.press("Tab");
+      expect(await p.evaluate(() => document.activeElement?.id)).toBe("full-name");
+    });
+  });
+});
