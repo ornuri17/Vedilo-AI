@@ -36,6 +36,7 @@ import {
   observeViewFacts,
   observeWidgetKeys,
   pageResources,
+  playerHolding,
   resolveTarget,
   targetRefFor,
   type CapturedTree,
@@ -109,7 +110,8 @@ export async function runPlan(plan: ValidPlan, approval: PlanApproval, deps: Exe
   const run: PlanRun = { flows: [], observations: [], testFailures: [], traces: [] };
   const planOrigin = originOf(plan.target.url);
 
-  // Material change since approval: every fingerprinted target must still resolve to the same key.
+  // Material change since approval: every fingerprinted target must still resolve to the same key,
+  // but for a control of a native media player, which is compared as its media element.
   const changed = await materialChange(approval, deps);
   if (changed) {
     const refs = changed.snapshot ? [await deps.evidence.putSnapshot("plan-s0-site-changed.json", changed.snapshot)] : [];
@@ -153,6 +155,10 @@ async function materialChange(approval: PlanApproval, deps: ExecutorDeps): Promi
     const { snapshot } = await captureTree(session.page);
     for (const entry of approval.fingerprint) {
       const resolution = resolveTarget(snapshot, entry.target);
+      if (resolution.ok && resolution.key === entry.key) continue;
+      // The browser builds a player's controls a moment after load and renames them as it plays, so
+      // one that is missing or renamed now is no change while its media element is still there.
+      if (playerHolding(snapshot, entry.target, entry.key)) continue;
       const label = `${entry.target.role} "${entry.target.name || entry.target.text || ""}"`;
       if (!resolution.ok) return { reason: `${label} no longer resolves (${resolution.reason})`, snapshot };
       if (resolution.key !== entry.key) return { reason: `${label} resolves to a different element than at approval`, snapshot };
