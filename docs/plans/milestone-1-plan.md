@@ -262,7 +262,7 @@ Each flow also carries `status` (`completed`, `test_failure` or `parked`), so fl
    - **Reproducibility:** the share of run 1's failure findings that every other run also reports, matching on fixture, criterion and element.
    - With only one run, both are shown as "n/a".
 6. **`--baseline scorecard.json`.** A regression is a defect that was detected before and is missed now, or a new false positive. Any regression fails the run (the target is 0). The per-criterion deltas are printed too.
-7. **Not measurable on fixtures.** Human interventions, recall against the vendor, and cost and duration print as "n/a (monday.com run)".
+7. **Not measurable on fixtures.** Human interventions, recall against the vendor, and cost and duration print as "n/a (live run)".
 
 **CLI** (`npm run bench -- …`):
 

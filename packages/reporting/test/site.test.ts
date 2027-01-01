@@ -333,7 +333,7 @@ describe("agnostic", () => {
     const src = join(ROOT, "packages", "reporting", "src");
     for (const file of sources(src)) {
       const code = readFileSync(file, "utf8");
-      expect(code).not.toMatch(/monday/i);
+      expect(code).not.toMatch(/brightlane/i);
       expect(code).not.toMatch(/from "(@vedilo\/site|[^"]*packages\/site)/);
     }
   });
