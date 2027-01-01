@@ -1,14 +1,18 @@
-// The media frame sampler (decision #272): frames at the element's own times, inside the caps, in
-// memory only unless the evidence store keeps screenshots. The test pages play a canvas stream whose
-// colour changes every second, so each frame's colour shows which moment it is of. Each frame is
-// decoded by the browser itself (an <img> drawn to a canvas), not by the sampler's code.
+// The media frame sampler (decision #272): the same frames in every run, at the asked times, inside
+// the caps, with the page and the element put back as they were, and in memory only unless the
+// evidence store keeps screenshots. The test video (media/colours.webm, 640×360) is red for its first
+// second, then green, blue, yellow, magenta and cyan, so each frame's colour shows which moment it is
+// of. Each frame is decoded by the browser itself (an <img> drawn to a canvas), not by the sampler.
+//
+//   ffmpeg -f lavfi -i "color=c=red:s=640x360:d=1:r=10" (then lime, blue, yellow, magenta, cyan, the same)
+//     -filter_complex "[0][1][2][3][4][5]concat=n=6:v=1[v]" -map "[v]" -c:v libvpx -b:v 50k -g 10 colours.webm
 
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { Browser, Page } from "playwright";
+import type { Browser, BrowserContextOptions, Page, Route } from "playwright";
 import { RUN_STATES } from "@vedilo/shared";
 import { applyState, MEDIA_FRAME_LIMITS, MemoryEvidenceStore, sampleMediaFrames, sampleTimes, stateReached, type EvidenceStore, type MediaFrame } from "../src/index.ts";
-import { launch, openHtml } from "./helpers.ts";
+import { launch, ORIGIN } from "./helpers.ts";
 
 let browser: Browser;
 beforeAll(async () => {
@@ -18,27 +22,50 @@ afterAll(async () => {
   await browser?.close();
 });
 
-/** A video of a canvas that is red for its first second, then green, then blue, and so on. */
-const COLOUR_VIDEO = (style = "width:480px;height:270px") => `
-<video id="clip" muted style="${style}"></video>
-<canvas id="paint" width="160" height="90" hidden></canvas>
-<script>
-  const canvas = document.getElementById("paint");
-  const context = canvas.getContext("2d");
-  const colours = ["#ff0000", "#00ff00", "#0000ff", "#ffff00", "#ff00ff", "#00ffff"];
-  const start = performance.now();
-  const paint = () => {
-    const second = Math.floor((performance.now() - start) / 1000);
-    context.fillStyle = colours[second % colours.length];
-    context.fillRect(0, 0, 160, 90);
-    requestAnimationFrame(paint);
-  };
-  paint();
-  document.getElementById("clip").srcObject = canvas.captureStream(30);
-</script>`;
+const COLOURS_WEBM = readFileSync(new URL("./media/colours.webm", import.meta.url));
+/** Another origin, which serves the video without CORS headers. */
+const OTHER_ORIGIN = "https://other.test";
+/** The frame of the 640×360 video, scaled to the long-edge cap. */
+const FRAME_SIZE = { width: 512, height: 288 };
 
-/** Starts the test page's own video, as the caller of the sampler does. */
-const play = (page: Page) => page.evaluate(() => (document.getElementById("clip") as HTMLVideoElement).play());
+/** Answers a request for the video as a server does: with the byte range asked for, so it can be sought in; or, with `ranged` false, whole, so it can't. */
+function serveVideo(route: Route, ranged: boolean): Promise<void> {
+  const range = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers()["range"] ?? "");
+  if (!ranged || !range) return route.fulfill({ status: 200, contentType: "video/webm", headers: ranged ? { "accept-ranges": "bytes" } : {}, body: COLOURS_WEBM });
+  const first = Number(range[1]);
+  const last = range[2] ? Math.min(Number(range[2]), COLOURS_WEBM.length - 1) : COLOURS_WEBM.length - 1;
+  return route.fulfill({
+    status: 206,
+    contentType: "video/webm",
+    headers: { "accept-ranges": "bytes", "content-range": `bytes ${first}-${last}/${COLOURS_WEBM.length}` },
+    body: COLOURS_WEBM.subarray(first, last + 1),
+  });
+}
+
+/** The six-second colour video from the test page's own origin. */
+const video = (id: string, style = "width:480px;height:270px", src = "/colours.webm") => `<video id="${id}" muted preload="auto" src="${src}" style="${style}"></video>`;
+
+/**
+ * A page in a context of its own. The colour video is at /colours.webm (ranges answered), at
+ * /whole.webm (no ranges) and on another origin without CORS; /stall.webm never answers.
+ */
+async function open(body: string, context: BrowserContextOptions = {}): Promise<{ page: Page; close(): Promise<void> }> {
+  const created = await browser.newContext({ viewport: { width: 1000, height: 700 }, ...context });
+  const page = await created.newPage();
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Test page</title></head><body style="margin:0">${body}</body></html>`;
+  await page.route(`${OTHER_ORIGIN}/**`, (route) => serveVideo(route, true));
+  await page.route(`${ORIGIN}/**`, (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/colours.webm") return serveVideo(route, true);
+    if (path === "/whole.webm") return serveVideo(route, false);
+    if (path === "/stall.webm") return; // never answered: the element stays loading
+    return route.fulfill({ status: 200, contentType: "text/html", body: html });
+  });
+  // Not the load event: a media element that is still loading holds it back.
+  await page.goto(`${ORIGIN}/`, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => Array.from(document.querySelectorAll("video[src]:not([preload=none]):not([src='/stall.webm'])")).every((element) => (element as HTMLVideoElement).readyState >= 1));
+  return { page, close: () => created.close() };
+}
 
 /** The frame's middle pixel, decoded by the browser. */
 async function middleColour(page: Page, frame: MediaFrame): Promise<[number, number, number]> {
@@ -56,7 +83,26 @@ async function middleColour(page: Page, frame: MediaFrame): Promise<[number, num
   }, `data:${frame.mediaType};base64,${frame.data}`);
 }
 
-const dominant = ([r, g, b]: [number, number, number]) => (r > 180 && g < 80 && b < 80 ? "red" : g > 180 && r < 80 && b < 80 ? "green" : b > 180 && r < 80 && g < 80 ? "blue" : "other");
+const NAMES: [string, [number, number, number]][] = [
+  ["red", [255, 0, 0]],
+  ["green", [0, 255, 0]],
+  ["blue", [0, 0, 255]],
+  ["yellow", [255, 255, 0]],
+  ["magenta", [255, 0, 255]],
+  ["cyan", [0, 255, 255]],
+];
+const colourName = (rgb: [number, number, number]) => NAMES.find(([, want]) => want.every((value, index) => Math.abs(value - rgb[index]!) < 70))?.[0] ?? `other ${rgb.join(",")}`;
+const coloursOf = (page: Page, frames: MediaFrame[]) => Promise.all(frames.map(async (frame) => colourName(await middleColour(page, frame))));
+
+/** Where the element is and whether it plays. */
+const playState = (page: Page, id: string) =>
+  page.evaluate((selector) => {
+    const element = document.getElementById(selector) as HTMLVideoElement;
+    return { paused: element.paused, time: element.currentTime };
+  }, id);
+
+/** The page's layout size and device scale. */
+const metrics = (page: Page) => page.evaluate(() => [window.innerWidth, window.innerHeight, window.devicePixelRatio]);
 
 /** A store that records every write, and whether it keeps screenshots. */
 function spyStore(keepsScreenshots: boolean): EvidenceStore & { writes: string[] } {
@@ -85,82 +131,125 @@ describe("sampleTimes", () => {
 });
 
 describe("sampleMediaFrames", () => {
-  it("takes JPEG frames of the playing element at its own times, each inside the caps, and writes none without a store", async () => {
-    const { page, close } = await openHtml(browser, COLOUR_VIDEO());
+  it("takes JPEG frames of the picture at the asked media times, each inside the caps, and writes none without a store", async () => {
+    const { page, close } = await open(video("clip"));
     try {
-      await play(page);
-      const sample = await sampleMediaFrames(page.locator("#clip"), { intervalSec: 1, maxFrames: 3 });
+      const sample = await sampleMediaFrames(page.locator("#clip"), { times: [0.5, 1.5, 2.5, 5.5] });
       expect(sample.stop).toBe("done");
       expect(sample.evidence).toEqual([]);
-      expect(sample.frames.map((frame) => frame.id)).toEqual(["f1", "f2", "f3"]);
-      const times = sample.frames.map((frame) => frame.timeSec);
-      expect(times[1]! - times[0]!).toBeGreaterThanOrEqual(1);
-      expect(times[2]! - times[1]!).toBeGreaterThanOrEqual(0.9);
+      expect(sample.frames.map((frame) => [frame.id, frame.timeSec])).toEqual([["f1", 0.5], ["f2", 1.5], ["f3", 2.5], ["f4", 5.5]]);
       for (const frame of sample.frames) {
         const bytes = Buffer.from(frame.data, "base64");
         expect(bytes.subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]));
         expect(bytes.length).toBeLessThanOrEqual(MEDIA_FRAME_LIMITS.maxFrameBytes);
-        expect(Math.max(frame.width, frame.height)).toBeLessThanOrEqual(MEDIA_FRAME_LIMITS.maxEdgePx);
-        expect(frame).toMatchObject({ mediaType: "image/jpeg", width: 480, height: 270 });
+        expect(frame).toMatchObject({ mediaType: "image/jpeg", ...FRAME_SIZE });
       }
-      // One frame a second into a picture that changes colour every second: the frames differ.
-      const colours = await Promise.all(sample.frames.map((frame) => middleColour(page, frame)));
-      expect(new Set(colours.map(dominant)).size).toBeGreaterThanOrEqual(2);
-      expect(colours.map(dominant)).not.toContain("other");
+      expect(await coloursOf(page, sample.frames)).toEqual(["red", "green", "blue", "cyan"]);
     } finally {
       await close();
     }
   });
 
-  it("scales a large element down to the long-edge cap and shoots it where it is after a scroll", async () => {
-    const { page, close } = await openHtml(browser, `<div style="height:900px"></div>${COLOUR_VIDEO("width:1200px;height:600px")}`, { width: 1280, height: 800 });
+  it("gives the same frames, bytes and times, for the same video in fresh pages: paused or playing, in view or not, one after another or side by side", async () => {
+    const layouts = { top: video("clip"), below: `<div style="height:1500px"></div>${video("clip")}` };
+    const run = async (layout: keyof typeof layouts, playing: boolean) => {
+      const { page, close } = await open(layouts[layout]);
+      try {
+        if (playing) await page.evaluate(() => (document.getElementById("clip") as HTMLVideoElement).play());
+        const sample = await sampleMediaFrames(page.locator("#clip"), { intervalSec: 1.25 });
+        expect(sample.stop).toBe("done");
+        return { frames: sample.frames.map(({ id, timeSec, data }) => ({ id, timeSec, data })), colours: await coloursOf(page, sample.frames) };
+      } finally {
+        await close();
+      }
+    };
+    const first = await run("top", false);
+    expect(first.frames.map((frame) => frame.timeSec)).toEqual([0, 1.25, 2.5, 3.75, 5]); // 6.25 and on are past the end
+    expect(first.colours).toEqual(["red", "green", "blue", "yellow", "cyan"]);
+    const cases: [keyof typeof layouts, boolean][] = [["top", false], ["top", true], ["below", false], ["below", true]];
+    for (const [layout, playing] of cases) expect((await run(layout, playing)).frames, `${layout}, ${playing ? "playing" : "paused"}`).toEqual(first.frames);
+    const sideBySide = await Promise.all(cases.map(([layout, playing]) => run(layout, playing)));
+    sideBySide.forEach((result, index) => expect(result.frames, `side by side: ${cases[index]!.join(", ")}`).toEqual(first.frames));
+  }, 90_000);
+
+  it("puts the element back at its time, playing again if it was, and paused if it was", async () => {
+    const { page, close } = await open(`${video("playing")}${video("paused")}`);
     try {
-      await page.evaluate(() => window.scrollTo(0, 800));
-      await play(page);
-      const sample = await sampleMediaFrames(page.locator("#clip"), { maxFrames: 1 });
-      expect(sample.stop).toBe("done");
-      const [frame] = sample.frames;
-      expect(frame).toMatchObject({ width: 512, height: 256 });
-      expect(dominant(await middleColour(page, frame!))).toBe("red"); // the video, not the empty block above it
+      await page.evaluate(async () => {
+        const paused = document.getElementById("paused") as HTMLVideoElement;
+        paused.currentTime = 3.2;
+        await new Promise((resolve) => paused.addEventListener("seeked", resolve, { once: true }));
+        await (document.getElementById("playing") as HTMLVideoElement).play();
+      });
+      const before = await playState(page, "playing");
+      await sampleMediaFrames(page.locator("#playing"), { times: [4, 5] });
+      const after = await playState(page, "playing");
+      expect(after.paused).toBe(false);
+      expect(after.time).toBeGreaterThanOrEqual(before.time);
+      expect(after.time).toBeLessThan(before.time + 2); // back near where it was, not at 5 s
+
+      await sampleMediaFrames(page.locator("#paused"), { times: [0, 1] });
+      expect(await playState(page, "paused")).toEqual({ paused: true, time: 3.2 });
     } finally {
       await close();
     }
   });
 
-  it("leaves the page's size and scale as they were, and a zoomed state in its zoom, with frames at the zoom's pixels", async () => {
-    const { page, close } = await openHtml(browser, COLOUR_VIDEO("width:200px;height:100px"), { width: 1280, height: 800 });
-    try {
-      const size = () => page.evaluate(() => [window.innerWidth, window.innerHeight, window.devicePixelRatio]);
-      const before = await size();
-      await play(page);
-      const plain = await sampleMediaFrames(page.locator("#clip"), { maxFrames: 1 });
-      expect(plain.frames[0]).toMatchObject({ width: 200, height: 100 });
-      expect(await size()).toEqual(before);
+  // Each device: the same frames, and the page keeps its size and device scale.
+  const DEVICES: { name: string; context: BrowserContextOptions }[] = [
+    { name: "desktop at a scale of 1", context: { viewport: { width: 1280, height: 800 } } },
+    { name: "desktop at a scale of 2", context: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 } },
+    { name: "phone at a scale of 3", context: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true } },
+    { name: "phone at a scale of 2", context: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true } },
+  ];
+  it("leaves the page's size and device scale as they were, and gives the same frames at every device scale", async () => {
+    const results: string[][] = [];
+    for (const device of DEVICES) {
+      const { page, close } = await open(video("clip", "width:200px;height:100px"), device.context);
+      try {
+        const before = await metrics(page);
+        expect(before[2], device.name).toBe(device.context.deviceScaleFactor ?? 1);
+        const first = await sampleMediaFrames(page.locator("#clip"), { times: [0.5, 1.5, 2.5] });
+        const second = await sampleMediaFrames(page.locator("#clip"), { times: [3.5] });
+        expect(await metrics(page), device.name).toEqual(before);
+        const frames = [...first.frames, ...second.frames];
+        expect(frames.map(({ width, height }) => ({ width, height })), device.name).toEqual(Array(4).fill(FRAME_SIZE));
+        results.push(frames.map((frame) => frame.data));
+      } finally {
+        await close();
+      }
+    }
+    for (const result of results.slice(1)) expect(result).toEqual(results[0]);
+  }, 60_000);
 
+  it("keeps a zoomed state in its zoom, with the same frames as without it", async () => {
+    const { page, close } = await open(video("clip", "width:200px;height:100px"), { viewport: { width: 1280, height: 800 } });
+    try {
+      const before = await metrics(page);
+      const plain = await sampleMediaFrames(page.locator("#clip"), { times: [1.5, 2.5] });
       const zoomed = await applyState(page, RUN_STATES["zoom-200"]);
-      const inZoom = await sampleMediaFrames(page.locator("#clip"), { maxFrames: 1 });
-      expect(inZoom.frames[0]).toMatchObject({ width: 400, height: 200 });
-      expect(dominant(await middleColour(page, inZoom.frames[0]!))).not.toBe("other");
+      const inZoom = await sampleMediaFrames(page.locator("#clip"), { times: [1.5, 2.5] });
+      expect(inZoom.frames).toEqual(plain.frames);
+      expect(await coloursOf(page, inZoom.frames)).toEqual(["green", "blue"]);
       expect((await stateReached(page, RUN_STATES["zoom-200"])).reached).toBe(true);
       await zoomed.undo();
-      expect(await size()).toEqual(before);
+      expect(await metrics(page)).toEqual(before);
     } finally {
       await close();
     }
   });
 
   it("writes the frames only to a store that keeps screenshots", async () => {
-    const { page, close } = await openHtml(browser, COLOUR_VIDEO());
+    const { page, close } = await open(video("clip"));
     try {
-      await play(page);
       const refusing = spyStore(false);
-      const kept = await sampleMediaFrames(page.locator("#clip"), { maxFrames: 2, intervalSec: 0.2, evidence: refusing });
+      const kept = await sampleMediaFrames(page.locator("#clip"), { maxFrames: 2, evidence: refusing });
       expect(kept.frames).toHaveLength(2);
       expect(refusing.writes).toEqual([]);
       expect(kept.evidence).toEqual([]);
 
       const keeping = spyStore(true);
-      const stored = await sampleMediaFrames(page.locator("#clip"), { maxFrames: 2, intervalSec: 0.2, evidence: keeping, name: "video-1" });
+      const stored = await sampleMediaFrames(page.locator("#clip"), { maxFrames: 2, evidence: keeping, name: "video-1" });
       expect(keeping.writes).toEqual(["screenshot/video-1-frame-f1.jpg", "screenshot/video-1-frame-f2.jpg"]);
       expect(stored.evidence.map((ref) => ref.ref)).toEqual(["run-1/screenshot/video-1-frame-f1.jpg", "run-1/screenshot/video-1-frame-f2.jpg"]);
     } finally {
@@ -168,34 +257,27 @@ describe("sampleMediaFrames", () => {
     }
   });
 
-  it("stops and says why when the element is paused, ended, out of view or the wait runs out", async () => {
-    const webm = readFileSync(new URL("./media/picture-only.webm", import.meta.url));
-    const { page, close } = await openHtml(browser, `${COLOUR_VIDEO()}<div style="height:2000px"></div><video id="far" muted src="data:video/webm;base64,${webm.toString("base64")}"></video><video id="short" muted src="data:video/webm;base64,${webm.toString("base64")}"></video>`);
+  it("drops times past the end, and stops and says why for every element it can't take a true frame of", async () => {
+    const { page, close } = await open(
+      `${video("clip")}${video("whole", undefined, "/whole.webm")}${video("foreign", undefined, `${OTHER_ORIGIN}/colours.webm`)}` +
+        `<video id="unloaded" muted preload="none" src="/colours.webm"></video><audio id="sound" preload="auto" src="/colours.webm"></audio><video id="stalled" muted src="/stall.webm"></video>` +
+        `<video id="live" muted></video><canvas id="paint" width="16" height="9"></canvas>` +
+        `<script>const paint = document.getElementById("paint"); const draw = () => { paint.getContext("2d").fillRect(0, 0, 16, 9); requestAnimationFrame(draw); }; draw(); document.getElementById("live").srcObject = paint.captureStream(5);</script>`,
+    );
     try {
-      const paused = await sampleMediaFrames(page.locator("#clip"), { maxFrames: 2 });
-      expect(paused).toMatchObject({ frames: [], stop: "paused" });
+      const started = Date.now();
+      expect(await sampleMediaFrames(page.locator("#clip"), { times: [1, 600] })).toMatchObject({ stop: "done", frames: [{ timeSec: 1 }] });
+      expect(Date.now() - started).toBeLessThan(10_000); // no wait for a time that never comes
 
-      await play(page);
-      const timedOut = await sampleMediaFrames(page.locator("#clip"), { times: [0, 600], timeoutMs: 500 });
-      expect(timedOut.frames).toHaveLength(1);
-      expect(timedOut.stop).toBe("timeout");
-
-      await page.evaluate(() => (document.getElementById("far") as HTMLVideoElement).play());
-      const offscreen = await sampleMediaFrames(page.locator("#far"), { maxFrames: 2 });
-      expect(offscreen).toMatchObject({ frames: [], stop: "not_in_view" });
-
-      // The one-second clip ends before its fifth second.
-      await page.evaluate(() => {
-        const short = document.getElementById("short") as HTMLVideoElement;
-        short.scrollIntoView();
-        return short.play();
-      });
-      const ended = await sampleMediaFrames(page.locator("#short"), { times: [0, 5] });
-      expect(ended.stop).toBe("ended");
-      expect(ended.frames.length).toBeLessThanOrEqual(1);
-
-      const gone = await sampleMediaFrames(page.locator("#missing"), {});
-      expect(gone).toMatchObject({ frames: [], stop: "gone" });
+      expect(await sampleMediaFrames(page.locator("#whole"), { times: [2] })).toMatchObject({ frames: [], stop: "not_seekable" });
+      expect(await sampleMediaFrames(page.locator("#foreign"), { times: [2] })).toMatchObject({ frames: [], stop: "cross_origin" });
+      expect(await sampleMediaFrames(page.locator("#unloaded"), {})).toMatchObject({ frames: [], stop: "no_data" });
+      expect(await page.evaluate(() => (document.getElementById("unloaded") as HTMLVideoElement).readyState)).toBe(0); // not loaded by the sampler
+      expect(await sampleMediaFrames(page.locator("#sound"), {})).toMatchObject({ frames: [], stop: "no_picture" });
+      await page.evaluate(() => (document.getElementById("live") as HTMLVideoElement).play());
+      expect(await sampleMediaFrames(page.locator("#live"), {})).toMatchObject({ frames: [], stop: "live" });
+      expect(await sampleMediaFrames(page.locator("#stalled"), { timeoutMs: 500 })).toMatchObject({ frames: [], stop: "timeout" });
+      expect(await sampleMediaFrames(page.locator("#missing"), {})).toMatchObject({ frames: [], stop: "gone" });
     } finally {
       await close();
     }

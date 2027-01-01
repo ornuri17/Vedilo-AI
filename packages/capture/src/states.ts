@@ -6,7 +6,6 @@
 
 import type { BrowserContextOptions, CDPSession, Page } from "playwright";
 import type { RunState, TextSpacing } from "@vedilo/shared";
-import { cdpSession } from "./cdp.ts";
 
 /**
  * The viewport and scale a new context needs to open in `state`: the window size divided by the
@@ -110,8 +109,12 @@ export async function applyState(page: Page, state: RunState): Promise<AppliedSt
         await cdp.send("CSS.setStyleSheetText", { styleSheetId: shotSheetId, text: css });
         await nextFrames(cdp);
       }
+      // The clip here is in the viewport, as Playwright's is; the protocol's is in the document, so add the scroll, as Playwright does.
+      const [scrollX, scrollY] = (await evaluateIsolated(cdp, "[scrollX, scrollY]")) as [number, number];
+      const clip = { ...options.clip, x: options.clip.x + scrollX, y: options.clip.y + scrollY, scale: 1 };
       // Asked for from this session, a clipped shot is laid out with this session's metrics: the zoom.
-      return await protocolShot(cdp, options);
+      const { data } = await cdp.send("Page.captureScreenshot", { format: "png", clip });
+      return Buffer.from(data, "base64");
     } finally {
       if (shotSheetId) await cdp.send("CSS.setStyleSheetText", { styleSheetId: shotSheetId, text: "" }).catch(() => undefined);
       await waitForLayout(cdp, (layout) => layoutProblems(layout, state).length === 0);
@@ -148,22 +151,11 @@ export interface ScreenshotOptions {
    * transitions but not ones a script starts with the Web Animations API.
    */
   animations?: "disabled" | "allow";
-  /** A JPEG at `quality` (1 to 100), scaled by `scale` (above 0, at most 1), instead of a PNG: the media frames (decision #272). */
-  jpeg?: { quality: number; scale: number };
-}
-
-/** A shot over the protocol on `cdp`. The clip is in the viewport, as Playwright's is; the protocol's is in the document, so the scroll is added, as Playwright does. */
-async function protocolShot(cdp: CDPSession, options: ScreenshotOptions): Promise<Buffer> {
-  const [scrollX, scrollY] = (await evaluateIsolated(cdp, "[scrollX, scrollY]")) as [number, number];
-  const clip = { ...options.clip, x: options.clip.x + scrollX, y: options.clip.y + scrollY, scale: options.jpeg?.scale ?? 1 };
-  const format = options.jpeg ? { format: "jpeg" as const, quality: options.jpeg.quality } : { format: "png" as const };
-  const { data } = await cdp.send("Page.captureScreenshot", { ...format, clip });
-  return Buffer.from(data, "base64");
 }
 
 /**
  * Takes a screenshot of part of the viewport in the state the page is in. Every screenshot capture
- * takes goes through here. With no zoomed state it is Playwright's `page.screenshot`, or for a scaled JPEG (`jpeg`) the protocol's over capture's session. In a zoomed
+ * takes goes through here. With no zoomed state it is Playwright's `page.screenshot`. In a zoomed
  * state that one would be taken at 100%: Chromium lays a clipped shot out with the metrics of the
  * session that asks for it (Playwright's, at a scale of 1) and leaves them in place afterwards, which
  * drops the zoom. So the shot is taken through the state's own session instead.
@@ -171,10 +163,8 @@ async function protocolShot(cdp: CDPSession, options: ScreenshotOptions): Promis
 export async function screenshot(page: Page, options: ScreenshotOptions): Promise<Buffer> {
   // Applying a state sets the viewport, which replaces the zoom of any state below it: only the top one's zoom is in effect.
   const top = applied.get(page)?.at(-1);
-  if (top?.state.zoom !== undefined) return top.capture(options);
-  // Playwright's can't scale a shot down, so a JPEG frame is asked for from capture's own session.
-  if (options.jpeg) return protocolShot(await cdpSession(page), options);
-  return page.screenshot(options);
+  if (top?.state.zoom === undefined) return page.screenshot(options);
+  return top.capture(options);
 }
 
 /** The inspector stylesheet that gives a zoomed shot Playwright's `caret` and `animations` options; empty when neither is asked for. */

@@ -1,16 +1,21 @@
-// Still frames of a playing media element, for the model questions of the 1.2.x checks (decision
+// Still frames of a page's video element, for the model questions of the 1.2.x checks (decision
 // #272). Or approved on Ally-AI#22 that frames may go to Claude for #76's checks only, as quoted data.
 //
-// The sampler never plays, seeks or pauses the element: the caller starts it, and the sampler waits
-// for the element's own clock to pass each sample time, then takes a JPEG of the element's visible
-// box through capture's `screenshot` (so a zoomed state keeps its zoom), scaled so its long edge is
-// at most MEDIA_FRAME_LIMITS.maxEdgePx. Frames are kept in memory and handed back. They are written
-// only to an evidence store that keeps screenshots.
+// The same element on the same page must give the same frames in every run, bytes and times, or a
+// recorded answer never replays. So the sampler doesn't wait for a playing clock, and doesn't take
+// a screenshot: it pauses the element, seeks it to each sample time (the media's own time, from its
+// start), waits for the seek, and draws the element's own picture at that time onto a canvas that
+// isn't in the page, scaled so its long edge is at most MEDIA_FRAME_LIMITS.maxEdgePx, as a JPEG.
+// A screenshot showed the picture from before the seek for up to a second, for as long as the
+// browser took to composite the new one, and it lays the page out again with the metrics of the
+// session that takes it. A drawn frame is the video's picture only, at its own size: no controls
+// or page content over it, and the same at every viewport, device scale and zoom. Afterwards the
+// element is put back at its time, and played again if it was playing. Frames are kept in memory
+// and handed back, and written only to an evidence store that keeps screenshots.
 
 import type { Locator } from "playwright";
 import type { EvidenceRef } from "@vedilo/shared";
 import type { EvidenceStore } from "./evidence.ts";
-import { screenshot } from "./states.ts";
 
 /**
  * Caps on the frames of one model call, so a task's request log and answers fit agentd's 16 MiB per
@@ -20,23 +25,32 @@ import { screenshot } from "./states.ts";
 export const MEDIA_FRAME_LIMITS = {
   /** Frames in one call: one call per media element. */
   maxFramesPerCall: 8,
-  /** Encoded bytes of one frame. A frame above it is taken again at a lower quality, then dropped. */
+  /** Encoded bytes of one frame. A frame above it is encoded again at a lower quality, then dropped. */
   maxFrameBytes: 24 * 1024,
   /** The long edge of a frame, in image pixels. */
   maxEdgePx: 512,
 } as const;
 
-/** Where the sampler waits between frames when no times are given: one frame per this many seconds of media time. */
+/** The gap between sample times when no times are given, in seconds of media time. */
 export const MEDIA_FRAME_INTERVAL_SEC = 2;
-/** How long the sampler waits in all, in wall-clock time. */
+/** How long the sampler waits in all, in wall-clock time, for the media's data and its seeks. */
 export const MEDIA_FRAME_TIMEOUT_MS = 30_000;
+/** How long putting the element back may wait for its seek: its own wait, so a sampler at its deadline still puts it back. */
+const RESTORE_WAIT_MS = 5_000;
+/**
+ * How long a seek waits for the video to report its picture at the new time, when it reports none:
+ * as when the seek lands on the picture it already shows.
+ */
+const FRAME_WAIT_MS = 1_000;
+/** A reported picture is of the asked time when its own media time is at most this much before it: a frame rate down to 4 per second. */
+const PRESENTED_GAP_SEC = 0.25;
 /** JPEG qualities tried in turn until a frame fits maxFrameBytes. */
 const QUALITIES = [70, 50, 30] as const;
 
 export interface MediaFrame {
   /** From code: f1, f2, … in time order. */
   id: string;
-  /** The element's currentTime when the frame was taken, in seconds, to the millisecond. */
+  /** The media time the frame was sought to, in seconds, to the millisecond: the asked time, so it is the same in every run. */
   timeSec: number;
   mediaType: "image/jpeg";
   /** The JPEG, base64. In memory only. */
@@ -45,8 +59,16 @@ export interface MediaFrame {
   height: number;
 }
 
-/** Why sampling stopped: every time was sampled, or the element ended, paused, left the view or the wait ran out. */
-export type MediaFramesStop = "done" | "ended" | "paused" | "not_in_view" | "timeout" | "gone";
+/**
+ * Why sampling stopped: every time was sampled (`done`); the element has no data and isn't loading
+ * any (`no_data`, as with `preload="none"`: the sampler doesn't load it); it has no end to seek in, as
+ * a live stream (`live`); it has no picture (`no_picture`: an <audio>, or a video with no video
+ * track); its picture can't be read, because it comes from another origin without CORS
+ * (`cross_origin`); it can't be sought to the time, as when its server doesn't answer range requests
+ * (`not_seekable`: its picture would stay at another time than the frame says); the wait ran out; or
+ * it is gone. Every stop but `done` can come with fewer frames than asked, or none.
+ */
+export type MediaFramesStop = "done" | "no_data" | "live" | "no_picture" | "cross_origin" | "not_seekable" | "timeout" | "gone";
 
 export interface MediaFramesSample {
   frames: MediaFrame[];
@@ -58,7 +80,7 @@ export interface MediaFramesSample {
 }
 
 export interface MediaFramesOptions {
-  /** Media times to sample, in seconds, such as the speech step's timestamps. Default: 0, then every intervalSec. */
+  /** Media times to sample, in seconds from the start, such as the speech step's timestamps. Default: 0, then every intervalSec. Times at or past the end are dropped. */
   times?: number[];
   intervalSec?: number;
   /** At most MEDIA_FRAME_LIMITS.maxFramesPerCall, which is also the default. */
@@ -70,52 +92,147 @@ export interface MediaFramesOptions {
   name?: string;
 }
 
-interface InPageState {
-  state: "ready" | "ended" | "paused" | "timeout" | "gone";
+interface InPageStart {
+  state: "ready" | "no_data" | "live" | "no_picture" | "timeout" | "gone";
+  duration: number;
+  /** Where the element was, and whether it was playing, to put it back afterwards. */
   time: number;
-  /** The element's visible box in the viewport, in CSS pixels. */
-  rect: { x: number; y: number; width: number; height: number } | null;
-  /** Image pixels per CSS pixel: the zoom of a zoomed state, or the device's scale. */
-  pixelRatio: number;
+  playing: boolean;
+}
+
+interface InPageFrame {
+  state: "ready" | "cross_origin" | "not_seekable" | "timeout" | "gone";
+  /** The JPEG as base64; null when none fits maxBytes. */
+  data: string | null;
+  width: number;
+  height: number;
 }
 
 /**
- * Runs in the page: waits until the element's currentTime reaches `target`, it ends or pauses, or
- * `waitMs` pass, then reads its time and its visible box in the viewport. Reads only.
+ * Runs in the page: waits up to `waitMs` for the element's metadata if it is loading it, then reads
+ * its duration, time and play state, and pauses it. An element with no data that isn't loading any,
+ * a live one and one with no picture are left alone.
  */
-function inPageWait(element: Element, options: { target: number; waitMs: number }): Promise<InPageState> {
+function inPageStart(element: Element, options: { waitMs: number }): Promise<InPageStart> {
   const media = element as HTMLMediaElement;
-  const visibleBox = () => {
-    const box = media.getBoundingClientRect();
-    const viewport = window.visualViewport;
-    const width = viewport?.width ?? window.innerWidth;
-    const height = viewport?.height ?? window.innerHeight;
-    const left = Math.max(0, box.left);
-    const top = Math.max(0, box.top);
-    const right = Math.min(width, box.right);
-    const bottom = Math.min(height, box.bottom);
-    if (right - left < 1 || bottom - top < 1) return null;
-    return { x: left, y: top, width: right - left, height: bottom - top };
-  };
-  const started = performance.now();
-  const pixelRatio = window.devicePixelRatio || 1;
   return new Promise((resolve) => {
+    const started = performance.now();
     const tick = () => {
-      if (!media.isConnected) return resolve({ state: "gone", time: 0, rect: null, pixelRatio });
-      const time = media.currentTime;
-      // Only a playing element is sampled: an ended one shows its last picture, a paused one its poster or a still.
-      if (media.ended) return resolve({ state: "ended", time, rect: null, pixelRatio });
-      if (media.paused) return resolve({ state: "paused", time, rect: null, pixelRatio });
-      if (time >= options.target) return resolve({ state: "ready", time, rect: visibleBox(), pixelRatio });
-      if (performance.now() - started >= options.waitMs) return resolve({ state: "timeout", time, rect: null, pixelRatio });
-      setTimeout(tick, 20);
+      if (!media.isConnected) return resolve({ state: "gone", duration: 0, time: 0, playing: false });
+      const facts = { duration: media.duration, time: media.currentTime, playing: !media.paused };
+      if (!(media instanceof HTMLVideoElement)) return resolve({ state: "no_picture", ...facts });
+      if (media.readyState === HTMLMediaElement.HAVE_NOTHING) {
+        if (media.networkState !== HTMLMediaElement.NETWORK_LOADING) return resolve({ state: "no_data", ...facts });
+        if (performance.now() - started >= options.waitMs) return resolve({ state: "timeout", ...facts });
+        return void setTimeout(tick, 20);
+      }
+      if (!Number.isFinite(media.duration)) return resolve({ state: "live", ...facts });
+      if (!media.videoWidth || !media.videoHeight) return resolve({ state: "no_picture", ...facts });
+      media.pause();
+      resolve({ state: "ready", ...facts });
     };
     tick();
   });
 }
 
-/** The in-page function as sent, with a `__name` that does nothing for a loader that keeps names (see colors.ts). */
-const IN_PAGE_WAIT = new Function("element", "options", `const __name = (target) => target; return (${inPageWait.toString()})(element, options);`) as typeof inPageWait;
+/**
+ * Runs in the page: seeks the paused video to `time`, waits up to `waitMs` for the seek and for the video
+ * to report its picture at that time (`requestVideoFrameCallback`, with a media time at most `gapSec`
+ * before `time`; `drawImage` right after `seeked` could still draw a neighbouring picture on a busy
+ * machine), or `frameWaitMs` more when it reports none, and draws the picture onto a canvas outside the page, scaled so its long edge is at most `maxEdge`.
+ * It encodes a JPEG at each quality in turn until one is at most `maxBytes`. A time outside the
+ * seekable ranges, or a seek that ends elsewhere, is not_seekable; a picture the page's origin may not
+ * read is cross_origin.
+ */
+function inPageFrame(element: Element, options: { time: number; waitMs: number; frameWaitMs: number; gapSec: number; maxEdge: number; maxBytes: number; qualities: readonly number[] }): Promise<InPageFrame> {
+  const video = element as HTMLVideoElement;
+  const none = (state: InPageFrame["state"]): InPageFrame => ({ state, data: null, width: 0, height: 0 });
+  const draw = async (): Promise<InPageFrame> => {
+    const scale = Math.min(1, options.maxEdge / Math.max(video.videoWidth, video.videoHeight));
+    const width = Math.max(1, Math.round(video.videoWidth * scale));
+    const height = Math.max(1, Math.round(video.videoHeight * scale));
+    const canvas = new OffscreenCanvas(width, height);
+    const context = canvas.getContext("2d")!;
+    context.imageSmoothingQuality = "high";
+    context.drawImage(video, 0, 0, width, height);
+    for (const quality of options.qualities) {
+      let blob: Blob;
+      try {
+        blob = await canvas.convertToBlob({ type: "image/jpeg", quality: quality / 100 });
+      } catch {
+        return none("cross_origin"); // a tainted canvas: the picture comes from another origin without CORS
+      }
+      if (blob.size > options.maxBytes) continue;
+      const jpeg = new Uint8Array(await blob.arrayBuffer());
+      let binary = "";
+      for (let index = 0; index < jpeg.length; index += 0x8000) binary += String.fromCharCode(...jpeg.subarray(index, index + 0x8000));
+      return { state: "ready", data: btoa(binary), width, height };
+    }
+    return { state: "ready", data: null, width, height };
+  };
+  return new Promise((resolve) => {
+    if (!video.isConnected) return resolve(none("gone"));
+    const seekable = Array.from({ length: video.seekable.length }, (_, index) => [video.seekable.start(index), video.seekable.end(index)]);
+    if (!seekable.some(([start, end]) => start! <= options.time && options.time <= end!)) return resolve(none("not_seekable"));
+    let presented = false;
+    let onPresented: (() => void) | undefined;
+    let callback: number | undefined;
+    const watch = () => {
+      callback = video.requestVideoFrameCallback((_, frame) => {
+        if (frame.mediaTime > options.time + 0.001 || frame.mediaTime < options.time - options.gapSec) return watch();
+        presented = true;
+        onPresented?.();
+      });
+    };
+    watch();
+    const finish = (result: Promise<InPageFrame> | InPageFrame) => {
+      if (callback !== undefined) video.cancelVideoFrameCallback(callback);
+      Promise.resolve(result).then(resolve, () => resolve(none("gone")));
+    };
+    const timer = setTimeout(() => {
+      video.removeEventListener("seeked", onSeeked);
+      finish(none("timeout"));
+    }, options.waitMs);
+    const onSeeked = () => {
+      clearTimeout(timer);
+      if (!video.isConnected) return finish(none("gone"));
+      if (Math.abs(video.currentTime - options.time) > 0.001) return finish(none("not_seekable"));
+      const drawn = () => finish(video.isConnected ? draw() : none("gone"));
+      if (presented) return drawn();
+      const fallback = setTimeout(drawn, options.frameWaitMs);
+      onPresented = () => {
+        clearTimeout(fallback);
+        drawn();
+      };
+    };
+    video.addEventListener("seeked", onSeeked, { once: true });
+    video.currentTime = options.time;
+  });
+}
+
+/** Runs in the page: puts the element back at `time`, waiting up to `waitMs` for the seek, and plays it again if it was playing. */
+function inPageRestore(element: Element, options: { time: number; playing: boolean; waitMs: number }): Promise<void> {
+  const media = element as HTMLMediaElement;
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      media.removeEventListener("seeked", done);
+      if (options.playing) media.play().catch(() => undefined);
+      resolve();
+    };
+    const timer = setTimeout(done, options.waitMs);
+    media.addEventListener("seeked", done, { once: true });
+    media.currentTime = options.time;
+  });
+}
+
+/** An in-page function as sent, with a `__name` that does nothing for a loader that keeps names (see colors.ts). */
+function inPage<T extends (element: Element, options: never) => unknown>(fn: T): T {
+  return new Function("element", "options", `const __name = (target) => target; return (${fn.toString()})(element, options);`) as T;
+}
+const IN_PAGE_START = inPage(inPageStart);
+const IN_PAGE_FRAME = inPage(inPageFrame);
+const IN_PAGE_RESTORE = inPage(inPageRestore);
 
 /** The sample times: the given ones, sorted and capped, or 0 and every `intervalSec` after it. */
 export function sampleTimes(options: Pick<MediaFramesOptions, "times" | "intervalSec" | "maxFrames">): number[] {
@@ -127,63 +244,40 @@ export function sampleTimes(options: Pick<MediaFramesOptions, "times" | "interva
 }
 
 /**
- * Samples still frames of the playing media element `media` at the sample times, in the element's
- * own time. Stops early when it ends, pauses, leaves the view or the wait runs out, and says which.
+ * Samples still frames of the video element `media` at the sample times, in the media's own time,
+ * seeking to each. Stops early and says why when the element has no data, is live, has no picture or
+ * one it may not read, can't be sought, is gone or the wait runs out. The element is put back at
+ * its time and play state.
  */
 export async function sampleMediaFrames(media: Locator, options: MediaFramesOptions = {}): Promise<MediaFramesSample> {
-  const page = media.page();
-  const times = sampleTimes(options);
   const deadline = Date.now() + (options.timeoutMs ?? MEDIA_FRAME_TIMEOUT_MS);
+  const left = () => Math.max(0, deadline - Date.now());
   const store = options.evidence && options.evidence.accepts?.("screenshot") !== false ? options.evidence : undefined;
   const handle = await media.elementHandle({ timeout: 1000 }).catch(() => null);
   if (!handle) return { frames: [], stop: "gone", dropped: 0, evidence: [] };
   const frames: MediaFrame[] = [];
   let dropped = 0;
   let stop: MediaFramesStop = "done";
+  let start: InPageStart | undefined;
   try {
-    // Default times are offsets from where the element is when sampling starts. Given times are the
-    // element's own, and one it has already passed when the last frame was taken is skipped.
-    let offset: number | undefined = options.times ? 0 : undefined;
-    let last = -1;
-    for (const time of times) {
-      const target = offset === undefined ? time : time + offset;
-      if (target <= last) continue;
-      const waitMs = Math.max(0, deadline - Date.now());
-      const read = (await handle.evaluate(IN_PAGE_WAIT, { target, waitMs }).catch(() => null)) ?? { state: "gone" as const, time: 0, rect: null, pixelRatio: 1 };
-      if (read.state !== "ready") {
-        stop = read.state;
+    start = (await handle.evaluate(IN_PAGE_START, { waitMs: left() }).catch(() => null)) ?? { state: "gone", duration: 0, time: 0, playing: false };
+    if (start.state !== "ready") return { frames: [], stop: start.state, dropped: 0, evidence: [] };
+    const duration = start.duration;
+    for (const time of sampleTimes(options).filter((time) => time < duration)) {
+      const ask = { time, waitMs: left(), frameWaitMs: FRAME_WAIT_MS, gapSec: PRESENTED_GAP_SEC, maxEdge: MEDIA_FRAME_LIMITS.maxEdgePx, maxBytes: MEDIA_FRAME_LIMITS.maxFrameBytes, qualities: QUALITIES };
+      const frame = (await handle.evaluate(IN_PAGE_FRAME, ask).catch(() => null)) ?? { state: "gone" as const, data: null, width: 0, height: 0 };
+      if (frame.state !== "ready") {
+        stop = frame.state;
         break;
       }
-      if (!read.rect) {
-        stop = "not_in_view";
-        break;
-      }
-      offset ??= read.time;
-      last = read.time;
-      const { rect, pixelRatio } = read;
-      const scale = Math.min(1, MEDIA_FRAME_LIMITS.maxEdgePx / (Math.max(rect.width, rect.height) * pixelRatio));
-      let kept: string | undefined;
-      for (const quality of QUALITIES) {
-        const shot = await screenshot(page, { clip: rect, jpeg: { quality, scale } });
-        if (shot.length <= MEDIA_FRAME_LIMITS.maxFrameBytes) {
-          kept = shot.toString("base64");
-          break;
-        }
-      }
-      if (!kept) {
+      if (!frame.data) {
         dropped += 1;
         continue;
       }
-      frames.push({
-        id: `f${frames.length + 1}`,
-        timeSec: Math.round(read.time * 1000) / 1000,
-        mediaType: "image/jpeg",
-        data: kept,
-        width: Math.max(1, Math.round(rect.width * scale * pixelRatio)),
-        height: Math.max(1, Math.round(rect.height * scale * pixelRatio)),
-      });
+      frames.push({ id: `f${frames.length + 1}`, timeSec: Math.round(time * 1000) / 1000, mediaType: "image/jpeg", data: frame.data, width: frame.width, height: frame.height });
     }
   } finally {
+    if (start?.state === "ready") await handle.evaluate(IN_PAGE_RESTORE, { time: start.time, playing: start.playing, waitMs: RESTORE_WAIT_MS }).catch(() => undefined);
     await handle.dispose().catch(() => undefined);
   }
   const evidence: EvidenceRef[] = [];
