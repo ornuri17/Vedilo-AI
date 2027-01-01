@@ -1,0 +1,37 @@
+id: rule.targets.minimum-size
+version: 1
+wcag: ["2.5.8"]
+appliesWhen:
+  - the view facts read the controls of the view (interactive roles and elements that handle clicks), with each one's box from the view's tree, once per page of the run
+preconditions:
+  - a target is a shown control that a pointer can reach and that isn't disabled; its size is its bounding box in the view's tree, in CSS px
+  - a target laid out inline in a sentence (in a block whose own lines hold other text), and one whose size the browser sets (a native control the author doesn't size, or a select's options), are exempt
+  - a target nested in another is left out of the other's spacing test
+requiredEvidence:
+  suspected_failure:
+    - the target is under 24 by 24 CSS px, and isn't exempt
+    - and a 24 px circle centred on its box meets another target's box, or the 24 px circle of another undersized target
+    - and nothing says it may still meet 2.5.8 (see inconclusiveWhen)
+  pass:
+    - every target is at least 24 by 24 CSS px, is spaced so a 24 px circle centred on it meets no other target and no other undersized target's circle, or is exempt; the page gets one pass that counts them
+acceptedImplementations:
+  - a target of 24 by 24 CSS px or more
+  - a smaller target spaced so a 24 px circle on it meets no other target, nor another small target's circle
+  - a link or button inside a sentence
+  - a native control whose size the browser sets
+notThisRule:
+  - a control whose name doesn't contain its visible label (rule.controls.label-in-name, 2.5.3)
+  - a control with a boundary under 3:1 (rule.contrast.non-text, 1.4.11)
+  - a control a keyboard can't reach or operate (rule.keyboard.operable, 2.1.1)
+inconclusiveWhen:
+  - an undersized target too close to others may be essential (an image map's area, or inside an application region)
+  - another target of 24 px with the same role and name may be its equivalent
+  - a positioned ::before or ::after may take clicks outside its box, or its label element takes clicks too
+  - the page has more controls than the probe reads (500)
+  - in each case the page gets one inconclusive that counts these targets and names the first, never a pass or a failure for them
+limitations:
+  - an equivalent control with another name, or a hit area widened by other means (a wrapper that handles the click, padding on a parent), isn't seen, so a failure is at most suspected; a person confirms the target can't be hit another way
+  - whether a size is essential, or legally required, is read only from an image map or an application region; a person decides the other cases
+  - sizes are read at the run's window size and zoom only
+  - only the top document is read, once per page, when the view facts are read
+minEvidenceStrength: dom

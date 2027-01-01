@@ -43,6 +43,9 @@ const SCENARIO_RULES: Record<Scenario, string[]> = {
     "rule.media.audio-control",
     "rule.page.bypass-blocks",
     "rule.controls.label-in-name",
+    "rule.contrast.text-minimum",
+    "rule.contrast.non-text",
+    "rule.targets.minimum-size",
   ],
   "keyboard-traversal": ["rule.keyboard.operable", "rule.focus.order", "rule.focus.visible", "rule.focus.not-obscured", "rule.keyboard.widget-keys", "rule.controls.state-exposed"],
   "fill-form": ["rule.keyboard.operable", "rule.auth.paste-allowed"],
@@ -103,7 +106,7 @@ export function planFor(snapshot: A11ySnapshot, options: PlannerOptions): Plan {
   //    appears on hover or focus (1.4.13), then the view recorded for flashes (2.3.1), then the view's
   //    facts read, whose media and meta refresh facts 1.2.1 to 1.2.5 and 2.2.1 are judged from, and
   //    its title, language, media state, in-page links and control labels 2.4.2, 3.1.1, 1.4.2, 2.4.1
-  //    and 2.5.3, then
+  //    and 2.5.3, and its colours and control boxes 1.4.3, 1.4.11 and 2.5.8, then
   //    the page loaded again with a fake clock whose timers are moved forward (2.2.1), then the page
   //    put at 320 px wide (1.4.10) and in the other orientation (1.3.4), then at 200% zoom (1.4.4)
   //    and with the 1.4.12 text spacing (1.4.12), each compared with its own layout and put back, then
@@ -114,7 +117,7 @@ export function planFor(snapshot: A11ySnapshot, options: PlannerOptions): Plan {
       step("s1", "initial-state", { intent: "Read the view and its reading order", action: { type: "probe", probe: "browse-walk" }, risk: "read" }),
       step("s2", "initial-state", { intent: "Hover and Tab onto elements, and test content that appears", action: { type: "probe", probe: "hover-content" }, risk: "read" }),
       step("s3", "initial-state", { intent: "Record the view for flashes", action: { type: "probe", probe: "flash-record" }, risk: "read" }),
-      step("s4", "initial-state", { intent: "Read the view's facts: its title, language, media, links and control labels", action: { type: "probe", probe: "view-facts" }, risk: "read" }),
+      step("s4", "initial-state", { intent: "Read the view's facts: its title, language, media, links, colours and controls", action: { type: "probe", probe: "view-facts" }, risk: "read" }),
       step("s5", "initial-state", { intent: "Load the page again with a fake clock and move its own timers forward", action: { type: "probe", probe: "clock-advance" }, risk: "read" }),
       step("s6", "initial-state", { intent: "Put the page at 320 pixels wide and compare it with its own layout", action: { type: "probe", probe: "reflow" }, risk: "read" }),
       step("s7", "initial-state", { intent: "Put the page in the other orientation and compare it with its own", action: { type: "probe", probe: "orientation" }, risk: "read" }),

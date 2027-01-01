@@ -165,7 +165,7 @@ describe("every fixture", () => {
 
   it("has a valid expected.json", () => {
     expect(issues).toEqual([]);
-    expect(fixtures).toHaveLength(77);
+    expect(fixtures).toHaveLength(80);
   });
 
   it("is served page-only: expected.json and other files are refused", async () => {
@@ -2465,4 +2465,151 @@ describe("page fixtures (2.4.2, 3.1.1, 2.4.1, 1.4.2 and 2.5.3, issue #201)", () 
       await expect.poll(() => isFocused(page, "#close-terms")).toBe(true);
     });
   });
+});
+
+describe("contrast and target size fixtures (1.4.3, 1.4.11 and 2.5.8, issue #202)", () => {
+  // Read from each page with plain Playwright: computed colours and element boxes, and WCAG 2.2's
+  // contrast ratio written out here, not capture's colour or control facts or the checks. Each page
+  // is fx-01 plus one change, and taking that change out gives fx-01 back byte for byte.
+  const page = (id: string) => readFileSync(join(FIXTURES_DIR, id, "index.html"), "utf8");
+  const FX01 = page("fx-01");
+  const swap = (text: string, from: string, to: string) => {
+    expect(text.split(from), from).toHaveLength(2);
+    return text.replace(from, () => to);
+  };
+  const STYLE_END = "</style>";
+  const HINT_CSS = "  .hint { margin: 4px 0 0; font-size: 14px; color: var(--muted); }";
+  const FEEDBACK_CSS = (gap: number) => `  .feedback { display: flex; align-items: center; gap: ${gap}px; margin: 0 0 8px; }
+  .feedback p { margin: 0 8px 0 0; }
+  .icon-button { display: flex; align-items: center; justify-content: center; width: 16px; height: 16px; padding: 0; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 3px; cursor: pointer; }
+  .icon-button svg { width: 10px; height: 10px; }
+`;
+  const FEEDBACK = `  <div class="feedback">
+    <p>Was this page helpful?</p>
+    <button type="button" class="icon-button" id="feedback-yes" aria-label="Helpful"><svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M5 1 9 8H1z" fill="currentColor"/></svg></button>
+    <button type="button" class="icon-button" id="feedback-no" aria-label="Not helpful"><svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M5 9 1 2h8z" fill="currentColor"/></svg></button>
+  </div>
+  <p id="feedback-status" role="status"></p>
+`;
+  const FEEDBACK_JS = `  const feedbackStatus = document.getElementById("feedback-status");
+  for (const id of ["feedback-yes", "feedback-no"]) {
+    document.getElementById(id).addEventListener("click", () => {
+      feedbackStatus.textContent = "Thanks for telling us.";
+    });
+  }
+`;
+  /** fx-80's feedback row, its styles and its script taken out. */
+  function feedbackOut(text: string, gap: number): string {
+    text = swap(text, FEEDBACK_CSS(gap) + STYLE_END, STYLE_END);
+    text = swap(text, `  </ul>\n${FEEDBACK}`, "  </ul>\n");
+    return swap(text, `${FEEDBACK_JS}</script>\n</body>`, "</script>\n</body>");
+  }
+
+  it("each page is fx-01 with only its change", () => {
+    expect(swap(page("fx-78"), "  .hint { margin: 4px 0 0; font-size: 14px; color: #9a9a9a; }", HINT_CSS)).toBe(FX01);
+    expect(swap(page("fx-79"), "    --line: #c4c9d2;", "    --line: #7d8799;")).toBe(FX01);
+    expect(feedbackOut(page("fx-80"), 4)).toBe(FX01);
+  });
+
+  type Rgba = [number, number, number, number];
+  const parse = (color: string): Rgba => {
+    const parts = color.match(/[\d.]+/g)!.map(Number);
+    return [parts[0]!, parts[1]!, parts[2]!, parts[3] ?? 1];
+  };
+  /** WCAG 2.2 relative luminance and contrast ratio, of opaque sRGB colours. */
+  const luminance = ([r, g, b]: Rgba) => {
+    const channel = (value: number) => (value / 255 <= 0.04045 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+  };
+  const ratio = (one: Rgba, two: Rgba) => {
+    const [high, low] = [luminance(one), luminance(two)].sort((a, b) => b - a);
+    return (high! + 0.05) / (low! + 0.05);
+  };
+
+  /** The element's computed colours, and the first background colour that isn't transparent on it or an ancestor, with every ancestor's image, filter, opacity and shadow. */
+  const paint = (p: Page, selector: string) => p.locator(selector).evaluate((element) => {
+    const style = getComputedStyle(element);
+    let background = "";
+    const painted: string[] = [];
+    for (let at: Element | null = element; at; at = at.parentElement) {
+      const own = getComputedStyle(at);
+      if (own.backgroundImage !== "none" || own.filter !== "none" || own.opacity !== "1" || own.mixBlendMode !== "normal" || (at !== element && own.boxShadow !== "none")) painted.push(at.tagName);
+      if (!background && own.backgroundColor !== "rgba(0, 0, 0, 0)") background = own.backgroundColor;
+    }
+    return {
+      color: style.color, fontSize: style.fontSize, fontWeight: style.fontWeight, textShadow: style.textShadow, background, painted,
+      borders: [style.borderTopColor, style.borderRightColor, style.borderBottomColor, style.borderLeftColor],
+      borderWidths: [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth],
+      fill: style.backgroundColor, outline: style.outlineStyle, boxShadow: style.boxShadow, appearance: style.appearance, display: style.display,
+    };
+  });
+  /** What sits behind a point of the element: the topmost element there, so nothing paints over it. */
+  const topAt = (p: Page, selector: string) => p.locator(selector).evaluate((element) => {
+    element.scrollIntoView({ block: "center" });
+    const box = element.getBoundingClientRect();
+    const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return top === element || element.contains(top);
+  });
+
+  for (const viewport of VIEWPORTS) {
+    it(`fx-78 at ${viewport.width}: the password hint is 14 px text at weight 400 painted #9a9a9a on white, 2.81:1, under 4.5:1; fx-01's is over it`, async () => {
+      await withFixture("fx-78", async (p) => {
+        const hint = await paint(p, "#password-hint");
+        expect(hint).toMatchObject({ color: "rgb(154, 154, 154)", fontSize: "14px", fontWeight: "400", textShadow: "none", background: "rgb(255, 255, 255)", painted: [] });
+        expect(await p.locator("#password-hint").innerText()).toBe("At least 8 characters, including a number.");
+        expect(await topAt(p, "#password-hint")).toBe(true);
+        expect(ratio(parse(hint.color), parse(hint.background))).toBeCloseTo(2.81, 2);
+        expect(ratio(parse(hint.color), parse(hint.background))).toBeLessThan(4.5);
+      }, viewport);
+      await withFixture("fx-01", async (p) => {
+        const hint = await paint(p, "#password-hint");
+        expect(ratio(parse(hint.color), parse(hint.background))).toBeGreaterThanOrEqual(4.5);
+      }, viewport);
+    });
+
+    it(`fx-79 at ${viewport.width}: each text field is white on white with a 1 px #c4c9d2 border, 1.66:1, under 3:1, and no shadow or outline; the checkbox keeps the browser's look`, async () => {
+      await withFixture("fx-79", async (p) => {
+        for (const id of ["full-name", "email", "password"]) {
+          const field = await paint(p, `#${id}`);
+          const around = await paint(p, "#signup");
+          expect(field, id).toMatchObject({ fill: "rgb(255, 255, 255)", outline: "none", boxShadow: "none", painted: [] });
+          expect(around.fill).toBe("rgb(255, 255, 255)");
+          expect(new Set(field.borders), id).toEqual(new Set(["rgb(196, 201, 210)"]));
+          expect(new Set(field.borderWidths), id).toEqual(new Set(["1px"]));
+          expect(ratio(parse(field.borders[0]!), parse(around.fill))).toBeCloseTo(1.66, 2);
+          expect(ratio(parse(field.fill), parse(around.fill))).toBe(1);
+        }
+        expect((await paint(p, "#tips")).appearance).toBe("auto");
+      }, viewport);
+      await withFixture("fx-01", async (p) => {
+        const field = await paint(p, "#full-name");
+        expect(ratio(parse(field.borders[0]!), parse((await paint(p, "#signup")).fill))).toBeGreaterThanOrEqual(3);
+      }, viewport);
+    });
+
+    it(`fx-80 at ${viewport.width}: Helpful and Not helpful are 16 by 16 px, side by side with centres 20 px apart, not in a sentence, with a 3:1 border; either one reports thanks`, async () => {
+      await withFixture("fx-80", async (p) => {
+        // Tab first, from the top of a page nothing has scrolled yet.
+        expect(await tabSequence(p, 11)).toEqual(["full-name", "email", "password", "tips", "open-terms", "Create account", "Privacy", "Help", "Contact", "feedback-yes", "feedback-no"]);
+        await p.keyboard.press("Enter");
+        await expect.poll(() => p.locator("#feedback-status").innerText()).toBe("Thanks for telling us.");
+        const boxes = await Promise.all(["#feedback-yes", "#feedback-no"].map((selector) => p.locator(selector).boundingBox()));
+        const [yes, no] = boxes.map((box) => box!);
+        expect([yes!.width, yes!.height, no!.width, no!.height]).toEqual([16, 16, 16, 16]);
+        const centre = (box: { x: number; y: number; width: number; height: number }) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+        expect(Math.hypot(centre(no!).x - centre(yes!).x, centre(no!).y - centre(yes!).y)).toBeCloseTo(20, 5);
+        expect(Math.hypot(centre(no!).x - centre(yes!).x, centre(no!).y - centre(yes!).y)).toBeLessThan(24);
+        for (const selector of ["#feedback-yes", "#feedback-no"]) {
+          const button = await paint(p, selector);
+          // A flex item is laid out as a block, not inline in a line of text.
+          expect(button.display, selector).toBe("flex");
+          expect(await p.locator(selector).evaluate((element) => getComputedStyle(element.parentElement!).display)).toBe("flex");
+          expect(ratio(parse(button.borders[0]!), parse(button.background))).toBeGreaterThanOrEqual(3);
+          expect(await topAt(p, selector)).toBe(true);
+        }
+        expect(await p.getByRole("button", { name: "Helpful", exact: true }).count()).toBe(1);
+        expect(await p.getByRole("button", { name: "Not helpful", exact: true }).count()).toBe(1);
+      }, viewport);
+    });
+  }
 });

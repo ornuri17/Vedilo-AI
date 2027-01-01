@@ -8,7 +8,7 @@
 #   vediloCan: flag    Vedilo can at most flag it; a person must check it (personReason, lookAt).
 # A new rule also edits this list and bumps `version`; so does any other change to it.
 format: ally-ai.criteria/v1
-version: 10
+version: 11
 criteria:
   - id: "1.1.1"
     title: Non-text Content
@@ -103,7 +103,7 @@ criteria:
     level: AA
     url: https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum
     vediloCan: settle
-    rules: []
+    rules: [rule.contrast.text-minimum]
   - id: "1.4.4"
     title: Resize Text
     level: AA
@@ -127,7 +127,7 @@ criteria:
     level: AA
     url: https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast
     vediloCan: settle
-    rules: []
+    rules: [rule.contrast.non-text]
   - id: "1.4.12"
     title: Text Spacing
     level: AA
@@ -263,7 +263,7 @@ criteria:
     level: AA
     url: https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum
     vediloCan: settle
-    rules: []
+    rules: [rule.targets.minimum-size]
   - id: "3.1.1"
     title: Language of Page
     level: A

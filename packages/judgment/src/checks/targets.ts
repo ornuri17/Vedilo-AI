@@ -1,6 +1,5 @@
-// The 2.5.8 Target Size (Minimum) check over the control facts (decision #95). It is exported as
-// TARGET_CHECKS but is not in CHECKS: judge() throws for a check whose rule isn't loaded, and the rule
-// file lands in its own card. It reads the first observation with control facts for each page (its
+// The 2.5.8 Target Size (Minimum) check over the control facts (decision #95), in CHECKS as
+// TARGET_CHECKS since its rule landed (issue #202). It reads the first observation with control facts for each page (its
 // URL) in the run, and each target's bounds from that observation's snapshot. A target that fails is
 // reported per element; the targets it can't settle give the page ONE inconclusive, and the targets
 // that meet the criterion one pass.

@@ -57,7 +57,7 @@ describe("a full benchmark run", () => {
   });
 
   it("lists every phase 1 criterion in the coverage table", () => {
-    expect(new Set(report.coverage.map((row) => row.criterion.id)).size).toBe(34);
+    expect(new Set(report.coverage.map((row) => row.criterion.id)).size).toBe(37);
   });
 });
 
@@ -70,7 +70,7 @@ describe("an empty run", () => {
     expect(report.state).toBe("no_results");
     expect(report.stateMessage).toBe("This run produced no results. See test failures below.");
     expect(report.summary.flowsTotal).toBe(0);
-    expect(report.summary.criteriaNotTested).toBe(34);
+    expect(report.summary.criteriaNotTested).toBe(37);
   });
 });
 
@@ -80,7 +80,7 @@ describe("states", () => {
     writeResults(dir, [{ findings: [finding({ id: "i1", verdict: "inconclusive", observed: "no error state appeared" })], coverage: [coverage()] }]);
     const report = reportFor(dir);
     expect(report.state).toBe("no_failures");
-    expect(report.stateMessage).toBe("No failures found. This is not a pass: 1 checks were inconclusive and 33 criteria were not tested.");
+    expect(report.stateMessage).toBe("No failures found. This is not a pass: 1 checks were inconclusive and 36 criteria were not tested.");
     expect(report.inconclusive[0]?.observed).toBe("no error state appeared");
   });
 });

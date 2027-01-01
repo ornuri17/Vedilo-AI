@@ -148,7 +148,7 @@ describe("empty and error states", () => {
     writeResults(dir, [{ findings: [finding({ verdict: "inconclusive" })], coverage: [coverage()] }]);
     const report = buildReport(readRun(join(dir, "results.json")));
     expect(report.state).toBe("no_failures");
-    expect(renderHtml(report)).toContain(`<p class="state">No failures found. This is not a pass: 1 checks were inconclusive and 33 criteria were not tested.</p>`);
+    expect(renderHtml(report)).toContain(`<p class="state">No failures found. This is not a pass: 1 checks were inconclusive and 36 criteria were not tested.</p>`);
     expect(renderHtml(report)).toContain("No confirmed or suspected failures.");
   });
 
@@ -197,11 +197,11 @@ describe("the criteria ledger", () => {
   it("shows No failures found, then the ledger numbers, in the summary", () => {
     const report = cleanReport();
     expect(report.state).toBe("no_failures");
-    expect(report.stateMessage).toMatch(/^No failures found\. This is not a pass: 0 checks were inconclusive; of the 55 criteria, 2 are settled by Vedilo, 0 need a person, 21 are not built yet and 32 were not tested in this run\.$/);
+    expect(report.stateMessage).toMatch(/^No failures found\. This is not a pass: 0 checks were inconclusive; of the 55 criteria, 2 are settled by Vedilo, 0 need a person, 18 are not built yet and 35 were not tested in this run\.$/);
     const html = renderHtml(report);
     expect(html).toContain(`<p class="state">${report.stateMessage}</p>`);
-    expect(html).toContain('<dt>Criteria ledger</dt><dd>2 of 55 settled by Vedilo, 0 flagged only, 0 need a person, 21 not built yet, 32 not tested in this run. <a href="#ledger">See the criteria ledger</a>.</dd>');
-    expect(html).toContain("<dt>Criteria tested</dt><dd>2 of 55 tested, 32 not tested in this run</dd>");
+    expect(html).toContain('<dt>Criteria ledger</dt><dd>2 of 55 settled by Vedilo, 0 flagged only, 0 need a person, 18 not built yet, 35 not tested in this run. <a href="#ledger">See the criteria ledger</a>.</dd>');
+    expect(html).toContain("<dt>Criteria tested</dt><dd>2 of 55 tested, 35 not tested in this run</dd>");
   });
 
   it("is a section after the test failures: heading, summary line, then a captioned table in a labelled, focusable region", () => {
@@ -209,7 +209,7 @@ describe("the criteria ledger", () => {
     const headings = [...html.matchAll(/<h2[^>]*>([^<]*)<\/h2>/g)].map((m) => m[1]);
     expect(headings).toEqual(["Summary", "Findings", "Inconclusive results", TEST_FAILURES_HEADING, LEDGER_HEADING, "Coverage", "Run details"]);
     const ledger = section(html);
-    expect(ledger).toMatch(/^<section aria-labelledby="ledger"><h2 id="ledger">Criteria ledger<\/h2>\n<p>2 of 55 settled by Vedilo, 0 flagged only, 0 need a person, 21 not built yet, 32 not tested in this run\.<\/p>/);
+    expect(ledger).toMatch(/^<section aria-labelledby="ledger"><h2 id="ledger">Criteria ledger<\/h2>\n<p>2 of 55 settled by Vedilo, 0 flagged only, 0 need a person, 18 not built yet, 35 not tested in this run\.<\/p>/);
     expect(ledger).toContain('<div class="scroll" role="region" aria-label="Criteria ledger table" tabindex="0"><table class="ledger"><caption>Every WCAG 2.2 level A and AA criterion (55) and its status in this run</caption>');
     expect(ledger).toContain('<thead><tr><th scope="col">Criterion</th><th scope="col">Name</th><th scope="col">Level</th><th scope="col">Status</th><th scope="col">Tested in</th><th scope="col">Reason</th></tr></thead>');
     expect(ledger.match(/<tr><th scope="row">/g)).toHaveLength(55);
@@ -227,7 +227,7 @@ describe("the criteria ledger", () => {
     expect(ledger).toContain("it is never a pass");
     expect(ledger).toContain('<tr><th scope="row">1.3.1</th><td>Info and Relationships</td><td>A</td><td>Settled</td><td>Tested in a window size not recorded</td><td>Nothing found in what was tested; a person checks the rest.</td></tr>');
     // A criterion with no rule, or that a person decides, never reads as settled.
-    expect(ledger).toMatch(/<tr><th scope="row">1\.4\.3<\/th><td>Contrast \(Minimum\)<\/td><td>AA<\/td><td>Not built yet<\/td><td>Not tested<\/td><td>No rule tests this criterion yet; a person checks it\.<\/td><\/tr>/);
+    expect(ledger).toMatch(/<tr><th scope="row">1\.4\.1<\/th><td>Use of Color<\/td><td>A<\/td><td>Not built yet<\/td><td>Not tested<\/td><td>No rule tests this criterion yet; a person checks it\.<\/td><\/tr>/);
     // A flagged-only criterion whose rule didn't run says so, with what to look at (1.2.2 since issue #179, 2.2.1 since #180,
     // 3.3.4 since #181, the last of feature L's criteria that needed a person with no rule).
     expect(ledger).toMatch(/<tr><th scope="row">3\.3\.4<\/th><td>Error Prevention \(Legal, Financial, Data\)<\/td><td>AA<\/td><td>Not tested in this run<\/td><td>Not tested<\/td><td>Not tested in this run: no rule for it ran\.<br>What to look at: Steps that pay/);
@@ -248,7 +248,7 @@ describe("the criteria ledger", () => {
     writeResults(dir, [{ coverage: [coverage()] }]);
     const old = buildReport(readRun(join(dir, "results.json")));
     expect(old).not.toHaveProperty("ledger");
-    expect(old.stateMessage).toBe("No failures found. This is not a pass: 0 checks were inconclusive and 33 criteria were not tested.");
+    expect(old.stateMessage).toBe("No failures found. This is not a pass: 0 checks were inconclusive and 36 criteria were not tested.");
     const reread = reportSchema.parse(JSON.parse(JSON.stringify(old)));
     const html = renderHtml(reread);
     expect(html).not.toContain(LEDGER_HEADING);
@@ -293,7 +293,7 @@ describe("the criteria ledger", () => {
     const old = { ...report, ledger: { ...report.ledger!, rows: report.ledger!.rows.map(({ testedIn: _, ...row }) => row) } };
     const ledger = section(renderHtml(reportSchema.parse(JSON.parse(JSON.stringify(old)))));
     expect(ledger).toContain('<tr><th scope="row">1.3.1</th><td>Info and Relationships</td><td>A</td><td>Settled</td><td>Not recorded</td>');
-    expect(ledger).toMatch(/<tr><th scope="row">1\.4\.3<\/th><td>Contrast \(Minimum\)<\/td><td>AA<\/td><td>Not built yet<\/td><td>Not tested<\/td>/);
+    expect(ledger).toMatch(/<tr><th scope="row">1\.4\.1<\/th><td>Use of Color<\/td><td>A<\/td><td>Not built yet<\/td><td>Not tested<\/td>/);
   });
 
   it("escapes a reason the run supplied", () => {

@@ -1,0 +1,38 @@
+id: rule.contrast.text-minimum
+version: 1
+wcag: ["1.4.3"]
+appliesWhen:
+  - the view facts read the colours of the view's visible text (its text nodes, shown placeholders and shown field values), once per page of the run
+preconditions:
+  - each text's colour, its opacities, its font size and weight are read from computed styles, and its background is worked out over its ancestors with each background composited under what is above it, over a white canvas
+  - the background is known only when computed styles show what is painted behind the text; a background image or gradient that shows through, a filter, a blend mode, a text shadow or stroke, an inset box shadow, a transform or zoom that changes the text's size, SVG text, another element painting over its line boxes, a colour that can't be read, or a dark colour scheme with no opaque background leaves it unknown
+  - text no one can see (no box, a box of 1 px or less, inside a 1 px clipping box, not visible, at an opacity of 0, in a transparent colour, or above or left of the page) is not read, since 1.4.3 doesn't apply to it
+  - text in or part of a disabled control (:disabled, under aria-disabled="true", or the label of a disabled control) is exempt and not judged
+requiredEvidence:
+  confirmed_failure:
+    - the text's background is known, and its colour as painted (with its opacities applied) has a contrast ratio against that background under 4.5:1, or under 3:1 when it is large text (24 px, or 18.67 px at a weight of 700 or more)
+    - the ratio is computed with WCAG 2.2's relative luminance and is never rounded up; one finding is given per element and kind of text (text, placeholder or shown value), with its lowest ratio
+  pass:
+    - every text whose background is known has 4.5:1 against it, or 3:1 when large; the page gets one pass that counts them, and texts whose background is unknown are left to the page's one inconclusive, never counted in the pass
+acceptedImplementations:
+  - normal text at 4.5:1 or more against a background set in CSS
+  - large text (24 px, or 18.67 px bold) at 3:1 or more
+  - text in or part of a disabled control, which 1.4.3 exempts
+  - a placeholder at 4.5:1 or more, such as Chromium's default placeholder grey (#757575, 4.6:1 on white)
+  - text hidden visually for screen readers (the 1 px clipping pattern), which no one sees
+notThisRule:
+  - the contrast of a field's or an icon-only button's boundary against what is around it (rule.contrast.non-text, 1.4.11)
+  - text cut off or overlapping at 200% zoom or with the 1.4.12 spacing (rule.text.resize, 1.4.4; rule.text.spacing, 1.4.12)
+  - a focus indicator that is too faint to see (rule.focus.visible, 2.4.7)
+  - the contrast of text in an image, or of an icon, which is not measured
+inconclusiveWhen:
+  - the background of a visible text is unknown (see the preconditions); the page then gets one inconclusive that counts these texts by reason and quotes the first, never a pass or a failure for them
+  - the page has more visible texts than the probe reads (1,500); the page then gets one inconclusive that says how many weren't read
+limitations:
+  - only the view as loaded is measured; hover, focus, active and error states, and states reached later in a flow, are not
+  - text drawn over a photo, a gradient or a pattern is not measured, so it is always left to a person
+  - a logotype or decorative text can't be told from other text, so it is judged like any text; a person may dismiss such a finding, since 1.4.3 exempts logotypes and pure decoration
+  - a pseudo-element of an element that isn't an ancestor of the text (a sibling's ::before layer) isn't seen, though it can paint behind the text
+  - only the top document is read, once per page, when the view facts are read; text in frames isn't measured
+  - the text kept in the evidence is scrubbed and cut to 80 characters, and a field's own value is never kept
+minEvidenceStrength: dom

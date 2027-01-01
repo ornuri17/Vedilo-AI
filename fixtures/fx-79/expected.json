@@ -1,0 +1,36 @@
+{
+  "fixture": "fx-79",
+  "title": "fx-01 with the text fields' border in a light grey, #c4c9d2, at 1.66:1 on the form's white",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-79.d1",
+      "wcag": "1.4.11",
+      "verdict": "suspected_failure",
+      "rule": "rule.contrast.non-text",
+      "severity": "moderate",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "textbox",
+          "name": "Full name"
+        },
+        {
+          "role": "textbox",
+          "name": "Work email"
+        },
+        {
+          "role": "textbox",
+          "name": "Password"
+        }
+      ],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The three text fields are filled #ffffff on the form's #ffffff, and their 1 px border is #c4c9d2: 1.66:1, under the 3:1 a field's boundary needs, so a low-vision user can't see where to type. Suspected: an element the probe doesn't read, such as a wrapper or a pseudo-element, could draw a boundary."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

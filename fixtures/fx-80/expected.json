@@ -1,0 +1,32 @@
+{
+  "fixture": "fx-80",
+  "title": "fx-01 with two 16 px icon buttons, Helpful and Not helpful, 4 px apart in the footer",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-80.d1",
+      "wcag": "2.5.8",
+      "verdict": "suspected_failure",
+      "rule": "rule.targets.minimum-size",
+      "severity": "moderate",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "button",
+          "name": "Helpful"
+        },
+        {
+          "role": "button",
+          "name": "Not helpful"
+        }
+      ],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "Under the footer links, Was this page helpful? is followed by two icon buttons, 16 by 16 px each with a 3.62:1 border, 4 px apart. Their centres are 20 px apart, so a 24 px circle on either meets the other's box: neither is 24 by 24 px nor spaced, and neither sits in a sentence. Pressing either puts Thanks for telling us. in a status message. Suspected: a hit area widened by other means, or an equivalent control, isn't seen."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

@@ -43,6 +43,9 @@ defaults:
   rule.media.audio-control: serious
   rule.controls.label-in-name: serious
   rule.page.bypass-blocks: moderate
+  rule.contrast.text-minimum: serious
+  rule.contrast.non-text: moderate
+  rule.targets.minimum-size: moderate
 # A finding whose defect stops a keyboard user completing the flow is raised to this severity.
 escalations:
   blocksKeyboardCompletion: critical

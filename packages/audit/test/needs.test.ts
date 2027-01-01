@@ -33,8 +33,10 @@ describe("needs.ts", () => {
 describe("selectChecks for one view", () => {
   const { run, notTested } = selectChecks(rules, VIEW);
 
-  it("runs the seventeen one-view rules and nothing that asks a model", () => {
+  it("runs the twenty one-view rules and nothing that asks a model", () => {
     expect(run.map((check) => check.ruleId).sort()).toEqual([
+      "rule.contrast.non-text",
+      "rule.contrast.text-minimum",
       "rule.controls.accessible-name",
       "rule.controls.label-in-name",
       "rule.forms.input-purpose",
@@ -51,6 +53,7 @@ describe("selectChecks for one view", () => {
       "rule.page.title",
       "rule.reading.meaningful-sequence",
       "rule.tables.structure",
+      "rule.targets.minimum-size",
       "rule.timing.meta-refresh",
     ]);
     expect(run.some((check) => check.usesModel)).toBe(false);

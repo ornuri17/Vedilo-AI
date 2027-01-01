@@ -131,7 +131,7 @@ describe("validateFinding", () => {
 
   it("rejects criteria outside the rule or outside phase 1", () => {
     expect(codes(finding({ wcag: ["3.3.1", "1.3.1"] }))).toEqual(["WCAG_NOT_IN_RULE"]);
-    expect(codes(finding({ wcag: ["1.4.3"] }))).toEqual(["WCAG_OUT_OF_SCOPE", "WCAG_NOT_IN_RULE"]);
+    expect(codes(finding({ wcag: ["1.4.1"] }))).toEqual(["WCAG_OUT_OF_SCOPE", "WCAG_NOT_IN_RULE"]);
   });
 
   it("accepts a finding that covers several criteria of its rule", () => {
@@ -233,7 +233,7 @@ describe("validateCoverageEntry", () => {
 
   it("rejects unknown rules and criteria outside phase 1", () => {
     expect(validateCoverageEntry({ ...entry, ruleId: "rule.forms.nope" }, rules).ok).toBe(false);
-    expect(validateCoverageEntry({ ...entry, wcag: "1.4.3" }, rules).ok).toBe(false);
+    expect(validateCoverageEntry({ ...entry, wcag: "1.4.1" }, rules).ok).toBe(false);
   });
 
   it("accepts reasonCode needs_person on not_tested only, and an entry without it", () => {

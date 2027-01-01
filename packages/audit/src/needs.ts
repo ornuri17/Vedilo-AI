@@ -89,6 +89,11 @@ export const NEEDS: Record<string, readonly Need[]> = {
   "rule.media.audio-control": ["view"],
   "rule.page.bypass-blocks": ["view"],
   "rule.controls.label-in-name": ["view"],
+  // Read from the view's colour and control facts, which audit adds to every view too (decisions
+  // #94 and #95, issue #202).
+  "rule.contrast.text-minimum": ["view"],
+  "rule.contrast.non-text": ["view"],
+  "rule.targets.minimum-size": ["view"],
   // rule.forms.error-prevention (3.3.4) judges the executor's pay and delete tags, which only a planned
   // run reads, so it is in NOT_OFFERED (probes.ts) too (issue #181).
 };

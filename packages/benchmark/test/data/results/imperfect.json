@@ -5894,6 +5894,356 @@
           "findingIds": []
         }
       ]
+    },
+    {
+      "fixture": "fx-78",
+      "flows": [
+        {
+          "flowId": "fx-78-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-78-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-78-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-78-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-78-f1",
+          "runId": "run_imperfect",
+          "flowId": "fx-78-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.contrast.text-minimum",
+            "version": 1
+          },
+          "wcag": [
+            "1.4.3"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "StaticText",
+            "name": "At least 8 characters, including a number.",
+            "semanticKey": "fx-78:StaticText:At least 8 characters, including a number.",
+            "treePath": "main/StaticText"
+          },
+          "expected": "every text whose background is known has 4.5:1 against it, or 3:1 when large; the page gets one pass that counts them, and texts whose background is unknown are left to the page's one inconclusive, never counted in the pass",
+          "observed": "The hint under the password field, At least 8 characters, including a number., is 14 px text at weight 400 painted #9a9a9a on the form's #ffffff: 2.81:1, under the 4.5:1 that normal text needs. Confirmed: the colour and the background are both read from computed styles, with nothing else painted behind the text.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-78/fx-78-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "only the view as loaded is measured; hover, focus, active and error states, and states reached later in a flow, are not",
+            "text drawn over a photo, a gradient or a pattern is not measured, so it is always left to a person",
+            "a logotype or decorative text can't be told from other text, so it is judged like any text; a person may dismiss such a finding, since 1.4.3 exempts logotypes and pure decoration",
+            "a pseudo-element of an element that isn't an ancestor of the text (a sibling's ::before layer) isn't seen, though it can paint behind the text",
+            "only the top document is read, once per page, when the view facts are read; text in frames isn't measured",
+            "the text kept in the evidence is scrubbed and cut to 80 characters, and a field's own value is never kept"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "1.4.3",
+          "ruleId": "rule.contrast.text-minimum",
+          "scenario": "initial-state",
+          "outcome": "confirmed_failure",
+          "findingIds": [
+            "fx-78-f1"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-79",
+      "flows": [
+        {
+          "flowId": "fx-79-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-79-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-79-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-79-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-79-f1",
+          "runId": "run_imperfect",
+          "flowId": "fx-79-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.contrast.non-text",
+            "version": 1
+          },
+          "wcag": [
+            "1.4.11"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "textbox",
+            "name": "Full name",
+            "semanticKey": "fx-79:textbox:Full name",
+            "treePath": "main/textbox"
+          },
+          "expected": "a border side or the outline, 1 px wide or more, or the fill of each measured field or icon-only button has 3:1 against the background around it; the page gets one pass that counts them",
+          "observed": "The three text fields are filled #ffffff on the form's #ffffff, and their 1 px border is #c4c9d2: 1.66:1, under the 3:1 a field's boundary needs, so a low-vision user can't see where to type. Suspected: an element the probe doesn't read, such as a wrapper or a pseudo-element, could draw a boundary.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-79/fx-79-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "a boundary drawn by a wrapper, a pseudo-element or an image next to the field isn't read, so a failure is at most suspected; a person confirms that nothing else shows where the field is",
+            "1.4.11 also asks about the states of a control (focus, hover, checked) and about graphics (icons, charts); only the resting boundary of fields and icon-only buttons is measured",
+            "a field that needs no boundary because its position and label identify it is still judged; a person may dismiss such a finding",
+            "only the top document is read, once per page, when the view facts are read"
+          ],
+          "severity": "moderate"
+        },
+        {
+          "id": "fx-79-f2",
+          "runId": "run_imperfect",
+          "flowId": "fx-79-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.contrast.non-text",
+            "version": 1
+          },
+          "wcag": [
+            "1.4.11"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "textbox",
+            "name": "Work email",
+            "semanticKey": "fx-79:textbox:Work email",
+            "treePath": "main/textbox"
+          },
+          "expected": "a border side or the outline, 1 px wide or more, or the fill of each measured field or icon-only button has 3:1 against the background around it; the page gets one pass that counts them",
+          "observed": "The three text fields are filled #ffffff on the form's #ffffff, and their 1 px border is #c4c9d2: 1.66:1, under the 3:1 a field's boundary needs, so a low-vision user can't see where to type. Suspected: an element the probe doesn't read, such as a wrapper or a pseudo-element, could draw a boundary.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-79/fx-79-f2.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "a boundary drawn by a wrapper, a pseudo-element or an image next to the field isn't read, so a failure is at most suspected; a person confirms that nothing else shows where the field is",
+            "1.4.11 also asks about the states of a control (focus, hover, checked) and about graphics (icons, charts); only the resting boundary of fields and icon-only buttons is measured",
+            "a field that needs no boundary because its position and label identify it is still judged; a person may dismiss such a finding",
+            "only the top document is read, once per page, when the view facts are read"
+          ],
+          "severity": "moderate"
+        },
+        {
+          "id": "fx-79-f3",
+          "runId": "run_imperfect",
+          "flowId": "fx-79-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.contrast.non-text",
+            "version": 1
+          },
+          "wcag": [
+            "1.4.11"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "textbox",
+            "name": "Password",
+            "semanticKey": "fx-79:textbox:Password",
+            "treePath": "main/textbox"
+          },
+          "expected": "a border side or the outline, 1 px wide or more, or the fill of each measured field or icon-only button has 3:1 against the background around it; the page gets one pass that counts them",
+          "observed": "The three text fields are filled #ffffff on the form's #ffffff, and their 1 px border is #c4c9d2: 1.66:1, under the 3:1 a field's boundary needs, so a low-vision user can't see where to type. Suspected: an element the probe doesn't read, such as a wrapper or a pseudo-element, could draw a boundary.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-79/fx-79-f3.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "a boundary drawn by a wrapper, a pseudo-element or an image next to the field isn't read, so a failure is at most suspected; a person confirms that nothing else shows where the field is",
+            "1.4.11 also asks about the states of a control (focus, hover, checked) and about graphics (icons, charts); only the resting boundary of fields and icon-only buttons is measured",
+            "a field that needs no boundary because its position and label identify it is still judged; a person may dismiss such a finding",
+            "only the top document is read, once per page, when the view facts are read"
+          ],
+          "severity": "moderate"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "1.4.11",
+          "ruleId": "rule.contrast.non-text",
+          "scenario": "initial-state",
+          "outcome": "suspected_failure",
+          "findingIds": [
+            "fx-79-f1",
+            "fx-79-f2",
+            "fx-79-f3"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-80",
+      "flows": [
+        {
+          "flowId": "fx-80-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-80-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-80-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-80-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-80-f1",
+          "runId": "run_imperfect",
+          "flowId": "fx-80-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.targets.minimum-size",
+            "version": 1
+          },
+          "wcag": [
+            "2.5.8"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "button",
+            "name": "Helpful",
+            "semanticKey": "fx-80:button:Helpful",
+            "treePath": "main/button"
+          },
+          "expected": "every target is at least 24 by 24 CSS px, is spaced so a 24 px circle centred on it meets no other target and no other undersized target's circle, or is exempt; the page gets one pass that counts them",
+          "observed": "Under the footer links, Was this page helpful? is followed by two icon buttons, 16 by 16 px each with a 3.62:1 border, 4 px apart. Their centres are 20 px apart, so a 24 px circle on either meets the other's box: neither is 24 by 24 px nor spaced, and neither sits in a sentence. Pressing either puts Thanks for telling us. in a status message. Suspected: a hit area widened by other means, or an equivalent control, isn't seen.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-80/fx-80-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "an equivalent control with another name, or a hit area widened by other means (a wrapper that handles the click, padding on a parent), isn't seen, so a failure is at most suspected; a person confirms the target can't be hit another way",
+            "whether a size is essential, or legally required, is read only from an image map or an application region; a person decides the other cases",
+            "sizes are read at the run's window size and zoom only",
+            "only the top document is read, once per page, when the view facts are read"
+          ],
+          "severity": "moderate"
+        },
+        {
+          "id": "fx-80-f2",
+          "runId": "run_imperfect",
+          "flowId": "fx-80-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.targets.minimum-size",
+            "version": 1
+          },
+          "wcag": [
+            "2.5.8"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "button",
+            "name": "Not helpful",
+            "semanticKey": "fx-80:button:Not helpful",
+            "treePath": "main/button"
+          },
+          "expected": "every target is at least 24 by 24 CSS px, is spaced so a 24 px circle centred on it meets no other target and no other undersized target's circle, or is exempt; the page gets one pass that counts them",
+          "observed": "Under the footer links, Was this page helpful? is followed by two icon buttons, 16 by 16 px each with a 3.62:1 border, 4 px apart. Their centres are 20 px apart, so a 24 px circle on either meets the other's box: neither is 24 by 24 px nor spaced, and neither sits in a sentence. Pressing either puts Thanks for telling us. in a status message. Suspected: a hit area widened by other means, or an equivalent control, isn't seen.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-80/fx-80-f2.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "an equivalent control with another name, or a hit area widened by other means (a wrapper that handles the click, padding on a parent), isn't seen, so a failure is at most suspected; a person confirms the target can't be hit another way",
+            "whether a size is essential, or legally required, is read only from an image map or an application region; a person decides the other cases",
+            "sizes are read at the run's window size and zoom only",
+            "only the top document is read, once per page, when the view facts are read"
+          ],
+          "severity": "moderate"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "2.5.8",
+          "ruleId": "rule.targets.minimum-size",
+          "scenario": "initial-state",
+          "outcome": "suspected_failure",
+          "findingIds": [
+            "fx-80-f1",
+            "fx-80-f2"
+          ]
+        }
+      ]
     }
   ]
 }
