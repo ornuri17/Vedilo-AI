@@ -1,10 +1,13 @@
 // The page checks (decision #93) on hand-built view facts and views. The unit tests judge with rules
 // defined here, so a later rule version doesn't move them; the registration test reads kb/rules (#201).
 
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { A11ySnapshot, MediaFacts, Observation, PageFacts, Rule } from "@vedilo/shared";
 import { CHECKS, judge } from "../src/index.ts";
-import { audioControl, bypassBlocks, isValidLanguageTag, LINK_BLOCK, PAGE_CHECKS, pageLanguage, pageTitle } from "../src/checks/page.ts";
+import { audioControl, bypassBlocks, isValidLanguageTag, languageTagStatus, LINK_BLOCK, PAGE_CHECKS, pageLanguage, pageTitle } from "../src/checks/page.ts";
 import type { Check } from "../src/types.ts";
 import { fakeObservation, fakeSnapshot, rules, severity } from "./fakes.ts";
 
@@ -48,9 +51,103 @@ describe("rule.page.title (2.4.2)", () => {
 });
 
 describe("rule.page.language (3.1.1)", () => {
-  it("tells valid language tags from invalid ones with Intl alone", () => {
-    for (const tag of ["en", "en-US", "EN-us", "he", "zh-Hant-TW", "fr-CA", "ar-001", " en "]) expect(isValidLanguageTag(tag), tag).toBe(true);
-    for (const tag of ["", "english", "xx", "zz-ZZ", "en_US", "und", "x-klingon", "12"]) expect(isValidLanguageTag(tag), tag).toBe(false);
+  // Each lang value (null: no attribute) and what it may read as: "pass", "open" (pass or
+  // inconclusive, as the platform's language data allows), "inconclusive" or "confirmed_failure".
+  const LANG_CASES: [string | null, "pass" | "open" | "inconclusive" | "confirmed_failure"][] = [
+    ...(["en", "en-US", "EN-us", " en ", "he", "fr-CA", "ar-001", "zh-Hant-TW", "zh-yue", "ar-apc", "zh-min-nan", "ZH-MIN-NAN", "i-klingon", "I-Klingon",
+      "en-GB-oed", "EN-gb-OED", "art-lojban", "sgn-BE-FR", "iw", "sh-RS", "de-DE-1996", "sl-rozaj-biske", "en-US-u-ca-gregory", "en-a-bbb-x-a-ccc", "en-US-x-twain"] as const)
+      .map((tag) => [tag, "pass"] as [string, "pass"]),
+    ...(["apc", "hne", "sgn", "cjk", "ndc", "ber", "eng", "apc-SY"] as const).map((tag) => [tag, "open"] as [string, "open"]),
+    ...(["und", "UND", "qaa", "qtz-Latn", "mul", "zxx", "mis", "x-klingon"] as const).map((tag) => [tag, "inconclusive"] as [string, "inconclusive"]),
+    ...([null, "", "  ", "\t", "en_US", "english", "engl", "xx", "zz-ZZ", "xx-invalid-tag", "en-", "-en", "en--US", "en-US-", "x-", "x",
+      "en-abcdefghi", "en-x-abcdefghi", "12", "e", "en-a", "en-a-bb-a-cc", "de-1996-1996", "en-US-US", "en-Latn-Latn", "i-unknown", "en-gb-oed-x"] as const)
+      .map((tag) => [tag, "confirmed_failure"] as [string | null, "confirmed_failure"]),
+  ];
+  const judgeLang = (lang: string | null) => verdicts(pageLanguage, observe({ lang }))[0];
+  const expectLang = (lang: string | null, want: (typeof LANG_CASES)[number][1]) => {
+    const got = judgeLang(lang);
+    if (want === "open") expect(["pass", "inconclusive"], String(lang)).toContain(got);
+    else expect(got, String(lang)).toBe(want);
+  };
+
+  it("reads each tag by RFC 5646's grammar and the code's lists", () => {
+    for (const [lang, want] of LANG_CASES) expectLang(lang, want);
+    expect(languageTagStatus("apc")).toBe("unverified");
+    expect(languageTagStatus("und")).toBe("unverified");
+    expect(languageTagStatus("zh-yue")).toBe("valid");
+    expect(languageTagStatus("english")).toBe("invalid");
+  });
+
+  it("keeps isValidLanguageTag to everything but an invalid tag", () => {
+    for (const [lang, want] of LANG_CASES) if (lang !== null) expect(isValidLanguageTag(lang), lang).toBe(want !== "confirmed_failure" && lang.trim() !== "");
+  });
+
+  it("gives the same Confirmed and not-Confirmed verdicts when the platform's language data names nothing or throws", () => {
+    const intl = Intl as { -readonly [K in keyof typeof Intl]: (typeof Intl)[K] };
+    const { DisplayNames, getCanonicalLocales } = intl;
+    const stubs: [string, () => void][] = [
+      ["names nothing", () => {
+        intl.DisplayNames = class { of() { return undefined; } } as unknown as typeof Intl.DisplayNames;
+        intl.getCanonicalLocales = () => [];
+      }],
+      ["throws", () => {
+        intl.DisplayNames = class { constructor() { throw new RangeError("no data"); } } as unknown as typeof Intl.DisplayNames;
+        intl.getCanonicalLocales = () => { throw new RangeError("no data"); };
+      }],
+    ];
+    try {
+      for (const [how, stub] of stubs) {
+        stub();
+        for (const [lang, want] of LANG_CASES) {
+          const got = judgeLang(lang);
+          expect(got === "confirmed_failure", `${how}: ${lang}`).toBe(want === "confirmed_failure");
+          if (want === "open") expect(got, `${how}: ${lang}`).toBe("inconclusive");
+        }
+      }
+    } finally {
+      intl.DisplayNames = DisplayNames;
+      intl.getCanonicalLocales = getCanonicalLocales;
+    }
+  });
+
+  it("passes an unlisted three-letter language the platform names, saying so, and leaves one it doesn't to a person", () => {
+    expect(verdicts(pageLanguage, observe({ lang: "eng" }))).toEqual(["pass"]);
+    expect(observed(pageLanguage, observe({ lang: "eng" }))[0]).toMatch(/names \(English\)/);
+    expect(pageLanguage.emits).toContain("inconclusive");
+    const unnamed = observed(pageLanguage, observe({ lang: "hne-x-test" }))[0]!;
+    expect(unnamed).not.toMatch(/isn't a valid language tag/);
+    expect(unnamed).toMatch(/needs a person/);
+    expect(observed(pageLanguage, observe({ lang: "und" }))[0]).toMatch(/doesn't name a language/);
+  });
+
+  it("lists every two-letter language the platform's language data names", () => {
+    const names = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });
+    const letters = "abcdefghijklmnopqrstuvwxyz";
+    const named = [...letters].flatMap((first) => [...letters].map((second) => first + second)).filter((code) => names.of(code) !== undefined);
+    expect(named.length).toBeGreaterThan(150);
+    for (const code of named) expect(languageTagStatus(code), code).toBe("valid");
+  });
+
+  it("finds a valid tag on <html> in every fixture but those that seed 3.1.1, whose tag is invalid", () => {
+    const root = fileURLToPath(new URL("../../../fixtures/", import.meta.url));
+    const pages = readdirSync(root, { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".html"));
+    expect(pages.length).toBeGreaterThan(60);
+    /** Whether the page's expected.json seeds a 3.1.1 defect (fx-70 has no lang; fx-74 has lang="en_US", issue #201). */
+    const seeds311 = (file: string) => {
+      const expected = join(root, dirname(file), "expected.json");
+      if (!existsSync(expected)) return false;
+      const { defects } = JSON.parse(readFileSync(expected, "utf8")) as { defects: { wcag: string }[] };
+      return defects.some((defect) => defect.wcag === "3.1.1");
+    };
+    let invalid = 0;
+    for (const file of pages) {
+      const lang = /<html\b[^>]*\blang="([^"]*)"/i.exec(readFileSync(join(root, file), "utf8"))?.[1];
+      if (lang === undefined) continue;
+      const seeded = seeds311(file);
+      if (seeded) invalid++;
+      expect(languageTagStatus(lang), file).toBe(seeded ? "invalid" : "valid");
+    }
+    expect(invalid).toBeGreaterThan(0);
   });
 
   it("confirms a missing, empty or invalid lang, and passes a valid one", () => {

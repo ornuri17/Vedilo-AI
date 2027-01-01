@@ -5604,7 +5604,7 @@
           "verdict": "confirmed_failure",
           "evidenceStrength": "browser_interaction",
           "ruleApplicationConfidence": 0.9,
-          "expected": "<html> has a lang attribute holding a well-formed language tag whose primary language the platform's language data names",
+          "expected": "<html> has a lang attribute holding one of RFC 5646's grandfathered tags (i-klingon, en-GB-oed, zh-min-nan), or a well-formed tag whose primary is a listed two-letter code (en-US, zh-Hant-TW, and extlang forms such as zh-yue), or a well-formed tag with a three-letter primary that the platform's language data names",
           "observed": "The <html> element has no lang attribute and no xml:lang, and the page is in English. Confirmed: the attribute is read from the page itself.",
           "evidence": [
             {
@@ -5615,7 +5615,7 @@
           "assumptions": [],
           "limitations": [
             "whether the language declared is the language the page is written in isn't checked; a valid tag for another language passes",
-            "the platform's language data decides which primary languages are known, so a rare but registered language may read as invalid",
+            "three-letter primary languages aren't checked against the IANA registry; an unregistered one that the platform's language data doesn't name reads as inconclusive, never as a failure",
             "the value kept in the evidence is scrubbed and cut to 80 characters"
           ],
           "severity": "serious"
@@ -5836,7 +5836,9 @@
             "visible text next to a field that isn't its label element, or a placeholder used as a label, isn't read as its label, so such a field gets no verdict",
             "all of a control's shown text counts as its label, so a badge or tag inside it (\"Reports New\" named \"Reports\") reads as part of the label",
             "names are compared as Chromium computes them; another browser or screen reader may compute a different name",
-            "only the top document is read, once per page, when the view facts are read"
+            "only the top document is read, once per page, when the view facts are read",
+            "an icon font is found by the width of its word against its letters once the font is loaded, or by the Material class, font or mat-icon before that; a ligature icon font of another name that hasn't loaded reads as text",
+            "a short word of real text that the page draws at a width its letters don't give (a font feature or a variable font's width axis) can read as an icon, which makes its control inconclusive, never a confirmed failure"
           ],
           "severity": "serious"
         }
@@ -5894,7 +5896,7 @@
           "verdict": "confirmed_failure",
           "evidenceStrength": "browser_interaction",
           "ruleApplicationConfidence": 0.9,
-          "expected": "<html> has a lang attribute holding a well-formed language tag whose primary language the platform's language data names",
+          "expected": "<html> has a lang attribute holding one of RFC 5646's grandfathered tags (i-klingon, en-GB-oed, zh-min-nan), or a well-formed tag whose primary is a listed two-letter code (en-US, zh-Hant-TW, and extlang forms such as zh-yue), or a well-formed tag with a three-letter primary that the platform's language data names",
           "observed": "The <html> element has lang=\"en_US\". A language tag separates its subtags with hyphens, never an underscore (BCP 47), so the value is not a valid tag and the page's language isn't set. Confirmed: the attribute is read from the page itself.",
           "evidence": [
             {
@@ -5905,7 +5907,7 @@
           "assumptions": [],
           "limitations": [
             "whether the language declared is the language the page is written in isn't checked; a valid tag for another language passes",
-            "the platform's language data decides which primary languages are known, so a rare but registered language may read as invalid",
+            "three-letter primary languages aren't checked against the IANA registry; an unregistered one that the platform's language data doesn't name reads as inconclusive, never as a failure",
             "the value kept in the evidence is scrubbed and cut to 80 characters"
           ],
           "severity": "serious"

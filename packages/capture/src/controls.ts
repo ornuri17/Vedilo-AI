@@ -2,10 +2,10 @@
 // label it shows and how its size is set, so judgment can test 2.5.3 Label in Name and 2.5.8 Target
 // Size (Minimum). The label comes from the accessible-name sources Chromium returns, superseded ones
 // too: the control's own contents, or the `label` elements tied to it. Its text is read from the DOM's
-// visible text nodes, so text no one can see, text cut off and images of text are marked, never
-// guessed. Whether an author rule sets a native control's width, height or padding is read through
-// CDP `CSS.getMatchedStylesForNode`, in a session of its own that is closed after. It sends no input and
-// changes nothing on the page.
+// visible text nodes, so text no one can see, text cut off, images of text and words an icon font
+// draws as one glyph are marked, never guessed (decision #294). Whether an author rule sets a native
+// control's width, height or padding is read through CDP `CSS.getMatchedStylesForNode`, in a session
+// of its own that is closed after. It sends no input and changes nothing on the page.
 
 import type { CDPSession, Page } from "playwright";
 import type { A11ySnapshot, ControlFacts, ControlsFacts } from "@vedilo/shared";
@@ -15,6 +15,14 @@ import { captureTree, INTERACTIVE_ROLES, type CapturedTree } from "./snapshot.ts
 
 export const MAX_CONTROLS = 500;
 const MAX_LABEL = 200;
+
+/** `text` cut to at most `limit` characters, at the end of a word, so what is kept is whole words of it. */
+function wholeWords(text: string, limit: number): string {
+  if (text.length <= limit) return text;
+  const cut = text.slice(0, limit + 1);
+  const space = cut.lastIndexOf(" ");
+  return space > 0 ? cut.slice(0, space).trim() : "";
+}
 
 /** Roles of the nodes read: the interactive roles (a grid cell isn't a control of its own), and a toggle button. */
 export const CONTROL_ROLES: ReadonlySet<string> = new Set([...INTERACTIVE_ROLES].filter((role) => role !== "gridcell").concat("togglebutton"));
@@ -77,6 +85,9 @@ interface InPageLabel {
   clipped: boolean;
   image: boolean;
   generated: boolean;
+  icon: boolean;
+  /** The text with the icons' words in place, as if they were text; the same as `text` when there is no icon. */
+  textWithIcons: string;
 }
 
 interface InPageResult {
@@ -169,6 +180,60 @@ function controlsInPage(options: { controls: InPageControl[]; maxText: number },
     visit(root);
     return out;
   };
+  /**
+   * Whether a shown text node is a word an icon font draws as a picture (decision #294): one run with
+   * no space, of two characters or more, that is either
+   * - written in ASCII letters, digits, `_` and `-` (as ligature icon names are), and drawn as one
+   *   glyph: at most 1.5 em wide where its characters, each measured on its own in the same font, add up to a width over a quarter more or a fifth less (real text is within a few
+   *   per cent of that sum, kerning and `fi` ligatures aside); this finds any ligature icon font
+   *   once it is loaded. A word in another script or an emoji is never tried this way: shaping (Arabic
+   *   joins, Devanagari conjuncts, emoji sequences) makes real text narrower than its characters too;
+   * - or, for a font that isn't loaded (it is then laid out as plain letters), a lower-case icon name
+   *   (a–z, 0–9, _) in a `mat-icon` element, under a `material-icons…` or `material-symbols…` class
+   *   up to the label root, or set in a "Material Icons…" or "Material Symbols…" font.
+   */
+  const ICON_NAME = /^[a-z0-9_]+$/;
+  const ICON_WORD = /^[A-Za-z0-9_-]+$/;
+  const ICON_CLASS = /(^|\s)material-(icons|symbols)(\s|-|$)/;
+  const ICON_FAMILY = /^\s*["']?material (icons|symbols)\b/i;
+  let measure: CanvasRenderingContext2D | null | undefined;
+  const iconRun = (node: Text, chain: Element[], root: Element): boolean => {
+    const whole = node.textContent ?? "";
+    const word = whole.trim();
+    const characters = [...word];
+    if (characters.length < 2 || /\s/.test(word)) return false;
+    const style = styleOf(chain[0]!);
+    const upTo = chain.indexOf(root);
+    const hinted =
+      ICON_FAMILY.test(style.fontFamily) ||
+      (upTo >= 0 ? chain.slice(0, upTo + 1) : chain).some((element) => element.tagName === "MAT-ICON" || ICON_CLASS.test(element.getAttribute("class") ?? ""));
+    if (hinted && ICON_NAME.test(word)) return true;
+    if (!ICON_WORD.test(word)) return false;
+    const em = parseFloat(style.fontSize);
+    if (!(em > 0)) return false;
+    // The laid-out width of the word, without the spaces around it, a transform's scale or letter spacing.
+    const range = document.createRange();
+    const start = whole.indexOf(word);
+    range.setStart(node, start);
+    range.setEnd(node, start + word.length);
+    const boxes = Array.from(range.getClientRects());
+    const parent = chain[0]!;
+    const scale = parent instanceof HTMLElement && parent.offsetWidth > 0 ? parent.getBoundingClientRect().width / parent.offsetWidth : 1;
+    const spacing = parseFloat(style.letterSpacing);
+    const drawn = boxes.reduce((total, box) => total + box.right - box.left, 0) / (scale > 0 ? scale : 1) - (Number.isFinite(spacing) ? spacing * characters.length : 0);
+    if (drawn > 1.5 * em) return false;
+    measure ??= document.createElement("canvas").getContext("2d");
+    if (!measure) return false;
+    measure.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    // Any caps variant (all-small-caps, petite-caps, unicase…), which the font shorthand can't carry.
+    measure.fontVariantCaps = style.fontVariantCaps as CanvasFontVariantCaps;
+    const transform = style.textTransform;
+    const shown = characters.map((character, index) =>
+      transform === "uppercase" || (transform === "capitalize" && index === 0) ? character.toUpperCase() : transform === "lowercase" ? character.toLowerCase() : character,
+    );
+    const apart = shown.reduce((total, character) => total + measure!.measureText(character).width, 0);
+    return drawn < 0.8 * apart || drawn > 1.25 * apart;
+  };
   const elementsOf = (root: Element): Element[] => [root, ...Array.from(root.querySelectorAll("*"))];
 
   const INLINE_DISPLAYS = new Set(["inline", "contents"]);
@@ -180,17 +245,17 @@ function controlsInPage(options: { controls: InPageControl[]; maxText: number },
   /** Text of one label root that is shown, with what is hidden, cut off, an image or generated in it. */
   const VALUE_BUTTONS = new Set(["submit", "button", "reset"]);
   const readLabel = (roots: Element[], control: Element, from: "contents" | "label", value: string): InPageLabel => {
-    const label: InPageLabel = { from, text: "", hidden: false, clipped: false, image: false, generated: false };
+    const label: InPageLabel = { from, text: "", hidden: false, clipped: false, image: false, generated: false, icon: false, textWithIcons: "" };
     if (from === "contents" && control instanceof HTMLInputElement) {
       if (control.type === "image") label.image = true;
-      else if (VALUE_BUTTONS.has(control.type)) label.text = control.value || value;
+      else if (VALUE_BUTTONS.has(control.type)) label.text = label.textWithIcons = control.value || value;
       return label;
     }
-    const parts: string[] = [];
-    let lastBlock: Element | null = null;
+    // The texts shown, each with its block and whether a line break comes before it, joined below.
+    const shownTexts: { text: string; block: Element; lineBreak: boolean; icon: boolean }[] = [];
     for (const root of roots) {
       // Each label element is a text of its own, as Chromium joins them.
-      if (parts.length > 0) parts.push(" ");
+      if (shownTexts.length > 0) shownTexts.push({ text: " ", block: root, lineBreak: false, icon: false });
       const afterBreak = new Set<Text>();
       // A line break since the last text shown: a text hidden after it still leaves the break.
       let lineBreak = false;
@@ -207,12 +272,12 @@ function controlsInPage(options: { controls: InPageControl[]; maxText: number },
           label.hidden = true;
           continue;
         }
-        const block = blockOf(node) ?? parent;
-        // A new block or a line break between two texts is a space, as in Chromium's name.
-        const apart = lastBlock !== null && (lastBlock !== block || lineBreak);
+        // An icon's word is a picture, not text the user reads: it is left out of the label's text.
+        const icon = iconRun(node as Text, chain, root);
+        if (icon) label.icon = true;
+        shownTexts.push({ text: node.textContent ?? "", block: blockOf(node) ?? parent, lineBreak, icon });
         lineBreak = false;
-        parts.push(`${apart ? " " : ""}${node.textContent ?? ""}`);
-        lastBlock = block;
+        if (icon) continue;
         // Cut off: an ancestor that hides its overflow doesn't hold all of the text on that axis, or an
         // ellipsis shows. A scroll box (auto, scroll) only scrolls the text away, so it doesn't count.
         const hides = (overflow: string) => overflow === "hidden" || overflow === "clip";
@@ -245,7 +310,23 @@ function controlsInPage(options: { controls: InPageControl[]; maxText: number },
         if (alt.trim() !== "") label.image = true;
       }
     }
-    label.text = parts.join("").replace(/\s+/g, " ").trim().slice(0, options.maxText);
+    /** The texts joined: a new block or a line break between two is a space, as in Chromium's name. */
+    const joined = (withIcons: boolean): string => {
+      let out = "";
+      let lastBlock: Element | null = null;
+      let lineBreak = false;
+      for (const shown of shownTexts) {
+        lineBreak ||= shown.lineBreak;
+        if (shown.icon && !withIcons) continue;
+        const apart = lastBlock !== null && (lastBlock !== shown.block || lineBreak);
+        out += `${apart ? " " : ""}${shown.text}`;
+        lastBlock = shown.block;
+        lineBreak = false;
+      }
+      return out.replace(/\s+/g, " ").trim().slice(0, options.maxText);
+    };
+    label.text = joined(false);
+    label.textWithIcons = joined(true);
     return label;
   };
 
@@ -442,10 +523,12 @@ export async function readControls(page: Page, tree?: CapturedTree): Promise<Con
         pseudoHitArea: entry.pseudoHitArea,
       };
       // A source with nothing in it (a checkbox's empty contents) gives no label.
-      const nothing = entry.label && entry.label.text === "" && !entry.label.hidden && !entry.label.image && !entry.label.generated;
+      const nothing = entry.label && entry.label.text === "" && !entry.label.hidden && !entry.label.image && !entry.label.generated && !entry.label.icon;
       if (entry.label && !nothing) {
-        const text = scrubText(entry.label.text).replace(/\s+/g, " ").trim();
-        out.label = { ...entry.label, text: text.slice(0, MAX_LABEL).trim(), cut: text.length > MAX_LABEL };
+        const { icon, textWithIcons, ...shown } = entry.label;
+        const text = scrubText(shown.text).replace(/\s+/g, " ").trim();
+        out.label = { ...shown, text: text.slice(0, MAX_LABEL).trim(), cut: text.length > MAX_LABEL };
+        if (icon) out.label = { ...out.label, icon: true, textWithIcons: wholeWords(scrubText(textWithIcons).replace(/\s+/g, " ").trim(), MAX_LABEL) };
       }
       return out;
     });

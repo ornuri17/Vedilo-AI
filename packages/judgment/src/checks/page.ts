@@ -28,37 +28,120 @@ export const pageTitle: Check = {
   },
 };
 
-const LANGUAGE_NAMES = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });
+// The 3.1.1 tag test (decision #293). Every Confirmed verdict comes from the code's own grammar and
+// lists, so it is the same on every machine: the platform's language data (ICU) may only move a tag
+// the lists don't know from inconclusive to pass, never to a failure.
+
+/** ISO 639-1 codes, with the deprecated ones the language subtag registry still holds (iw, in, ji, jw, mo, sh). */
+const TWO_LETTER_LANGUAGES = new Set(
+  ("aa ab ae af ak am an ar as av ay az ba be bg bh bi bm bn bo br bs ca ce ch co cr cs cu cv cy da de dv dz ee el en eo es et eu " +
+    "fa ff fi fj fo fr fy ga gd gl gn gu gv ha he hi ho hr ht hu hy hz ia id ie ig ii ik in io is it iu iw ja ji jv jw ka kg ki kj kk " +
+    "kl km kn ko kr ks ku kv kw ky la lb lg li ln lo lt lu lv mg mh mi mk ml mn mo mr ms mt my na nb nd ne ng nl nn no nr nv ny oc oj om " +
+    "or os pa pi pl ps pt qu rm rn ro ru rw sa sc sd se sg sh si sk sl sm sn so sq sr ss st su sv sw ta te tg th ti tk tl tn to tr ts " +
+    "tt tw ty ug uk ur uz ve vi vo wa wo xh yi yo za zh zu").split(" "),
+);
+
+/** RFC 5646's grandfathered tags, irregular and regular, which its grammar for other tags doesn't cover. */
+const GRANDFATHERED_TAGS = new Set([
+  "en-gb-oed", "i-ami", "i-bnn", "i-default", "i-enochian", "i-hak", "i-klingon", "i-lux", "i-mingo", "i-navajo", "i-pwn", "i-tao", "i-tay",
+  "i-tsu", "sgn-be-fr", "sgn-be-nl", "sgn-ch-de",
+  "art-lojban", "cel-gaulish", "no-bok", "no-nyn", "zh-guoyu", "zh-hakka", "zh-min", "zh-min-nan", "zh-xiang",
+]);
 
 /**
- * True for a well-formed BCP 47 tag whose primary language the platform's language data knows:
- * `en`, `en-US`, `zh-Hant-TW`. False for `english`, `xx`, `en_US` or a blank value. No dependency:
- * Intl.getCanonicalLocales checks the syntax, Intl.DisplayNames with fallback "none" the language.
+ * RFC 5646's langtag, lower-cased: language (2 or 3 letters with up to three extlangs, or 4 to 8
+ * letters, which the caller turns down), script, region, variants, extensions, private use.
  */
+const LANGTAG = new RegExp(
+  "^(?<language>[a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4,8})" +
+    "(?:-[a-z]{4})?" +
+    "(?:-(?:[a-z]{2}|[0-9]{3}))?" +
+    "(?<variants>(?:-(?:[a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*)" +
+    "(?<extensions>(?:-[0-9a-wyz](?:-[a-z0-9]{2,8})+)*)" +
+    "(?:-x(?:-[a-z0-9]{1,8})+)?$",
+);
+/** A tag of private use only, which RFC 5646 allows on its own. */
+const PRIVATE_USE_TAG = /^x(?:-[a-z0-9]{1,8})+$/;
+
+/** A well-formed tag that says no language: undetermined, multiple, uncoded, none, private use (qaa-qtz, x-...). */
+function namesNoLanguage(tag: string): boolean {
+  const lower = tag.trim().toLowerCase();
+  const language = lower.split("-")[0]!;
+  return PRIVATE_USE_TAG.test(lower) || ["und", "mul", "mis", "zxx"].includes(language) || (language >= "qaa" && language <= "qtz");
+}
+
+const hasRepeat = (subtags: string[]) => new Set(subtags).size !== subtags.length;
+
+export type LanguageTagStatus = "valid" | "unverified" | "invalid";
+
+/**
+ * A lang value (trimmed, any letter case) under RFC 5646 and the code's own lists, with no use of the
+ * platform's language data:
+ * - invalid: not well formed (`en_US`, `en-`, `en--US`, a subtag over 8 characters, `x-` alone, a
+ *   repeated variant or extension singleton), a 4 to 8 letter primary language (`english`), which the
+ *   registry has none of, or a two-letter primary that isn't an ISO 639-1 code (`xx`);
+ * - valid: a grandfathered tag (`i-klingon`), or a well-formed one with a listed two-letter primary
+ *   (`en-US`, `zh-yue`);
+ * - unverified: well formed with a three-letter primary (`apc`, `und`), or private use only (`x-klingon`).
+ */
+export function languageTagStatus(tag: string): LanguageTagStatus {
+  const lower = tag.trim().toLowerCase();
+  if (GRANDFATHERED_TAGS.has(lower)) return "valid";
+  if (PRIVATE_USE_TAG.test(lower)) return "unverified";
+  const match = LANGTAG.exec(lower);
+  if (!match) return "invalid";
+  const { language, variants, extensions } = match.groups!;
+  const primary = language!.split("-")[0]!;
+  const singletons = extensions!.split("-").filter((subtag) => subtag.length === 1);
+  if (hasRepeat(variants!.split("-").filter(Boolean)) || hasRepeat(singletons)) return "invalid";
+  if (primary.length === 2) return TWO_LETTER_LANGUAGES.has(primary) ? "valid" : "invalid";
+  return primary.length === 3 ? "unverified" : "invalid";
+}
+
+/** True unless the tag is invalid: the 3.1.2 check reads an unverified tag as valid too. */
 export function isValidLanguageTag(tag: string): boolean {
+  return languageTagStatus(tag) !== "invalid";
+}
+
+/**
+ * The platform's English name for a tag's primary language, or null when it has none, the tag names
+ * no language, or the platform's data fails. Built on each call, so a test can replace Intl.
+ */
+function platformLanguageName(tag: string): string | null {
+  if (namesNoLanguage(tag)) return null;
   try {
-    const [canonical] = Intl.getCanonicalLocales(tag.trim());
-    if (!canonical) return false;
-    return LANGUAGE_NAMES.of(new Intl.Locale(canonical).language) !== undefined;
+    return new Intl.DisplayNames(["en"], { type: "language", fallback: "none" }).of(tag.trim().toLowerCase().split("-")[0]!) ?? null;
   } catch {
-    return false;
+    return null;
   }
+}
+
+/** An unverified tag: a pass when the platform names its language, otherwise a person's question. */
+function unverifiedTag(lang: string): { verdict: CheckResult["verdict"]; observed: string } {
+  const name = platformLanguageName(lang);
+  if (name !== null) return { verdict: "pass", observed: `<html> has lang="${lang}", a well-formed language tag the platform's language data names (${name})` };
+  const why = namesNoLanguage(lang)
+    ? "that doesn't name a language (undetermined, multiple, none or private use), so whether it gives the page's language"
+    : "whose language isn't in the code's list or the platform's language data, so whether it is a registered language";
+  return { verdict: "inconclusive", observed: `<html> has lang="${lang}", a well-formed tag ${why} needs a person` };
 }
 
 /** rule.page.language v1 (3.1.1): <html> has a `lang` attribute holding a valid language tag. */
 export const pageLanguage: Check = {
   ruleId: "rule.page.language",
   ruleVersion: 1,
-  emits: ["confirmed_failure", "pass"],
+  emits: ["confirmed_failure", "pass", "inconclusive"],
   run(observations, rule) {
     return pagesOf(observations).map(({ observation, page }) => {
       const lang = page.lang?.trim() ?? "";
       const xmlNote = page.xmlLang !== null ? `; it has xml:lang="${page.xmlLang}", which an HTML page's language doesn't come from` : "";
+      const status = languageTagStatus(lang);
       let verdict: CheckResult["verdict"] = "pass";
       let observed = `<html> has lang="${lang}", a valid language tag`;
       if (page.lang === null) [verdict, observed] = ["confirmed_failure", `<html> has no lang attribute${xmlNote}`];
       else if (lang === "") [verdict, observed] = ["confirmed_failure", `<html> has an empty lang attribute${xmlNote}`];
-      else if (!isValidLanguageTag(lang)) [verdict, observed] = ["confirmed_failure", `<html> has lang="${lang}", which isn't a valid language tag`];
+      else if (status === "invalid") [verdict, observed] = ["confirmed_failure", `<html> has lang="${lang}", which isn't a valid language tag`];
+      else if (status === "unverified") ({ verdict, observed } = unverifiedTag(lang));
       return result(this, rule, { observation, strength: "dom", verdict, observed });
     });
   },
