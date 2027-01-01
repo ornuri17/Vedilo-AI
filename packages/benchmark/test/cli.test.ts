@@ -30,7 +30,7 @@ const results = (name: string) => join(RESULTS_DIR, name);
 describe("npm run bench", () => {
   it("validate succeeds on the repository's rules and fixtures", () => {
     expect(main(["validate"])).toBe(0);
-    expect(output).toContain("Valid: 45 rules, 80 fixtures (22 correct), 62 seeded defects");
+    expect(output).toContain("Valid: 45 rules, 82 fixtures (24 correct), 62 seeded defects");
     expect(output).toContain("Criteria list: 55 criteria, 29 settled, 8 flagged only, 0 need a person, 18 not built yet.");
   });
 

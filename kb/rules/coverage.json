@@ -22,12 +22,15 @@
     },
     "rule.contrast.text-minimum": {
       "fixtures": [
-        "fx-78"
+        "fx-78",
+        "fx-81"
       ],
       "defects": [
         "fx-78.d1"
       ],
-      "passes": []
+      "passes": [
+        "fx-81.p1"
+      ]
     },
     "rule.controls.accessible-name": {
       "fixtures": [
@@ -546,12 +549,15 @@
     },
     "rule.targets.minimum-size": {
       "fixtures": [
-        "fx-80"
+        "fx-80",
+        "fx-82"
       ],
       "defects": [
         "fx-80.d1"
       ],
-      "passes": []
+      "passes": [
+        "fx-82.p1"
+      ]
     },
     "rule.text.resize": {
       "fixtures": [
