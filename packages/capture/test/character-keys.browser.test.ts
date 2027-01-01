@@ -7,7 +7,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Browser } from "playwright";
+import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Environment } from "@vedilo/shared";
 import { CHARACTER_KEYS, MemoryEvidenceStore, observeCharacterKeys, pressCharacterKeys, type FreshPage, type ObserveContext } from "../src/index.ts";
@@ -39,13 +39,40 @@ interface Spied {
   counts: { offBody: number; typed: number; opened: number }[];
 }
 
-/** Opens `body` (with the spy) in a context of its own each time, as the run's opener does. */
-function opener(body: string): Spied {
+type Listener = (...args: never[]) => void;
+type Listen = (event: string, listener: Listener) => Page;
+
+/**
+ * `page` itself, but each popup Playwright reports reaches the probe's listener `ms` later: a
+ * report as late as on a busy machine, where it came after the key's wait (card #266).
+ */
+function holdingPopups(page: Page, ms: number): Page {
+  const late = new Map<Listener, Listener>();
+  const listen = (method: "on" | "off") => (event: string, listener: Listener) => {
+    const call = (page[method] as Listen).bind(page);
+    if (event !== "popup") return call(event, listener);
+    if (method === "on") late.set(listener, ((popup: Page) => void setTimeout(() => (listener as (popup: Page) => void)(popup), ms)) as Listener);
+    return call(event, late.get(listener) ?? listener);
+  };
+  return new Proxy(page, {
+    get(target, prop) {
+      if (prop === "on" || prop === "off") return listen(prop);
+      const value: unknown = Reflect.get(target, prop, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+}
+
+/**
+ * Opens `body` (with the spy) in a context of its own each time, as the run's opener does, with
+ * each popup reported `holdPopupsMs` late when it is given.
+ */
+function opener(body: string, holdPopupsMs?: number): Spied {
   const counts: Spied["counts"] = [];
   const open = async (): Promise<FreshPage> => {
     const fresh = await openHtml(browser, `${SPY}${body}`);
     return {
-      page: fresh.page,
+      page: holdPopupsMs === undefined ? fresh.page : holdingPopups(fresh.page, holdPopupsMs),
       close: async () => {
         const read = await fresh.page.evaluate(() => ({ offBody: Number(sessionStorage.offBody || 0), typed: Number(sessionStorage.typed || 0) })).catch(() => ({ offBody: -1, typed: -1 }));
         counts.push({ ...read, opened: fresh.page.context().pages().length });
@@ -107,6 +134,56 @@ describe("character-keys on pages built in the test", () => {
     ]);
     // The popup was closed: only the page itself is open when the probe ends.
     expect(spied.counts[0]!.opened).toBe(1);
+  });
+
+  it("credits a popup to the key that opened it, however late Playwright reports it, and only a new window counts", { timeout: 300_000 }, async () => {
+    // x opens a page three ways, and Playwright's popup event is held back from just past the key's
+    // wait (250 ms) to 12 times it: the key is credited all the same, with one popup, every time. A
+    // window.open into the page itself is a navigation, not a popup.
+    const page = '<a id="help" href="/help" target="_blank">Help</a>';
+    const opens = {
+      "window.open": 'window.open("/help");',
+      noopener: 'window.open("/help", "_blank", "noopener");',
+      "link click": "help.click();",
+    };
+    const holds = [300, 1000, 3000];
+    const cases = [
+      ...Object.entries(opens).flatMap(([how, script]) => holds.map((hold) => ({ how, script, hold, changes: [{ kind: "popup" }] }))),
+      { how: "_self", script: 'window.open("/next", "_self");', hold: 1000, changes: [{ kind: "navigation", sameOrigin: true, newDocument: true }] },
+    ];
+    const outcomes: { how: string; hold: number; stopped: string; shortcuts: unknown; unconfirmed: string[] }[] = [];
+    const queue = [...cases];
+    await Promise.all(Array.from({ length: 4 }, async () => {
+      for (let next = queue.shift(); next; next = queue.shift()) {
+        const spied = opener(`${page}${onKey(`if (event.key === "x") { ${next.script} }`)}`, next.hold);
+        const run = await pressCharacterKeys(spied.open, { keys: ["s", "x"] });
+        outcomes.push({ how: next.how, hold: next.hold, stopped: run.stopped, shortcuts: run.shortcuts, unconfirmed: run.unconfirmed });
+      }
+    }));
+    const key = (entry: { how: string; hold: number }) => `${entry.how} ${entry.hold}`;
+    outcomes.sort((a, b) => key(a).localeCompare(key(b)));
+    const expected = cases.map(({ how, hold, changes }) => ({ how, hold, stopped: "done", shortcuts: [{ key: "x", changes }], unconfirmed: [] }));
+    expect(outcomes).toEqual(expected.sort((a, b) => key(a).localeCompare(key(b))));
+  });
+
+  it("never credits a key with a popup the page opens by itself, however late Playwright reports it", { timeout: 300_000 }, async () => {
+    // A popup a timer opens once in the probe's watch with no key, or every 1.5 s; its report on
+    // time, or held back past the watch's end, into the keys' waits. It is the page's own change
+    // each time: no key is credited with it or followed up for it.
+    // The timer counts from the load, but the watch starts only once the page has settled, which on a
+    // busy machine is seconds after its 2.5 s least age (the CI run of PR #267, at 3.75 s): a watch of
+    // 7 s, with the popup 4 s into its earliest start, takes a settle up to 4 s late. The held report
+    // comes 6 s after the popup, past the watch's end when the settle is up to 3 s late.
+    const timers = {
+      once: '<script>addEventListener("load", () => setTimeout(() => window.open("/ad"), 6500));</script>',
+      every: '<script>setInterval(() => window.open("/ad"), 1500);</script>',
+    };
+    const cases = (["once", "every"] as const).flatMap((timer) => [0, 6000].map((hold) => ({ timer, hold })));
+    const outcomes = await Promise.all(cases.map(async ({ timer, hold }) => {
+      const run = await pressCharacterKeys(opener(`<p>Page</p>${timers[timer]}`, hold).open, { keys: ["a", "s", "x", "/"], watchMs: 7000 });
+      return { timer, hold, stopped: run.stopped, shortcuts: run.shortcuts, unconfirmed: run.unconfirmed, ownChanges: run.ownChanges };
+    }));
+    expect(outcomes).toEqual(cases.map((entry) => ({ ...entry, stopped: "done", shortcuts: [], unconfirmed: [], ownChanges: [{ kind: "popup" }] })));
   });
 
   it("reports a key that only shows a panel, as a change of content", { timeout: 60_000 }, async () => {

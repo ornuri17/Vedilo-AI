@@ -19,7 +19,7 @@ Date: 2026-12-31 · Status: Agent-decided (tech lead on #70, "Technical plan (wa
 - **Focus on the body, checked before every key.** A key is pressed only when `document.activeElement` is the body or nothing. A body that takes text itself (`contenteditable`, `designMode`) gets no key at all (`editable-body`). When focus is on an element where the next key is due, the probe stops (`focus-off-body`) and keeps that element's role and scrubbed name. That covers an `autofocus` field, or focus that a reload didn't take away. Focus isn't moved off the element by script (`blur()`), because the core rules allow only trusted input. So an autofocus page isn't tested, and the check says so.
 - **What counts as a change**, read 250 ms after each key (`CONTEXT_TIMING.dwellMs`, as for the other key probes, and the probe uses that constant):
   - a navigation request of the main frame, also one the network guard refuses, or a URL changed in place (fragment, history API). Only whether it stayed on the page's origin is kept;
-  - a popup, which is closed;
+  - a popup, which is closed (counted by the page's `Page.windowOpen` too, so a late popup event still counts for its key: decision #266);
   - a browser alert, confirm or prompt, which is dismissed. A leave dialog (a `beforeunload` handler) that a key opens counts too: the key tried to leave the page. It is dismissed, so the page stays, and the check says the key "tried to leave the page". A leave dialog while the probe loads the page again is the probe's own: it is accepted, so the load goes through, and it isn't recorded (reviewer, PR #215);
   - a dialog or alertdialog that appeared and shows (the outermost one only);
   - focus on an element afterwards. It is marked `field` when the element takes text;
