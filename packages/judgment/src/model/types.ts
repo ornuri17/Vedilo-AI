@@ -23,8 +23,45 @@ export interface ModelRequest {
   questions: ModelQuestion[];
   /** Page-derived data. It is scrubbed, then passed to the model quoted, as data. */
   input: unknown;
+  /**
+   * Still frames of a page's media (decision #272), for the 1.2.x checks only. They are page content:
+   * sent to the model as quoted data after the data block, keyed by their sha-256, and never stored
+   * in a cassette. At most MEDIA_FRAME_LIMITS.maxFramesPerCall, each at most maxFrameBytes.
+   */
+  frames?: ModelFrame[];
   /** For the caller's own trace. Never keyed, stored or sent, so the same input has the same key in every run and viewport. */
   context?: { runId?: string; viewport?: string };
+}
+
+export const FRAME_MEDIA_TYPES = ["image/jpeg", "image/png"] as const;
+export type FrameMediaType = (typeof FRAME_MEDIA_TYPES)[number];
+
+/** One still frame, in memory: capture's MediaFrame fits it. */
+export interface ModelFrame {
+  /** From code, unique in a request: f1, f2, … */
+  id: string;
+  /** Seconds into the media. */
+  timeSec: number;
+  mediaType: FrameMediaType;
+  /** The image, base64. */
+  data: string;
+}
+
+/** What a request's key, its cassette and its prompt hold of a frame: never its bytes. */
+export interface FrameRef {
+  id: string;
+  timeSec: number;
+  mediaType: FrameMediaType;
+  bytes: number;
+  sha256: string;
+}
+
+/** A frame as the provider sends it: the image block after its label. */
+export interface ProviderImage {
+  /** Code's text, such as `frame f1 at 2.000 s`. */
+  label: string;
+  mediaType: FrameMediaType;
+  data: string;
 }
 
 export interface ModelAnswerItem {
@@ -106,8 +143,8 @@ export type ProviderResult =
 
 export interface ModelProvider {
   readonly modelId: string;
-  /** `schema` is the JSON Schema of the closed answer. The provider asks for it; code validates it again. */
-  complete(prompt: string, schema: object): ProviderResult;
+  /** `schema` is the JSON Schema of the closed answer. The provider asks for it; code validates it again. `images`, given only for a request with frames, follow the prompt as image blocks (decision #272). */
+  complete(prompt: string, schema: object, images?: ProviderImage[]): ProviderResult;
 }
 
 export interface ModelLimits {
