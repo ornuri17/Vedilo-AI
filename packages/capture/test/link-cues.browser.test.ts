@@ -45,7 +45,11 @@ const PAGE = `${STYLE}<main>
 </main>
 <script>
   window.__events = [];
-  for (const type of ["pointerover", "mouseover", "mousemove", "focusin", "focus", "keydown", "click"]) document.addEventListener(type, (event) => window.__events.push(type), true);
+  // pointerover, mouseover and mousemove are left out: Chromium sends them into a freshly loaded page by itself, with
+  // nothing done to it and sometimes after the list is cleared (issue #270, as #132 for the links test), so seeing one
+  // doesn't show readLinkCues did anything. A focus move, a click, a pointer press or a key press only an action can
+  // cause, and those stay in the list (decision #270).
+  for (const type of ["focusin", "focus", "keydown", "click", "pointerdown"]) document.addEventListener(type, (event) => window.__events.push(type), true);
 </script>`;
 
 let browser: Browser;
@@ -226,7 +230,7 @@ describe("the page after the read", () => {
   it("is as it was: the same DOM and focus, no event, no state left forced, the same styles once transitions end", async () => {
     const { page: fresh, close: closeFresh } = await openHtml(browser, PAGE);
     try {
-      // Opening the page moved the pointer onto it; only what the read does counts.
+      // Only what the read does counts, not what happened while the page loaded.
       await fresh.evaluate(() => { (window as unknown as { __events: string[] }).__events = []; });
       const before = await pageState(fresh);
       const read = await readLinkCues(fresh);
