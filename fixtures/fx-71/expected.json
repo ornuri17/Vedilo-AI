@@ -1,0 +1,23 @@
+{
+  "fixture": "fx-71",
+  "title": "fx-01 under a header with six navigation links and no main landmark, heading or skip link to move past them",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-71.d1",
+      "wcag": "2.4.1",
+      "verdict": "suspected_failure",
+      "rule": "rule.page.bypass-blocks",
+      "severity": "moderate",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The header's navigation landmark holds six links (Features, Pricing, Templates, Integrations, Blog and Support) before the sign-up form. fx-01's <main> is a plain div and its heading is taken out, so the page has no main landmark, no heading and no skip link: a keyboard user Tabs through six links to reach the form. Suspected, the rule's cap: one page can't show that the links repeat on the site's other pages."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

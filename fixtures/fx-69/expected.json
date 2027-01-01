@@ -1,0 +1,23 @@
+{
+  "fixture": "fx-69",
+  "title": "fx-01 with no <title> element, so the page has no title",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-69.d1",
+      "wcag": "2.4.2",
+      "verdict": "confirmed_failure",
+      "rule": "rule.page.title",
+      "severity": "serious",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "fx-01's <title> element, Create your account · Brightlane, is taken out of the head and nothing else sets one, so document.title is empty. Confirmed: the page's title is read from the document itself."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

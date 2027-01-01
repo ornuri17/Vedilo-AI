@@ -1,7 +1,7 @@
 // The page checks (decision #93) end to end: pages built in the test from card #93's conditions,
 // read by the real view-facts probe, each defect next to its correct version. Then every benchmark
-// fixture page, read only (nothing in fixtures/ is edited): none of the four checks fires, and two
-// runs give byte-identical results. The rules aren't in kb/rules yet, so they are defined here.
+// fixture page, read only (nothing in fixtures/ is edited): the checks fire only on #201's seeded pages, and two
+// runs give byte-identical results. The tests define their own rules, so a later rule version doesn't move them.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -164,12 +164,19 @@ async function pageResults(id: string): Promise<string> {
 describe(`the page checks over the ${FIXTURE_IDS.length} fixture pages`, () => {
   it("reads every locked page", () => expect(FIXTURE_IDS).toEqual(expect.arrayContaining(lockedPageIds())));
 
-  it("fires on none of them, and gives byte-identical results on a second run", { timeout: 120_000 }, async () => {
+  it("fires only on the pages that seed their criteria (#201), and gives byte-identical results on a second run", { timeout: 120_000 }, async () => {
     const first = new Map<string, string>();
     for (const id of FIXTURE_IDS) first.set(id, await pageResults(id));
     const failures = [...first].flatMap(([id, json]) => (JSON.parse(json) as { rule: string; verdict: string }[]).filter((entry) => entry.verdict !== "pass").map((entry) => `${id} ${entry.rule} ${entry.verdict}`));
-    // A failure or an inconclusive here needs a look before the rules land (decision 0007 if a frozen fixture fails one).
-    expect(failures).toEqual([]);
+    // The #201 pages that seed these criteria. fx-72's audio autoplays, and this browser has the default
+    // autoplay policy, not the harness's, so its sound is blocked and 1.4.2 reads inconclusive here.
+    // Anything else needs a look (decision 0007 if a frozen fixture fails one).
+    expect(failures).toEqual([
+      "fx-69 rule.page.title confirmed_failure",
+      "fx-70 rule.page.language confirmed_failure",
+      "fx-71 rule.page.bypass-blocks suspected_failure",
+      "fx-72 rule.media.audio-control inconclusive",
+    ]);
     for (const [id, json] of first) {
       expect(json).toMatch(/rule\.page\.title/);
       expect(await pageResults(id), id).toBe(json);

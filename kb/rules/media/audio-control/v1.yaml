@@ -1,0 +1,38 @@
+id: rule.media.audio-control
+version: 1
+wcag: ["1.4.2"]
+appliesWhen:
+  - the view's top document holds an audio or video element that autoplays or was playing when the view facts were read
+preconditions:
+  - the view facts read the element's autoplay, paused, ended, muted, volume, loop, controls, currentTime, readyState and played (the seconds played in total), and read it again 3 s later when it was playing with sound
+  - media that isn't playing and has no autoplay attribute gets no verdict; it waits for the user
+requiredEvidence:
+  confirmed_failure:
+    - "the element's sound lasts more than 3 s: more than 3 s played in total, or still playing with sound and its time moved on 3 s later, or playing with sound on a loop"
+    - and it has no browser controls, and the page has no button, switch, checkbox or slider whose name says it pauses, stops, mutes or turns down sound
+  pass:
+    - the element's sound lasting more than 3 s (as above) has the browser's controls, which pause it and turn it down
+    - or it plays muted or at volume 0
+    - or it played with sound for 3 s or less in all and stopped, or was muted by the second read with 3 s or less played in total
+acceptedImplementations:
+  - audio that plays for 3 s or less
+  - audio that starts muted, or only when the user asks
+  - the browser's own controls (the controls attribute)
+  - a page's own pause, stop or mute button, which makes a would-be failure inconclusive
+notThisRule:
+  - an alternative, captions or a description for the media's content (rule.media.alternative-present, rule.media.captions-present and rule.media.description-or-alternative, 1.2.1 to 1.2.5)
+  - moving, blinking or scrolling content with no way to pause it (2.2.2, outside phase 1)
+  - a player's control with no name (rule.controls.accessible-name, 4.1.2)
+inconclusiveWhen:
+  - the element autoplays but hadn't played when read, since the browser's autoplay policy may have blocked it or it hadn't loaded
+  - it autoplayed on a loop and had stopped when read, so how long its sound lasted can't be told from played
+  - it was playing with sound but couldn't be read again 3 s later, or its time hadn't moved on
+  - it was muted or turned down between the two reads with more than 3 s played in total, so the time it played with sound is unknown
+  - its sound lasts with no browser controls, but the page has a button, switch, checkbox or slider whose name has the word pause, stop, mute, unmute, sound, audio, volume or play, which may be the page's own control for it
+limitations:
+  - how long the sound lasted is the time played in total, not the time it played with sound; media unmuted late may count time it played muted
+  - the page's own control is told only by English words in a control's name, and it only ever lowers a verdict to inconclusive; whether it pauses this element isn't tested
+  - a sound played from script through Web Audio, or in a frame or a shadow root, isn't seen
+  - whether the sound is heard depends on the browser's autoplay policy; a run whose browser blocks autoplay reads it as inconclusive
+  - the media's source is never kept in the evidence
+minEvidenceStrength: browser_interaction

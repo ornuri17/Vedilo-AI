@@ -1,11 +1,11 @@
-// The 2.5.3 check (decision #95) on hand-built control facts. The rule isn't in kb/rules yet, so the
-// test defines it here, and the check is kept out of CHECKS.
+// The 2.5.3 check (decision #95) on hand-built control facts. The unit tests judge with a rule defined
+// here, so a later rule version doesn't move them; the registration test reads kb/rules (#201).
 
 import { describe, expect, it } from "vitest";
 import type { ControlFacts, Observation, Rule, VisibleLabelFacts } from "@vedilo/shared";
 import { CHECKS, judge } from "../src/index.ts";
 import { LABEL_CHECKS, labelInName, labelWords, nameContains } from "../src/checks/label-in-name.ts";
-import { fakeObservation, fakeSnapshot, rules } from "./fakes.ts";
+import { fakeObservation, fakeSnapshot, rules, severity } from "./fakes.ts";
 
 const RULE: Rule = {
   id: "rule.controls.label-in-name", version: 1, wcag: ["2.5.3"], appliesWhen: ["test rule"], preconditions: [],
@@ -141,11 +141,12 @@ describe("rule.controls.label-in-name (2.5.3)", () => {
 });
 
 describe("LABEL_CHECKS", () => {
-  it("holds the check, not in CHECKS, and kb/rules has no rule for it", () => {
+  it("holds the check, in CHECKS, with its rule in kb/rules for 2.5.3 (#201)", () => {
     expect(LABEL_CHECKS).toEqual([labelInName]);
-    expect(CHECKS).not.toContain(labelInName);
-    expect(rules.has(labelInName.ruleId)).toBe(false);
+    expect(CHECKS).toContain(labelInName);
+    expect(rules.latest(labelInName.ruleId)).toMatchObject({ version: 1, wcag: ["2.5.3"] });
     expect(labelInName.usesModel).toBeUndefined();
-    expect(() => judge({ runId: "run_labels", observations: [], checks: LABEL_CHECKS, rules, severity: { version: 1, severityFor: () => "moderate" } })).toThrow(/the rule doesn't exist/);
+    const judged = judge({ runId: "run_labels", observations: [observe([{ key: "b", name: "Read the legal agreement", label: label("Terms of Service") }])], checks: LABEL_CHECKS, rules, severity });
+    expect(judged.findings.map((finding) => [finding.rule.id, finding.verdict, finding.wcag])).toEqual([["rule.controls.label-in-name", "confirmed_failure", ["2.5.3"]]]);
   });
 });

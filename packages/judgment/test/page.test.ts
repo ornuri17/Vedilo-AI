@@ -1,5 +1,5 @@
-// The page checks (decision #93) on hand-built view facts and views. Their rules aren't in kb/rules
-// yet, so the tests define them here, and the checks are exported but kept out of CHECKS.
+// The page checks (decision #93) on hand-built view facts and views. The unit tests judge with rules
+// defined here, so a later rule version doesn't move them; the registration test reads kb/rules (#201).
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -9,7 +9,7 @@ import type { A11ySnapshot, MediaFacts, Observation, PageFacts, Rule } from "@ve
 import { CHECKS, judge } from "../src/index.ts";
 import { audioControl, bypassBlocks, isValidLanguageTag, languageTagStatus, LINK_BLOCK, PAGE_CHECKS, pageLanguage, pageTitle } from "../src/checks/page.ts";
 import type { Check } from "../src/types.ts";
-import { fakeObservation, fakeSnapshot, rules } from "./fakes.ts";
+import { fakeObservation, fakeSnapshot, rules, severity } from "./fakes.ts";
 
 const rule = (id: string, wcag: string, failure: "suspected_failure" | "confirmed_failure"): Rule => ({
   id, version: 1, wcag: [wcag], appliesWhen: ["test rule"], preconditions: [],
@@ -262,17 +262,20 @@ describe("rule.page.bypass-blocks (2.4.1)", () => {
 });
 
 describe("PAGE_CHECKS", () => {
-  it("holds the four checks, none of them in CHECKS, and kb/rules has none of their rules", () => {
+  it("holds the four checks, all in CHECKS, each with its rule in kb/rules for the same criterion (#201)", () => {
     expect(PAGE_CHECKS.map((check) => check.ruleId)).toEqual(RULES.map((theRule) => theRule.id));
     for (const check of PAGE_CHECKS) {
-      expect(CHECKS).not.toContain(check);
-      expect(rules.has(check.ruleId)).toBe(false);
+      expect(CHECKS).toContain(check);
+      expect(rules.latest(check.ruleId)).toMatchObject({ version: check.ruleVersion, wcag: ruleOf(check).wcag });
     }
-    expect(() => judge({ runId: "run_page", observations: [], checks: PAGE_CHECKS, rules, severity: { version: 1, severityFor: () => "moderate" } })).toThrow(/the rule doesn't exist/);
+    const judged = judge({ runId: "run_page", observations: [observe({ title: "", hasTitleElement: false, lang: null })], checks: PAGE_CHECKS, rules, severity });
+    expect(judged.findings.map((finding) => [finding.rule.id, finding.verdict, finding.wcag])).toEqual([
+      ["rule.page.title", "confirmed_failure", ["2.4.2"]],
+      ["rule.page.language", "confirmed_failure", ["3.1.1"]],
+    ]);
   });
 
   it("finds every defect on one page, each verdict one its check emits, with the observation's evidence", () => {
-    // judge() can't make findings of them yet: 2.4.2, 3.1.1, 1.4.2 and 2.4.1 join scope.ts with their rules.
     const page = fakeSnapshot([{ key: "nav", role: "navigation", name: "" }, ...Array.from({ length: 6 }, (_, index) => ({ key: `l${index}`, role: "link", name: `Link ${index}`, parent: "nav", states: { focusable: true as const } })), { key: "c", role: "StaticText", name: "Hello" }]);
     const media: MediaFacts = { tag: "audio", autoplay: true, paused: false, muted: false, volume: 1, loop: true, duration: 10, stream: false, controls: false, currentTime: 0.1, ended: false, readyState: 4, played: 0.1, later: { paused: false, muted: false, volume: 1, currentTime: 3.1, ended: false, played: 3.1 } };
     const observation = observe({ title: "", lang: "xx", media: [media] }, page);

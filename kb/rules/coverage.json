@@ -24,6 +24,15 @@
         "fx-34.p1"
       ]
     },
+    "rule.controls.label-in-name": {
+      "fixtures": [
+        "fx-73"
+      ],
+      "defects": [
+        "fx-73.d1"
+      ],
+      "passes": []
+    },
     "rule.controls.role-exposed": {
       "fixtures": [
         "fx-06",
@@ -373,6 +382,15 @@
       ],
       "passes": []
     },
+    "rule.media.audio-control": {
+      "fixtures": [
+        "fx-72"
+      ],
+      "defects": [
+        "fx-72.d1"
+      ],
+      "passes": []
+    },
     "rule.media.audio-description": {
       "fixtures": [
         "fx-52"
@@ -414,6 +432,33 @@
       ],
       "defects": [
         "fx-51.d1"
+      ],
+      "passes": []
+    },
+    "rule.page.bypass-blocks": {
+      "fixtures": [
+        "fx-71"
+      ],
+      "defects": [
+        "fx-71.d1"
+      ],
+      "passes": []
+    },
+    "rule.page.language": {
+      "fixtures": [
+        "fx-70"
+      ],
+      "defects": [
+        "fx-70.d1"
+      ],
+      "passes": []
+    },
+    "rule.page.title": {
+      "fixtures": [
+        "fx-69"
+      ],
+      "defects": [
+        "fx-69.d1"
       ],
       "passes": []
     },

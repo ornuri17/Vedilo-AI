@@ -80,7 +80,7 @@ describe("kb/criteria/wcag-2.2-a-aa.yaml", () => {
     const rows = criterionStatuses(realList(), rules.registry);
     expect(rows.map((row) => row.criterion.id)).toEqual([...LEVEL_A, ...LEVEL_AA].sort(byNumber));
     for (const row of rows) expect(CRITERION_STATUSES, row.criterion.id).toContain(row.status);
-    expect(countStatuses(rows)).toEqual({ settled: 21, "flagged only": 8, "needs a person": 0, "not built yet": 26 });
+    expect(countStatuses(rows)).toEqual({ settled: 26, "flagged only": 8, "needs a person": 0, "not built yet": 21 });
     expect(rows.filter((row) => row.status === "flagged only").map((row) => row.criterion.id)).toEqual(FLAGGED_WITH_RULES);
     expect(rows.filter((row) => row.status === "needs a person").map((row) => row.criterion.id)).toEqual(FLAG_ONLY.filter((id) => !FLAGGED_WITH_RULES.includes(id)));
   });

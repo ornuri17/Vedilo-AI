@@ -33,17 +33,22 @@ describe("needs.ts", () => {
 describe("selectChecks for one view", () => {
   const { run, notTested } = selectChecks(rules, VIEW);
 
-  it("runs the twelve one-view rules and nothing that asks a model", () => {
+  it("runs the seventeen one-view rules and nothing that asks a model", () => {
     expect(run.map((check) => check.ruleId).sort()).toEqual([
       "rule.controls.accessible-name",
+      "rule.controls.label-in-name",
       "rule.forms.input-purpose",
       "rule.forms.instructions-reachable",
       "rule.forms.label-present",
       "rule.media.alternative-present",
+      "rule.media.audio-control",
       "rule.media.audio-description",
       "rule.media.captions-present",
       "rule.media.description-or-alternative",
       "rule.media.live-captions",
+      "rule.page.bypass-blocks",
+      "rule.page.language",
+      "rule.page.title",
       "rule.reading.meaningful-sequence",
       "rule.tables.structure",
       "rule.timing.meta-refresh",

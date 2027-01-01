@@ -1,0 +1,28 @@
+{
+  "fixture": "fx-73",
+  "title": "fx-01 with the Terms of Service button named Read the legal agreement, which doesn't contain the text it shows",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-73.d1",
+      "wcag": "2.5.3",
+      "verdict": "confirmed_failure",
+      "rule": "rule.controls.label-in-name",
+      "severity": "serious",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "button",
+          "name": "Read the legal agreement"
+        }
+      ],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The link-styled button in the terms line shows Terms of Service, and its aria-label, Read the legal agreement, replaces that as its accessible name. A speech user who says click Terms of Service finds no control by that name. Confirmed: both the shown text and the name are read from the page."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

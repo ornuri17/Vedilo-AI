@@ -81,6 +81,14 @@ export const NEEDS: Record<string, readonly Need[]> = {
   // The page put at 200% zoom, or given the 1.4.12 spacing, and put back (issue #188).
   "rule.text.resize": ["text-states"],
   "rule.text.spacing": ["text-states"],
+  // Read from the view's page and control facts alone, which audit adds to every view it records
+  // (decisions #93 and #95, issue #201). 1.4.2 reads the media state when audit reads the view, and
+  // again 3 s later while sound plays.
+  "rule.page.title": ["view"],
+  "rule.page.language": ["view"],
+  "rule.media.audio-control": ["view"],
+  "rule.page.bypass-blocks": ["view"],
+  "rule.controls.label-in-name": ["view"],
   // rule.forms.error-prevention (3.3.4) judges the executor's pay and delete tags, which only a planned
   // run reads, so it is in NOT_OFFERED (probes.ts) too (issue #181).
 };

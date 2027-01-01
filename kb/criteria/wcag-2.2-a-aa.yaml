@@ -8,7 +8,7 @@
 #   vediloCan: flag    Vedilo can at most flag it; a person must check it (personReason, lookAt).
 # A new rule also edits this list and bumps `version`; so does any other change to it.
 format: ally-ai.criteria/v1
-version: 9
+version: 10
 criteria:
   - id: "1.1.1"
     title: Non-text Content
@@ -97,7 +97,7 @@ criteria:
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/audio-control
     vediloCan: settle
-    rules: []
+    rules: [rule.media.audio-control]
   - id: "1.4.3"
     title: Contrast (Minimum)
     level: AA
@@ -185,13 +185,13 @@ criteria:
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/bypass-blocks
     vediloCan: settle
-    rules: []
+    rules: [rule.page.bypass-blocks]
   - id: "2.4.2"
     title: Page Titled
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/page-titled
     vediloCan: settle
-    rules: []
+    rules: [rule.page.title]
   - id: "2.4.3"
     title: Focus Order
     level: A
@@ -245,7 +245,7 @@ criteria:
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/label-in-name
     vediloCan: settle
-    rules: []
+    rules: [rule.controls.label-in-name]
   - id: "2.5.4"
     title: Motion Actuation
     level: A
@@ -269,7 +269,7 @@ criteria:
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/language-of-page
     vediloCan: settle
-    rules: []
+    rules: [rule.page.language]
   - id: "3.1.2"
     title: Language of Parts
     level: AA

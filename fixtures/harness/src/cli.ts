@@ -84,7 +84,11 @@ const pages = fixtureIds(FIXTURES_DIR).filter((id) => !only || only.has(id));
 const server = await startFixtureServer(FIXTURES_DIR);
 // MEDIA_LAUNCH_ARGS lets Chromium list a file's audio and video tracks, so the media facts can tell
 // whether a video has sound (decision #172). Without it a video with no sound reads unknown.
-const browser = await chromium.launch({ args: [...MEDIA_LAUNCH_ARGS] });
+// AUTOPLAY_POLICY lets a page's media autoplay with sound, as a browser that allows it would, so a
+// fixture's autoplaying audio plays and 1.4.2 is judged, not read as blocked (issue #201). It is a
+// launch option: no page script is run to start the media.
+const AUTOPLAY_POLICY = "--autoplay-policy=no-user-gesture-required";
+const browser = await chromium.launch({ args: [...MEDIA_LAUNCH_ARGS, AUTOPLAY_POLICY] });
 const environment: Environment = { browser: `chromium ${browser.version()}`, userAgent: "", viewport, locale: "en-US", timezone: "UTC", featureFlags: [], ...(state ? { state } : {}) };
 let runs: ({ entry: unknown; ledger: LedgerSnapshot; modelProblems: ModelProblem[] } | undefined)[];
 let stopped: PageLimitError[];

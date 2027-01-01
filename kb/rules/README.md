@@ -24,7 +24,7 @@ Every field is required. The loader rejects any key that isn't listed here.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `id` | `rule.<area>.<name>` | Stable identifier. Areas in use: `forms`, `controls`, `keyboard`, `focus`, `reading`, `auth`, `status`, `labels`, `hover`, `tables`, `flash`, `media`, `timing`, `layout`, `text`. |
+| `id` | `rule.<area>.<name>` | Stable identifier. Areas in use: `forms`, `controls`, `keyboard`, `focus`, `reading`, `auth`, `status`, `labels`, `hover`, `tables`, `flash`, `media`, `timing`, `layout`, `text`, `page`. |
 | `version` | positive integer | Matches the file name. |
 | `wcag` | list of criteria | Phase 1 criteria the rule judges (`packages/shared/src/scope.ts`). A finding may cite only these. |
 | `appliesWhen` | non-empty list | Situations that make the rule relevant. Discovery binds rules to steps only when these hold. |
@@ -117,3 +117,8 @@ The fixtures that exercise each rule are in `coverage.json`.
 | `rule.layout.orientation` | 1.3.4 |
 | `rule.text.resize` | 1.4.4 |
 | `rule.text.spacing` | 1.4.12 |
+| `rule.page.title` | 2.4.2 |
+| `rule.page.language` | 3.1.1 |
+| `rule.media.audio-control` | 1.4.2 |
+| `rule.controls.label-in-name` | 2.5.3 |
+| `rule.page.bypass-blocks` | 2.4.1 |
