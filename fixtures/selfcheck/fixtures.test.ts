@@ -165,7 +165,7 @@ describe("every fixture", () => {
 
   it("has a valid expected.json", () => {
     expect(issues).toEqual([]);
-    expect(fixtures).toHaveLength(61);
+    expect(fixtures).toHaveLength(65);
   });
 
   it("is served page-only: expected.json and other files are refused", async () => {
@@ -2030,7 +2030,7 @@ describe("reflow and orientation fixtures (1.4.10 and 1.3.4, issue #187)", () =>
     });
   });
 
-  it("fx-64: in portrait at 800 by 1280 the body is turned 90 degrees and fills the view; at 1280, 1440 and 320 by 568 it isn't turned", async () => {
+  it("fx-64: in portrait at 800 by 1280 the body is turned a quarter turn to the left and fills the view, and what it holds past its height goes to the page's right, where the page scrolls; at 1280, 1440 and 320 by 568 it isn't turned", async () => {
     await withFixture("fx-64", async (p) => {
       for (const size of [SIZES.desktop1280, SIZES.desktop1440, SIZES.small]) {
         await resize(p, size);
@@ -2041,8 +2041,19 @@ describe("reflow and orientation fixtures (1.4.10 and 1.3.4, issue #187)", () =>
         const matrix = new DOMMatrixReadOnly(getComputedStyle(document.body).transform);
         return { degrees: Math.round((Math.atan2(matrix.b, matrix.a) * 180) / Math.PI), box: document.body.getBoundingClientRect().toJSON() as DOMRect };
       });
-      expect(turned.degrees).toBe(90);
+      expect(turned.degrees).toBe(-90);
       expect([turned.box.left, turned.box.top, turned.box.width, turned.box.height].map(Math.round)).toEqual([0, 0, 800, 1280]);
+      // Text taller than the turned body (a larger font) goes to the right, never past the page's start.
+      const reach = await p.evaluate(() => {
+        document.body.style.fontSize = "24px";
+        const boxes = Array.from(document.body.querySelectorAll("*"), (element) => element.getBoundingClientRect()).filter((box) => box.width > 0);
+        const result = { left: Math.min(...boxes.map((box) => box.left)), right: Math.max(...boxes.map((box) => box.right)), scrollWidth: document.scrollingElement!.scrollWidth };
+        document.body.style.fontSize = "";
+        return result;
+      });
+      expect(reach.left).toBeGreaterThanOrEqual(0);
+      expect(reach.right).toBeGreaterThan(800);
+      expect(reach.scrollWidth).toBeGreaterThanOrEqual(Math.floor(reach.right));
     });
   });
 
