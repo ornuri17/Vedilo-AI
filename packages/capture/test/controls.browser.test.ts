@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ControlFacts, ControlsFacts } from "@vedilo/shared";
 import { authorSetsSize, captureTree, labelSourceOf, MAX_CONTROLS, readControls, readViewFacts } from "../src/index.ts";
 import { keyOf, launch, openHtml } from "./helpers.ts";
+import { ligatureFont } from "./ligature-font.ts";
 
 let browser: Browser;
 beforeAll(async () => {
@@ -137,6 +138,126 @@ describe("view-facts controls: the visible label", () => {
     expect(cut.cut).toBe(true);
     expect(cut.text.length).toBeLessThanOrEqual(200);
     expect(long.startsWith(cut.text)).toBe(true);
+  });
+});
+
+describe("view-facts controls: words an icon font draws (#294)", () => {
+  const FONT = `url(data:font/ttf;base64,${ligatureFont(["more_vert", "menu", "shopping_cart", "delete", "add", "search"]).toString("base64")}) format("truetype")`;
+  // The font fails to load: the server answers its URL with a page, so it is laid out in the fallback.
+  const MISSING = `url(/icons.ttf) format("truetype")`;
+  const ICON_CSS = "font-weight:normal;font-style:normal;font-size:24px;line-height:1;letter-spacing:normal;text-transform:none;display:inline-block;white-space:nowrap;word-wrap:normal;direction:ltr;font-feature-settings:'liga'";
+  const styles = (source: string) => `<style>
+    @font-face{font-family:"Material Icons";src:${source}}
+    @font-face{font-family:"Material Symbols Outlined";src:${source}}
+    @font-face{font-family:"App Glyphs";src:${source}}
+    .material-icons{font-family:"Material Icons";${ICON_CSS}}
+    .material-symbols-outlined{font-family:"Material Symbols Outlined";${ICON_CSS}}
+    mat-icon{font-family:"App Glyphs";${ICON_CSS}}
+    .glyph{font-family:"App Glyphs";${ICON_CSS}}
+  </style>`;
+
+  /** The controls' facts once the fonts have loaded or failed, and whether the icon font loaded. */
+  async function iconControls(source: string, body: string) {
+    const { page, close } = await openHtml(browser, `${styles(source)}<main>${body}</main>`);
+    try {
+      const status = await page.evaluate(async () => {
+        await document.fonts.ready;
+        const statuses: string[] = [];
+        document.fonts.forEach((face) => statuses.push(face.status));
+        return statuses;
+      });
+      const tree = await captureTree(page);
+      const facts = await readControls(page, tree);
+      return { status, of: (role: string, name: string) => facts.controls.find((entry) => entry.key === keyOf(tree.snapshot, role, name))! };
+    } finally {
+      await close();
+    }
+  }
+
+  const ICONS = `
+    <button aria-label="Open menu"><span class="material-icons" aria-hidden="true">more_vert</span></button>
+    <button aria-label="Toggle navigation"><span class="material-icons">menu</span></button>
+    <a href="/cart" aria-label="Cart, 3 items"><span class="material-icons">shopping_cart</span></a>
+    <button aria-label="Add item"><span class="material-symbols-outlined">add</span></button>
+    <button aria-label="More actions"><mat-icon aria-hidden="true">more_vert</mat-icon></button>
+    <button aria-label="Delete file"><span class="material-icons">delete</span> Delete</button>`;
+  const ICON_ONLY: [string, string, string][] = [
+    ["button", "Open menu", "more_vert"], ["button", "Toggle navigation", "menu"], ["link", "Cart, 3 items", "shopping_cart"], ["button", "Add item", "add"], ["button", "More actions", "more_vert"],
+  ];
+
+  for (const [loaded, source] of [[true, FONT], [false, MISSING]] as const) {
+    it(`leaves an icon's word out of the label, with the icon font ${loaded ? "loaded" : "not loaded"}`, async () => {
+      const { status, of } = await iconControls(source, ICONS);
+      expect(new Set(status)).toEqual(new Set([loaded ? "loaded" : "error"]));
+      for (const [role, name, word] of ICON_ONLY) expect(of(role, name).label, name).toEqual({ from: "contents", text: "", ...LABEL, icon: true, textWithIcons: word });
+      expect(of("button", "Delete file").label).toEqual({ from: "contents", text: "Delete", ...LABEL, icon: true, textWithIcons: "delete Delete" });
+    });
+  }
+
+  it("finds any ligature icon font by its one-glyph width once it is loaded, and reads its word as text when it isn't", async () => {
+    const body = `<button aria-label="Find"><span class="glyph">search</span></button>`;
+    expect((await iconControls(FONT, body)).of("button", "Find").label).toEqual({ from: "contents", text: "", ...LABEL, icon: true, textWithIcons: "search" });
+    expect((await iconControls(MISSING, body)).of("button", "Find").label).toEqual({ from: "contents", text: "search", ...LABEL });
+  });
+
+  it("keeps real text as text: long words, one-word controls and words with no spaces, in any font, size, spacing or scale", async () => {
+    const words: [string, string, string][] = [
+      ["button", "Join", "Subscribe"],
+      ["button", "Go", "Internationalization"],
+      ["link", "Read", "Supercalifragilisticexpialidocious"],
+      ["button", "Start", "Go"],
+      ["button", "Sick", "ill"],
+      ["link", "Office hours", "Office"],
+      ["button", "Sign up now", "sign_up"],
+      ["button", "Wide", "Go"],
+      ["button", "Tight", "Subscribe"],
+      ["button", "Small", "Go"],
+      ["button", "Shout", "go"],
+      ["link", "Narrow", "ill"],
+      ["button", "Mono", "ok"],
+      ["button", "Serif", "fi"],
+    ];
+    const styleFor: Record<string, string> = {
+      Wide: "letter-spacing:0.5em", Tight: "letter-spacing:-0.2em", Small: "transform:scale(0.3)", Shout: "text-transform:uppercase",
+      Narrow: 'font:12px "Liberation Sans Narrow", "Arial Narrow", sans-serif', Mono: "font-family:monospace", Serif: "font-family:serif;font-size:40px",
+    };
+    const body = words
+      .map(([role, name, text]) => {
+        const style = styleFor[name] ? ` style='${styleFor[name]}'` : "";
+        return role === "link" ? `<a href="/x"${style} aria-label="${name}">${text}</a>` : `<button${style} aria-label="${name}">${text}</button>`;
+      })
+      .join("");
+    const { of } = await iconControls(FONT, `<div style="display:flex;flex-direction:column;align-items:start;gap:8px">${body}</div>`);
+    for (const [role, name, text] of words) expect(of(role, name).label, name).toEqual({ from: "contents", text, ...LABEL });
+  });
+
+  // Joined (Arabic), conjunct (Devanagari, Bengali) and other scripts, and emoji sequences; then ASCII
+  // words, which the width test does read, in every caps variant.
+  const SHAPED = ["لا", "أنا لا أوافق", "بحث", "क्या", "हिंदी में खोज", "কি", "আমি কি করব", "שלח", "搜索", "ค้นหา", "தேடு", "🇺🇸", "👨‍👩‍👧"];
+  const WORDS = ["Go", "PDF", "ok", "Subscribe", "ill", "fi"];
+  const CAPS = ["normal", "small-caps", "all-small-caps", "petite-caps", "all-petite-caps", "unicase", "titling-caps"];
+  for (const font of ["sans-serif", "serif", "monospace"]) {
+    it(`keeps real text as text in any script, in emoji and in every caps variant, alone or between two words: ${font}`, async () => {
+      const cases = [
+        ...SHAPED.flatMap((text) => ["normal", "all-small-caps"].map((variant) => ({ text, variant }))),
+        ...WORDS.flatMap((text) => CAPS.map((variant) => ({ text, variant }))),
+      ];
+      const style = (variant: string) => `font-family:${font};font-variant-caps:${variant}`;
+      const body = cases
+        .map(({ text, variant }, at) => `<button style="${style(variant)}" aria-label="c${at}">${text}</button><button style="${style(variant)}" aria-label="m${at}">Say <b>${text}</b> now</button>`)
+        .join("");
+      const { of } = await iconControls(FONT, `<div style="display:flex;flex-wrap:wrap;gap:8px">${body}</div>`);
+      cases.forEach(({ text, variant }, at) => {
+        expect(of("button", `c${at}`).label, `${variant} ${text}`).toEqual({ from: "contents", text, ...LABEL });
+        expect(of("button", `m${at}`).label, `${variant} ${text}`).toEqual({ from: "contents", text: `Say ${text} now`, ...LABEL });
+      });
+    });
+  }
+
+  it("keeps a misread word's text in place, between the texts around it", async () => {
+    const { of } = await iconControls(MISSING, `<button aria-label="Open the menu">Open <span class="material-icons">the</span> menu</button><button aria-label="A">Tap<br><mat-icon>add</mat-icon><br>here</button>`);
+    expect(of("button", "Open the menu").label).toEqual({ from: "contents", text: "Open menu", ...LABEL, icon: true, textWithIcons: "Open the menu" });
+    expect(of("button", "A").label).toEqual({ from: "contents", text: "Tap here", ...LABEL, icon: true, textWithIcons: "Tap add here" });
   });
 });
 
