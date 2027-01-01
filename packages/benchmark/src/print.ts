@@ -157,6 +157,16 @@ export function formatScorecard(card: Scorecard): string {
       ),
     );
   }
+  out.push(
+    ...section(
+      `Model-judged rules off their seeded defects, fails the score (${card.modelRuleProblems.length})`,
+      card.modelRuleProblems.map((entry) =>
+        entry.problem === "seeded_defect_missed"
+          ? `${entry.run} ${entry.fixture}: ${entry.ruleId} missed its seeded defect ${entry.ref}`
+          : `${entry.run} ${entry.fixture}: ${entry.ruleId} finding ${entry.ref} on a fixture that seeds no ${entry.ruleId} defect`,
+      ),
+    ),
+  );
   out.push(...section(`Warnings (${card.warnings.length})`, card.warnings));
   out.push(...section(`Invalid input, left out of the scores (${card.invalid.length})`, card.invalid));
   return `${out.join("\n")}\n`;

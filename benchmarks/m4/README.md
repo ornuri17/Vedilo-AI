@@ -50,7 +50,7 @@ Per viewport, 3 are deterministic and unchanged from milestone 3 (fx-07 4.1.2, f
 | 1280×800 | 154.5 s | 111 | 222 / 52,555 | $5.77 |
 | 1440×900 | 153.8 s | 111 | 222 / 52,555 | $5.77 |
 
-The two runs ran side by side. In replay nothing is spent: the cost is what the 111 answered calls cost when they were recorded, counted at their recorded usage (decision 0010). A page asks the same question as another page often (the 111 calls are 28 distinct requests), and recording the 28 cassettes once cost $1.41. The ≤ $5 per live run target in `docs/poc-spec.md` is for the live run on monday.com and is not measured on fixtures. Input tokens are low because the CLI reports most of the prompt as cache read and cache creation tokens, which are in the cost but not in the v1 record (decision 0018).
+The two runs ran side by side. In replay nothing is spent: the cost is what the 111 answered calls cost when they were recorded, counted at their recorded usage (decision 0010). A page asks the same question as another page often (the 111 calls are 28 distinct requests), and recording the 28 cassettes once cost $1.41. The ≤ $5 per live run target in `docs/poc-spec.md` is for the live run and is not measured on fixtures. Input tokens are low because the CLI reports most of the prompt as cache read and cache creation tokens, which are in the cost but not in the v1 record (decision 0018).
 
 ## Stability of the model rules
 

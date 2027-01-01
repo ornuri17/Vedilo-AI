@@ -11,7 +11,8 @@
 //
 //   --rules, --criteria, --fixtures and --targets override the default locations.
 //
-// Exit codes: 0 every measurable target passes, 1 a target fails or a check fails, 2 invalid input.
+// Exit codes: 0 every measurable target passes, 1 a target fails or a check fails (such as a model-judged
+// rule off its seeded defects), 2 invalid input.
 
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -139,7 +140,7 @@ export function main(argv: string[]): number {
     process.stdout.write(formatScorecard(card));
     if (values.out) writeFileSync(userPath(values.out), `${JSON.stringify(card, null, 2)}\n`);
     if (card.invalid.length > 0) return 2;
-    return card.targets.some((target) => target.status === "fail") ? 1 : 0;
+    return card.targets.some((target) => target.status === "fail") || card.modelRuleProblems.length > 0 ? 1 : 0;
   }
 
   console.error(`Unknown command ${command}.\n${USAGE}`);

@@ -4,7 +4,7 @@ Oct 24, 2026 · @Or Nuri
 
 ## Purpose
 
-The POC passes when the agent's findings meet the thresholds below on the fixtures and on monday.com sign-up, while running inside the security limits below. Claude Code builds milestone 1 of the [Architecture Brief](architecture-brief.md) from this spec.
+The POC passes when the agent's findings meet the thresholds below on the fixtures and on the sign-up flow of a real site, the live run, while running inside the security limits below. Claude Code builds milestone 1 of the [Architecture Brief](architecture-brief.md) from this spec.
 
 The core invariant applies throughout: the agent decides where and when to test, but what counts as a failure comes only from versioned rules. Threshold values marked *proposed* are starting points for you to adjust.
 
@@ -250,35 +250,35 @@ The bar is set highest where a wrong answer costs most: a confirmed finding must
 
 | Metric | Proposed target | Measured on |
 | --- | --- | --- |
-| Precision of confirmed failures | ≥ 95% | Fixtures and adjudicated monday.com findings |
+| Precision of confirmed failures | ≥ 95% | Fixtures and adjudicated live-run findings |
 | Precision of suspected failures | ≥ 70% | Same |
 | Recall of seeded defects | ≥ 90% overall, ≥ 80% for every criterion (criteria with at least 3 seeded defects; see [decision 0004](decisions/0004-benchmark-scoring.md)) | Fixtures |
 | Recall of critical and serious defects | ≥ 95% | Fixtures |
 | False positives on correct fixtures | 0 confirmed, ≤ 2 suspected across the suite | fx-01, 05, 09, 12, 15 |
 | Verdict stability | Same verdict in ≥ 95% of checks across 5 runs | Repeatability runs |
-| Reproducibility | ≥ 95% of failures reproduce on rerun | Fixtures and monday.com |
+| Reproducibility | ≥ 95% of failures reproduce on rerun | Fixtures and the live run |
 | Inconclusive rate | ≤ 10% of executed checks | All runs |
 | Flow completion | ≥ 90% of approved flows complete or end in the correct test failure | All runs |
-| Human interventions | ≤ 2 per monday.com run, not counting plan approval | monday.com |
-| Recall against the vendor | ≥ 80% of adjudicated, in-scope vendor issues | monday.com |
-| Cost and duration | ≤ $5 in model cost and ≤ 30 minutes per sign-up run | monday.com |
+| Human interventions | ≤ 2 per live run, not counting plan approval | The live run |
+| Recall against the vendor | ≥ 80% of adjudicated, in-scope vendor issues | The live run |
+| Cost and duration | ≤ $5 in model cost and ≤ 30 minutes per sign-up run | The live run |
 | Regressions from a rule change | 0 on the fixture suite | Every rule PR |
 
 Confirmed precision matters more than recall early on. A tool that misses issues still saves vendor time, but one that reports false failures loses developers' trust quickly.
 
 ## Adjudication protocol
 
-Every disagreement between the agent and the vendor report is judged blind by two people, so neither side is treated as ground truth.
+The vendor is the company whose people audited the same flow. Every disagreement between the agent and the vendor report is judged blind by two people, so neither side is treated as ground truth.
 
 1. **Collect.** List every agent-only finding, every in-scope vendor-only issue, and every issue both report with different verdicts.
 2. **Strip the source.** Adjudicators see the issue, its evidence and the rule, but not who reported it.
-3. **Judge.** Two adjudicators: an experienced NVDA user (ideally the vendor's tester) and an accessibility engineer at monday.com. A third breaks ties.
+3. **Judge.** Two adjudicators: an experienced NVDA user (ideally the vendor's tester) and an accessibility engineer, ideally from the site's own team. A third breaks ties.
 4. **Record one outcome.** Valid extra finding, false positive, missed issue, or out of scope.
 5. **Feed back.** Outcomes update the benchmark metrics and go to the knowledge base as typed feedback.
 
 ## Run protocol
 
-The live monday.com run is gated on two consecutive nightly runs that pass every fixture-based target.
+The live run is gated on two consecutive nightly runs that pass every fixture-based target.
 
 - **On every PR** to rules, judgment or discovery: the full fixture suite, once. Any regression blocks the merge.
 - **Every fixture's initial state** runs the `hover-content` probe step after reading the view: the pointer onto up to 20 elements and Tab through up to 20 stops, testing content that appears for 1.4.13. It adds about 10 seconds a page, and a page it can't put back ends that flow in `environment_error`, never in a finding.
@@ -288,7 +288,7 @@ The live monday.com run is gated on two consecutive nightly runs that pass every
 - **Nightly:** the suite five times under varied conditions: no added latency, 200 ms added latency and a slow-3G profile; viewports of 1280×800 and 1440×900; random timing jitter on page scripts.
 - **Report:** a per-criterion table of precision, recall, inconclusive rate and stability, compared with the previous night.
 - **Baseline:** recorded from the first full nightly run, and every later report is compared with it.
-- **Live gate:** after two passing nights and a recorded authorization, run monday.com sign-up, then adjudicate.
+- **Live gate:** after two passing nights and the site owner's recorded authorization, run the site's sign-up flow, then adjudicate.
 
 ## Open decisions
 
@@ -298,4 +298,4 @@ Four decisions are needed before milestone 1 starts; the rest can wait for the l
 - [ ] Confirm the 16 criteria in scope, or add and remove some.
 - [ ] Name the two adjudicators and whether the vendor will take that role.
 - [ ] Confirm the proposed quotas and retention periods, or set others.
-- [ ] Before the live run: monday.com's authorization, test accounts and bot-defense allowlisting.
+- [ ] Before the live run: which site, its owner's authorization, test accounts and bot-defense allowlisting.

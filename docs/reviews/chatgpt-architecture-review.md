@@ -308,7 +308,7 @@ The fixture suite is especially important because it provides a repeatable bench
 
 ## 6. Specific WCAG and test-design corrections
 
-The following are technical review observations based on the proposed checks, not claims that the live monday.com flow currently has these defects.
+The following are technical review observations based on the proposed checks, not claims that a live flow currently has these defects.
 
 | Area | Concern | Suggested refinement |
 |---|---|---|

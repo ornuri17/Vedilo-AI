@@ -18,6 +18,9 @@
 // reads what any page is expected to contain.
 // --page-limit is the most seconds one page may take (limit.ts). A page past it is stopped and named by
 // fixture id and state; the other pages go on, and the run then exits non-zero without a results file.
+// A model question with no answer (a missing, stale or invalid cassette in replay, a call past the cap
+// or a failed live call) is named by fixture, rule and key, recorded in run-meta.json, and makes the run
+// exit non-zero after it writes both files (issue #239). Record what it names (decisions 0012 and 0013).
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -31,7 +34,7 @@ import { loadRules, loadSeverity } from "@vedilo/kb";
 import type { Environment } from "@vedilo/shared";
 import { DEFAULT_PAGE_LIMIT_S, mapPagesWithLimit, type PageLimitError } from "./limit.ts";
 import { DEFAULT_JOBS } from "./pool.ts";
-import { writeRunMeta } from "./run-meta.ts";
+import { describeModelProblem, watchModelPort, writeRunMeta, type ModelProblem } from "./run-meta.ts";
 import { DEFAULT_PLANNER, PLANNERS, runPage, type Planner } from "./run.ts";
 import { enterState, stateArg, stateFailureEntry, StateNotReachedError } from "./state.ts";
 
@@ -83,7 +86,7 @@ const server = await startFixtureServer(FIXTURES_DIR);
 // whether a video has sound (decision #172). Without it a video with no sound reads unknown.
 const browser = await chromium.launch({ args: [...MEDIA_LAUNCH_ARGS] });
 const environment: Environment = { browser: `chromium ${browser.version()}`, userAgent: "", viewport, locale: "en-US", timezone: "UTC", featureFlags: [], ...(state ? { state } : {}) };
-let runs: ({ entry: unknown; ledger: LedgerSnapshot } | undefined)[];
+let runs: ({ entry: unknown; ledger: LedgerSnapshot; modelProblems: ModelProblem[] } | undefined)[];
 let stopped: PageLimitError[];
 const reportStopped = (error: PageLimitError) => {
   console.error(error.message);
@@ -124,17 +127,18 @@ try {
       if (!(error instanceof StateNotReachedError)) throw error;
       const ref = await evidence.putJson("computed_style", "state-check.json", { state: error.state, ...error.check });
       console.log(`${id}: ${error.message}, a test failure (${((Date.now() - started) / 1000).toFixed(1)} s)`);
-      return { entry: stateFailureEntry(id, runId, error, [ref]), ledger: addLedgers() };
+      return { entry: stateFailureEntry(id, runId, error, [ref]), ledger: addLedgers(), modelProblems: [] };
     }
     // The plan and its approval, kept beside the evidence for review. Neither holds typed values.
     mkdirSync(join(dirname(outFile), "plans"), { recursive: true });
     writeFileSync(join(dirname(outFile), "plans", `${id}.json`), `${JSON.stringify({ plan: pageRun.plan, approval: pageRun.approval }, null, 2)}\n`);
-    // The port judge would make for itself, one per page so the call cap stays per page; made here to read its ledger.
-    const model = defaultModelPort();
+    // The port judge would make for itself, one per page so the call cap stays per page; made here to
+    // read its ledger and to note every question it couldn't answer.
+    const { port: model, problems: modelProblems } = watchModelPort(defaultModelPort(), id);
     const { findings, coverage } = judge({ runId, observations: pageRun.observations, checks: CHECKS, rules, severity: severityLoad.map, model, notTested: NOT_TESTED });
     const failures = findings.filter((finding) => finding.verdict === "confirmed_failure" || finding.verdict === "suspected_failure").length;
     console.log(`${id}: ${pageRun.observations.length} observations, ${failures} failure findings, ${pageRun.testFailures.length} test failures (${((Date.now() - started) / 1000).toFixed(1)} s)`);
-    return { entry: { fixture: id, flows: pageRun.flows, findings, testFailures: pageRun.testFailures, coverage }, ledger: model.ledger() };
+    return { entry: { fixture: id, flows: pageRun.flows, findings, testFailures: pageRun.testFailures, coverage }, ledger: model.ledger(), modelProblems };
   }));
 } finally {
   await browser.close();
@@ -149,8 +153,20 @@ if (stopped.length > 0) {
 const finishedAt = new Date();
 const entries = runs.map((run) => run!.entry);
 const ledgers = runs.map((run) => run!.ledger);
+const modelProblems = runs.flatMap((run) => run!.modelProblems);
 
 mkdirSync(dirname(outFile), { recursive: true });
 writeFileSync(outFile, `${JSON.stringify({ format: RESULTS_FORMAT, runId, ...(state ? { state: state.id } : {}), fixtures: entries }, null, 2)}\n`);
 console.log(`wrote ${outFile}`);
-console.log(`wrote ${writeRunMeta(dirname(outFile), { runId, startedAt, finishedAt, ledgers, environment })}`);
+console.log(`wrote ${writeRunMeta(dirname(outFile), { runId, startedAt, finishedAt, ledgers, environment, modelProblems })}`);
+if (modelProblems.length > 0) {
+  // The results are written, so they can be read, but they hold inconclusive results where a recorded
+  // answer should be: the run fails, naming each question, rather than being scored as if complete.
+  const at = state?.id ?? viewportArg;
+  for (const problem of modelProblems) {
+    console.error(`${describeModelProblem(problem)} at ${at}`);
+    if (process.env.GITHUB_ACTIONS === "true") console.log(`::error title=Model answer::${describeModelProblem(problem)} at ${at}`);
+  }
+  console.error(`${modelProblems.length} model question(s) at ${at} got no answer. Record them with VEDILO_JUDGMENT_MODEL=record (decisions 0012 and 0013); a cassette is never edited by hand.`);
+  process.exitCode = 1;
+}

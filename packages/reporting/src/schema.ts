@@ -55,6 +55,23 @@ export const runMetaSchema = z.strictObject({
       state: runStateSchema.optional(),
     })
     .optional(),
+  /**
+   * Every model question a page asked that got no answer: a replay miss, a stale or invalid cassette,
+   * a call past the cap or a failed live call (issue #239). Absent from older records; empty when every
+   * question was answered. A harness run with any exits non-zero.
+   */
+  modelProblems: z
+    .array(
+      z.strictObject({
+        fixture: text,
+        ruleId: text,
+        /** A model error kind (MODEL_ERROR_KINDS in @vedilo/judgment), such as no_recorded_answer or stale_cassette. */
+        kind: text,
+        /** The request key: a SHA-256 our own code computes, kept unscrubbed so the cassette can be found. */
+        cassetteKey: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+      }),
+    )
+    .optional(),
 });
 export type RunMeta = z.infer<typeof runMetaSchema>;
 

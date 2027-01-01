@@ -1,4 +1,4 @@
-import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -99,6 +99,24 @@ describe("npm run bench", () => {
     expect(output).toContain("Per criterion");
     expect(output).toMatch(/Recall of seeded defects +47\/47 100\.0% +≥ 90\.0% +PASS/);
     expect(JSON.parse(readFileSync(out, "utf8")).format).toBe("ally-ai.benchmark-scorecard/v1");
+  });
+
+  it("score exits 1 when a model-judged rule reports a finding on a fixture that seeds no defect under it, with every target passing", () => {
+    const perfect = JSON.parse(readFileSync(results("perfect.json"), "utf8"));
+    const fx17 = perfect.fixtures.find((fixture: { fixture: string }) => fixture.fixture === "fx-17");
+    const fx01 = perfect.fixtures.find((fixture: { fixture: string }) => fixture.fixture === "fx-01");
+    const extra = fx17.findings.find((finding: { rule: { id: string } }) => finding.rule.id === "rule.labels.descriptive");
+    fx01.findings.push({ ...extra, id: "fx-01-extra", flowId: fx01.flows[0].flowId, element: { ...extra.element, name: "Next", semanticKey: "fx-01:button:Next" } });
+    const file = join(scratch, "extra.json");
+    writeFileSync(file, JSON.stringify(perfect));
+    // Its own scorecard as the baseline, so the finding is a known false positive and no regression.
+    const baseline = join(scratch, "baseline.json");
+    expect(main(["score", file, "--out", baseline])).toBe(1);
+    output = "";
+    expect(main(["score", file, "--baseline", baseline])).toBe(1);
+    expect(output).toMatch(/Regressions against the baseline +0 +≤ 0 +PASS/);
+    expect(output).not.toContain("FAIL");
+    expect(output).toContain("Model-judged rules off their seeded defects, fails the score (1)\n  run_perfect fx-01: rule.labels.descriptive finding fx-01-extra on a fixture that seeds no rule.labels.descriptive defect");
   });
 
   it("score exits 1 when a target fails or a regression appears", () => {

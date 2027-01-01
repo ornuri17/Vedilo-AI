@@ -14,7 +14,7 @@ export function scrubReportText(value: string): string {
 
 // Keys that hold storage keys and identifiers made by our own code, never page content. Scrubbing
 // could mangle a long id that happens to look like a token, and then the reference wouldn't resolve.
-const IDENTIFIER_KEYS = new Set(["id", "ref", "note", "findingIds", "runId", "flowId", "stepId", "fixture", "ruleId", "planId", "planHash"]);
+const IDENTIFIER_KEYS = new Set(["id", "ref", "note", "findingIds", "runId", "flowId", "stepId", "fixture", "ruleId", "planId", "planHash", "cassetteKey"]);
 
 /** Deep-copies a JSON-like value with every string scrubbed, except the identifier keys. */
 export function scrubReport<T>(value: T, key?: string): T {

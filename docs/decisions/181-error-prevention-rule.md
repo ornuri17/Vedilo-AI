@@ -29,3 +29,5 @@ Date: 2027-01-01 · Status: Agent-decided (tech lead on #76, "Card L9"; engineer
 
 - The limits of decision #104 hold: names only, no legal wording tagged, no confirmation after the press, any checkbox or popup counts.
 - A view state is asked about once per run, but each new state asks again (fx-60's tab and submit states ask the same question, which replays from one recorded answer).
+
+**After merging main (#239).** The model-judged rule list moved from the deleted `cassette-coverage.ts` to `MODEL_JUDGED_RULES` in `packages/benchmark/src/metrics.ts`, so `rule.forms.error-prevention` is added there, last, in `CHECKS` order. `bench score` now fails if 3.3.4 misses fx-59 or fx-60, or flags any fixture that seeds no 3.3.4 defect.
