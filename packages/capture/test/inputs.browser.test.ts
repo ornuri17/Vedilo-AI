@@ -471,7 +471,8 @@ describe("the change-of-context record over the fixture pages", () => {
     // No fixture page changes the context on input: each one with a checkbox changes it and puts it
     // back, and no control is skipped. A new result here needs a look before the rules land
     // (decision 0007 if a frozen fixture fails one).
-    const noControl = new Set(["fx-20", "fx-23", "fx-25", "fx-26", ...Array.from({ length: 10 }, (_, index) => `fx-${34 + index}`)]);
+    // fx-59 swaps fx-01's checkbox for card fields and fx-60 is fx-36 with a delete section (issue #181).
+    const noControl = new Set(["fx-20", "fx-23", "fx-25", "fx-26", ...Array.from({ length: 10 }, (_, index) => `fx-${34 + index}`), "fx-59", "fx-60"]);
     for (const outcome of outcomes) expect(outcome.inputs, outcome.id).toEqual([noControl.has(outcome.id) ? "changes= skipped=" : "changes=checkbox:true skipped="]);
   });
 });
