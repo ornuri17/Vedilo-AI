@@ -228,10 +228,14 @@ describe("text probes over the fixture pages", () => {
     }));
     outcomes.sort((a, b) => a.id.localeCompare(b.id));
     expect(outcomes.filter((outcome) => outcome.error)).toEqual([]);
-    // Every fixture's text wraps and grows; a new result here needs a look before the rules land
-    // (decision 0007 if a frozen fixture fails one).
-    for (const outcome of outcomes) {
-      expect(outcome.results, outcome.id).toEqual(["text-resize reached=true clipped= overlaps= hidden=0 notCompared=0", "text-spacing reached=true clipped= overlaps= hidden=0 notCompared=0"]);
-    }
+    // Every fixture's text wraps and grows but the two that seed these rules (issue #188): fx-66's
+    // notice in a box 4vh tall at 200% zoom, and the last line of fx-67's summary in a box 3.8em tall
+    // with the 1.4.12 spacing. A new result here needs a look (decision 0007 if a frozen fixture fails one).
+    const clean = ["text-resize reached=true clipped= overlaps= hidden=0 notCompared=0", "text-spacing reached=true clipped= overlaps= hidden=0 notCompared=0"];
+    const seeded: Record<string, string[]> = {
+      "fx-66": ["text-resize reached=true clipped=Scheduled maintenance on Sunday from 02:00 to 04:00 UTC. Your saved work is kept overlaps= hidden=0 notCompared=0", clean[1]!],
+      "fx-67": [clean[0]!, "text-spacing reached=true clipped=2 GB of storage overlaps= hidden=0 notCompared=0"],
+    };
+    for (const outcome of outcomes) expect(outcome.results, outcome.id).toEqual(seeded[outcome.id] ?? clean);
   });
 });

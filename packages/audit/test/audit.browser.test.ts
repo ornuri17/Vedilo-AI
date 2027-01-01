@@ -172,7 +172,8 @@ describe("what audit reports", () => {
     // And 3.3.4 (#181), whose consequence tags only a planned run reads: no criterion is left to a person.
     // 1.4.10 and 1.3.4 have their rules now (#187), which audit never runs: two fewer not built yet.
     expect(counts["needs a person"]).toBe(0);
-    expect(counts["not built yet"]).toBe(28);
+    // 1.4.4 and 1.4.12 have their rules now (#188), which audit never runs either: two fewer again.
+    expect(counts["not built yet"]).toBe(26);
   });
 });
 

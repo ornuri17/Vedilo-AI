@@ -470,6 +470,30 @@
         "fx-60.p4"
       ]
     },
+    "rule.text.resize": {
+      "fixtures": [
+        "fx-66",
+        "fx-68"
+      ],
+      "defects": [
+        "fx-66.d1"
+      ],
+      "passes": [
+        "fx-68.p1"
+      ]
+    },
+    "rule.text.spacing": {
+      "fixtures": [
+        "fx-67",
+        "fx-68"
+      ],
+      "defects": [
+        "fx-67.d1"
+      ],
+      "passes": [
+        "fx-68.p2"
+      ]
+    },
     "rule.timing.meta-refresh": {
       "fixtures": [
         "fx-53",

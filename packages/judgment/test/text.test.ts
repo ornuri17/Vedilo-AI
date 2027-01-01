@@ -1,6 +1,6 @@
 // The 1.4.4 and 1.4.12 checks on hand-built text-resize and text-spacing probes (decision #144).
-// Their rules aren't in kb/rules yet, so the tests define them here, and the checks are exported
-// but kept out of CHECKS.
+// The tests define their rules here, so a change to a rule file doesn't change them; the checks are
+// in CHECKS since their rules are in kb/rules (issue #188).
 
 import { describe, expect, it } from "vitest";
 import { RUN_STATES, type ProbeResult, type Rule, type TextClip, type TextComparison } from "@vedilo/shared";
@@ -42,9 +42,9 @@ const runResize = (probe: ResizeProbe) => textResize.run([observe(probe)], RESIZ
 const runSpacing = (probe: SpacingProbe) => textSpacing.run([observe(probe)], SPACING_RULE);
 
 describe("the text checks", () => {
-  it("are exported and not in CHECKS, since their rules aren't loaded yet", () => {
+  it("are in CHECKS, since their rules are in kb/rules (issue #188)", () => {
     expect(TEXT_CHECKS.map((check) => check.ruleId)).toEqual(["rule.text.resize", "rule.text.spacing"]);
-    for (const check of TEXT_CHECKS) expect(CHECKS).not.toContain(check);
+    for (const check of TEXT_CHECKS) expect(CHECKS).toContain(check);
   });
 
   it("never emit more than suspected", () => {
@@ -74,6 +74,25 @@ describe("rule.text.resize check", () => {
   it("gives each condition its own result, and no pass beside them", () => {
     const results = runResize(resizeProbe({ clipped: [cut("price", "Ten dollars")], overlaps: [{ first: { key: "plan", role: "StaticText", name: "Basic plan" }, second: { key: "price", role: "StaticText", name: "Ten dollars" }, area: 80 }], notCompared: 3 }));
     expect(results.map((entry) => entry.verdict)).toEqual(["suspected_failure", "suspected_failure"]);
+  });
+
+  it("is inconclusive, never a failure or a pass, when 200% of the run's window is under 320 CSS px wide (issue #188)", () => {
+    // A small-320 run at 200% is 160 CSS px wide; a 639 px window is 320 once rounded up, 638 is not.
+    const cases: [number, number, "inconclusive" | "suspected_failure" | "pass"][] = [
+      [320, 0, "inconclusive"], [320, 1, "inconclusive"], [480, 1, "inconclusive"], [638, 1, "inconclusive"],
+      [640, 1, "suspected_failure"], [640, 0, "pass"], [1280, 1, "suspected_failure"], [1440, 0, "pass"],
+    ];
+    for (const [width, clipped, verdict] of cases) {
+      const state = { ...RUN_STATES["zoom-200"], viewport: { width, height: 568 } };
+      const results = runResize(resizeProbe({ state, clipped: clipped ? [cut("price", "Ten dollars")] : [] }));
+      expect(results.map((entry) => entry.verdict), `${width} px, ${clipped} cut off`).toEqual([verdict]);
+      if (verdict === "inconclusive") expect(results[0]!.observed).toBe(`at 200% zoom this ${width} px window lays the page out ${Math.round(width / 2)} CSS px wide, narrower than the 320 CSS px WCAG asks content to work at (1.4.10), so what is cut off there isn't measured against the rule; it is tested in a desktop window`);
+    }
+  });
+
+  it("judges the 1.4.12 spacing in a small window too, since it has no zoom", () => {
+    const state = { ...RUN_STATES["text-spacing"], viewport: { width: 320, height: 568 } };
+    expect(runSpacing(spacingProbe({ state, clipped: [cut("price", "Ten dollars")] })).map((entry) => entry.verdict)).toEqual(["suspected_failure"]);
   });
 
   it("is inconclusive when the zoom didn't take, never a pass", () => {

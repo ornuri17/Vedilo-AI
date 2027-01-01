@@ -1,0 +1,23 @@
+{
+  "fixture": "fx-67",
+  "title": "fx-01 with a plan summary under the lead in a box three lines tall at its own line height that hides its overflow, so with the 1.4.12 spacing its last line is cut off",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-67.d1",
+      "wcag": "1.4.12",
+      "verdict": "suspected_failure",
+      "rule": "rule.text.spacing",
+      "severity": "serious",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The summary Free plan, Up to 3 projects, 2 GB of storage is three lines at line-height 1.25 in a paragraph 3.8em tall with overflow: hidden. With the 1.4.12 line height of 1.5 the three lines need 4.5em, and close to half of the last line, 2 GB of storage, is cut off. Zoom doesn't change it, since the height is in em. Suspected, the rule's cap. Page scope, since the finding names a text node."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

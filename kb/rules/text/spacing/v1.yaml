@@ -1,0 +1,36 @@
+id: rule.text.spacing
+version: 1
+wcag: ["1.4.12"]
+appliesWhen:
+  - the view as loaded is put in the text-spacing run state (line height 1.5 times the font size, 2 times after paragraphs, letter spacing 0.12 and word spacing 0.16 times, on every element) with the text-spacing probe, and its text compared with the run's own layout
+preconditions:
+  - the text-spacing probe put the page in text-spacing, measured that the spacing took, read it there, and took it off again; a page it can't put back, or whose text keeps spacing it didn't have, ends the flow in environment_error, never in a finding
+  - text is each text node of the view with a box, read as the same node in the run's layout, in the state and once put back; a line of text is cut off when at least a quarter of its box is hidden by a box around it that hides its overflow, or by the view's edge where the page can't be scrolled to it
+requiredEvidence:
+  suspected_failure:
+    - with the 1.4.12 spacing a text is cut off, by a box that hides its overflow or by the view's edge, that is shown whole with the page's own spacing before and after the probe
+    - or with the 1.4.12 spacing two texts overlap, by at least a quarter of the smaller one's line box, that don't overlap with the page's own spacing before and after the probe
+  pass:
+    - with the 1.4.12 spacing no text shown whole with the page's own spacing is cut off or overlaps another, every text shown with the page's own spacing is shown with it, and every text was compared; this holds for the run's window size only
+acceptedImplementations:
+  - text that wraps onto more lines and a box that grows with it (a min-height, not a height)
+  - a box that hides its overflow and scrolls on that axis, since a reader scrolls to the rest
+  - text already cut off with the page's own spacing (an ellipsis, a visually hidden label), which the spacing doesn't change
+  - content that changes by itself between the two reads with the page's own spacing (a timer, a rotating banner), which nothing ties to the spacing
+notThisRule:
+  - text cut off or overlapping at 200% zoom (rule.text.resize, 1.4.4)
+  - text past the page's edge, or content lost, at 320 CSS px wide (rule.layout.reflow, 1.4.10)
+  - text too low in contrast to read (1.4.3, outside phase 1)
+inconclusiveWhen:
+  - the page couldn't be put in text-spacing, such as a page whose own !important rules keep their spacing, which a user's style sheet may still override
+  - nothing is cut off or overlaps, but text shown with the page's own spacing isn't shown with the 1.4.12 spacing
+  - nothing is cut off or overlaps, but some text couldn't be compared (the page replaced it during the probe, or it is past the probe's 2,000 texts), or the view has no text
+limitations:
+  - the spacing is applied as one style sheet on every element; a language or script the criterion exempts is not told apart
+  - the probe measures boxes, not what a reader can still read, so a finding is at most suspected; whether the lost part matters is a person's
+  - only whether a text is cut off is compared, not how much, so text cut off with the page's own spacing and cut off more with the 1.4.12 spacing is not reported
+  - clip-path, mask and an element covered by an opaque one are not read as cutting text off, and text drawn over a control or an image is not counted as overlap
+  - text inside a form field (its value or placeholder) is not measured
+  - only the view as loaded is measured with the spacing; states reached later in a flow (errors, dialogs, next steps) are not
+  - at most 50 items are kept in each list of a result
+minEvidenceStrength: browser_interaction

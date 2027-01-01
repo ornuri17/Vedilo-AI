@@ -36,6 +36,8 @@ defaults:
   rule.timing.page-timer: serious
   rule.layout.reflow: serious
   rule.layout.orientation: serious
+  rule.text.resize: serious
+  rule.text.spacing: serious
 # A finding whose defect stops a keyboard user completing the flow is raised to this severity.
 escalations:
   blocksKeyboardCompletion: critical
