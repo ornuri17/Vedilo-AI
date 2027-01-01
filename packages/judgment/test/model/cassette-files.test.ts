@@ -1,13 +1,14 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CassetteStore, DEFAULT_CASSETTE_DIR, DESCRIPTIVE_PROMPT_VERSION, ERROR_SUGGESTION_PROMPT_VERSION, PAGE_TIMER_PROMPT_VERSION, requestKey, scrubRequest } from "../../src/index.ts";
+import { CassetteStore, DEFAULT_CASSETTE_DIR, DESCRIPTIVE_PROMPT_VERSION, ERROR_PREVENTION_PROMPT_VERSION, ERROR_SUGGESTION_PROMPT_VERSION, PAGE_TIMER_PROMPT_VERSION, requestKey, scrubRequest } from "../../src/index.ts";
 import { rules } from "../fakes.ts";
 
 const CURRENT_PROMPT: Record<string, string> = {
   "rule.forms.error-suggestion": ERROR_SUGGESTION_PROMPT_VERSION,
   "rule.labels.descriptive": DESCRIPTIVE_PROMPT_VERSION,
   "rule.timing.page-timer": PAGE_TIMER_PROMPT_VERSION,
+  "rule.forms.error-prevention": ERROR_PREVENTION_PROMPT_VERSION,
 };
 
 describe("the committed cassettes", () => {

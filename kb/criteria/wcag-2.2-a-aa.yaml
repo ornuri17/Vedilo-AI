@@ -8,7 +8,7 @@
 #   vediloCan: flag    Vedilo can at most flag it; a person must check it (personReason, lookAt).
 # A new rule also edits this list and bumps `version`; so does any other change to it.
 format: ally-ai.criteria/v1
-version: 6
+version: 7
 criteria:
   - id: "1.1.1"
     title: Non-text Content
@@ -329,7 +329,7 @@ criteria:
     level: AA
     url: https://www.w3.org/WAI/WCAG22/Understanding/error-prevention-legal-financial-data
     vediloCan: flag
-    rules: []
+    rules: [rule.forms.error-prevention]
     personReason: Whether a submission can really be reversed is known by the site's owner, whether a page is legal or financial is a judgement, and Vedilo never presses a button that pays or deletes.
     lookAt: Steps that pay, sign, delete or change account data, and whether they offer a review, a confirmation or an undo.
   - id: "3.3.7"

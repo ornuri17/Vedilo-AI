@@ -57,6 +57,7 @@ export const PHASE1_CRITERIA: readonly Phase1Criterion[] = [
   { id: "3.3.1", title: "Error Identification", level: "A", method: "Error described in text and names the field", cap: "confirmed_failure" },
   { id: "3.3.2", title: "Labels or Instructions", level: "A", method: "Label or instruction present for each input", cap: "confirmed_failure" },
   { id: "3.3.3", title: "Error Suggestion", level: "AA", method: "LLM judges whether the error says how to fix it", cap: "suspected_failure" },
+  { id: "3.3.4", title: "Error Prevention (Legal, Financial, Data)", level: "AA", method: "The controls on each view whose name would pay or delete, and the submit of a form with card fields, tagged and never pressed; code clears one that opens a popup or sits in a form with a checkbox, and the LLM judges from the view's names whether the rest commit with no review, confirmation or undo shown", cap: "suspected_failure", noPass: true },
   { id: "3.3.7", title: "Redundant Entry", level: "A", method: "Same information requested twice in one flow", cap: "suspected_failure" },
   { id: "3.3.8", title: "Accessible Authentication (Minimum)", level: "AA", method: "Paste and password managers allowed; CAPTCHA assessed separately", cap: "suspected_failure" },
   { id: "4.1.2", title: "Name, Role, Value", level: "A", method: "Every interactive element exposes name, role and state", cap: "confirmed_failure" },

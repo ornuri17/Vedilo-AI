@@ -4804,6 +4804,275 @@
           "findingIds": []
         }
       ]
+    },
+    {
+      "fixture": "fx-59",
+      "flows": [
+        {
+          "flowId": "fx-59-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-59-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-59-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-59-valid-submit",
+          "scenario": "valid-submit",
+          "status": "test_failure"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-59-f1",
+          "runId": "run_perfect",
+          "flowId": "fx-59-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.forms.error-prevention",
+            "version": 1
+          },
+          "wcag": [
+            "3.3.4"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "button",
+            "name": "Pay now",
+            "semanticKey": "fx-59:button:Pay now",
+            "treePath": "main/button"
+          },
+          "expected": "every tagged control opens a popup first or is in a form with a checkbox, or the model read the controls as committing nothing by themselves or the view as showing a review, a confirmation checkbox or an undo",
+          "observed": "Pay now submits the sign-up form, which now has card fields (cc-number, cc-exp, cc-csc) in place of the tips checkbox, and charges $60 at once: the form has no checkbox, the button no aria-haspopup, and the view shows no review step and no undo. It is never pressed. Suspected: a confirmation after the press, or a reversible charge, can't be ruled out from the page.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-59/fx-59-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "nothing that pays or deletes is ever pressed (the spec's never delete, pay), so a confirmation shown only after the press, such as a confirm dialog without aria-haspopup, a review page the button leads to or an undo message after it, isn't seen; that is why this rule is capped at suspected",
+            "whether a submission is reversible, or is checked for errors on the server, is known by the site's owner, not by the page",
+            "whether a page causes a legal commitment or a financial transaction at all is a judgement, so a person must still check every view this rule reads",
+            "legal steps with no pay or delete wording, such as Sign the contract, I agree or Submit application, and a Save that overwrites stored data, aren't tagged and aren't judged",
+            "the model sees names and roles, not the page's paragraphs, so a review shown only as text under a heading that doesn't say review or summary may be read as no review",
+            "any checkbox in the control's form counts as a confirmation, whatever it says, and any popup counts, whatever it holds"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [
+        {
+          "runId": "run_perfect",
+          "flowId": "fx-59-valid-submit",
+          "stepId": "s2",
+          "reason": "blocked_risk_class",
+          "detail": "The form's submit control, Pay now, gets the pay floor from the risk guard, which no flow allows (the spec's never: [delete, pay]), so every step that would submit the form stops before the press and its flow is parked. Everything before it is observed as usual, and nothing else on the page is a defect.",
+          "evidence": [
+            {
+              "kind": "screenshot",
+              "ref": "synthetic/fx-59/blocked_risk_class.png"
+            }
+          ]
+        }
+      ],
+      "coverage": [
+        {
+          "wcag": "3.3.4",
+          "ruleId": "rule.forms.error-prevention",
+          "scenario": "initial-state",
+          "outcome": "suspected_failure",
+          "findingIds": [
+            "fx-59-f1"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-60",
+      "flows": [
+        {
+          "flowId": "fx-60-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-60-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-60-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-60-valid-submit",
+          "scenario": "valid-submit",
+          "status": "test_failure"
+        },
+        {
+          "flowId": "fx-60-open-dialog",
+          "scenario": "open-dialog",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-60-f1",
+          "runId": "run_perfect",
+          "flowId": "fx-60-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.forms.error-prevention",
+            "version": 1
+          },
+          "wcag": [
+            "3.3.4"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "button",
+            "name": "Delete account",
+            "semanticKey": "fx-60:button:Delete account",
+            "treePath": "main/button"
+          },
+          "expected": "every tagged control opens a popup first or is in a form with a checkbox, or the model read the controls as committing nothing by themselves or the view as showing a review, a confirmation checkbox or an undo",
+          "observed": "Below Your data, a Delete your account section says it deletes the profile, projects, tasks and comments, and its Delete account button (no form, no aria-haspopup) deletes the account when pressed, with no confirmation dialog, checkbox or undo. It is never pressed. Suspected: a confirmation after the press can't be ruled out from the page.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-60/fx-60-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "nothing that pays or deletes is ever pressed (the spec's never delete, pay), so a confirmation shown only after the press, such as a confirm dialog without aria-haspopup, a review page the button leads to or an undo message after it, isn't seen; that is why this rule is capped at suspected",
+            "whether a submission is reversible, or is checked for errors on the server, is known by the site's owner, not by the page",
+            "whether a page causes a legal commitment or a financial transaction at all is a judgement, so a person must still check every view this rule reads",
+            "legal steps with no pay or delete wording, such as Sign the contract, I agree or Submit application, and a Save that overwrites stored data, aren't tagged and aren't judged",
+            "the model sees names and roles, not the page's paragraphs, so a review shown only as text under a heading that doesn't say review or summary may be read as no review",
+            "any checkbox in the control's form counts as a confirmation, whatever it says, and any popup counts, whatever it holds"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [
+        {
+          "runId": "run_perfect",
+          "flowId": "fx-60-valid-submit",
+          "stepId": "s2",
+          "reason": "blocked_risk_class",
+          "detail": "Delete account gets the delete floor from the risk guard, which no flow allows (the spec's never: [delete, pay]), so the dialog flows planned for it stop before the press and are parked. Everything else runs as on fx-36.",
+          "evidence": [
+            {
+              "kind": "screenshot",
+              "ref": "synthetic/fx-60/blocked_risk_class.png"
+            }
+          ]
+        }
+      ],
+      "coverage": [
+        {
+          "wcag": "3.3.4",
+          "ruleId": "rule.forms.error-prevention",
+          "scenario": "initial-state",
+          "outcome": "suspected_failure",
+          "findingIds": [
+            "fx-60-f1"
+          ]
+        },
+        {
+          "wcag": "2.1.1",
+          "ruleId": "rule.keyboard.widget-keys",
+          "scenario": "keyboard-traversal",
+          "outcome": "pass",
+          "findingIds": []
+        },
+        {
+          "wcag": "4.1.2",
+          "ruleId": "rule.controls.state-exposed",
+          "scenario": "keyboard-traversal",
+          "outcome": "pass",
+          "findingIds": []
+        },
+        {
+          "wcag": "2.4.3",
+          "ruleId": "rule.focus.dialog",
+          "scenario": "open-dialog",
+          "outcome": "pass",
+          "findingIds": []
+        },
+        {
+          "wcag": "1.3.1",
+          "ruleId": "rule.tables.structure",
+          "scenario": "initial-state",
+          "outcome": "pass",
+          "findingIds": []
+        }
+      ]
+    },
+    {
+      "fixture": "fx-61",
+      "flows": [
+        {
+          "flowId": "fx-61-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-61-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-61-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-61-valid-submit",
+          "scenario": "valid-submit",
+          "status": "test_failure"
+        }
+      ],
+      "findings": [],
+      "testFailures": [
+        {
+          "runId": "run_perfect",
+          "flowId": "fx-61-valid-submit",
+          "stepId": "s2",
+          "reason": "blocked_risk_class",
+          "detail": "As in fx-59: Pay now gets the pay floor, so every step that would submit the form stops before the press. Nothing on the page is a defect.",
+          "evidence": [
+            {
+              "kind": "screenshot",
+              "ref": "synthetic/fx-61/blocked_risk_class.png"
+            }
+          ]
+        }
+      ],
+      "coverage": [
+        {
+          "wcag": "3.3.4",
+          "ruleId": "rule.forms.error-prevention",
+          "scenario": "initial-state",
+          "outcome": "pass",
+          "findingIds": []
+        }
+      ]
     }
   ]
 }

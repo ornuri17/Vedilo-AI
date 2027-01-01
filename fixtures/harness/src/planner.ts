@@ -33,6 +33,7 @@ const SCENARIO_RULES: Record<Scenario, string[]> = {
     "rule.media.live-captions",
     "rule.timing.meta-refresh",
     "rule.timing.page-timer",
+    "rule.forms.error-prevention",
   ],
   "keyboard-traversal": ["rule.keyboard.operable", "rule.focus.order", "rule.focus.visible", "rule.focus.not-obscured", "rule.keyboard.widget-keys", "rule.controls.state-exposed"],
   "fill-form": ["rule.keyboard.operable", "rule.auth.paste-allowed"],

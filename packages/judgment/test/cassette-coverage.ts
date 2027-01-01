@@ -30,7 +30,7 @@ if (!guardLoad.ok) throw new Error(guardLoad.issues.join("; "));
 const modelLimits = limitsFromGuard(guardLoad.guards.model);
 
 /** The rules a model judges, and the fixtures whose expected.json seeds a defect under one: the only places that rule may find one. */
-const MODEL_RULES = ["rule.forms.error-suggestion", "rule.labels.descriptive", "rule.timing.page-timer"];
+const MODEL_RULES = ["rule.forms.error-suggestion", "rule.labels.descriptive", "rule.timing.page-timer", "rule.forms.error-prevention"];
 function seededFor(fixture: string, ruleId: string): boolean {
   const expected = JSON.parse(readFileSync(join(FIXTURES_DIR, fixture, "expected.json"), "utf8")) as { defects: { rule: string }[] };
   return expected.defects.some((defect) => defect.rule === ruleId);

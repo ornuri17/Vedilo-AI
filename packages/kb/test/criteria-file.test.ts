@@ -22,8 +22,8 @@ const LEVEL_AA = [
 ];
 // The criteria of feature L (#76): Vedilo can at most flag them, and a person must check them.
 const FLAG_ONLY = ["1.2.1", "1.2.2", "1.2.3", "1.2.4", "1.2.5", "2.2.1", "2.3.1", "3.3.4"];
-// The flag criteria that have a rule, so they read "flagged only" (2.3.1 since issue #173, 1.2.1 to 1.2.5 since #179, 2.2.1 since #180).
-const FLAGGED_WITH_RULES = ["1.2.1", "1.2.2", "1.2.3", "1.2.4", "1.2.5", "2.2.1", "2.3.1"];
+// The flag criteria that have a rule, so they read "flagged only" (2.3.1 since issue #173, 1.2.1 to 1.2.5 since #179, 2.2.1 since #180, 3.3.4 since #181): all of them.
+const FLAGGED_WITH_RULES = ["1.2.1", "1.2.2", "1.2.3", "1.2.4", "1.2.5", "2.2.1", "2.3.1", "3.3.4"];
 
 /** WCAG order: compare each part of the number as a number, so 1.4.10 comes after 1.4.4. */
 const byNumber = (a: string, b: string) => {
@@ -80,7 +80,7 @@ describe("kb/criteria/wcag-2.2-a-aa.yaml", () => {
     const rows = criterionStatuses(realList(), rules.registry);
     expect(rows.map((row) => row.criterion.id)).toEqual([...LEVEL_A, ...LEVEL_AA].sort(byNumber));
     for (const row of rows) expect(CRITERION_STATUSES, row.criterion.id).toContain(row.status);
-    expect(countStatuses(rows)).toEqual({ settled: 17, "flagged only": 7, "needs a person": 1, "not built yet": 30 });
+    expect(countStatuses(rows)).toEqual({ settled: 17, "flagged only": 8, "needs a person": 0, "not built yet": 30 });
     expect(rows.filter((row) => row.status === "flagged only").map((row) => row.criterion.id)).toEqual(FLAGGED_WITH_RULES);
     expect(rows.filter((row) => row.status === "needs a person").map((row) => row.criterion.id)).toEqual(FLAG_ONLY.filter((id) => !FLAGGED_WITH_RULES.includes(id)));
   });

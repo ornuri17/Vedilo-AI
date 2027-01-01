@@ -112,3 +112,4 @@ The fixtures that exercise each rule are in `coverage.json`.
 | `rule.media.live-captions` | 1.2.4 |
 | `rule.timing.meta-refresh` | 2.2.1 |
 | `rule.timing.page-timer` | 2.2.1 |
+| `rule.forms.error-prevention` | 3.3.4 |

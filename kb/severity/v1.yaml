@@ -7,6 +7,7 @@ defaults:
   rule.forms.error-associated: moderate
   rule.forms.error-described-in-text: serious
   rule.forms.error-suggestion: moderate
+  rule.forms.error-prevention: serious
   rule.forms.input-purpose: moderate
   rule.forms.redundant-entry: minor
   rule.controls.accessible-name: serious

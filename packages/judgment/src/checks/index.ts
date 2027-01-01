@@ -4,6 +4,7 @@ import type { Check } from "../types.ts";
 import { AUTH_CHECKS } from "./auth.ts";
 import { CONTROLS_CHECKS } from "./controls.ts";
 import { DESCRIPTIVE_CHECKS } from "./descriptive.ts";
+import { ERROR_PREVENTION_CHECKS } from "./error-prevention.ts";
 import { ERROR_SUGGESTION_CHECKS } from "./error-suggestion.ts";
 import { FOCUS_CHECKS } from "./focus.ts";
 import { FLASH_CHECKS } from "./flash.ts";
@@ -20,7 +21,7 @@ import { WIDGET_CHECKS } from "./widgets.ts";
 export const CHECKS: Check[] = [
   ...FORMS_CHECKS, ...CONTROLS_CHECKS, ...KEYBOARD_CHECKS, ...FOCUS_CHECKS, ...READING_CHECKS, ...AUTH_CHECKS, ...STATUS_CHECKS,
   ...ERROR_SUGGESTION_CHECKS, ...DESCRIPTIVE_CHECKS, contentOnHover, ...WIDGET_CHECKS, ...FLASH_CHECKS,
-  ...MEDIA_CHECKS, ...REFRESH_CHECKS, ...TIMING_CHECKS,
+  ...MEDIA_CHECKS, ...REFRESH_CHECKS, ...TIMING_CHECKS, ...ERROR_PREVENTION_CHECKS,
 ];
 
 /** The checks that never ask a model: for tests on inline pages, which have no recorded answers. */
@@ -44,5 +45,4 @@ export { TEXT_CHECKS, textResize, textSpacing } from "./text.ts";
 export { TIMING_CHECKS, pageTimer, PAGE_TIMER_PROMPT_VERSION } from "./timing.ts";
 export { MEDIA_CHECKS, alternativePresent, captionsPresent, descriptionOrAlternative, audioDescription, liveCaptions } from "./media.ts";
 export { REFRESH_CHECKS, metaRefresh, TWENTY_HOURS_S } from "./refresh.ts";
-// Exported but not in CHECKS until its rule is in kb/rules (decision #104).
 export { ERROR_PREVENTION_CHECKS, errorPrevention, ERROR_PREVENTION_PROMPT_VERSION } from "./error-prevention.ts";

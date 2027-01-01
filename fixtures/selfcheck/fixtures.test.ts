@@ -2,6 +2,8 @@
 // the Chromium the agent will use. This is test code for our own benchmark pages, not agent code,
 // so it may refer to fixture specifics. Input goes through page.keyboard, as the agent's will.
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -163,7 +165,7 @@ describe("every fixture", () => {
 
   it("has a valid expected.json", () => {
     expect(issues).toEqual([]);
-    expect(fixtures).toHaveLength(58);
+    expect(fixtures).toHaveLength(61);
   });
 
   it("is served page-only: expected.json and other files are refused", async () => {
@@ -1788,6 +1790,151 @@ describe("timing fixtures (2.2.1, issue #180)", () => {
       await to(20 * 60 * MINUTE);
       expect(await state(page)).toEqual(after);
       expect(navigations).toEqual([]);
+    });
+  });
+});
+
+describe("error prevention fixtures (3.3.4, issue #181)", () => {
+  // Read from each page's own markup and its own script, with plain Playwright, not with the
+  // executor's consequence tags or the check. The self-check presses Pay now and Delete account on
+  // our own pages to show what the page does next; no agent run ever presses them.
+  const page = (id: string) => readFileSync(join(FIXTURES_DIR, id, "index.html"), "utf8");
+  /** `text` with each of `parts` taken out once, so a fixture diffs against its base by exactly those parts. */
+  const without = (text: string, parts: string[]) =>
+    parts.reduce((rest, part) => {
+      expect(rest.split(part)).toHaveLength(2);
+      return rest.replace(part, "");
+    }, text);
+
+  /** What the form holds, as the page's own markup says: its submit control, card fields, checkboxes and popups. */
+  const formFacts = (p: Page) =>
+    p.locator("form").evaluate((form) => ({
+      submit: Array.from(form.querySelectorAll('button[type="submit"]'), (button) => ({ name: button.textContent?.trim(), popup: button.getAttribute("aria-haspopup") })),
+      cardFields: Array.from(form.querySelectorAll("input[autocomplete]"), (input) => input.getAttribute("autocomplete")!).filter((token) => token.startsWith("cc-")),
+      checkboxes: Array.from(form.querySelectorAll('input[type="checkbox"]'), (box) => ({ id: box.id, required: (box as HTMLInputElement).required, label: (box as HTMLInputElement).labels?.[0]?.textContent?.trim() })),
+      headings: Array.from(document.querySelectorAll("h1, h2, h3"), (heading) => heading.textContent?.trim()),
+    }));
+
+  /** Counts every dialog the page shows and every window.confirm, alert or prompt it calls, from page load. */
+  const watchConfirmations = (p: Page) =>
+    p.evaluate(() => {
+      const calls: string[] = [];
+      for (const name of ["confirm", "alert", "prompt"] as const) {
+        const original = window[name];
+        (window as unknown as Record<string, unknown>)[name] = (...args: unknown[]) => {
+          calls.push(name);
+          return (original as (...a: unknown[]) => unknown).apply(window, args);
+        };
+      }
+      (window as unknown as { __confirmations: () => string[] }).__confirmations = () => [
+        ...calls,
+        ...Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"], dialog'))
+          .filter((dialog) => (dialog as HTMLElement).offsetParent !== null || (dialog as HTMLDialogElement).open)
+          .map((dialog) => `dialog ${dialog.getAttribute("aria-labelledby") ?? ""}`),
+      ];
+    });
+  const confirmations = (p: Page) => p.evaluate(() => (window as unknown as { __confirmations: () => string[] }).__confirmations());
+
+  async function fillPayment(p: Page) {
+    await fillValidDetails(p);
+    await p.keyboard.press("Tab");
+    await p.keyboard.type("4242424242424242");
+    await p.keyboard.press("Tab");
+    await p.keyboard.type("04/29");
+    await p.keyboard.press("Tab");
+    await p.keyboard.type("123");
+  }
+
+  it("fx-59: fx-01 with the tips checkbox replaced by three card fields, a new lead and Pay now as the submit; nothing else differs", () => {
+    const fx01 = page("fx-01");
+    const fx59 = page("fx-59");
+    const tips = '    <div class="check">\n      <input id="tips" name="tips" type="checkbox">\n      <label for="tips">Email me product tips (optional)</label>\n    </div>\n';
+    expect(fx01).toContain(tips);
+    const base = fx01
+      .replace(tips, "")
+      .replace("Plan projects with your team. Setup takes about a minute.", "")
+      .replace('class="primary">Create account</button>', 'class="primary"></button>');
+    const cardFields = fx59.slice(fx59.indexOf('    <div class="field">\n      <label for="card-number">'), fx59.indexOf('    <p class="terms">'));
+    const cardChecks = fx59.slice(fx59.indexOf('    {\n      input: document.getElementById("card-number")'), fx59.indexOf("  ];"));
+    const seeded = without(fx59, [cardFields, cardChecks])
+      .replace("Brightlane Team for 5 people: $60 is charged today, then every month.", "")
+      .replace('class="primary">Pay now</button>', 'class="primary"></button>');
+    expect(seeded).toBe(base);
+  });
+
+  it("fx-59: Pay now submits a form with card fields and no checkbox, opens no popup, and the view has no review heading", async () => {
+    await withFixture("fx-59", async (p) => {
+      expect(await formFacts(p)).toEqual({
+        submit: [{ name: "Pay now", popup: null }],
+        cardFields: ["cc-number", "cc-exp", "cc-csc"],
+        checkboxes: [],
+        headings: ["Create your account", "Terms of Service"],
+      });
+      expect(await text(p, ".lead")).toBe("Brightlane Team for 5 people: $60 is charged today, then every month.");
+      expect(await tabSequence(p, 11)).toEqual(["full-name", "email", "password", "card-number", "card-expiry", "card-csc", "open-terms", "Pay now", "Privacy", "Help", "Contact"]);
+    });
+  });
+
+  it("fx-59: one Enter on Pay now with valid details goes straight to the success message, with no dialog, confirm or review step first", async () => {
+    await withFixture("fx-59", async (p) => {
+      await watchConfirmations(p);
+      await fillPayment(p);
+      expect(await tabTo(p, "button[type=submit]")).toBe(true);
+      await p.keyboard.press("Enter");
+      await expect.poll(() => text(p, "#signup-status")).toBe("Check your email. We sent you a link to confirm your account.");
+      expect(await confirmations(p)).toEqual([]);
+      expect(await formFacts(p)).toMatchObject({ headings: ["Create your account", "Terms of Service"] });
+    });
+  });
+
+  it("fx-60: fx-36 plus a Delete your account section and the listener of its button; nothing else differs", () => {
+    const fx60 = page("fx-60");
+    const section = fx60.slice(fx60.indexOf("  <section>\n    <h2>Delete your account</h2>"), fx60.indexOf("</main>"));
+    const listener = '\n  document.getElementById("delete-account").addEventListener("click", () => {\n    settingsStatus.textContent = "Your account has been deleted.";\n  });\n';
+    expect(without(fx60, [section, listener])).toBe(page("fx-36"));
+  });
+
+  it("fx-60: Delete account is in no form and opens no popup, and one Enter deletes the account with no dialog, confirm or undo", async () => {
+    await withFixture("fx-60", async (p) => {
+      const button = p.getByRole("button", { name: "Delete account" });
+      expect(await button.evaluate((element) => ({ form: element.closest("form") !== null, popup: element.getAttribute("aria-haspopup") }))).toEqual({ form: false, popup: null });
+      await watchConfirmations(p);
+      expect(await tabTo(p, "#delete-account")).toBe(true);
+      await p.keyboard.press("Enter");
+      await expect.poll(() => text(p, "#settings-status")).toBe("Your account has been deleted.");
+      expect(await confirmations(p)).toEqual([]);
+      // The view offers nothing to undo it: its buttons are fx-36's and Delete account.
+      expect(await p.locator("main button:visible").evaluateAll((buttons) => buttons.map((b) => b.textContent?.trim()))).toEqual(["Profile", "Notifications", "Billing", "Save changes", "Download your data", "Delete account"]);
+    });
+  });
+
+  it("fx-61: fx-59 plus a Review your order summary, a required confirmation checkbox with its error, and their styles; nothing else differs", () => {
+    const fx61 = page("fx-61");
+    const styles = fx61.slice(fx61.indexOf("  .review {"), fx61.indexOf("</style>"));
+    const review = fx61.slice(fx61.indexOf('    <div class="review">'), fx61.indexOf('    <p class="terms">'));
+    const check = fx61.slice(fx61.indexOf('    {\n      input: document.getElementById("confirm-order")'), fx61.indexOf("  ];"));
+    expect(without(fx61, [styles, review, check])).toBe(page("fx-59"));
+  });
+
+  it("fx-61: Pay now's form has a required confirmation checkbox under Review your order, and Pay now with it unticked shows an error, not the success", async () => {
+    await withFixture("fx-61", async (p) => {
+      expect(await formFacts(p)).toEqual({
+        submit: [{ name: "Pay now", popup: null }],
+        cardFields: ["cc-number", "cc-exp", "cc-csc"],
+        checkboxes: [{ id: "confirm-order", required: true, label: "I have reviewed my order and agree to pay $60 today and every month" }],
+        headings: ["Create your account", "Review your order", "Terms of Service"],
+      });
+      expect(await p.locator(".review dl").evaluate((list) => Array.from(list.children, (item) => item.textContent?.trim()))).toEqual(["Plan", "Brightlane Team", "Seats", "5, at $12 each", "Charged today", "$60", "Then", "$60 every month, until you cancel"]);
+      await fillPayment(p);
+      expect(await tabTo(p, "button[type=submit]")).toBe(true);
+      await p.keyboard.press("Enter");
+      await expect.poll(() => text(p, "#confirm-order-error")).toBe("Tick the box to confirm your order.");
+      expect(await text(p, "#signup-status")).toBe("");
+      expect(await tabTo(p, "#confirm-order")).toBe(true);
+      await p.keyboard.press("Space");
+      expect(await tabTo(p, "button[type=submit]")).toBe(true);
+      await p.keyboard.press("Enter");
+      await expect.poll(() => text(p, "#signup-status")).toBe("Check your email. We sent you a link to confirm your account.");
     });
   });
 });

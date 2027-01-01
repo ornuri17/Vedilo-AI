@@ -10,7 +10,7 @@ The core invariant applies throughout: the agent decides where and when to test,
 
 ## WCAG scope
 
-Phase 1 covers 24 WCAG 2.2 AA criteria: the 16 chosen for sign-up flows, 1.4.13 (issue #145), the first added toward every A and AA criterion, 2.3.1 (issue #173), the first that Vedilo can only flag, 1.2.1 to 1.2.5 (issue #179), media alternatives, captions and descriptions, and 2.2.1 (issue #180), time limits, which Vedilo can only flag too. Each one has a cap on the strongest verdict tree evidence can support, and anything above that cap needs a person or phase 2. A criterion marked *flagged only* never reads pass: a clean check on it reads not tested, with what was checked, and a person decides (decision 0054).
+Phase 1 covers 25 WCAG 2.2 AA criteria: the 16 chosen for sign-up flows, 1.4.13 (issue #145), the first added toward every A and AA criterion, 2.3.1 (issue #173), the first that Vedilo can only flag, 1.2.1 to 1.2.5 (issue #179), media alternatives, captions and descriptions, 2.2.1 (issue #180), time limits, and 3.3.4 (issue #181), steps that pay or delete, which Vedilo can only flag too. Each one has a cap on the strongest verdict tree evidence can support, and anything above that cap needs a person or phase 2. A criterion marked *flagged only* never reads pass: a clean check on it reads not tested, with what was checked, and a person decides (decision 0054).
 
 | Criterion | Level | Phase 1 method | Highest phase 1 verdict |
 | --- | --- | --- | --- |
@@ -34,6 +34,7 @@ Phase 1 covers 24 WCAG 2.2 AA criteria: the 16 chosen for sign-up flows, 1.4.13 
 | 3.3.1 Error Identification | A | Error described in text and names the field | Confirmed |
 | 3.3.2 Labels or Instructions | A | Label or instruction present for each input | Confirmed |
 | 3.3.3 Error Suggestion | AA | LLM judges whether the error says how to fix it | Suspected |
+| 3.3.4 Error Prevention (Legal, Financial, Data) | AA | The controls on each view whose name would pay or delete, and the submit of a form with card fields, tagged and never pressed; code clears one that opens a popup or sits in a form with a checkbox, and the LLM judges from the view's names whether the rest commit with no review, confirmation or undo shown | Suspected, flagged only: a confirmation after the press isn't seen, and whether a submission is reversible is the site owner's to say |
 | 3.3.7 Redundant Entry | A | Same information requested twice in one flow | Suspected |
 | 3.3.8 Accessible Authentication (Minimum) | AA | Paste and password managers allowed; CAPTCHA assessed separately | Suspected |
 | 4.1.2 Name, Role, Value | A | Every interactive element exposes name, role and state | Confirmed |

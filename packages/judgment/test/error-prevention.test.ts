@@ -1,33 +1,16 @@
-// The 3.3.4 check on hand-built consequence tags (decision #104). Its rule isn't in kb/rules yet, so
-// the tests define one here, and the check is exported but kept out of CHECKS. The model is a fake
-// provider; a replay miss comes from an empty cassette store.
+// The 3.3.4 check on hand-built consequence tags (decision #104), with its rule from kb/rules
+// (issue #181). The model is a fake provider; a replay miss comes from an empty cassette store.
 
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { createRegistry } from "@vedilo/kb";
-import type { ConsequenceControl, ConsequenceForm, Rule } from "@vedilo/shared";
+import type { ConsequenceControl, ConsequenceForm } from "@vedilo/shared";
 import { CassetteStore, CHECKS, createModelPort, ERROR_PREVENTION_CHECKS, ERROR_PREVENTION_PROMPT_VERSION, errorPrevention, judge, MODEL_CONFIDENCE, type ModelPort } from "../src/index.ts";
 import { fakeObservation, fakeSnapshot, rules } from "./fakes.ts";
 import { fakeProvider, LIMITS } from "./model/helpers.ts";
 
-const RULE: Rule = {
-  id: "rule.forms.error-prevention",
-  version: 1,
-  wcag: ["3.3.4"],
-  appliesWhen: ["a view has a control that would pay or delete, or a form that takes card details"],
-  preconditions: ["nothing that pays or deletes is pressed"],
-  requiredEvidence: {
-    suspected_failure: ["a control that commits money, a legal agreement or a change to stored data, with no review, confirmation checkbox or undo shown, no checkbox in its form and no aria-haspopup"],
-    pass: ["a review step, a confirmation checkbox or an undo is shown"],
-  },
-  acceptedImplementations: [],
-  notThisRule: [],
-  inconclusiveWhen: ["no model answer for a tagged view", "aria-haspopup couldn't be read"],
-  limitations: ["test rule"],
-  minEvidenceStrength: "dom",
-};
+const RULE = rules.latest("rule.forms.error-prevention")!;
 
 const BOUNDS = { x: 0, y: 0, width: 100, height: 20 };
 const view = (extra: { key: string; role: string; name: string }[] = []) =>
@@ -82,15 +65,25 @@ describe("rule.forms.error-prevention check", () => {
     expect(before).toContain("Would pressing one of these controls commit money");
   });
 
-  it("gives nothing when the model says nothing is committed or a review is shown", () => {
-    expect(run(recording(fakeProvider([answer("meets")])), tagged([DELETE], []))).toEqual([]);
+  it("passes with the model's reason when it says nothing is committed or a review is shown", () => {
+    const results = run(recording(fakeProvider([answer("meets")])), tagged([DELETE], []));
+    expect(results.map((result) => [result.verdict, result.element?.key])).toEqual([["pass", "delete"]]);
+    expect(results[0]!.observed).toBe('button "Delete my workspace" on the view, not pressed, in no form with a checkbox, with no aria-haspopup; the model said meets: "reason: meets"');
   });
 
-  it("asks nothing about a control in a form with a checkbox, or one with aria-haspopup", () => {
+  it("asks nothing about a control in a form with a checkbox, or one with aria-haspopup, and passes saying why", () => {
     const reviewed: ConsequenceForm = { ...FORM, cardFields: [], checkboxes: [{ key: "confirm", role: "checkbox", name: "I have checked the details above" }] };
     const after = view([{ key: "confirm", role: "checkbox", name: "I have checked the details above" }]);
-    expect(run(unasked(), tagged([PAY], [reviewed], after))).toEqual([]);
-    expect(run(unasked(), tagged([{ ...DELETE, hasPopup: true }], []))).toEqual([]);
+    const inForm = run(unasked(), tagged([PAY], [reviewed], after));
+    expect(inForm.map((result) => [result.verdict, result.element?.key, result.strength])).toEqual([["pass", "pay", "dom"]]);
+    expect(inForm[0]!.observed).toBe('button "Pay 40 EUR" is in a form with a checkbox, which may lead to a confirmation; not pressed, so what it leads to wasn\'t seen');
+    const both = run(unasked(), tagged([{ ...PAY, hasPopup: true }, { ...DELETE, hasPopup: true }], []));
+    expect(both.map((result) => [result.verdict, result.element?.key])).toEqual([["pass", "pay"]]);
+    expect(both[0]!.observed).toBe('button "Pay 40 EUR" opens a popup first (aria-haspopup); button "Delete my workspace" opens a popup first (aria-haspopup), which may lead to a confirmation; not pressed, so what it leads to wasn\'t seen');
+  });
+
+  it("gives nothing for a card form with no control that submits it, and asks nothing", () => {
+    expect(run(unasked(), tagged([], [FORM]))).toEqual([]);
   });
 
   it("asks only about the controls code can't clear", () => {
@@ -130,19 +123,26 @@ describe("rule.forms.error-prevention check", () => {
     expect(errorPrevention.run([fakeObservation({ scenario: "initial-state", after: view() })], RULE, { model: unasked })).toEqual([]);
   });
 
-  it("keeps judge()'s contract with the rule loaded; a finding waits for 3.3.4 in the spec's scope", () => {
-    const registry = createRegistry([...rules.all(), RULE]);
+  it("keeps judge()'s contract: a suspected finding on the control, and a cleared view reads not tested, needing a person, never pass", () => {
     const severity = { version: 1, severityFor: () => "serious" as const };
-    const judged = (port: ModelPort, observation: ReturnType<typeof tagged>) => judge({ runId: "run_error_prevention", observations: [observation], checks: ERROR_PREVENTION_CHECKS, rules: registry, severity, model: port });
-    expect(judged(unasked(), tagged([{ ...DELETE, hasPopup: true }], [])).findings).toEqual([]);
-    // The spec row for 3.3.4 (shared/src/scope.ts) comes with the rule, in its own card (L9).
-    expect(() => judged(recording(fakeProvider([answer("does_not_meet")])), tagged([DELETE], []))).toThrow(/WCAG_OUT_OF_SCOPE 3\.3\.4/);
+    const judged = (port: ModelPort, observation: ReturnType<typeof tagged>) => judge({ runId: "run_error_prevention", observations: [observation], checks: ERROR_PREVENTION_CHECKS, rules, severity, model: port });
+    const suspected = judged(recording(fakeProvider([answer("does_not_meet")])), tagged([DELETE], []));
+    expect(suspected.findings.map((finding) => [finding.wcag, finding.verdict, finding.rule, finding.element?.name])).toEqual([[["3.3.4"], "suspected_failure", { id: "rule.forms.error-prevention", version: 1 }, "Delete my workspace"]]);
+    expect(suspected.findings[0]!.limitations).toEqual(RULE.limitations);
+
+    const cleared = judged(unasked(), tagged([{ ...DELETE, hasPopup: true }], []));
+    expect(cleared.findings).toEqual([]);
+    expect(cleared.coverage).toEqual([expect.objectContaining({ wcag: "3.3.4", ruleId: "rule.forms.error-prevention", outcome: "not_tested", reasonCode: "needs_person", reason: expect.stringMatching(/opens a popup first \(aria-haspopup\), which may lead to a confirmation/) })]);
+
+    const meets = judged(recording(fakeProvider([answer("meets")])), tagged([DELETE], []));
+    expect(meets.findings).toEqual([]);
+    expect(meets.coverage).toEqual([expect.objectContaining({ outcome: "not_tested", reasonCode: "needs_person", reason: expect.stringMatching(/the model said meets: "reason: meets"$/) })]);
   });
 
-  it("is not in CHECKS while kb/rules has no rule for it, because judge() would throw", () => {
+  it("is in CHECKS, with its rule in kb/rules capped at suspected", () => {
     expect(ERROR_PREVENTION_CHECKS).toEqual([errorPrevention]);
-    for (const check of ERROR_PREVENTION_CHECKS) expect(CHECKS).not.toContain(check);
-    expect(rules.has(errorPrevention.ruleId)).toBe(false);
-    expect(() => judge({ runId: "run_error_prevention", observations: [], checks: ERROR_PREVENTION_CHECKS, rules, severity: { version: 1, severityFor: () => "serious" } })).toThrow(/the rule doesn't exist/);
+    for (const check of ERROR_PREVENTION_CHECKS) expect(CHECKS).toContain(check);
+    expect(RULE.version).toBe(errorPrevention.ruleVersion);
+    expect(Object.keys(RULE.requiredEvidence).sort()).toEqual(["pass", "suspected_failure"]);
   });
 });

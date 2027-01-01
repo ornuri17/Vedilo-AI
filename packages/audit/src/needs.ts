@@ -69,6 +69,8 @@ export const NEEDS: Record<string, readonly Need[]> = {
   // Read from the view's refresh facts alone (decision #172). rule.timing.page-timer needs a fresh
   // load with a fake clock, which audit never offers, so it is in NOT_OFFERED (probes.ts) instead.
   "rule.timing.meta-refresh": ["view"],
+  // rule.forms.error-prevention (3.3.4) judges the executor's pay and delete tags, which only a planned
+  // run reads, so it is in NOT_OFFERED (probes.ts) too (issue #181).
 };
 
 /** Why a rule wasn't run, by its first unmet need. Plain words, for a CI log. */
