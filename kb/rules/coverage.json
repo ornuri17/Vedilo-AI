@@ -44,7 +44,8 @@
         "fx-40",
         "fx-41",
         "fx-42",
-        "fx-43"
+        "fx-43",
+        "fx-60"
       ],
       "defects": [
         "fx-39.d1",
@@ -58,7 +59,8 @@
         "fx-40.p1",
         "fx-41.p4",
         "fx-42.p2",
-        "fx-43.p2"
+        "fx-43.p2",
+        "fx-60.p2"
       ]
     },
     "rule.flash.three-flashes": {
@@ -88,7 +90,8 @@
         "fx-40",
         "fx-41",
         "fx-42",
-        "fx-43"
+        "fx-43",
+        "fx-60"
       ],
       "defects": [
         "fx-37.d1",
@@ -100,7 +103,8 @@
         "fx-40.p2",
         "fx-41.p2",
         "fx-42.p3",
-        "fx-43.p3"
+        "fx-43.p3",
+        "fx-60.p3"
       ]
     },
     "rule.focus.not-obscured": {
@@ -184,6 +188,20 @@
         "fx-21.p1",
         "fx-22.p1",
         "fx-29.p2"
+      ]
+    },
+    "rule.forms.error-prevention": {
+      "fixtures": [
+        "fx-59",
+        "fx-60",
+        "fx-61"
+      ],
+      "defects": [
+        "fx-59.d1",
+        "fx-60.d1"
+      ],
+      "passes": [
+        "fx-61.p1"
       ]
     },
     "rule.forms.error-suggestion": {
@@ -288,7 +306,8 @@
         "fx-40",
         "fx-41",
         "fx-42",
-        "fx-43"
+        "fx-43",
+        "fx-60"
       ],
       "defects": [
         "fx-40.d1"
@@ -301,7 +320,8 @@
         "fx-40.p4",
         "fx-41.p1",
         "fx-42.p1",
-        "fx-43.p1"
+        "fx-43.p1",
+        "fx-60.p1"
       ]
     },
     "rule.labels.descriptive": {
@@ -407,7 +427,8 @@
         "fx-40",
         "fx-41",
         "fx-42",
-        "fx-43"
+        "fx-43",
+        "fx-60"
       ],
       "defects": [
         "fx-42.d1"
@@ -419,7 +440,8 @@
         "fx-39.p3",
         "fx-40.p3",
         "fx-41.p3",
-        "fx-43.p4"
+        "fx-43.p4",
+        "fx-60.p4"
       ]
     },
     "rule.timing.meta-refresh": {

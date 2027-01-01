@@ -1,0 +1,37 @@
+id: rule.forms.error-prevention
+version: 1
+wcag: ["3.3.4"]
+appliesWhen:
+  - the view shows a button, link or menu item whose name gets a pay or delete floor from the risk guard (kb/guards/risk), or the control that submits a form with a card field (an autocomplete token starting cc-); the executor tags them on each view it runs and never presses them
+preconditions:
+  - the executor's consequence tags for the view, read once per view state in the run, with each tagged control's role, name, form and aria-haspopup state
+requiredEvidence:
+  suspected_failure:
+    - a tagged control opens no popup (aria-haspopup read as absent or false) and is in no form with a checkbox
+    - and the model, given the tagged controls, their forms and the view's headings and other named controls as quoted data, answered that pressing one would itself commit money, a legal agreement or a change to stored data, with no review step, no confirmation checkbox and no undo shown in the view
+  pass:
+    - every tagged control opens a popup first or is in a form with a checkbox, or the model read the controls as committing nothing by themselves or the view as showing a review, a confirmation checkbox or an undo
+    - 3.3.4 is a no-pass criterion, so this is reported as not_tested, needing a person, with what was seen, never as a pass (decision 0054)
+acceptedImplementations:
+  - a review step before the last one, where the details can be checked and corrected, such as a Review your order heading with the order's summary
+  - a checkbox in the form to confirm the details before the submission
+  - a control that opens a confirmation dialog or menu first, marked with aria-haspopup
+  - a way to undo or cancel the submission afterwards, shown in the view
+  - controls that commit nothing by themselves, such as removing an item from a basket before checkout
+notThisRule:
+  - an error in a field that is described, associated or suggested (rule.forms.error-described-in-text, 3.3.1; rule.forms.error-associated, 1.3.1; rule.forms.error-suggestion, 3.3.3)
+  - information asked for twice in one process (rule.forms.redundant-entry, 3.3.7)
+  - a control whose name doesn't say what it does (rule.labels.descriptive, 2.4.6)
+  - a confirmation dialog that traps focus or that focus doesn't move into (rule.keyboard.no-trap, 2.1.2; rule.focus.dialog, 2.4.3)
+inconclusiveWhen:
+  - the model's answer can't be had (no recorded answer, a refusal or an answer that doesn't match the question) or it says the names don't settle it
+  - aria-haspopup couldn't be read on any of the controls asked about, so a popup that asks first isn't ruled out
+  - no case for a view with no committing step; a view with no tagged control gives no result, because there is nothing this rule applies to
+limitations:
+  - nothing that pays or deletes is ever pressed (the spec's never delete, pay), so a confirmation shown only after the press, such as a confirm dialog without aria-haspopup, a review page the button leads to or an undo message after it, isn't seen; that is why this rule is capped at suspected
+  - whether a submission is reversible, or is checked for errors on the server, is known by the site's owner, not by the page
+  - whether a page causes a legal commitment or a financial transaction at all is a judgement, so a person must still check every view this rule reads
+  - legal steps with no pay or delete wording, such as Sign the contract, I agree or Submit application, and a Save that overwrites stored data, aren't tagged and aren't judged
+  - the model sees names and roles, not the page's paragraphs, so a review shown only as text under a heading that doesn't say review or summary may be read as no review
+  - any checkbox in the control's form counts as a confirmation, whatever it says, and any popup counts, whatever it holds
+minEvidenceStrength: dom

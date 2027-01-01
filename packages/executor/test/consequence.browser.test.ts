@@ -169,14 +169,21 @@ describe("consequence tagging on each view", () => {
 const FIXTURES = join(ROOT, "fixtures");
 const FIXTURE_IDS = readdirSync(FIXTURES).filter((name) => /^fx-\d{2}$/.test(name)).sort();
 const FIXTURE_ORIGIN = "http://fixtures.test";
+/** The 3.3.4 fixtures (issue #181): the only pages with a control that would pay or delete. */
+const TAGGED_FIXTURES: Record<string, { controls: [string, string, string][]; forms: { cardFields: number; checkboxes: number }[] }> = {
+  "fx-59": { controls: [["Pay now", "pay", "name"]], forms: [{ cardFields: 3, checkboxes: 0 }] },
+  "fx-60": { controls: [["Delete account", "delete", "name"]], forms: [] },
+  "fx-61": { controls: [["Pay now", "pay", "name"]], forms: [{ cardFields: 3, checkboxes: 1 }] },
+};
 
 describe("consequence tagging over every fixture page", () => {
   // At least the 29 locked ones; no exact count, so a fixture added on main is checked, not a failure.
   it("finds the fixtures", () => expect(FIXTURE_IDS.length).toBeGreaterThanOrEqual(29));
 
-  it("tags no fixture page's first view, and leaves the view as it was", { timeout: 300_000 }, async () => {
+  it("tags only the 3.3.4 fixtures' first views, as their pages say, and leaves every view as it was", { timeout: 300_000 }, async () => {
     const tagged: string[] = [];
     for (const id of FIXTURE_IDS) {
+      const want = TAGGED_FIXTURES[id];
       const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "en-US", timezoneId: "UTC" });
       try {
         const page = await context.newPage();
@@ -185,8 +192,14 @@ describe("consequence tagging over every fixture page", () => {
         await context.route("**/*", (route) => (route.request().url().startsWith(`${FIXTURE_ORIGIN}/${id}/`) ? route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html }) : route.abort()));
         await page.goto(`${FIXTURE_ORIGIN}/${id}/index.html`);
         const tree = await captureTree(page);
-        expect(consequenceTags(tree.snapshot, guards.risk), id).toBeUndefined();
-        if (await tagConsequences(page, tree, guards.risk)) tagged.push(id);
+        if (!want) expect(consequenceTags(tree.snapshot, guards.risk), id).toBeUndefined();
+        const probe = await tagConsequences(page, tree, guards.risk);
+        if (probe) {
+          tagged.push(id);
+          expect(probe.controls.map((control) => [control.name, control.risk, control.via]), id).toEqual(want?.controls);
+          expect(probe.controls.every((control) => control.hasPopup === false), id).toBe(true);
+          expect(probe.forms.map((form) => ({ cardFields: form.cardFields.length, checkboxes: form.checkboxes.length })), id).toEqual(want?.forms);
+        }
         const again = await captureTree(page);
         expect(again.snapshot.order, id).toEqual(tree.snapshot.order);
         expect(again.snapshot.focusedKey, id).toBe(tree.snapshot.focusedKey);
@@ -194,6 +207,6 @@ describe("consequence tagging over every fixture page", () => {
         await context.close();
       }
     }
-    expect(tagged).toEqual([]);
+    expect(tagged).toEqual(Object.keys(TAGGED_FIXTURES));
   });
 });

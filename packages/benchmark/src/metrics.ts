@@ -15,7 +15,7 @@ export const SCORECARD_FORMAT = "ally-ai.benchmark-scorecard/v1";
  * doesn't read (packages/judgment/test/cassette-coverage.browser.test.ts pins the two lists together).
  * Each finds its seeded defects and nothing else, whatever the baseline says (issue #239).
  */
-export const MODEL_JUDGED_RULES: readonly string[] = ["rule.forms.error-suggestion", "rule.labels.descriptive", "rule.timing.page-timer"];
+export const MODEL_JUDGED_RULES: readonly string[] = ["rule.forms.error-suggestion", "rule.labels.descriptive", "rule.timing.page-timer", "rule.forms.error-prevention"];
 
 export const targetsSchema = z.strictObject({
   source: z.string(),

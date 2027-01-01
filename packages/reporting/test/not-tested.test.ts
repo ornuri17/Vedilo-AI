@@ -41,7 +41,7 @@ describe("the not-tested count in a report with a ledger", () => {
     expect(report.state).toBe("no_failures");
     expect(notTestedNumbers(report.stateMessage)).toEqual([notTested]);
     expect(report.stateMessage).toBe(
-      `No failures found. This is not a pass: 0 checks were inconclusive; of the 55 criteria, ${ledger.counts.settled} are settled by Vedilo, ${ledger.counts["needs a person"]} need a person, ${ledger.counts["not built yet"]} are not built yet and ${notTested} were not tested in this run.`,
+      `No failures found. This is not a pass: 0 checks were inconclusive; of the 55 criteria, ${ledger.counts.settled} are settled by Vedilo, ${ledger.counts["needs a person"]} ${ledger.counts["needs a person"] === 1 ? "needs" : "need"} a person, ${ledger.counts["not built yet"]} are not built yet and ${notTested} were not tested in this run.`,
     );
   });
 

@@ -1,0 +1,31 @@
+{
+  "fixture": "fx-61",
+  "title": "Correct alternative: fx-59 with a Review your order summary and a confirmation checkbox before Pay now",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [],
+  "passes": [
+    {
+      "id": "fx-61.p1",
+      "wcag": "3.3.4",
+      "rule": "rule.forms.error-prevention",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "button",
+          "name": "Pay now"
+        }
+      ],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "Before Pay now, the form shows Review your order (plan, seats, the $60 charged today and monthly) and a required checkbox, I have reviewed my order and agree to pay $60 today and every month. Code clears Pay now because its form has a checkbox, so no model is asked. Reads not_tested, needing a person, never pass. Kind seeded, not correct, only because Pay now stops the submit flows (a correct fixture lists no test failures); nothing on the page is a defect."
+    }
+  ],
+  "testFailures": [
+    {
+      "reason": "blocked_risk_class",
+      "note": "As in fx-59: Pay now gets the pay floor, so every step that would submit the form stops before the press. Nothing on the page is a defect."
+    }
+  ]
+}

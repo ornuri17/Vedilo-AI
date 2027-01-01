@@ -107,6 +107,17 @@ describe("a probe audit doesn't offer (decision #103)", () => {
     expect(PROBE_REASONS.clockNeedsFreshLoad).toMatch(/fake clock/);
   });
 
+  it("lists the error prevention rule as not tested, with the reason, whatever the call offers (issue #181)", () => {
+    for (const met of [VIEW, everything]) {
+      const result = selectChecks(registry, met);
+      expect(result.run.map((check) => check.ruleId)).not.toContain("rule.forms.error-prevention");
+      expect(result.notTested.filter((entry) => entry.ruleId === "rule.forms.error-prevention")).toEqual([
+        { ruleId: "rule.forms.error-prevention", ruleVersion: 1, criteria: ["3.3.4"], reason: PROBE_REASONS.consequenceNeedsPlannedRun },
+      ]);
+    }
+    expect(PROBE_REASONS.consequenceNeedsPlannedRun).toMatch(/pay or delete/);
+  });
+
   it("changes nothing while the rule isn't loaded", () => {
     const without = createRegistry(rules.all().filter((rule) => rule.id !== "rule.timing.page-timer"));
     expect(selectChecks(without, VIEW, CHECKS.filter((check) => !TIMING_CHECKS.includes(check))).notTested.some((entry) => entry.ruleId === "rule.timing.page-timer")).toBe(false);

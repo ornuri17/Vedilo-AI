@@ -1,0 +1,114 @@
+{
+  "format": "ally-ai.model-cassette/v1",
+  "key": "1d003ade236037bc987cf226b000d93304ae5ae191628afef83931b5ecfbd4dd",
+  "modelId": "claude-opus-5-5",
+  "request": {
+    "ruleId": "rule.forms.error-prevention",
+    "ruleVersion": 1,
+    "promptVersion": "error-prevention-1",
+    "instructions": "You help judge WCAG 2.2 success criterion 3.3.4, Error Prevention (Legal, Financial, Data): when a page causes a legal commitment or a financial transaction, changes or deletes data the user controls on a server, or submits test answers, the submission is reversible, checked for errors with a chance to correct them, or confirmed: the user can review, confirm and correct the information before finalizing it.\nEach item in the data is one view of a page, given only as names and roles. `controls` are the controls in it whose name suggests they pay or delete, or that submit a form with card fields; none of them was pressed. `forms` are the forms they are in, with their card fields and checkboxes (forms are numbered in the view). `headings` and `otherControls` are the view's other headings and named controls.\nAnswer does_not_meet when pressing one of the controls would itself commit money, a purchase or subscription, a legal agreement, or delete or change data stored for the user (\"Pay now\", \"Place order\", \"Delete account\"), and the view shows no step to review the details before finalizing (such as a heading or control naming a review, a summary of the order or a step before the last), no checkbox to confirm, and no way to undo or cancel it afterwards.\nAnswer meets when the controls don't commit anything by themselves (removing an item from a basket before checkout, deleting a draft field, \"Buy\" that opens a product page, a \"Subscribe\" to a free newsletter), or when the view shows a review step, a confirmation checkbox or an undo.\nAnswer cannot_tell when the names do not settle it. Judge only from the names and roles given, never from what you guess the page does after the press.",
+    "questions": [
+      {
+        "id": "view",
+        "text": "Would pressing one of these controls commit money, a legal agreement or a change to stored data, with no review, no confirmation checkbox and no undo shown in the view? Answer does_not_meet only when both are true."
+      }
+    ],
+    "input": {
+      "items": [
+        {
+          "id": "view",
+          "controls": [
+            {
+              "role": "button",
+              "name": "Pay now",
+              "form": 1
+            }
+          ],
+          "forms": [
+            {
+              "number": 1,
+              "name": "",
+              "cardFields": [
+                {
+                  "role": "textbox",
+                  "name": "Card number"
+                },
+                {
+                  "role": "textbox",
+                  "name": "Expiry date"
+                },
+                {
+                  "role": "textbox",
+                  "name": "CVC"
+                }
+              ],
+              "checkboxes": 0
+            }
+          ],
+          "headings": [
+            "Create your account"
+          ],
+          "otherControls": [
+            {
+              "role": "textbox",
+              "name": "Full name"
+            },
+            {
+              "role": "textbox",
+              "name": "Work email"
+            },
+            {
+              "role": "textbox",
+              "name": "Password"
+            },
+            {
+              "role": "textbox",
+              "name": "Card number"
+            },
+            {
+              "role": "textbox",
+              "name": "Expiry date"
+            },
+            {
+              "role": "textbox",
+              "name": "CVC"
+            },
+            {
+              "role": "button",
+              "name": "Terms of Service"
+            },
+            {
+              "role": "link",
+              "name": "Privacy"
+            },
+            {
+              "role": "link",
+              "name": "Help"
+            },
+            {
+              "role": "link",
+              "name": "Contact"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "raw": "{\"answers\":[{\"id\":\"view\",\"verdict\":\"does_not_meet\",\"reason\":\"The 'Pay now' button sits in a form with card number, expiry and CVC fields, so pressing it would commit a payment. The view shows no review step or order summary, the form has 0 checkboxes, and no undo or cancel control appears. 'Terms of Service' is a button, but nothing shows it confirms anything.\"}]}",
+  "answer": {
+    "answers": [
+      {
+        "id": "view",
+        "verdict": "does_not_meet",
+        "reason": "The 'Pay now' button sits in a form with card number, expiry and CVC fields, so pressing it would commit a payment. The view shows no review step or order summary, the form has 0 checkboxes, and no undo or cancel control appears. 'Terms of Service' is a button, but nothing shows it confirms anything."
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 2,
+    "outputTokens": 179,
+    "cacheReadTokens": 0,
+    "cacheCreationTokens": 4494,
+    "costUsd": 0.03954
+  }
+}

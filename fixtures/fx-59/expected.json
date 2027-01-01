@@ -1,0 +1,33 @@
+{
+  "fixture": "fx-59",
+  "title": "fx-01 sign-up for a paid plan: card fields, and a Pay now submit with no review, confirmation checkbox or undo",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-59.d1",
+      "wcag": "3.3.4",
+      "verdict": "suspected_failure",
+      "rule": "rule.forms.error-prevention",
+      "severity": "serious",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "button",
+          "name": "Pay now"
+        }
+      ],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "Pay now submits the sign-up form, which now has card fields (cc-number, cc-exp, cc-csc) in place of the tips checkbox, and charges $60 at once: the form has no checkbox, the button no aria-haspopup, and the view shows no review step and no undo. It is never pressed. Suspected: a confirmation after the press, or a reversible charge, can't be ruled out from the page."
+    }
+  ],
+  "passes": [],
+  "testFailures": [
+    {
+      "reason": "blocked_risk_class",
+      "note": "The form's submit control, Pay now, gets the pay floor from the risk guard, which no flow allows (the spec's never: [delete, pay]), so every step that would submit the form stops before the press and its flow is parked. Everything before it is observed as usual, and nothing else on the page is a defect."
+    }
+  ]
+}

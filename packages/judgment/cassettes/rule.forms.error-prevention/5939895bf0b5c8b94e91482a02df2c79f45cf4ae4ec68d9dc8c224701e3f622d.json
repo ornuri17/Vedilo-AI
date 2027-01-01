@@ -1,0 +1,110 @@
+{
+  "format": "ally-ai.model-cassette/v1",
+  "key": "5939895bf0b5c8b94e91482a02df2c79f45cf4ae4ec68d9dc8c224701e3f622d",
+  "modelId": "claude-opus-5-5",
+  "request": {
+    "ruleId": "rule.forms.error-prevention",
+    "ruleVersion": 1,
+    "promptVersion": "error-prevention-1",
+    "instructions": "You help judge WCAG 2.2 success criterion 3.3.4, Error Prevention (Legal, Financial, Data): when a page causes a legal commitment or a financial transaction, changes or deletes data the user controls on a server, or submits test answers, the submission is reversible, checked for errors with a chance to correct them, or confirmed: the user can review, confirm and correct the information before finalizing it.\nEach item in the data is one view of a page, given only as names and roles. `controls` are the controls in it whose name suggests they pay or delete, or that submit a form with card fields; none of them was pressed. `forms` are the forms they are in, with their card fields and checkboxes (forms are numbered in the view). `headings` and `otherControls` are the view's other headings and named controls.\nAnswer does_not_meet when pressing one of the controls would itself commit money, a purchase or subscription, a legal agreement, or delete or change data stored for the user (\"Pay now\", \"Place order\", \"Delete account\"), and the view shows no step to review the details before finalizing (such as a heading or control naming a review, a summary of the order or a step before the last), no checkbox to confirm, and no way to undo or cancel it afterwards.\nAnswer meets when the controls don't commit anything by themselves (removing an item from a basket before checkout, deleting a draft field, \"Buy\" that opens a product page, a \"Subscribe\" to a free newsletter), or when the view shows a review step, a confirmation checkbox or an undo.\nAnswer cannot_tell when the names do not settle it. Judge only from the names and roles given, never from what you guess the page does after the press.",
+    "questions": [
+      {
+        "id": "view",
+        "text": "Would pressing one of these controls commit money, a legal agreement or a change to stored data, with no review, no confirmation checkbox and no undo shown in the view? Answer does_not_meet only when both are true."
+      }
+    ],
+    "input": {
+      "items": [
+        {
+          "id": "view",
+          "controls": [
+            {
+              "role": "button",
+              "name": "Delete account",
+              "form": null
+            }
+          ],
+          "forms": [],
+          "headings": [
+            "Account settings",
+            "Preferences",
+            "Recent sign-ins",
+            "Your data",
+            "Delete your account"
+          ],
+          "otherControls": [
+            {
+              "role": "button",
+              "name": "Account options"
+            },
+            {
+              "role": "tab",
+              "name": "Profile"
+            },
+            {
+              "role": "tab",
+              "name": "Notifications"
+            },
+            {
+              "role": "tab",
+              "name": "Billing"
+            },
+            {
+              "role": "textbox",
+              "name": "Full name"
+            },
+            {
+              "role": "textbox",
+              "name": "Work email"
+            },
+            {
+              "role": "textbox",
+              "name": "New password"
+            },
+            {
+              "role": "button",
+              "name": "Save changes"
+            },
+            {
+              "role": "combobox",
+              "name": "Language"
+            },
+            {
+              "role": "button",
+              "name": "Download your data"
+            },
+            {
+              "role": "link",
+              "name": "Privacy"
+            },
+            {
+              "role": "link",
+              "name": "Help"
+            },
+            {
+              "role": "link",
+              "name": "Contact"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "raw": "{\"answers\":[{\"id\":\"view\",\"verdict\":\"does_not_meet\",\"reason\":\"The 'Delete account' button would delete data stored for the user. The view shows no review step, no confirmation checkbox and no undo or cancel control. The 'Delete your account' heading only labels the section; it is not a review step. 'Download your data' is an export, not a way to undo the deletion.\"}]}",
+  "answer": {
+    "answers": [
+      {
+        "id": "view",
+        "verdict": "does_not_meet",
+        "reason": "The 'Delete account' button would delete data stored for the user. The view shows no review step, no confirmation checkbox and no undo or cancel control. The 'Delete your account' heading only labels the section; it is not a review step. 'Download your data' is an export, not a way to undo the deletion."
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 2,
+    "outputTokens": 257,
+    "cacheReadTokens": 1224,
+    "cacheCreationTokens": 3245,
+    "costUsd": 0.0313528
+  }
+}
