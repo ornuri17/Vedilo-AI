@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ModelProvider, ModelUsage, ProviderResult } from "./types.ts";
+import type { ModelProvider, ModelUsage, ProviderImage, ProviderResult } from "./types.ts";
 
 export const DEFAULT_MODEL_ID = "claude-opus-5-5";
 
@@ -20,12 +20,17 @@ export interface CliProviderOptions {
   env?: NodeJS.ProcessEnv;
 }
 
-/** Every flag was checked against `claude --help` (CLI 2.1.332). The prompt goes on stdin, so it is neither in argv nor limited by its size. */
-export function cliArgs(modelId: string, schema: object, maxBudgetUsd: number): string[] {
+/**
+ * Every flag was checked against `claude --help` (CLI 2.1.332). The prompt goes on stdin, so it is
+ * neither in argv nor limited by its size. With `images`, stdin is one stream-json user message
+ * (decision #272): the CLI takes `--input-format stream-json` only with `--output-format stream-json`,
+ * which `-p` takes only with `--verbose`, so those three replace `--output-format json`. The other
+ * flags are the same either way.
+ */
+export function cliArgs(modelId: string, schema: object, maxBudgetUsd: number, images = false): string[] {
   return [
     "-p",
-    "--output-format",
-    "json",
+    ...(images ? ["--input-format", "stream-json", "--output-format", "stream-json", "--verbose"] : ["--output-format", "json"]),
     "--json-schema",
     JSON.stringify(schema),
     "--model",
@@ -82,6 +87,36 @@ function usageFrom(envelope: Record<string, unknown>): ModelUsage {
 
 const clip = (text: string) => (text.length > 300 ? `${text.slice(0, 300)}…` : text);
 
+/**
+ * The stdin of a call with images: one user message whose content is the prompt, then each image
+ * after its label, as the Messages API's text and base64 image blocks.
+ */
+export function streamJsonInput(prompt: string, images: ProviderImage[]): string {
+  const content = [
+    { type: "text", text: prompt },
+    ...images.flatMap((image) => [
+      { type: "text", text: image.label },
+      { type: "image", source: { type: "base64", media_type: image.mediaType, data: image.data } },
+    ]),
+  ];
+  return `${JSON.stringify({ type: "user", message: { role: "user", content } })}\n`;
+}
+
+/** Reads the last `result` event of the CLI's stream-json output: the same envelope as `--output-format json` prints. */
+export function parseStreamOutput(stdout: string): ProviderResult {
+  const lines = stdout.split("\n").filter((line) => line.trim() !== "");
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    let event: unknown;
+    try {
+      event = JSON.parse(lines[index]!);
+    } catch {
+      continue;
+    }
+    if (event && typeof event === "object" && (event as Record<string, unknown>)["type"] === "result") return parseCliOutput(lines[index]!);
+  }
+  return { ok: false, kind: "bad_response", message: `claude's stream has no result event: ${clip(stdout)}` };
+}
+
 /** Reads the CLI's one JSON result. The payload is `structured_output` when present, else `result`. */
 export function parseCliOutput(stdout: string): ProviderResult {
   let envelope: Record<string, unknown>;
@@ -110,13 +145,15 @@ export function createCliProvider(options: CliProviderOptions): ModelProvider {
   const modelId = options.modelId ?? DEFAULT_MODEL_ID;
   return {
     modelId,
-    complete(prompt, schema): ProviderResult {
+    complete(prompt, schema, images): ProviderResult {
+      const withImages = images !== undefined && images.length > 0;
+      const parse = withImages ? parseStreamOutput : parseCliOutput;
       // An empty directory, so no project file, CLAUDE.md or settings can reach the model.
       const cwd = mkdtempSync(join(tmpdir(), "vedilo-model-"));
       try {
-        const run = spawnSync(command, cliArgs(modelId, schema, options.maxBudgetUsd), {
+        const run = spawnSync(command, cliArgs(modelId, schema, options.maxBudgetUsd, withImages), {
           cwd,
-          input: prompt,
+          input: withImages ? streamJsonInput(prompt, images) : prompt,
           encoding: "utf8",
           timeout: options.timeoutMs,
           killSignal: "SIGKILL",
@@ -132,11 +169,11 @@ export function createCliProvider(options: CliProviderOptions): ModelProvider {
         if (run.status !== 0) {
           // The CLI prints its error as JSON on stdout; fall back to stderr.
           const out = (run.stdout ?? "").trim();
-          const parsed = out ? parseCliOutput(out) : undefined;
+          const parsed = out ? parse(out) : undefined;
           const detail = parsed && !parsed.ok ? parsed.message : clip((run.stderr ?? "").trim() || "no output");
           return { ok: false, kind: "provider_failed", message: `claude exited with status ${run.status}: ${detail}` };
         }
-        return parseCliOutput(run.stdout ?? "");
+        return parse(run.stdout ?? "");
       } finally {
         rmSync(cwd, { recursive: true, force: true });
       }

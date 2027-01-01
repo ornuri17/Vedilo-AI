@@ -11,9 +11,19 @@ import type { ModelPort, ModelRequest } from "./types.ts";
 
 const GUARDS_DIR = fileURLToPath(new URL("../../../../kb/guards", import.meta.url));
 
-/** Appends each request, scrubbed, as a JSON line: the list `judge:record --requests` records from. */
+/**
+ * A request as a line of the request log: scrubbed, and with its frames' pictures, which a recording
+ * can't send without (decision #272). A request without frames is the same line as before.
+ */
+export function requestLogLine(request: ModelRequest): string {
+  const scrubbed = scrubRequest(request);
+  const frames = request.frames && request.frames.length > 0 ? request.frames.map(({ id, timeSec, mediaType, data }) => ({ id, timeSec, mediaType, data })) : undefined;
+  return JSON.stringify(frames ? { ...scrubbed, frames } : scrubbed);
+}
+
+/** Appends each request, scrubbed, as a JSON line: the list `judge:record --requests` records from. Only when a file is named for it, at record time. */
 export function logRequests(port: ModelPort, file: string): ModelPort {
-  const log = (request: ModelRequest) => appendFileSync(file, `${JSON.stringify(scrubRequest(request))}\n`);
+  const log = (request: ModelRequest) => appendFileSync(file, `${requestLogLine(request)}\n`);
   return {
     mode: port.mode,
     ask: (request) => (log(request), port.ask(request)),
