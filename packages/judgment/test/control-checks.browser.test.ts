@@ -118,6 +118,35 @@ describe("2.5.3 on built pages", () => {
     expect(judged(labelInName, await factsOn(`<main><button>Sub<span style="display:none"><br></span>mit</button></main>`))).toEqual(["pass"]);
   });
 
+  it("never confirms a failure on an icon font's word, and judges an icon and text on the text (#294)", async () => {
+    // The pages as the review of PR #291 ran them: the icon classes with no icon font on the page.
+    for (const body of [
+      `<button aria-label="Open menu"><span class="material-icons" aria-hidden="true">more_vert</span></button>`,
+      `<button aria-label="Toggle navigation"><span class="material-icons">menu</span></button>`,
+      `<a href="/cart" aria-label="Cart, 3 items"><span class="material-symbols-outlined">shopping_cart</span></a>`,
+      `<button aria-label="More actions"><mat-icon>more_vert</mat-icon></button>`,
+    ]) expect(judged(labelInName, await factsOn(`<main>${body}</main>`)), body).toEqual(["inconclusive"]);
+    expect(judged(labelInName, await factsOn(`<main><button aria-label="Delete file"><span class="material-icons">delete</span> Delete</button></main>`))).toEqual(["pass"]);
+    expect(judged(labelInName, await factsOn(`<main><button aria-label="Remove file"><span class="material-icons">delete</span> Delete</button></main>`))).toEqual(["confirmed_failure"]);
+    expect(judged(labelInName, await factsOn(`<main><button aria-label="Join">Subscribe</button></main>`))).toEqual(["confirmed_failure"]);
+  });
+
+  it("never confirms a failure on a word between two others that the probe reads as an icon (#294)", async () => {
+    // "the" under an icon class is read as an icon's word; the name holds the text with it in place.
+    expect(judged(labelInName, await factsOn(`<main><button aria-label="Open the menu">Open <span class="material-icons">the</span> menu</button></main>`))).toEqual(["inconclusive"]);
+    // The review's pages: a short word between two, in a joined, a conjunct and a caps-variant text.
+    for (const [name, body] of [
+      ["हिंदी में खोज", "हिंदी <b>में</b> खोज"],
+      ["আমি কি করব", "আমি <b>কি</b> করব"],
+      ["أنا لا أوافق", "أنا <b>لا</b> أوافق"],
+      ["Buy the PDF guide", 'Buy the <abbr style="font-variant-caps:all-small-caps">PDF</abbr> guide'],
+    ]) expect(judged(labelInName, await factsOn(`<main><button aria-label="${name}">${body}</button></main>`)), name).toEqual(["pass"]);
+    // And one word alone keeps main's finding.
+    for (const [name, body] of [["No", "لا"], ["What", "क्या"], ["Search", '<span style="font-variant-caps:all-small-caps">Go</span>']]) {
+      expect(judged(labelInName, await factsOn(`<main><button aria-label="${name}">${body}</button></main>`)), body).toEqual(["confirmed_failure"]);
+    }
+  });
+
   it("is inconclusive for hidden or clipped label text, or an image of text", async () => {
     for (const body of [
       `<button aria-label="Go"><span style="${SR_ONLY}">Submit order</span></button>`,
