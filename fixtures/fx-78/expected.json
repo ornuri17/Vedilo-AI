@@ -1,0 +1,28 @@
+{
+  "fixture": "fx-78",
+  "title": "fx-01 with the password hint in a light grey, #9a9a9a, at 2.81:1 on the form's white",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-78.d1",
+      "wcag": "1.4.3",
+      "verdict": "confirmed_failure",
+      "rule": "rule.contrast.text-minimum",
+      "severity": "serious",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "StaticText",
+          "name": "At least 8 characters, including a number."
+        }
+      ],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The hint under the password field, At least 8 characters, including a number., is 14 px text at weight 400 painted #9a9a9a on the form's #ffffff: 2.81:1, under the 4.5:1 that normal text needs. Confirmed: the colour and the background are both read from computed styles, with nothing else painted behind the text."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

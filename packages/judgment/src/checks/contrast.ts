@@ -1,6 +1,5 @@
 // Checks over the colour facts (decision #94): text contrast (1.4.3) and the contrast of a field's
-// boundary (1.4.11). They are exported as CONTRAST_CHECKS but are not in CHECKS: judge() throws for
-// a check whose rule isn't loaded, and the rule files land in their own card. Each reads the first
+// boundary (1.4.11), in CHECKS as CONTRAST_CHECKS since their rules landed (issue #202). Each reads the first
 // observation with colour facts for each page (its URL) in the run. A failure is reported per
 // element; where the background is unknown the page gets ONE inconclusive per rule, never a pass or
 // a failure, so unknown backgrounds don't flood the inconclusive rate; what met the ratio gets one pass.

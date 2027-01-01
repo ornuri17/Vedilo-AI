@@ -1,5 +1,6 @@
-// The contrast math and the 1.4.3 and 1.4.11 checks (decision #94) on hand-built colour facts. Their
-// rules aren't in kb/rules yet, so the tests define them here, and the checks are kept out of CHECKS.
+// The contrast math and the 1.4.3 and 1.4.11 checks (decision #94) on hand-built colour facts. The unit
+// tests judge with rules defined here, so a later rule version doesn't move them; the registration test
+// reads kb/rules (#202).
 
 import { describe, expect, it } from "vitest";
 import type { BoundaryFacts, ColorFacts, Observation, Rgba, Rule, TextColorFacts } from "@vedilo/shared";
@@ -7,7 +8,7 @@ import { CHECKS, judge } from "../src/index.ts";
 import { contrastRatio, formatRatio, hex, isLargeText, luminanceRatio, meetsRatio, relativeLuminance, requiredTextRatio } from "../src/checks/contrast-math.ts";
 import { CONTRAST_CHECKS, nonTextContrast, textContrast } from "../src/checks/contrast.ts";
 import type { Check } from "../src/types.ts";
-import { fakeObservation, fakeSnapshot, rules } from "./fakes.ts";
+import { fakeObservation, fakeSnapshot, rules, severity } from "./fakes.ts";
 
 const rule = (id: string, wcag: string, failure: "suspected_failure" | "confirmed_failure"): Rule => ({
   id, version: 1, wcag: [wcag], appliesWhen: ["test rule"], preconditions: [],
@@ -187,13 +188,18 @@ describe("rule.contrast.non-text (1.4.11)", () => {
 });
 
 describe("CONTRAST_CHECKS", () => {
-  it("holds the two checks, neither in CHECKS, and kb/rules has neither rule", () => {
+  it("holds the two checks, both in CHECKS, each with its rule in kb/rules for the same criterion (#202)", () => {
     expect(CONTRAST_CHECKS.map((check) => check.ruleId)).toEqual(RULES.map((theRule) => theRule.id));
     for (const check of CONTRAST_CHECKS) {
-      expect(CHECKS).not.toContain(check);
-      expect(rules.has(check.ruleId)).toBe(false);
+      expect(CHECKS).toContain(check);
+      expect(rules.latest(check.ruleId)).toMatchObject({ version: check.ruleVersion, wcag: ruleOf(check).wcag });
     }
-    expect(() => judge({ runId: "run_contrast", observations: [], checks: CONTRAST_CHECKS, rules, severity: { version: 1, severityFor: () => "moderate" } })).toThrow(/the rule doesn't exist/);
+    const faint = field({ nativeAppearance: false, edges: (["top", "right", "bottom", "left"] as const).map((side) => ({ side, widthPx: 1, painted: grey(196) })) });
+    const judged = judge({ runId: "run_contrast", observations: [observe({ texts: [text({ painted: grey(154) })], boundaries: [faint] })], checks: CONTRAST_CHECKS, rules, severity });
+    expect(judged.findings.map((finding) => [finding.rule.id, finding.verdict, finding.wcag, finding.element?.name])).toEqual([
+      ["rule.contrast.text-minimum", "confirmed_failure", ["1.4.3"], "Hello"],
+      ["rule.contrast.non-text", "suspected_failure", ["1.4.11"], "Email"],
+    ]);
   });
 
   it("returns only verdicts each check emits, on the observation's evidence, with no model", () => {

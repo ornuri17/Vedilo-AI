@@ -1,11 +1,11 @@
-// The 2.5.8 geometry and check (decision #95) on hand-built control facts. The rule isn't in kb/rules
-// yet, so the test defines it here, and the check is kept out of CHECKS.
+// The 2.5.8 geometry and check (decision #95) on hand-built control facts. The unit tests judge with a
+// rule defined here, so a later rule version doesn't move them; the registration test reads kb/rules (#202).
 
 import { describe, expect, it } from "vitest";
 import type { A11yNode, Bounds, ControlFacts, ControlsFacts, Observation, Rule } from "@vedilo/shared";
 import { CHECKS, judge } from "../src/index.ts";
 import { circleIntersectsRect, spacingConflicts, TARGET_CHECKS, targetSize, undersized } from "../src/checks/targets.ts";
-import { fakeObservation, fakeSnapshot, rules } from "./fakes.ts";
+import { fakeObservation, fakeSnapshot, rules, severity } from "./fakes.ts";
 
 const RULE: Rule = {
   id: "rule.targets.minimum-size", version: 1, wcag: ["2.5.8"], appliesWhen: ["test rule"], preconditions: [],
@@ -142,11 +142,15 @@ describe("rule.targets.minimum-size (2.5.8)", () => {
 });
 
 describe("TARGET_CHECKS", () => {
-  it("holds the check, not in CHECKS, and kb/rules has no rule for it", () => {
+  it("holds the check, in CHECKS, with its rule in kb/rules for the same criterion (#202)", () => {
     expect(TARGET_CHECKS).toEqual([targetSize]);
-    expect(CHECKS).not.toContain(targetSize);
-    expect(rules.has(targetSize.ruleId)).toBe(false);
+    expect(CHECKS).toContain(targetSize);
+    expect(rules.latest(targetSize.ruleId)).toMatchObject({ version: targetSize.ruleVersion, wcag: RULE.wcag });
     expect(targetSize.usesModel).toBeUndefined();
-    expect(() => judge({ runId: "run_targets", observations: [], checks: TARGET_CHECKS, rules, severity: { version: 1, severityFor: () => "moderate" } })).toThrow(/the rule doesn't exist/);
+    const judged = judge({ runId: "run_targets", observations: [observe([{ key: "a", bounds: box(0, 0) }, { key: "b", bounds: box(20, 0) }])], checks: TARGET_CHECKS, rules, severity });
+    expect(judged.findings.map((finding) => [finding.rule.id, finding.verdict, finding.wcag, finding.element?.name])).toEqual([
+      ["rule.targets.minimum-size", "suspected_failure", ["2.5.8"], "a"],
+      ["rule.targets.minimum-size", "suspected_failure", ["2.5.8"], "b"],
+    ]);
   });
 });

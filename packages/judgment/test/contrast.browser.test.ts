@@ -1,7 +1,7 @@
 // The contrast checks (decision #94) end to end: pages built in the test from card #94's acceptance
 // criteria, read by the real view-facts probe. Then every benchmark fixture page, read only (nothing
-// in fixtures/ is edited): neither check fires on any, and two runs give byte-identical results. The
-// rules aren't in kb/rules yet, so they are defined here.
+// in fixtures/ is edited): they fire only on the pages that seed them (#202), and two runs give
+// byte-identical results. The tests define their own rules, so a later rule version doesn't move them.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -112,12 +112,13 @@ async function contrastResults(id: string): Promise<string> {
 describe(`the contrast checks over the ${FIXTURE_IDS.length} fixture pages`, () => {
   it("reads every locked page", () => expect(FIXTURE_IDS).toEqual(expect.arrayContaining(lockedPageIds())));
 
-  it("fails none of them, is inconclusive only where the view can't show the colours, and gives byte-identical results on a second run", { timeout: 120_000 }, async () => {
+  it("fails only the pages that seed 1.4.3 and 1.4.11 (#202), is inconclusive only where the view can't show the colours, and gives byte-identical results on a second run", { timeout: 120_000 }, async () => {
     const first = new Map<string, string>();
     for (const id of FIXTURE_IDS) first.set(id, await contrastResults(id));
     const verdicts = (verdict: string) => [...first].flatMap(([id, json]) => (JSON.parse(json) as { rule: string; verdict: string }[]).filter((entry) => entry.verdict === verdict).map((entry) => `${id} ${entry.rule}`));
-    // A failure here needs a look before the rules land (decision 0007: a new fixture, never an edit).
-    expect([...verdicts("confirmed_failure"), ...verdicts("suspected_failure")]).toEqual([]);
+    // fx-78 seeds 1.4.3 and fx-79 1.4.11, once per text field (#202). Any other failure needs a look (decision 0007: a new fixture, never an edit).
+    expect(verdicts("confirmed_failure")).toEqual(["fx-78 rule.contrast.text-minimum"]);
+    expect(verdicts("suspected_failure")).toEqual(["fx-79 rule.contrast.non-text", "fx-79 rule.contrast.non-text", "fx-79 rule.contrast.non-text"]);
     // fx-13's cookie banner is fixed over the bottom 220 px of the view, so the text under it can't be measured;
     // fx-16's nine picture tiles are buttons with an icon and no 3:1 boundary, and the icon isn't measured;
     // fx-77's audio player is the browser's own, which draws its 3 controls and their text over a background image.

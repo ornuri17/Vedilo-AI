@@ -2,6 +2,7 @@
 
 import type { Check } from "../types.ts";
 import { AUTH_CHECKS } from "./auth.ts";
+import { CONTRAST_CHECKS } from "./contrast.ts";
 import { CONTROLS_CHECKS } from "./controls.ts";
 import { DESCRIPTIVE_CHECKS } from "./descriptive.ts";
 import { ERROR_PREVENTION_CHECKS } from "./error-prevention.ts";
@@ -18,6 +19,7 @@ import { PAGE_CHECKS } from "./page.ts";
 import { READING_CHECKS } from "./reading.ts";
 import { REFRESH_CHECKS } from "./refresh.ts";
 import { STATUS_CHECKS } from "./status.ts";
+import { TARGET_CHECKS } from "./targets.ts";
 import { TEXT_CHECKS } from "./text.ts";
 import { TIMING_CHECKS } from "./timing.ts";
 import { WIDGET_CHECKS } from "./widgets.ts";
@@ -26,7 +28,7 @@ export const CHECKS: Check[] = [
   ...FORMS_CHECKS, ...CONTROLS_CHECKS, ...KEYBOARD_CHECKS, ...FOCUS_CHECKS, ...READING_CHECKS, ...AUTH_CHECKS, ...STATUS_CHECKS,
   ...ERROR_SUGGESTION_CHECKS, ...DESCRIPTIVE_CHECKS, contentOnHover, ...WIDGET_CHECKS, ...FLASH_CHECKS,
   ...MEDIA_CHECKS, ...REFRESH_CHECKS, ...TIMING_CHECKS, ...ERROR_PREVENTION_CHECKS, ...SCREEN_CHECKS, ...TEXT_CHECKS,
-  ...PAGE_CHECKS, ...LABEL_CHECKS,
+  ...PAGE_CHECKS, ...LABEL_CHECKS, ...CONTRAST_CHECKS, ...TARGET_CHECKS,
 ];
 
 /** The checks that never ask a model: for tests on inline pages, which have no recorded answers. */

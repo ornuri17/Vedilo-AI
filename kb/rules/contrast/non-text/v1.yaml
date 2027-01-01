@@ -1,0 +1,36 @@
+id: rule.contrast.non-text
+version: 1
+wcag: ["1.4.11"]
+appliesWhen:
+  - the view facts read the boundaries of the view's visible fields and buttons (their border sides, outline, fill and the background around them), once per page of the run
+preconditions:
+  - each control's border sides, outline and fill are read from computed styles, and the background around it is worked out over its ancestors, as for the text of rule.contrast.text-minimum
+  - a disabled control, a checkbox or radio the browser draws itself (its appearance isn't none), and a button that shows text (its text identifies it, and rule.contrast.text-minimum judges the text) get no verdict
+requiredEvidence:
+  suspected_failure:
+    - the background around the control and its fill are known, and no border side or outline 1 px wide or more, and not its fill, has 3:1 against that background
+    - and the control is a field, with no box shadow that could draw its boundary
+  pass:
+    - a border side or the outline, 1 px wide or more, or the fill of each measured field or icon-only button has 3:1 against the background around it; the page gets one pass that counts them
+acceptedImplementations:
+  - a field with a border of 3:1 or more against the background around it, on one side at least (an underline field)
+  - a field whose fill has 3:1 against the background around it, with no border
+  - an icon-only button with a border or a fill of 3:1
+  - a checkbox or radio in the browser's own look, which 1.4.11 exempts as not set by the author
+  - a button that shows text
+notThisRule:
+  - the contrast of text, placeholders and shown values (rule.contrast.text-minimum, 1.4.3)
+  - a focus indicator that is missing or too faint (rule.focus.visible, 2.4.7)
+  - a control too small to hit (rule.targets.minimum-size, 2.5.8)
+inconclusiveWhen:
+  - the background around a control, or its fill, is unknown (a background image or gradient, a filter, a blend mode or another reason of rule.contrast.text-minimum)
+  - a field with no 3:1 edge or fill has a box shadow, which may draw its boundary
+  - an icon-only button has no 3:1 boundary, so only its icon can identify it, and the icon isn't measured
+  - the page has more fields and buttons than the probe reads (300)
+  - in each case the page gets one inconclusive that counts these controls, never a pass or a failure for them
+limitations:
+  - a boundary drawn by a wrapper, a pseudo-element or an image next to the field isn't read, so a failure is at most suspected; a person confirms that nothing else shows where the field is
+  - 1.4.11 also asks about the states of a control (focus, hover, checked) and about graphics (icons, charts); only the resting boundary of fields and icon-only buttons is measured
+  - a field that needs no boundary because its position and label identify it is still judged; a person may dismiss such a finding
+  - only the top document is read, once per page, when the view facts are read
+minEvidenceStrength: dom

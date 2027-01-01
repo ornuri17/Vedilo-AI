@@ -1,6 +1,6 @@
 // The 2.5.8 and 2.5.3 checks (decision #95) end to end: pages built in the test from card #95's
 // acceptance criteria, read by the real view-facts probe. Then every benchmark fixture page, read
-// only (nothing in fixtures/ is edited): only fx-73's seeded 2.5.3 fires, and two runs give byte-identical
+// only (nothing in fixtures/ is edited): only fx-73's seeded 2.5.3 and fx-80's 2.5.8 fire, and two runs give byte-identical
 // results. The tests define their own rules, so a later rule version doesn't move them.
 
 import { readFileSync } from "node:fs";
@@ -177,12 +177,12 @@ async function fixtureResults(id: string): Promise<string> {
 describe(`the control checks over the ${FIXTURE_IDS.length} fixture pages`, () => {
   it("reads every locked page", () => expect(FIXTURE_IDS).toEqual(expect.arrayContaining(lockedPageIds())));
 
-  it("fails only the 2.5.3 fixture (#201), is inconclusive on none, and gives byte-identical results on a second run", { timeout: 180_000 }, async () => {
+  it("fails only the 2.5.3 (#201) and 2.5.8 (#202) fixtures, is inconclusive on none, and gives byte-identical results on a second run", { timeout: 180_000 }, async () => {
     const first = new Map<string, string>();
     for (const id of FIXTURE_IDS) first.set(id, await fixtureResults(id));
     const verdicts = (verdict: string) => [...first].flatMap(([id, json]) => (JSON.parse(json) as { rule: string; verdict: string }[]).filter((entry) => entry.verdict === verdict).map((entry) => `${id} ${entry.rule}`));
-    // fx-73 seeds 2.5.3 (#201). Any other failure needs a look (decision 0007: a new fixture, never an edit).
-    expect([...verdicts("confirmed_failure"), ...verdicts("suspected_failure")]).toEqual(["fx-73 rule.controls.label-in-name"]);
+    // fx-73 seeds 2.5.3 (#201), and fx-80 2.5.8 on its two buttons (#202). Any other failure needs a look (decision 0007: a new fixture, never an edit).
+    expect([...verdicts("confirmed_failure"), ...verdicts("suspected_failure")]).toEqual(["fx-73 rule.controls.label-in-name", "fx-80 rule.targets.minimum-size", "fx-80 rule.targets.minimum-size"]);
     expect(verdicts("inconclusive")).toEqual([]);
     for (const [id, json] of first) {
       expect(json, id).toMatch(/rule\.targets\.minimum-size","verdict":"pass"/);

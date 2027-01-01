@@ -99,6 +99,8 @@ export function parityShard(shard: number): void {
   describe("audit(page) against the harness, initial views at 1280x800", () => {
     it("runs exactly the one-view rules", () => {
       expect([...viewRules].sort()).toEqual([
+        "rule.contrast.non-text",
+        "rule.contrast.text-minimum",
         "rule.controls.accessible-name",
         "rule.controls.label-in-name",
         "rule.forms.input-purpose",
@@ -115,6 +117,7 @@ export function parityShard(shard: number): void {
         "rule.page.title",
         "rule.reading.meaningful-sequence",
         "rule.tables.structure",
+        "rule.targets.minimum-size",
         "rule.timing.meta-refresh",
       ]);
     });

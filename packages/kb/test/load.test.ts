@@ -51,7 +51,7 @@ describe("the knowledge base rules", () => {
 
   it("all load without issues", () => {
     expect(result.issues).toEqual([]);
-    expect(result.registry.all()).toHaveLength(42);
+    expect(result.registry.all()).toHaveLength(45);
   });
 
   it("include the worked rule from the spec", () => {
@@ -121,8 +121,8 @@ describe("loadRules", () => {
   });
 
   it("rejects a criterion outside phase 1", () => {
-    expect(messages({ "forms/example/v1.yaml": VALID_RULE.replace('["3.3.1"]', '["1.4.3"]') })).toEqual([
-      "forms/example/v1.yaml: wcag.0: 1.4.3 is not a phase 1 criterion",
+    expect(messages({ "forms/example/v1.yaml": VALID_RULE.replace('["3.3.1"]', '["1.4.1"]') })).toEqual([
+      "forms/example/v1.yaml: wcag.0: 1.4.1 is not a phase 1 criterion",
     ]);
   });
 

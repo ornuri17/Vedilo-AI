@@ -240,7 +240,8 @@ function buildFlows(snapshot: A11ySnapshot, facts: ViewFacts, held: readonly Sou
   // initial-state: the view as loaded, then the hover-content probe (1.4.13), then the flash-record
   // probe (2.3.1), then the view-facts probe, whose media and meta refresh facts 1.2.1 to 1.2.5 and
   // 2.2.1 are judged from, and its title, language, media state, in-page links and control labels
-  // 2.4.2, 3.1.1, 1.4.2, 2.4.1 and 2.5.3, then the clock-advance probe (2.2.1), then the reflow probe at 320 px
+  // 2.4.2, 3.1.1, 1.4.2, 2.4.1 and 2.5.3, and its colours and control boxes 1.4.3, 1.4.11 and 2.5.8,
+  // then the clock-advance probe (2.2.1), then the reflow probe at 320 px
   // (1.4.10) and the orientation probe (1.3.4), then the text-resize probe at 200% zoom (1.4.4) and
   // the text-spacing probe (1.4.12), then each element presented as a control without a control's
   // role, activated with the pointer on a fresh page.
@@ -249,7 +250,7 @@ function buildFlows(snapshot: A11ySnapshot, facts: ViewFacts, held: readonly Sou
       step("s1", "initial-state", { intent: "Read the view and its reading order", action: { type: "probe", probe: "browse-walk" }, risk: "read" }),
       step("s2", "initial-state", { intent: "Hover and Tab onto elements, and test content that appears", action: { type: "probe", probe: "hover-content" }, risk: "read" }),
       step("s3", "initial-state", { intent: "Record the view for flashes", action: { type: "probe", probe: "flash-record" }, risk: "read" }),
-      step("s4", "initial-state", { intent: "Read the view's facts: its title, language, media, links and control labels", action: { type: "probe", probe: "view-facts" }, risk: "read" }),
+      step("s4", "initial-state", { intent: "Read the view's facts: its title, language, media, links, colours and controls", action: { type: "probe", probe: "view-facts" }, risk: "read" }),
       step("s5", "initial-state", { intent: "Load the page again with a fake clock and move its own timers forward", action: { type: "probe", probe: "clock-advance" }, risk: "read" }),
       step("s6", "initial-state", { intent: "Put the page at 320 pixels wide and compare it with its own layout", action: { type: "probe", probe: "reflow" }, risk: "read" }),
       step("s7", "initial-state", { intent: "Put the page in the other orientation and compare it with its own", action: { type: "probe", probe: "orientation" }, risk: "read" }),
