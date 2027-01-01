@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import type { RunStateId } from "@vedilo/shared";
 import { entryMatches, matchRun, sameElement } from "../src/match.ts";
 import { fixturesForState } from "../src/expected.ts";
-import { baselineSchema, rate, readBaseline, score, type LedgerCounts, type Scorecard } from "../src/metrics.ts";
+import { baselineSchema, MODEL_JUDGED_RULES, rate, readBaseline, score, type LedgerCounts, type Scorecard } from "../src/metrics.ts";
 import { formatScorecard } from "../src/print.ts";
 import { emptyResults, flippedResults, imperfectResults, invalidResults, perfectResults } from "./synthetic.ts";
 import { RESULTS_DIR, ROOT, load, rules, suite, targets } from "./helpers.ts";
@@ -229,6 +230,65 @@ describe("baseline comparison", () => {
     const card = score([load(perfectResults(suite, rules))], suite, targets, baseline);
     expect(card.suite.regressions).toBe(0);
     expect(status(card).regressionsMax).toBe("pass");
+  });
+});
+
+describe("model-judged rules find their seeded defects and nothing else (issue #239)", () => {
+  /** A perfect run, then `change`; the baseline is the changed run's own scorecard, so no regression can flag it. */
+  function scoreAgainstItself(change: (results: ReturnType<typeof perfectResults>) => void, state?: RunStateId): Scorecard {
+    const results = perfectResults(suite, rules, "run_model", state);
+    change(results);
+    const own = JSON.parse(JSON.stringify(score([load(results)], suite, targets)));
+    return score([load(results)], suite, targets, own);
+  }
+  const fixtureIn = (results: ReturnType<typeof perfectResults>, id: string) => results.fixtures.find((fixture) => fixture.fixture === id)!;
+
+  it("finds nothing wrong in a perfect run, which has a seeded defect under every model-judged rule", () => {
+    const card = score([load(perfectResults(suite, rules))], suite, targets);
+    expect(card.modelRuleProblems).toEqual([]);
+    for (const ruleId of MODEL_JUDGED_RULES) expect(suite.some((fixture) => fixture.defects.some((defect) => defect.rule === ruleId))).toBe(true);
+    expect(formatScorecard(card)).not.toContain("Model-judged rules");
+  });
+
+  it("reports a seeded model-rule defect that no finding of its rule matched, also when the baseline never found it", () => {
+    const card = scoreAgainstItself((results) => {
+      const fx17 = fixtureIn(results, "fx-17");
+      fx17.findings = fx17.findings.filter((finding) => finding.rule.id !== "rule.labels.descriptive");
+    });
+    expect(card.suite.regressions).toBe(0);
+    expect(card.modelRuleProblems).toEqual([{ run: "run_model", fixture: "fx-17", ruleId: "rule.labels.descriptive", problem: "seeded_defect_missed", ref: "fx-17.d1" }]);
+    expect(formatScorecard(card)).toContain("run_model fx-17: rule.labels.descriptive missed its seeded defect fx-17.d1");
+  });
+
+  it("reports an extra suspected 2.4.6 finding on a fixture that seeds none, also when the baseline already lists its key", () => {
+    const card = scoreAgainstItself((results) => {
+      const fx17 = fixtureIn(results, "fx-17");
+      const extra = structuredClone(fx17.findings.find((finding) => finding.rule.id === "rule.labels.descriptive")!);
+      const fx01 = fixtureIn(results, "fx-01");
+      fx01.findings.push({ ...extra, id: "fx-01-extra", flowId: fx01.flows[0]!.flowId, element: { ...extra.element!, name: "Next", semanticKey: "fx-01:button:Next" } });
+    });
+    expect(card.suite.regressions).toBe(0);
+    expect(card.targets.every((target) => target.status !== "fail")).toBe(true);
+    expect(card.modelRuleProblems).toEqual([{ run: "run_model", fixture: "fx-01", ruleId: "rule.labels.descriptive", problem: "finding_without_seeded_defect", ref: "fx-01-extra" }]);
+    expect(formatScorecard(card)).toContain("run_model fx-01: rule.labels.descriptive finding fx-01-extra on a fixture that seeds no rule.labels.descriptive defect");
+  });
+
+  it("checks only the fixtures a run's state scores", () => {
+    // Desktop entries put in the 320 run, which doesn't score them: fx-17 without its 2.4.6 finding,
+    // and fx-01 with one. Either would be a problem if the check read fixtures outside the state.
+    const desktop = perfectResults(suite, rules, "run_model", "desktop-1280");
+    const fx17 = structuredClone(fixtureIn(desktop, "fx-17"));
+    const extra = fx17.findings.find((finding) => finding.rule.id === "rule.labels.descriptive")!;
+    fx17.findings = fx17.findings.filter((finding) => finding !== extra);
+    const fx01 = structuredClone(fixtureIn(desktop, "fx-01"));
+    fx01.findings.push({ ...extra, id: "fx-01-extra", flowId: fx01.flows[0]!.flowId, element: { ...extra.element!, name: "Next", semanticKey: "fx-01:button:Next" } });
+    const card = scoreAgainstItself((results) => results.fixtures.push(fx17, fx01), "small-320");
+    expect(card.suite.recall).toEqual({ num: 1, den: 1 });
+    expect(card.modelRuleProblems).toEqual([]);
+    // The same two entries in the desktop run are both reported.
+    const inDesktop = structuredClone(desktop);
+    inDesktop.fixtures = inDesktop.fixtures.map((fixture) => (fixture.fixture === "fx-17" ? fx17 : fixture.fixture === "fx-01" ? fx01 : fixture));
+    expect(score([load(inDesktop)], suite, targets).modelRuleProblems.map((problem) => `${problem.fixture} ${problem.problem}`)).toEqual(["fx-01 finding_without_seeded_defect", "fx-17 seeded_defect_missed"]);
   });
 });
 
