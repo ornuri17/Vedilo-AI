@@ -44,5 +44,7 @@ export { SCREEN_CHECKS, reflow, orientation } from "./layout.ts";
 export { TEXT_CHECKS, textResize, textSpacing } from "./text.ts";
 export { TIMING_CHECKS, pageTimer, PAGE_TIMER_PROMPT_VERSION } from "./timing.ts";
 export { MEDIA_CHECKS, alternativePresent, captionsPresent, descriptionOrAlternative, audioDescription, liveCaptions } from "./media.ts";
+// Not in CHECKS: the frame questions for the 1.2.x rules of a later card (decision #272).
+export { askMediaFrames, MEDIA_FRAMES_INSTRUCTIONS, MEDIA_FRAMES_PROMPT_VERSION, MEDIA_FRAMES_QUESTION_IDS, type MediaFramesAnswer, type MediaFramesElement, type MediaFrameFact, type MediaFramesOutcome, type MediaFramesRule } from "./media-frames.ts";
 export { REFRESH_CHECKS, metaRefresh, TWENTY_HOURS_S } from "./refresh.ts";
 export { ERROR_PREVENTION_CHECKS, errorPrevention, ERROR_PREVENTION_PROMPT_VERSION } from "./error-prevention.ts";

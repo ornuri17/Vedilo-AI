@@ -40,3 +40,4 @@ export * from "./motion.ts";
 export * from "./character-keys.ts";
 export * from "./pointer-cancel.ts";
 export * from "./device-motion.ts";
+export * from "./media-frames.ts";
