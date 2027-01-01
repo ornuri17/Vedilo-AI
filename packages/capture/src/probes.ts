@@ -225,6 +225,9 @@ async function obscured(page: Page, tree: CapturedTree, key: string, backendId: 
   });
 }
 
+/** Presses of one Tab, at most, while the page never gets the key (decision #223). */
+const TAB_PRESSES = 3;
+
 export interface TraversalResult {
   tree: CapturedTree;
   sequence: TabSequence;
@@ -310,6 +313,18 @@ export async function keyboardTraversal(
   let watched: { stop: Stop; mark: WatchMark; landed: number; at: number; before: number | null } | null = null;
   let navigated = false;
 
+  // Every Tab of the walk, from `mark` (taken before it when not given). Chromium drops a key press
+  // made while the page opens a window: the page gets no keydown and focus stays where it was. That
+  // press is made again, so the walk's path doesn't depend on when a page timer opens one (decision #223).
+  // A Tab made with focus inside a frame never is: the top document can't tell whether it arrived.
+  const pressTab = async (mark?: WatchMark) => {
+    const from = mark ?? (await watch.mark());
+    for (let press = 1; ; press++) {
+      await page.keyboard.press("Tab");
+      if (press === TAB_PRESSES || !(await watch.keyLost(from))) return;
+    }
+  };
+
   // Makes the Tab press again from `before`, where focus was when it was first pressed. Undefined
   // when the same change happened again, else why it couldn't be tied to the press.
   const replay = async (raw: RawContextChange, before: number | null): Promise<ContextChange["unconfirmed"]> => {
@@ -318,14 +333,14 @@ export async function keyboardTraversal(
       // With the document holding focus, Tab goes on from where focus last was (an element that
       // blurred itself), not from the start: go round to the document first.
       const found = await focusedBackendId(page);
-      if (before === null && found === null) await page.keyboard.press("Tab");
-      const back = await returnFocus(page, before, 2 * focusable + 10);
+      if (before === null && found === null) await pressTab();
+      const back = await returnFocus(page, before, 2 * focusable + 10, pressTab);
       if (watch.navigatedSince(start)) navigated = true;
       if (navigated) return "not-replayed";
       if (!back.returned) {
         // Tab can't get back (a focus trap the walk came into from outside): put focus back where
         // the replay found it, so the walk goes on from there. The stop's sample waits for the walk's next Tab.
-        await returnFocus(page, found, 2 * focusable + 10);
+        await returnFocus(page, found, 2 * focusable + 10, pressTab);
         if (watch.navigatedSince(start)) navigated = true;
         return "not-replayed";
       }
@@ -335,7 +350,7 @@ export async function keyboardTraversal(
       const alone = await watch.actsAlone(idleMs, before);
       // The press is made whatever the wait found, so the walk goes on from the same place.
       const mark = await watch.mark();
-      await page.keyboard.press("Tab");
+      await pressTab(mark);
       const landed = await focusedBackendId(page);
       await sleep(dwellMs);
       const again = await watch.since(mark, landed);
@@ -403,7 +418,7 @@ export async function keyboardTraversal(
       if (navigated) break; // a new document: the rest of the walk would be on another page
       const mark = open?.end ?? (await watch.mark());
       const before = mark.active;
-      await page.keyboard.press("Tab");
+      await pressTab(mark);
       const at = Date.now();
       presses++;
       // Where focus is now, and the stop: where the Tab put focus, once the page's handlers for focus
@@ -473,7 +488,7 @@ export async function keyboardTraversal(
     }
     await checkWatched();
     if (pending && !navigated) {
-      await page.keyboard.press("Tab");
+      await pressTab();
       await finishPending(await focusedBackendId(page));
     }
   } finally {

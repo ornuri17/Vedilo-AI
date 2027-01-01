@@ -1,0 +1,35 @@
+{
+  "fixture": "fx-53",
+  "title": "A meta refresh redirects the sign-up page to another page after 300 s",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-53.d1",
+      "wcag": "2.2.1",
+      "verdict": "confirmed_failure",
+      "rule": "rule.timing.meta-refresh",
+      "severity": "serious",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The head has <meta http-equiv=\"refresh\" content=\"300; url=signed-out.html\">: a redirect after 5 minutes that the user can't turn off, adjust or extend (W3C failure F40). The page's own timers set no limit, so the clock probe sees no change."
+    }
+  ],
+  "passes": [
+    {
+      "id": "fx-53.p1",
+      "wcag": "2.2.1",
+      "rule": "rule.timing.page-timer",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The page has no timer of its own, and the fake clock doesn't move a meta refresh, so the clock probe sees nothing change in 20 hours. 2.2.1 is a no-pass criterion, so this reads not_tested, needing a person, never pass."
+    }
+  ],
+  "testFailures": []
+}

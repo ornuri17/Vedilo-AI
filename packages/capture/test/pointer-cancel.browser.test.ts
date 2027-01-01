@@ -7,6 +7,7 @@ import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Environment } from "@vedilo/shared";
 import { captureTree, changePlaces, changesOf, MemoryEvidenceStore, observePointerCancel, placeState, pointerCancelProbe, pointerTargets, shownAlone, type ObserveContext } from "../src/index.ts";
+import { cdpSession } from "../src/cdp.ts";
 import { keyOf, launch, openHtml, ORIGIN } from "./helpers.ts";
 
 let browser: Browser;
@@ -44,6 +45,31 @@ async function withPage<T>(body: string, run: (page: Page) => Promise<T>): Promi
 const log = (page: Page) => page.evaluate(() => JSON.parse(sessionStorage.getItem("log") || "[]") as string[]);
 const status = (page: Page) => page.evaluate(() => document.getElementById("status")!.textContent);
 const mainKey = async (page: Page) => keyOf((await captureTree(page)).snapshot, "main", "");
+
+/**
+ * Slows the probe down on `page`, as load does: each pointer move and release waits the next delay
+ * of `cycle` once it is made, and each read of the tree waits the next one before it reads, or, with
+ * `readThenWait`, once it has read (as when the probe's own work on the tree is slow). The input is
+ * still the browser's: the wrapper only waits around page.mouse.
+ */
+async function slowDown(page: Page, cycle: readonly number[], readThenWait = false) {
+  let next = 0;
+  const wait = () => new Promise((resolve) => setTimeout(resolve, cycle[next++ % cycle.length]));
+  const { mouse } = page;
+  const move = mouse.move.bind(mouse);
+  const up = mouse.up.bind(mouse);
+  mouse.move = async (...args) => { await move(...args); await wait(); };
+  mouse.up = async (...args) => { await up(...args); await wait(); };
+  const cdp = await cdpSession(page);
+  const send = cdp.send.bind(cdp) as (method: string, params?: object) => Promise<unknown>;
+  (cdp as { send: typeof send }).send = async (method, params) => {
+    if (method !== "Accessibility.getFullAXTree") return send(method, params);
+    if (!readThenWait) await wait();
+    const result = await send(method, params);
+    if (readThenWait) await wait();
+    return result;
+  };
+}
 
 /** Runs the probe on `role` "`name`" (the main landmark when no name), and returns the run with the page's own state after it. */
 async function probe(page: Page, role = "main", name = "", options: Parameters<typeof pointerCancelProbe>[3] = {}) {
@@ -145,16 +171,18 @@ describe("what hovering does, or the page by itself, isn't the press's", () => {
   // that do act on mousedown, under the same hover, which stay reported.
   const OPEN = [150, 200, 250, 300, 500];
   const CLOSE = [0, 200, 400, 600];
-  const menu = (tag: "a" | "button", open: number, close: number, index: number, down = false) => {
+  // A menu with `pin` opens on mousedown and stays open: the press keeps it, where the hover closes it.
+  const menu = (tag: "a" | "button", open: number, close: number, index: number, down = false, pin = false) => {
     const attributes = tag === "a" ? `href="/p${index}"` : `type="button"`;
     const press = down ? ` onmousedown="${say(`Pressed ${index}`)}"` : "";
-    return `<div class="m" data-open="${open}" data-close="${close}"><${tag} id="t${index}" ${attributes}${press}>Item ${index} ${open}/${close}</${tag}><div class="s" hidden>Submenu ${index}</div></div>`;
+    return `<div class="m" data-open="${open}" data-close="${close}"${pin ? " data-pin" : ""}><${tag} id="t${index}" ${attributes}${press}>Item ${index} ${open}/${close}</${tag}><div class="s" hidden>Submenu ${index}</div></div>`;
   };
   const MENUS = `<style>.m{position:relative;height:26px;width:240px}.s{position:absolute;left:300px;top:0}</style>`;
   const MENU_SCRIPT = `<script>for (const m of document.querySelectorAll(".m")) {
-    let timer; const s = m.querySelector(".s");
+    let timer, pinned = false; const s = m.querySelector(".s");
     m.addEventListener("mouseenter", () => { clearTimeout(timer); timer = setTimeout(() => { s.hidden = false; }, Number(m.dataset.open)); });
-    m.addEventListener("mouseleave", () => { clearTimeout(timer); timer = setTimeout(() => { s.hidden = true; }, Number(m.dataset.close)); });
+    m.addEventListener("mouseleave", () => { clearTimeout(timer); timer = setTimeout(() => { if (!pinned) s.hidden = true; }, Number(m.dataset.close)); });
+    m.addEventListener("mousedown", () => { if (m.hasAttribute("data-pin")) { pinned = true; s.hidden = false; } });
   }</script>`;
   const pairs = OPEN.flatMap((open) => CLOSE.map((close) => [open, close] as const));
 
@@ -171,6 +199,65 @@ describe("what hovering does, or the page by itself, isn't the press's", () => {
         ...pairs.map(([open, close], index) => [`Item ${index} ${open}/${close}`, []]),
         ["Item 90 250/400", ["content"]],
       ]);
+      expect(facts(run).at(-1)).toEqual(["Item 90 250/400", ...KEPT]);
+      expect(run.notBack).toEqual([]);
+      expect(status).toBe("Ready");
+    }
+  });
+
+  it("passes hover menus however long the moves and captures take, and still reports menus a press pins open: the press and its control time from the leave the page saw (#262)", { timeout: 900_000 }, async () => {
+    // Load, made deterministic: each pointer move or release waits, after it is made, and each tree
+    // read waits before it reads, the next delay of a cycle. The cycles differ, so the press and its
+    // control drift by different amounts after the leave, as on a busy CI machine.
+    const CYCLES = [[60], [0, 250, 0, 0, 120, 40], [180, 0, 90, 0, 320]];
+    // Closes up to 600 ms, and past the late read's first try (decision #262): menus that close after
+    // the control's waits and around the times its reads take. Menus a press pins open, whose hover
+    // closes after up to 1.5 s, stay reported.
+    const hover = [
+      ...[150, 250, 500].flatMap((open) => [0, 400, 600].map((close) => [open, close] as const)),
+      ...[150, 700].flatMap((open) => [700, 800, 900, 1000, 1200].map((close) => [open, close] as const)),
+    ];
+    const PINNED = [0, 400, 800, 1200, 1500];
+    const body = (tag: "a" | "button") => `${MENUS}${hover.map(([open, close], index) => menu(tag, open, close, index)).join("")}${PINNED.map((close, index) => menu(tag, 150, close, 70 + index, false, true)).join("")}${menu(tag, 250, 400, 90, true)}${MENU_SCRIPT}`;
+    const cases = CYCLES.flatMap((cycle) => (["a", "button"] as const).map((tag) => ({ cycle, tag })));
+    const runs = await Promise.all(cases.map(({ cycle, tag }) => withPage(body(tag), async (page) => {
+      await page.waitForTimeout(1500);
+      await slowDown(page, cycle);
+      return { label: `${tag} ${cycle.join(",")}`, ...(await probe(page, "main", "", { maxTargets: 30 })) };
+    })));
+    const expected = [
+      ...hover.map(([open, close], index) => [`Item ${index} ${open}/${close}`, []]),
+      ...PINNED.map((close, index) => [`Item ${70 + index} 150/${close}`, ["content"]]),
+      ["Item 90 250/400", ["content"]],
+    ];
+    expect(runs.map(({ label, run }) => [label, facts(run).map(([name, , afterRelease]) => [name, afterRelease])])).toEqual(cases.map(({ cycle, tag }) => [`${tag} ${cycle.join(",")}`, expected]));
+    for (const { run, status } of runs) {
+      expect(facts(run).at(-1)).toEqual(["Item 90 250/400", ...KEPT]);
+      expect(run.notBack).toEqual([]);
+      expect(status).toBe("Ready");
+    }
+  });
+
+  it("still reports menus a press pins open, and passes hover menus, when every read of the tree takes 650 ms (#262)", { timeout: 900_000 }, async () => {
+    // As on CI's runners: a read this long, which reads the page at its start, can start before the
+    // hover's close and end after it, so the reads around the press's late read can't say what the
+    // hover showed then. The probe presses again,
+    // read late once the control's state had settled (lateAlone).
+    const hover = [[150, 400], [150, 1200]] as const;
+    const PINNED = [0, 400, 800, 1200, 1500];
+    const body = (tag: "a" | "button") => `${MENUS}${hover.map(([open, close], index) => menu(tag, open, close, index)).join("")}${PINNED.map((close, index) => menu(tag, 150, close, 70 + index, false, true)).join("")}${menu(tag, 250, 400, 90, true)}${MENU_SCRIPT}`;
+    const runs = await Promise.all((["a", "button"] as const).map((tag) => withPage(body(tag), async (page) => {
+      await page.waitForTimeout(1500);
+      await slowDown(page, [650], true);
+      return { tag, ...(await probe(page, "main", "", { maxTargets: 30 })) };
+    })));
+    const expected = [
+      ...hover.map(([open, close], index) => [`Item ${index} ${open}/${close}`, []]),
+      ...PINNED.map((close, index) => [`Item ${70 + index} 150/${close}`, ["content"]]),
+      ["Item 90 250/400", ["content"]],
+    ];
+    expect(runs.map(({ tag, run }) => [tag, facts(run).map(([name, , afterRelease]) => [name, afterRelease])])).toEqual(["a", "button"].map((tag) => [tag, expected]));
+    for (const { run, status } of runs) {
       expect(facts(run).at(-1)).toEqual(["Item 90 250/400", ...KEPT]);
       expect(run.notBack).toEqual([]);
       expect(status).toBe("Ready");
