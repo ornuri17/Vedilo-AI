@@ -85,9 +85,13 @@ export interface PlayerRef {
 export const playerId = (player: PlayerRef): string => `${player.key}#${player.backendId}`;
 
 /**
- * Each player's control set: the roles of the controls under it, in order. Roles only, so a state
- * change that renames a control (play becomes pause, mute becomes unmute) or moves a slider's value
- * leaves it the same; a control that is built, or dropped because it no longer fits, changes it.
+ * Each player's control set: its media element's size, rounded to CSS pixels, and the roles of the
+ * controls under it, in order. Roles only, so a state change that renames a control (play becomes
+ * pause, mute becomes unmute) or moves a slider's value leaves it the same; a control that is built,
+ * or dropped because it no longer fits, changes it. The size is there because the browser rebuilds
+ * the controls a frame after the element's size changes (the viewport, the zoom or the page's CSS),
+ * while the tree read lays the page out at once: the first read after a resize already has the new
+ * size and still the old controls, so it never equals the set seen settled before the resize.
  */
 export function playerControlSets(snapshot: A11ySnapshot, players: PlayerRef[], interactiveRoles: ReadonlySet<string>): Map<string, string> {
   const sets = new Map<string, string>();
@@ -102,7 +106,9 @@ export function playerControlSets(snapshot: A11ySnapshot, players: PlayerRef[], 
       }
     };
     walk(player.key);
-    sets.set(playerId(player), roles.join(","));
+    const bounds = snapshot.nodes[player.key]?.bounds;
+    const size = bounds ? `${Math.round(bounds.width)}x${Math.round(bounds.height)}` : "no box";
+    sets.set(playerId(player), `${size}:${roles.join(",")}`);
   }
   return sets;
 }
@@ -111,19 +117,18 @@ export const sameControlSets = (a: Map<string, string>, b: Map<string, string>):
 
 /**
  * The control sets last seen settled on each page, so a page pays for the wait once per player
- * build and not on every capture: a later capture whose sets are the same reads once, as on a page
- * with no player. Forgotten when any frame of the page navigates, since a new document's player
- * starts building again.
+ * build and size and not on every capture: a later capture whose sets are the same reads once, as
+ * on a page with no player. A new document needs no clearing: its media elements have new backend
+ * ids, so their ids are new here and the wait runs again, while a same-document navigation (a
+ * single-page app's route change) that leaves the player as it was doesn't pay it again.
  */
 const settled = new WeakMap<Page, Map<string, string>>();
 
 export function settledControlSets(page: Page): Map<string, string> {
   let known = settled.get(page);
   if (!known) {
-    const fresh = new Map<string, string>();
-    settled.set(page, fresh);
-    page.on("framenavigated", () => fresh.clear());
-    known = fresh;
+    known = new Map<string, string>();
+    settled.set(page, known);
   }
   return known;
 }

@@ -9,7 +9,8 @@ import { readFileSync } from "node:fs";
 import type { A11ySnapshot } from "@vedilo/shared";
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { captureTree, PLAYER_SETTLE_CAP_MS } from "../src/index.ts";
+import { RUN_STATES } from "@vedilo/shared";
+import { applyState, captureTree, PLAYER_SETTLE_CAP_MS } from "../src/index.ts";
 import { cdpSession } from "../src/cdp.ts";
 import { launch, ORIGIN, toneWav } from "./helpers.ts";
 
@@ -29,9 +30,9 @@ const HELD_MS = 5000;
 const READS = 32;
 const AT_ONCE = 4;
 
-/** Loads `body` at 1280 by 800, with /late.webm answered only after HELD_MS. */
-async function open(body: string, waitUntil: "load" | "domcontentloaded" = "load"): Promise<{ page: Page; close(): Promise<void> }> {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+/** Loads `body` at `viewport` (1280 by 800 unless given), with /late.webm answered only after HELD_MS. */
+async function open(body: string, waitUntil: "load" | "domcontentloaded" = "load", viewport = { width: 1280, height: 800 }): Promise<{ page: Page; close(): Promise<void> }> {
+  const context = await browser.newContext({ viewport });
   const page = await context.newPage();
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Players</title></head><body><main>${body}</main></body></html>`;
   await page.route(`${ORIGIN}/late.webm`, async (route) => {
@@ -113,7 +114,7 @@ describe("what the wait costs", () => {
     await close();
   });
 
-  it("reads again only until the player is settled, then once per capture, and again after a navigation", async () => {
+  it("reads again only until the player is settled, then once per capture, also after a route change in the page, and again after a navigation", async () => {
     const { page, close } = await open(`<audio controls src="${TONE}"></audio>`);
     const counter = await countTreeReads(page);
     await captureTree(page);
@@ -121,6 +122,11 @@ describe("what the wait costs", () => {
     expect(first).toBeGreaterThanOrEqual(2);
     await captureTree(page);
     expect(counter.reads() - first).toBe(1);
+    // A same-document navigation (a single-page app's route change) leaves the player as it was.
+    await page.evaluate(() => history.pushState({}, "", "/next"));
+    const routed = counter.reads();
+    await captureTree(page);
+    expect(counter.reads() - routed).toBe(1);
     await page.goto(`${ORIGIN}/`);
     const before = counter.reads();
     const { snapshot } = await captureTree(page);
@@ -172,4 +178,62 @@ describe("what the wait costs", () => {
     expect(snapshot.playersBuilding).toEqual(video);
     await close();
   });
+});
+
+describe("a read right after a settled player changes size holds its controls for the new size", () => {
+  // The browser rebuilds a player's controls a frame after its size changes, so the first read after
+  // a resize used to equal the set seen settled before it. Each case settles the player, changes its
+  // size, reads at once, and compares that read with the player's set half a second later. Sizes run
+  // from wide to narrow enough to drop controls, and back, by the viewport, the zoom and the page's CSS.
+  const resizes: { name: string; body: string; viewport?: { width: number; height: number }; resize(page: Page): Promise<unknown> }[] = [
+    ...[90, 105, 120].map((width) => ({
+      name: `the viewport goes from 1280 to ${width} px`,
+      body: `<audio controls style="width:100%" src="${TONE}"></audio>`,
+      resize: (page: Page) => page.setViewportSize({ width, height: 800 }),
+    })),
+    {
+      name: "the viewport goes from 120 to 1280 px",
+      body: `<audio controls style="width:100%" src="${TONE}"></audio>`,
+      viewport: { width: 120, height: 800 },
+      resize: (page: Page) => page.setViewportSize({ width: 1280, height: 800 }),
+    },
+    ...[50, 70, 100].map((width) => ({
+      name: `the page sets the audio's width to ${width} px`,
+      body: `<audio controls style="width:100%" src="${TONE}"></audio>`,
+      resize: (page: Page) => page.evaluate((px) => (document.querySelector("audio")!.style.width = `${px}px`), width),
+    })),
+    {
+      name: "the page sets the audio's width from 70 to 600 px",
+      body: `<audio controls style="width:70px" src="${TONE}"></audio>`,
+      resize: (page: Page) => page.evaluate(() => (document.querySelector("audio")!.style.width = "600px")),
+    },
+    {
+      name: "the page sets the video's width from 400 to 90 px",
+      body: `<video controls width="400" src="${CLIP_URL}"></video>`,
+      resize: (page: Page) => page.evaluate(() => document.querySelector("video")!.setAttribute("width", "90")),
+    },
+    {
+      name: "the page goes to 200% zoom",
+      body: `<audio controls style="width:12vw" src="${TONE}"></audio>`,
+      resize: (page: Page) => applyState(page, RUN_STATES["zoom-200"]),
+    },
+  ];
+  const TIMES = 4;
+  for (const example of resizes) {
+    it(`${example.name}: ${TIMES} times`, { timeout: 60_000 }, async () => {
+      for (let time = 0; time < TIMES; time += 1) {
+        const { page, close } = await open(example.body, "load", example.viewport);
+        const before = controlSets((await captureTree(page)).snapshot);
+        await example.resize(page);
+        const { snapshot } = await captureTree(page);
+        await page.waitForTimeout(500);
+        const after = controlSets((await captureTree(page)).snapshot);
+        await close();
+        // The case must change the player's controls, or it proves nothing.
+        expect(after).not.toEqual(before);
+        // A read may say the player is still building; it must never hold the old set as if it were settled.
+        if (!snapshot.playersBuilding) expect(controlSets(snapshot)).toEqual(after);
+      }
+    });
+  }
 });
