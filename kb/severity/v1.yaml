@@ -38,6 +38,11 @@ defaults:
   rule.layout.orientation: serious
   rule.text.resize: serious
   rule.text.spacing: serious
+  rule.page.title: serious
+  rule.page.language: serious
+  rule.media.audio-control: serious
+  rule.controls.label-in-name: serious
+  rule.page.bypass-blocks: moderate
 # A finding whose defect stops a keyboard user completing the flow is raised to this severity.
 escalations:
   blocksKeyboardCompletion: critical

@@ -1,0 +1,34 @@
+id: rule.page.bypass-blocks
+version: 1
+wcag: ["2.4.1"]
+appliesWhen:
+  - the view facts read the page's in-page links, and the reading stream of the same view is recorded, once per page of the run
+preconditions:
+  - the block is the links at the start of the reading stream, before the first text or control that isn't a link; inside a navigation or banner landmark only links count and its other text is passed over, and elsewhere text with no letter or digit (a separator) is passed over
+  - a skip link is an in-page link (href starting with "#") placed among the block's links or before them
+requiredEvidence:
+  suspected_failure:
+    - the page has no main landmark and no heading
+    - and 5 or more links come before the page's content
+    - and no skip link among or before them points to an element that exists on the page
+  pass:
+    - the page has a main landmark, or at least one heading, to move past the block with
+    - or fewer than 5 links come before its content
+    - or a skip link among or before the block's links points to an element that exists
+acceptedImplementations:
+  - a skip link, shown all the time or only when it has focus, to the start of the content
+  - a main landmark (<main> or role="main")
+  - headings at the start of each section of the content
+  - a block of fewer than 5 links
+notThisRule:
+  - a skip link or in-page link that moves focus somewhere unexpected (rule.focus.order, 2.4.3)
+  - a page with no title (rule.page.title, 2.4.2)
+  - a name that doesn't describe where a link goes (2.4.4, outside phase 1)
+inconclusiveWhen:
+  - the page holds only links and no other content, so they may be the content and not a block to bypass
+limitations:
+  - one view can't show that the links repeat on other pages, so a finding is at most suspected; a person confirms that the block repeats
+  - a skip link is counted when its target exists; whether activating it moves focus or the view past the block isn't tested
+  - a block that isn't made of links (a long toolbar of buttons, a search form) isn't measured
+  - only the top document is read; the view facts keep at most 20 in-page links
+minEvidenceStrength: dom

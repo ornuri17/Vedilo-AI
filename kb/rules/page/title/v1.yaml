@@ -1,0 +1,27 @@
+id: rule.page.title
+version: 1
+wcag: ["2.4.2"]
+appliesWhen:
+  - the view facts read the top document's title, once per page of the run
+preconditions:
+  - the title is read from the document (document.title, with its whitespace collapsed) and whether it has a <title> element, after the view has loaded
+requiredEvidence:
+  confirmed_failure:
+    - the page's title is blank once its whitespace is collapsed, because it has no <title> element or the one it has is empty
+  pass:
+    - the page's title has text; whether that text describes the page's topic or purpose is a person's judgement, and every pass states this limitation
+acceptedImplementations:
+  - a <title> element in the head with text
+  - a title a single-page app sets from script (document.title) before the view facts are read
+  - a title that names the site as well as the page, in either order
+notThisRule:
+  - whether headings and labels describe their topic or purpose (rule.labels.descriptive, 2.4.6)
+  - the title of a frame, which names the frame and not the page (4.1.2)
+  - a page's language (rule.page.language, 3.1.1)
+inconclusiveWhen:
+  - no case; the title is read from the document itself, so a page whose facts were read always gets a verdict
+limitations:
+  - only whether the page has a title is settled; whether it describes the page's topic or purpose, and tells it apart from the site's other pages, is a person's judgement
+  - the title is read once per page, when the view facts are read; a title that changes later in a flow isn't compared with its view
+  - the title kept in the evidence is scrubbed and cut to 80 characters
+minEvidenceStrength: dom

@@ -114,6 +114,8 @@ describe("what audit reports", () => {
       "rule.media.alternative-present", "rule.media.captions-present", "rule.media.description-or-alternative", "rule.media.audio-description", "rule.media.live-captions",
       // The meta refresh rule (#180) needs only the view too; on a page with none it gives no result.
       "rule.timing.meta-refresh",
+      // The page and control rules (#201) read the view's facts, which audit adds to every view.
+      "rule.page.title", "rule.page.language", "rule.media.audio-control", "rule.page.bypass-blocks", "rule.controls.label-in-name",
     ]);
     // Only rules that ran have an outcome other than not_tested.
     for (const entry of result.coverage) {
@@ -173,7 +175,8 @@ describe("what audit reports", () => {
     // 1.4.10 and 1.3.4 have their rules now (#187), which audit never runs: two fewer not built yet.
     expect(counts["needs a person"]).toBe(0);
     // 1.4.4 and 1.4.12 have their rules now (#188), which audit never runs either: two fewer again.
-    expect(counts["not built yet"]).toBe(26);
+    // 2.4.2, 3.1.1, 1.4.2, 2.5.3 and 2.4.1 have their rules now (#201), read from the view: five fewer.
+    expect(counts["not built yet"]).toBe(21);
   });
 });
 

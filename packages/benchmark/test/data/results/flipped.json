@@ -5493,6 +5493,366 @@
           "findingIds": []
         }
       ]
+    },
+    {
+      "fixture": "fx-69",
+      "flows": [
+        {
+          "flowId": "fx-69-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-69-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-69-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-69-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-69-f1",
+          "runId": "run_flipped",
+          "flowId": "fx-69-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.page.title",
+            "version": 1
+          },
+          "wcag": [
+            "2.4.2"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "expected": "the page's title has text; whether that text describes the page's topic or purpose is a person's judgement, and every pass states this limitation",
+          "observed": "fx-01's <title> element, Create your account · Brightlane, is taken out of the head and nothing else sets one, so document.title is empty. Confirmed: the page's title is read from the document itself.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-69/fx-69-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "only whether the page has a title is settled; whether it describes the page's topic or purpose, and tells it apart from the site's other pages, is a person's judgement",
+            "the title is read once per page, when the view facts are read; a title that changes later in a flow isn't compared with its view",
+            "the title kept in the evidence is scrubbed and cut to 80 characters"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "2.4.2",
+          "ruleId": "rule.page.title",
+          "scenario": "initial-state",
+          "outcome": "confirmed_failure",
+          "findingIds": [
+            "fx-69-f1"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-70",
+      "flows": [
+        {
+          "flowId": "fx-70-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-70-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-70-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-70-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-70-f1",
+          "runId": "run_flipped",
+          "flowId": "fx-70-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.page.language",
+            "version": 1
+          },
+          "wcag": [
+            "3.1.1"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "expected": "<html> has a lang attribute holding a well-formed language tag whose primary language the platform's language data names",
+          "observed": "The <html> element has no lang attribute and no xml:lang, and the page is in English. Confirmed: the attribute is read from the page itself.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-70/fx-70-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "whether the language declared is the language the page is written in isn't checked; a valid tag for another language passes",
+            "the platform's language data decides which primary languages are known, so a rare but registered language may read as invalid",
+            "the value kept in the evidence is scrubbed and cut to 80 characters"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "3.1.1",
+          "ruleId": "rule.page.language",
+          "scenario": "initial-state",
+          "outcome": "confirmed_failure",
+          "findingIds": [
+            "fx-70-f1"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-71",
+      "flows": [
+        {
+          "flowId": "fx-71-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-71-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-71-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-71-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-71-f1",
+          "runId": "run_flipped",
+          "flowId": "fx-71-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.page.bypass-blocks",
+            "version": 1
+          },
+          "wcag": [
+            "2.4.1"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "expected": "the page has a main landmark, or at least one heading, to move past the block with",
+          "observed": "The header's navigation landmark holds six links (Features, Pricing, Templates, Integrations, Blog and Support) before the sign-up form. fx-01's <main> is a plain div and its heading is taken out, so the page has no main landmark, no heading and no skip link: a keyboard user Tabs through six links to reach the form. Suspected, the rule's cap: one page can't show that the links repeat on the site's other pages.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-71/fx-71-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "one view can't show that the links repeat on other pages, so a finding is at most suspected; a person confirms that the block repeats",
+            "a skip link is counted when its target exists; whether activating it moves focus or the view past the block isn't tested",
+            "a block that isn't made of links (a long toolbar of buttons, a search form) isn't measured",
+            "only the top document is read; the view facts keep at most 20 in-page links"
+          ],
+          "severity": "moderate"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "2.4.1",
+          "ruleId": "rule.page.bypass-blocks",
+          "scenario": "initial-state",
+          "outcome": "suspected_failure",
+          "findingIds": [
+            "fx-71-f1"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-72",
+      "flows": [
+        {
+          "flowId": "fx-72-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-72-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-72-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-72-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-72-f1",
+          "runId": "run_flipped",
+          "flowId": "fx-72-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.media.audio-control",
+            "version": 1
+          },
+          "wcag": [
+            "1.4.2"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "expected": "the element's sound lasting more than 3 s (as above) has the browser's controls, which pause it and turn it down",
+          "observed": "An audio element with autoplay and loop and no controls attribute plays a 1 s tone over and over from the moment the page loads, so its sound lasts more than 3 s. The page has no button, switch, checkbox or slider to pause, stop or mute it. The harness launches Chromium with --autoplay-policy=no-user-gesture-required, so it plays with sound as a browser that allows autoplay would. Its transcript is tied to it with aria-describedby, so 1.2.1 reads inconclusive (a person checks the transcript), not a failure. Page scope: an audio element with no controls isn't in the tree.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-72/fx-72-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "how long the sound lasted is the time played in total, not the time it played with sound; media unmuted late may count time it played muted",
+            "the page's own control is told only by English words in a control's name, and it only ever lowers a verdict to inconclusive; whether it pauses this element isn't tested",
+            "a sound played from script through Web Audio, or in a frame or a shadow root, isn't seen",
+            "whether the sound is heard depends on the browser's autoplay policy; a run whose browser blocks autoplay reads it as inconclusive",
+            "the media's source is never kept in the evidence"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "1.4.2",
+          "ruleId": "rule.media.audio-control",
+          "scenario": "initial-state",
+          "outcome": "confirmed_failure",
+          "findingIds": [
+            "fx-72-f1"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-73",
+      "flows": [
+        {
+          "flowId": "fx-73-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-73-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-73-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-73-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-73-f1",
+          "runId": "run_flipped",
+          "flowId": "fx-73-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.controls.label-in-name",
+            "version": 1
+          },
+          "wcag": [
+            "2.5.3"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "button",
+            "name": "Read the legal agreement",
+            "semanticKey": "fx-73:button:Read the legal agreement",
+            "treePath": "main/button"
+          },
+          "expected": "the control's accessible name contains the text of its visible label as whole words in order, once both are folded",
+          "observed": "The link-styled button in the terms line shows Terms of Service, and its aria-label, Read the legal agreement, replaces that as its accessible name. A speech user who says click Terms of Service finds no control by that name. Confirmed: both the shown text and the name are read from the page.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-73/fx-73-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "visible text next to a field that isn't its label element, or a placeholder used as a label, isn't read as its label, so such a field gets no verdict",
+            "all of a control's shown text counts as its label, so a badge or tag inside it (\"Reports New\" named \"Reports\") reads as part of the label",
+            "names are compared as Chromium computes them; another browser or screen reader may compute a different name",
+            "only the top document is read, once per page, when the view facts are read"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "2.5.3",
+          "ruleId": "rule.controls.label-in-name",
+          "scenario": "initial-state",
+          "outcome": "confirmed_failure",
+          "findingIds": [
+            "fx-73-f1"
+          ]
+        }
+      ]
     }
   ]
 }

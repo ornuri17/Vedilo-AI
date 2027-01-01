@@ -1,0 +1,27 @@
+id: rule.page.language
+version: 1
+wcag: ["3.1.1"]
+appliesWhen:
+  - the view facts read the lang and xml:lang attributes of the top document's <html> element, once per page of the run
+preconditions:
+  - the attributes are read from the page's own <html> element after the view has loaded, and the lang value is trimmed before it is judged
+requiredEvidence:
+  confirmed_failure:
+    - "<html> has no lang attribute, or an empty one; xml:lang alone doesn't set an HTML page's language"
+    - "or its lang isn't a valid language tag: not well formed (Intl.getCanonicalLocales refuses it, as it does en_US), or its primary language has no name in the platform's language data (english, xx, und, qaa)"
+  pass:
+    - "<html> has a lang attribute holding a well-formed language tag whose primary language the platform's language data names"
+acceptedImplementations:
+  - a two- or three-letter language subtag, with or without a region or script subtag (en, en-US, zh-Hant-TW)
+  - a tag in any letter case (EN-us), which the platform folds
+  - a lang attribute set on <html> from script before the view facts are read
+notThisRule:
+  - a part of the page in another language with no lang of its own (3.1.2, outside phase 1)
+  - the page's title (rule.page.title, 2.4.2)
+inconclusiveWhen:
+  - no case; the attribute is read from the page itself, so a page whose facts were read always gets a verdict
+limitations:
+  - whether the language declared is the language the page is written in isn't checked; a valid tag for another language passes
+  - the platform's language data decides which primary languages are known, so a rare but registered language may read as invalid
+  - the value kept in the evidence is scrubbed and cut to 80 characters
+minEvidenceStrength: dom

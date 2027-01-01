@@ -116,8 +116,8 @@ describe("2.2.1 meta refresh on built pages", () => {
 
 const FIXTURES = fileURLToPath(new URL("../../../fixtures/", import.meta.url));
 const ALL_FIXTURE_IDS = fixturePageIds();
-/** The media fixtures (#179); every other page has no media. */
-const MEDIA_FIXTURES = ["fx-49", "fx-50", "fx-51", "fx-52"];
+/** The media fixtures (#179) and the autoplaying audio of #201; every other page has no media. */
+const MEDIA_FIXTURES = ["fx-49", "fx-50", "fx-51", "fx-52", "fx-72"];
 /** The meta refresh fixtures (#180); every other page has none. */
 const REFRESH_FIXTURES = ["fx-53", "fx-54"];
 const FIXTURE_IDS = ALL_FIXTURE_IDS.filter((id) => !MEDIA_FIXTURES.includes(id) && !REFRESH_FIXTURES.includes(id));
@@ -167,6 +167,8 @@ describe("the media checks on the media fixtures (#179)", () => {
     expect(await verdictsOn("fx-50")).toEqual(["rule.media.alternative-present suspected_failure"]);
     expect(await verdictsOn("fx-51")).toEqual(["rule.media.live-captions suspected_failure"]);
     expect(await verdictsOn("fx-52")).toEqual(["rule.media.captions-present pass", "rule.media.description-or-alternative pass", "rule.media.audio-description pass"]);
+    // fx-72 (#201) seeds 1.4.2; its transcript, tied with aria-describedby, leaves 1.2.1 to a person.
+    expect(await verdictsOn("fx-72")).toEqual(["rule.media.alternative-present inconclusive"]);
   });
 });
 

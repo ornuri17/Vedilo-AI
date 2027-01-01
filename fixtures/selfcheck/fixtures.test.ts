@@ -165,7 +165,7 @@ describe("every fixture", () => {
 
   it("has a valid expected.json", () => {
     expect(issues).toEqual([]);
-    expect(fixtures).toHaveLength(68);
+    expect(fixtures).toHaveLength(73);
   });
 
   it("is served page-only: expected.json and other files are refused", async () => {
@@ -2231,5 +2231,173 @@ describe("text resize and text spacing fixtures (1.4.4 and 1.4.12, issue #188)",
         }
       }
     }
+  });
+});
+
+describe("page fixtures (2.4.2, 3.1.1, 2.4.1, 1.4.2 and 2.5.3, issue #201)", () => {
+  // Read from each page's own document with plain Playwright, not with capture's view facts or the
+  // checks. Each page is fx-01 plus one change, and taking that change out gives fx-01 back byte for
+  // byte, so nothing else is seeded.
+  const page = (id: string) => readFileSync(join(FIXTURES_DIR, id, "index.html"), "utf8");
+  const FX01 = page("fx-01");
+  /** `text` with `from` swapped for `to`, which must appear exactly once. */
+  const swap = (text: string, from: string, to: string) => {
+    expect(text.split(from), from).toHaveLength(2);
+    return text.replace(from, () => to);
+  };
+  const STYLE_END = "</style>";
+  const TERMS = '<button type="button" class="link-button" id="open-terms">Terms of Service</button>';
+  const NAV_LINKS = ["Features", "Pricing", "Templates", "Integrations", "Blog", "Support"];
+  const NAV_CSS = "  .site-nav ul { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 12px 0 0; padding: 0; list-style: none; }\n";
+  const NAV = `  <nav class="site-nav" aria-label="Main">\n    <ul>\n${NAV_LINKS.map((name) => `      <li><a href="${name.toLowerCase()}.html">${name}</a></li>\n`).join("")}    </ul>\n  </nav>\n`;
+  const MEDIA_CSS = "  .media { margin: 24px 0 0; }\n";
+  const TRANSCRIPT = '  <p id="welcome-transcript" class="form-note">Transcript: a welcome chime, one steady tone that repeats. No one speaks.</p>\n';
+
+  /** fx-71's navigation, with fx-01's <main> a plain div and its heading taken out, put back as fx-01. */
+  function bypassOut(text: string): string {
+    text = swap(text, NAV_CSS + STYLE_END, STYLE_END);
+    text = swap(text, "  .content { max-width", "  main { max-width");
+    text = swap(text, `<header>\n  <p class="brand">Brightlane</p>\n${NAV}</header>\n<div class="content" id="content">\n`, '<header>\n  <p class="brand">Brightlane</p>\n</header>\n<main>\n  <h1>Create your account</h1>\n');
+    text = swap(text, "  </form>\n</div>\n", "  </form>\n</main>\n");
+    return swap(text, 'document.querySelector(".content")', 'document.querySelector("main")');
+  }
+  /** fx-72's figure and transcript, and their style, taken out. */
+  function audioOut(text: string, controls: boolean): string {
+    const figure = new RegExp(`  <figure class="media">\\n    <audio id="welcome" src="data:audio/webm;base64,[A-Za-z0-9+/=]+" autoplay loop${controls ? " controls" : ""} aria-describedby="welcome-transcript"></audio>\\n  </figure>\\n`);
+    expect(text).toMatch(figure);
+    return swap(swap(text.replace(figure, ""), TRANSCRIPT, ""), MEDIA_CSS + STYLE_END, STYLE_END);
+  }
+
+  it("each page is fx-01 with only its change", () => {
+    expect(swap(page("fx-69"), "<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n", "<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Create your account · Brightlane</title>\n")).toBe(FX01);
+    expect(swap(page("fx-70"), "<html>\n", '<html lang="en">\n')).toBe(FX01);
+    expect(bypassOut(page("fx-71"))).toBe(FX01);
+    expect(audioOut(page("fx-72"), false)).toBe(FX01);
+    expect(swap(page("fx-73"), '<button type="button" class="link-button" id="open-terms" aria-label="Read the legal agreement">Terms of Service</button>', TERMS)).toBe(FX01);
+  });
+
+  it("fx-69 has no title, and fx-01 has one", async () => {
+    await withFixture("fx-69", async (page) => {
+      expect(await page.title()).toBe("");
+      expect(await page.evaluate(() => document.querySelectorAll("title").length)).toBe(0);
+    });
+    await withFixture("fx-01", async (page) => expect(await page.title()).toBe("Create your account · Brightlane"));
+  });
+
+  const languageOf = (page: Page) => page.evaluate(() => ({ lang: document.documentElement.getAttribute("lang"), xmlLang: document.documentElement.getAttribute("xml:lang") }));
+
+  it("fx-70 has no lang or xml:lang on <html>", async () => {
+    await withFixture("fx-70", async (page) => expect(await languageOf(page)).toEqual({ lang: null, xmlLang: null }));
+  });
+
+  /** What a keyboard user can move by on the page: main landmarks, headings and in-page links, and the Tab stops before the first field. */
+  const landmarksAndHeadings = (page: Page) => page.evaluate(() => ({
+    main: document.querySelectorAll("main, [role=main]").length,
+    headings: Array.from(document.querySelectorAll("h1, h2, h3, h4, h5, h6, [role=heading]")).filter((heading) => heading.checkVisibility()).length,
+    inPage: Array.from(document.querySelectorAll("a[href^='#']")).map((link) => ({ text: link.textContent?.trim() ?? "", target: document.getElementById(link.getAttribute("href")!.slice(1))?.id ?? null })),
+  }));
+
+  for (const viewport of VIEWPORTS) {
+    it(`fx-71 at ${viewport.width}: six links to Tab through before the form, with no main landmark, heading or skip link`, async () => {
+      await withFixture("fx-71", async (page) => {
+        expect(await landmarksAndHeadings(page)).toEqual({ main: 0, headings: 0, inPage: [{ text: "Privacy", target: null }, { text: "Help", target: null }, { text: "Contact", target: null }] });
+        expect(await tabSequence(page, 7)).toEqual([...NAV_LINKS, "full-name"]);
+        expect(await page.locator("header nav[aria-label=Main] a").allTextContents()).toEqual(NAV_LINKS);
+      }, viewport);
+    });
+
+  }
+
+  describe("audio", () => {
+    // The harness launches Chromium with --autoplay-policy=no-user-gesture-required (fixtures/harness/src/cli.ts),
+    // so a page's autoplaying sound plays as in a browser that allows it. These checks use a browser of their own
+    // with it, and the default one to show that without it the browser blocks the sound.
+    let autoplayOn: Browser;
+    beforeAll(async () => {
+      autoplayOn = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
+    });
+    afterAll(async () => {
+      await autoplayOn?.close();
+    });
+
+    type Played = { paused: boolean; muted: boolean; volume: number; loop: boolean; controls: boolean; duration: number; loops: number; playedMs: number };
+
+    /** Watches #welcome for `forMs`: whether it plays with sound, and how many times it went round its loop. */
+    async function watch(on: Browser, id: string, forMs: number): Promise<Played> {
+      const context = await on.newContext({ viewport: VIEWPORTS[0]! });
+      const tab = await context.newPage();
+      const problems: string[] = [];
+      tab.on("pageerror", (error) => problems.push(`page error: ${error.message}`));
+      tab.on("request", (request) => {
+        if (!request.url().startsWith(origin) && !request.url().startsWith("data:")) problems.push(`external request: ${request.url()}`);
+      });
+      try {
+        await tab.goto(server.pageUrl(id));
+        const played = await tab.evaluate(async (ms) => {
+          const audio = document.getElementById("welcome") as HTMLAudioElement;
+          let loops = 0;
+          let last = audio.currentTime;
+          let playedMs = 0;
+          let at = performance.now();
+          const end = at + ms;
+          while (performance.now() < end) {
+            await new Promise((resolve) => setTimeout(resolve, 50));
+            const now = performance.now();
+            if (!audio.paused && !audio.muted && audio.volume > 0) playedMs += now - at;
+            at = now;
+            if (audio.currentTime < last) loops++;
+            last = audio.currentTime;
+          }
+          return { paused: audio.paused, muted: audio.muted, volume: audio.volume, loop: audio.loop, controls: audio.controls, duration: audio.duration, loops, playedMs };
+        }, forMs);
+        expect(problems).toEqual([]);
+        return played;
+      } finally {
+        await context.close();
+      }
+    }
+
+    for (const [id, controls] of [["fx-72", false]] as const) {
+      it(`${id}: the audio autoplays with sound on a loop for more than 3 s, ${controls ? "with" : "without"} the browser's controls`, async () => {
+        const played = await watch(autoplayOn, id, 4_500);
+        expect(played).toMatchObject({ paused: false, muted: false, volume: 1, loop: true, controls });
+        expect(played.duration).toBeGreaterThan(0.9);
+        expect(played.duration).toBeLessThan(1.1);
+        // Time with sound, measured on the page's own clock while it plays: more than 3 s, and at least three times round.
+        expect(played.playedMs).toBeGreaterThan(3_000);
+        expect(played.loops).toBeGreaterThanOrEqual(3);
+        // Without the launch option the browser blocks the sound: what the flag is for.
+        expect(await watch(browser, id, 500)).toMatchObject({ paused: true, playedMs: 0 });
+      });
+    }
+
+    it("fx-72 has no control on the page to pause, stop or mute it", async () => {
+      const soundWords = /\b(pause|stop|mute|unmute|sound|audio|volume|play)\b/i;
+      await withFixture("fx-72", async (page) => {
+        const names = await page.evaluate(() => Array.from(document.querySelectorAll("button, input, select, [role=button], [role=switch], [role=checkbox], [role=slider]")).map((control) => (control.getAttribute("aria-label") ?? control.textContent ?? "").trim()));
+        expect(names.filter((name) => soundWords.test(name))).toEqual([]);
+        expect(await page.getByRole("button", { name: soundWords }).count()).toBe(0);
+        expect(await page.getByRole("slider").count()).toBe(0);
+        expect(await page.getByRole("checkbox", { name: soundWords }).count()).toBe(0);
+        expect(await tabSequence(page, 7)).toEqual(["full-name", "email", "password", "tips", "open-terms", "Create account", "Privacy"]);
+      });
+    });
+  });
+
+  /** The accessible name Chromium gives the terms button, as Playwright's role query matches it, and the text it shows. */
+  const termsButton = (page: Page) => page.evaluate(() => {
+    const button = document.getElementById("open-terms")!;
+    return { shown: button.innerText.trim(), ariaLabel: button.getAttribute("aria-label") };
+  });
+  /** Folded as 2.5.3 lets a name differ: letter case, and punctuation turned into spaces. */
+  const fold = (text: string) => ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
+
+  it("fx-73's terms button shows Terms of Service and is named Read the legal agreement, which doesn't contain it", async () => {
+    await withFixture("fx-73", async (page) => {
+      expect(await termsButton(page)).toEqual({ shown: "Terms of Service", ariaLabel: "Read the legal agreement" });
+      expect(await page.getByRole("button", { name: "Read the legal agreement", exact: true }).count()).toBe(1);
+      expect(await page.getByRole("button", { name: "Terms of Service" }).count()).toBe(0);
+      expect(fold("Read the legal agreement")).not.toContain(fold("Terms of Service"));
+    });
   });
 });

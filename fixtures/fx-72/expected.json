@@ -1,0 +1,23 @@
+{
+  "fixture": "fx-72",
+  "title": "fx-01 with an audio element below the form that autoplays a tone on a loop, with no control to pause or mute it",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-72.d1",
+      "wcag": "1.4.2",
+      "verdict": "confirmed_failure",
+      "rule": "rule.media.audio-control",
+      "severity": "serious",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "An audio element with autoplay and loop and no controls attribute plays a 1 s tone over and over from the moment the page loads, so its sound lasts more than 3 s. The page has no button, switch, checkbox or slider to pause, stop or mute it. The harness launches Chromium with --autoplay-policy=no-user-gesture-required, so it plays with sound as a browser that allows autoplay would. Its transcript is tied to it with aria-describedby, so 1.2.1 reads inconclusive (a person checks the transcript), not a failure. Page scope: an audio element with no controls isn't in the tree."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

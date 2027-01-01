@@ -11,8 +11,10 @@ import { FLASH_CHECKS } from "./flash.ts";
 import { FORMS_CHECKS } from "./forms.ts";
 import { contentOnHover } from "./hover.ts";
 import { KEYBOARD_CHECKS } from "./keyboard.ts";
+import { LABEL_CHECKS } from "./label-in-name.ts";
 import { SCREEN_CHECKS } from "./layout.ts";
 import { MEDIA_CHECKS } from "./media.ts";
+import { PAGE_CHECKS } from "./page.ts";
 import { READING_CHECKS } from "./reading.ts";
 import { REFRESH_CHECKS } from "./refresh.ts";
 import { STATUS_CHECKS } from "./status.ts";
@@ -24,6 +26,7 @@ export const CHECKS: Check[] = [
   ...FORMS_CHECKS, ...CONTROLS_CHECKS, ...KEYBOARD_CHECKS, ...FOCUS_CHECKS, ...READING_CHECKS, ...AUTH_CHECKS, ...STATUS_CHECKS,
   ...ERROR_SUGGESTION_CHECKS, ...DESCRIPTIVE_CHECKS, contentOnHover, ...WIDGET_CHECKS, ...FLASH_CHECKS,
   ...MEDIA_CHECKS, ...REFRESH_CHECKS, ...TIMING_CHECKS, ...ERROR_PREVENTION_CHECKS, ...SCREEN_CHECKS, ...TEXT_CHECKS,
+  ...PAGE_CHECKS, ...LABEL_CHECKS,
 ];
 
 /** The checks that never ask a model: for tests on inline pages, which have no recorded answers. */
