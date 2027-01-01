@@ -2648,6 +2648,9 @@ describe("contrast and target size fixtures (1.4.3, 1.4.11 and 2.5.8, issue #202
         for (const button of [yes!, no!]) {
           const others = targets.filter((target) => target !== button);
           expect(Math.min(...others.map((other) => toBox(centre(button), other))), button.id).toBeGreaterThanOrEqual(12);
+          // Nor does it meet the 24 px circle of any other undersized target: their centres are 24 px apart or more.
+          const undersized = others.filter((other) => other.width < 24 || other.height < 24);
+          for (const other of undersized) expect(Math.hypot(centre(other).x - centre(button).x, centre(other).y - centre(button).y), `${button.id} to ${other.id}`).toBeGreaterThanOrEqual(24);
         }
         const link = await p.getByRole("link", { name: "help pages", exact: true }).evaluate((element) => {
           const sentence = element.parentElement!;

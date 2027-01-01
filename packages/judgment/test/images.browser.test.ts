@@ -105,10 +105,10 @@ describe("1.1.1 over every fixture page, read only", () => {
     for (const [id, json] of first) {
       const { images, results } = JSON.parse(json) as { images: { images: { kind: string; hidden: string | null }[] }; results: { verdict: string }[] };
       expect(results.filter((entry) => entry.verdict === "suspected_failure" || entry.verdict === "inconclusive"), id).toEqual([]);
-      // fx-16's icons and fx-80's feedback button icons are the only images, all aria-hidden svgs.
+      // fx-16's icons and the feedback button icons of fx-80 and fx-82 are the only images, all aria-hidden svgs.
       expect(images.images.every((image) => image.kind === "svg" && image.hidden === "aria-hidden"), id).toBe(true);
     }
-    expect([...first].filter(([, json]) => JSON.parse(json).images.images.length > 0).map(([id]) => id)).toEqual(["fx-16", "fx-80"]);
+    expect([...first].filter(([, json]) => JSON.parse(json).images.images.length > 0).map(([id]) => id)).toEqual(["fx-16", "fx-80", "fx-82"]);
     for (const [id, json] of first) expect(await fixtureResults(id), id).toBe(json);
   });
 });
