@@ -2306,6 +2306,62 @@
       "findings": [],
       "testFailures": [],
       "coverage": []
+    },
+    {
+      "fixture": "fx-81",
+      "flows": [
+        {
+          "flowId": "fx-81-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-81-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-81-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-81-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": []
+    },
+    {
+      "fixture": "fx-82",
+      "flows": [
+        {
+          "flowId": "fx-82-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-82-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-82-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-82-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": []
     }
   ]
 }

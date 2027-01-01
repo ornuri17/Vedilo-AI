@@ -165,7 +165,7 @@ describe("every fixture", () => {
 
   it("has a valid expected.json", () => {
     expect(issues).toEqual([]);
-    expect(fixtures).toHaveLength(80);
+    expect(fixtures).toHaveLength(82);
   });
 
   it("is served page-only: expected.json and other files are refused", async () => {
@@ -2498,7 +2498,8 @@ describe("contrast and target size fixtures (1.4.3, 1.4.11 and 2.5.8, issue #202
     });
   }
 `;
-  /** fx-80's feedback row, its styles and its script taken out. */
+  const SENTENCE = '  <p>Questions about your account? Read the <a href="#help">help pages</a> or write to us.</p>';
+  /** fx-80's feedback row, its styles and its script taken out (fx-82's with its 12 px gap). */
   function feedbackOut(text: string, gap: number): string {
     text = swap(text, FEEDBACK_CSS(gap) + STYLE_END, STYLE_END);
     text = swap(text, `  </ul>\n${FEEDBACK}`, "  </ul>\n");
@@ -2509,6 +2510,8 @@ describe("contrast and target size fixtures (1.4.3, 1.4.11 and 2.5.8, issue #202
     expect(swap(page("fx-78"), "  .hint { margin: 4px 0 0; font-size: 14px; color: #9a9a9a; }", HINT_CSS)).toBe(FX01);
     expect(swap(page("fx-79"), "    --line: #c4c9d2;", "    --line: #7d8799;")).toBe(FX01);
     expect(feedbackOut(page("fx-80"), 4)).toBe(FX01);
+    expect(swap(page("fx-81"), "  h1 { margin: 0 0 8px; font-size: 28px; line-height: 1.2; color: #8d8d8d; }", "  h1 { margin: 0 0 8px; font-size: 28px; line-height: 1.2; }")).toBe(FX01);
+    expect(feedbackOut(swap(page("fx-82"), `${SENTENCE}\n`, ""), 12)).toBe(FX01);
   });
 
   type Rgba = [number, number, number, number];
@@ -2551,6 +2554,12 @@ describe("contrast and target size fixtures (1.4.3, 1.4.11 and 2.5.8, issue #202
     return top === element || element.contains(top);
   });
 
+  const FEEDBACK_TABS = ["full-name", "email", "password", "tips", "open-terms", "Create account", "Privacy", "Help", "Contact", "feedback-yes", "feedback-no"];
+  const centre = (box: { x: number; y: number; width: number; height: number }) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+  /** Distance from a point to a box, 0 inside it: a 24 px circle on the point meets the box when this is under 12. */
+  const toBox = (point: { x: number; y: number }, box: { x: number; y: number; width: number; height: number }) =>
+    Math.hypot(Math.max(box.x - point.x, 0, point.x - box.x - box.width), Math.max(box.y - point.y, 0, point.y - box.y - box.height));
+
   for (const viewport of VIEWPORTS) {
     it(`fx-78 at ${viewport.width}: the password hint is 14 px text at weight 400 painted #9a9a9a on white, 2.81:1, under 4.5:1; fx-01's is over it`, async () => {
       await withFixture("fx-78", async (p) => {
@@ -2590,13 +2599,12 @@ describe("contrast and target size fixtures (1.4.3, 1.4.11 and 2.5.8, issue #202
     it(`fx-80 at ${viewport.width}: Helpful and Not helpful are 16 by 16 px, side by side with centres 20 px apart, not in a sentence, with a 3:1 border; either one reports thanks`, async () => {
       await withFixture("fx-80", async (p) => {
         // Tab first, from the top of a page nothing has scrolled yet.
-        expect(await tabSequence(p, 11)).toEqual(["full-name", "email", "password", "tips", "open-terms", "Create account", "Privacy", "Help", "Contact", "feedback-yes", "feedback-no"]);
+        expect(await tabSequence(p, 11)).toEqual(FEEDBACK_TABS);
         await p.keyboard.press("Enter");
         await expect.poll(() => p.locator("#feedback-status").innerText()).toBe("Thanks for telling us.");
         const boxes = await Promise.all(["#feedback-yes", "#feedback-no"].map((selector) => p.locator(selector).boundingBox()));
         const [yes, no] = boxes.map((box) => box!);
         expect([yes!.width, yes!.height, no!.width, no!.height]).toEqual([16, 16, 16, 16]);
-        const centre = (box: { x: number; y: number; width: number; height: number }) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
         expect(Math.hypot(centre(no!).x - centre(yes!).x, centre(no!).y - centre(yes!).y)).toBeCloseTo(20, 5);
         expect(Math.hypot(centre(no!).x - centre(yes!).x, centre(no!).y - centre(yes!).y)).toBeLessThan(24);
         for (const selector of ["#feedback-yes", "#feedback-no"]) {
@@ -2609,6 +2617,47 @@ describe("contrast and target size fixtures (1.4.3, 1.4.11 and 2.5.8, issue #202
         }
         expect(await p.getByRole("button", { name: "Helpful", exact: true }).count()).toBe(1);
         expect(await p.getByRole("button", { name: "Not helpful", exact: true }).count()).toBe(1);
+      }, viewport);
+    });
+
+    it(`fx-81 at ${viewport.width}: the heading is 28 px bold, large text, painted #8d8d8d on #f4f6fa, 3.07:1: over 3:1 and under 4.5:1`, async () => {
+      await withFixture("fx-81", async (p) => {
+        const heading = await paint(p, "h1");
+        expect(heading).toMatchObject({ color: "rgb(141, 141, 141)", fontSize: "28px", fontWeight: "700", textShadow: "none", background: "rgb(244, 246, 250)", painted: [] });
+        expect(await topAt(p, "h1")).toBe(true);
+        // Large text is 24 px, or 18.67 px at weight 700 (WCAG 2.2's 18 pt and 14 pt bold).
+        expect(Number.parseFloat(heading.fontSize)).toBeGreaterThanOrEqual(24);
+        const measured = ratio(parse(heading.color), parse(heading.background));
+        expect(measured).toBeCloseTo(3.07, 2);
+        expect(measured).toBeGreaterThanOrEqual(3);
+        expect(measured).toBeLessThan(4.5);
+      }, viewport);
+    });
+
+    it(`fx-82 at ${viewport.width}: the icon buttons are 16 px with centres 28 px apart, so a 24 px circle on either meets no other target, and help pages sits inside a sentence`, async () => {
+      await withFixture("fx-82", async (p) => {
+        expect(await tabSequence(p, 12)).toEqual([...FEEDBACK_TABS, "help pages"]);
+        const targets = await p.locator("a, button, input").evaluateAll((elements) => elements.filter((element) => element.checkVisibility()).map((element) => {
+          element.scrollIntoView({ block: "center" });
+          const box = element.getBoundingClientRect();
+          return { id: element.id || element.textContent!.trim(), x: box.x + window.scrollX, y: box.y + window.scrollY, width: box.width, height: box.height };
+        }));
+        const [yes, no] = ["feedback-yes", "feedback-no"].map((id) => targets.find((target) => target.id === id)!);
+        expect([yes!.width, yes!.height, no!.width, no!.height]).toEqual([16, 16, 16, 16]);
+        expect(Math.hypot(centre(no!).x - centre(yes!).x, centre(no!).y - centre(yes!).y)).toBeCloseTo(28, 5);
+        for (const button of [yes!, no!]) {
+          const others = targets.filter((target) => target !== button);
+          expect(Math.min(...others.map((other) => toBox(centre(button), other))), button.id).toBeGreaterThanOrEqual(12);
+          // Nor does it meet the 24 px circle of any other undersized target: their centres are 24 px apart or more.
+          const undersized = others.filter((other) => other.width < 24 || other.height < 24);
+          for (const other of undersized) expect(Math.hypot(centre(other).x - centre(button).x, centre(other).y - centre(button).y), `${button.id} to ${other.id}`).toBeGreaterThanOrEqual(24);
+        }
+        const link = await p.getByRole("link", { name: "help pages", exact: true }).evaluate((element) => {
+          const sentence = element.parentElement!;
+          return { display: getComputedStyle(element).display, parent: sentence.tagName, parentDisplay: getComputedStyle(sentence).display, before: element.previousSibling?.textContent?.trim(), after: element.nextSibling?.textContent?.trim(), height: element.getBoundingClientRect().height };
+        });
+        expect(link).toMatchObject({ display: "inline", parent: "P", parentDisplay: "block", before: "Questions about your account? Read the", after: "or write to us." });
+        expect(link.height).toBeLessThan(24);
       }, viewport);
     });
   }

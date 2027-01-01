@@ -1,0 +1,21 @@
+{
+  "fixture": "fx-82",
+  "title": "Correct alternative: fx-80's 16 px icon buttons 12 px apart, and a link inside a sentence",
+  "kind": "correct",
+  "page": "index.html",
+  "defects": [],
+  "passes": [
+    {
+      "id": "fx-82.p1",
+      "wcag": "2.5.8",
+      "rule": "rule.targets.minimum-size",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "Helpful and Not helpful are still 16 by 16 px, but 12 px apart, so their centres are 28 px apart and a 24 px circle on either meets neither the other button nor its circle: the spacing exception. Under them, the link help pages sits inside the sentence Questions about your account? Read the help pages or write to us., a target 2.5.8 exempts whatever its size."
+    }
+  ],
+  "testFailures": []
+}
