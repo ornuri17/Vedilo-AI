@@ -90,12 +90,37 @@ describe("rule.controls.label-in-name (2.5.3)", () => {
     const results = run(iconOnly);
     expect(results.map((entry) => entry.verdict)).toEqual(["inconclusive"]);
     expect(results[0]!.observed).toBe('3 control(s) have a label whose text can\'t be read in full; the first, button "Open menu": its label is an icon-font glyph, which may be a picture of text');
-    expect(verdicts(observe([{ key: "delete", name: "Delete file", label: label("Delete", { icon: true }) }]))).toEqual(["pass"]);
-    // A real mismatch next to an icon still fails: the icon is no reason to doubt the text.
-    const [mismatch] = run(observe([{ key: "delete", name: "Remove file", label: label("Delete", { icon: true }) }]));
+    expect(verdicts(observe([{ key: "delete", name: "Delete file", label: label("Delete", { icon: true, textWithIcons: "delete Delete" }) }]))).toEqual(["pass"]);
+    // A real mismatch next to an icon still fails: the name holds neither "Delete" nor "delete Delete".
+    const [mismatch] = run(observe([{ key: "delete", name: "Remove file", label: label("Delete", { icon: true, textWithIcons: "delete Delete" }) }]));
     expect([mismatch!.verdict, mismatch!.observed]).toEqual(["confirmed_failure", 'the button\'s name "Remove file" doesn\'t contain the text it shows, "Delete"']);
+    // Facts with the flag but no text with the icon in place can't confirm a mismatch.
+    expect(verdicts(observe([{ key: "delete", name: "Remove file", label: label("Delete", { icon: true }) }]))).toEqual(["inconclusive"]);
     // Facts read before the flag existed have no `icon`: they judge as before.
     expect(verdicts(observe([{ key: "go", name: "Join", label: label("Subscribe") }]))).toEqual(["confirmed_failure"]);
+  });
+
+  it("never confirms a failure that a word misread as an icon makes, wherever the word is (#294)", () => {
+    // [name, text without the icon's word, text with it in place, verdict]
+    const cases: [string, string, string, string[]][] = [
+      // A real word read as an icon between two others: the name holds the text with it in place.
+      ["हिंदी में खोज", "हिंदी खोज", "हिंदी में खोज", ["inconclusive"]],
+      ["আমি কি করব", "আমি করব", "আমি কি করব", ["inconclusive"]],
+      ["أنا لا أوافق", "أنا أوافق", "أنا لا أوافق", ["inconclusive"]],
+      ["Buy the PDF guide", "Buy the guide", "Buy the PDF guide", ["inconclusive"]],
+      // ... first or last: the name holds the rest as whole words, so it passes as main did.
+      ["PDF guide", "guide", "PDF guide", ["pass"]],
+      ["Buy the PDF", "Buy the", "Buy the PDF", ["pass"]],
+      // An icon and text, the name holds neither: a failure, wherever the icon is.
+      ["Remove file", "Delete now", "Delete delete now", ["confirmed_failure"]],
+      ["Remove file", "Delete now", "delete Delete now", ["confirmed_failure"]],
+      ["Remove file", "Delete now", "Delete now delete", ["confirmed_failure"]],
+      // The text with the icon in place cut to nothing (one word past the limit) can't settle it.
+      ["Remove file", "Delete now", "", ["inconclusive"]],
+    ];
+    for (const [name, text, textWithIcons, expected] of cases) {
+      expect(verdicts(observe([{ key: "c", name, label: label(text, { icon: true, textWithIcons }) }])), `${name} / ${text}`).toEqual(expected);
+    }
   });
 
   it("gives no verdict where there is no text label, nothing shown, or a control not shown", () => {

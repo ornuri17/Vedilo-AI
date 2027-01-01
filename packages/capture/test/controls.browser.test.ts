@@ -181,20 +181,22 @@ describe("view-facts controls: words an icon font draws (#294)", () => {
     <button aria-label="Add item"><span class="material-symbols-outlined">add</span></button>
     <button aria-label="More actions"><mat-icon aria-hidden="true">more_vert</mat-icon></button>
     <button aria-label="Delete file"><span class="material-icons">delete</span> Delete</button>`;
-  const ICON_ONLY: [string, string][] = [["button", "Open menu"], ["button", "Toggle navigation"], ["link", "Cart, 3 items"], ["button", "Add item"], ["button", "More actions"]];
+  const ICON_ONLY: [string, string, string][] = [
+    ["button", "Open menu", "more_vert"], ["button", "Toggle navigation", "menu"], ["link", "Cart, 3 items", "shopping_cart"], ["button", "Add item", "add"], ["button", "More actions", "more_vert"],
+  ];
 
   for (const [loaded, source] of [[true, FONT], [false, MISSING]] as const) {
     it(`leaves an icon's word out of the label, with the icon font ${loaded ? "loaded" : "not loaded"}`, async () => {
       const { status, of } = await iconControls(source, ICONS);
       expect(new Set(status)).toEqual(new Set([loaded ? "loaded" : "error"]));
-      for (const [role, name] of ICON_ONLY) expect(of(role, name).label, name).toEqual({ from: "contents", text: "", ...LABEL, icon: true });
-      expect(of("button", "Delete file").label).toEqual({ from: "contents", text: "Delete", ...LABEL, icon: true });
+      for (const [role, name, word] of ICON_ONLY) expect(of(role, name).label, name).toEqual({ from: "contents", text: "", ...LABEL, icon: true, textWithIcons: word });
+      expect(of("button", "Delete file").label).toEqual({ from: "contents", text: "Delete", ...LABEL, icon: true, textWithIcons: "delete Delete" });
     });
   }
 
   it("finds any ligature icon font by its one-glyph width once it is loaded, and reads its word as text when it isn't", async () => {
     const body = `<button aria-label="Find"><span class="glyph">search</span></button>`;
-    expect((await iconControls(FONT, body)).of("button", "Find").label).toEqual({ from: "contents", text: "", ...LABEL, icon: true });
+    expect((await iconControls(FONT, body)).of("button", "Find").label).toEqual({ from: "contents", text: "", ...LABEL, icon: true, textWithIcons: "search" });
     expect((await iconControls(MISSING, body)).of("button", "Find").label).toEqual({ from: "contents", text: "search", ...LABEL });
   });
 
@@ -227,6 +229,35 @@ describe("view-facts controls: words an icon font draws (#294)", () => {
       .join("");
     const { of } = await iconControls(FONT, `<div style="display:flex;flex-direction:column;align-items:start;gap:8px">${body}</div>`);
     for (const [role, name, text] of words) expect(of(role, name).label, name).toEqual({ from: "contents", text, ...LABEL });
+  });
+
+  // Joined (Arabic), conjunct (Devanagari, Bengali) and other scripts, and emoji sequences; then ASCII
+  // words, which the width test does read, in every caps variant.
+  const SHAPED = ["لا", "أنا لا أوافق", "بحث", "क्या", "हिंदी में खोज", "কি", "আমি কি করব", "שלח", "搜索", "ค้นหา", "தேடு", "🇺🇸", "👨‍👩‍👧"];
+  const WORDS = ["Go", "PDF", "ok", "Subscribe", "ill", "fi"];
+  const CAPS = ["normal", "small-caps", "all-small-caps", "petite-caps", "all-petite-caps", "unicase", "titling-caps"];
+  for (const font of ["sans-serif", "serif", "monospace"]) {
+    it(`keeps real text as text in any script, in emoji and in every caps variant, alone or between two words: ${font}`, async () => {
+      const cases = [
+        ...SHAPED.flatMap((text) => ["normal", "all-small-caps"].map((variant) => ({ text, variant }))),
+        ...WORDS.flatMap((text) => CAPS.map((variant) => ({ text, variant }))),
+      ];
+      const style = (variant: string) => `font-family:${font};font-variant-caps:${variant}`;
+      const body = cases
+        .map(({ text, variant }, at) => `<button style="${style(variant)}" aria-label="c${at}">${text}</button><button style="${style(variant)}" aria-label="m${at}">Say <b>${text}</b> now</button>`)
+        .join("");
+      const { of } = await iconControls(FONT, `<div style="display:flex;flex-wrap:wrap;gap:8px">${body}</div>`);
+      cases.forEach(({ text, variant }, at) => {
+        expect(of("button", `c${at}`).label, `${variant} ${text}`).toEqual({ from: "contents", text, ...LABEL });
+        expect(of("button", `m${at}`).label, `${variant} ${text}`).toEqual({ from: "contents", text: `Say ${text} now`, ...LABEL });
+      });
+    });
+  }
+
+  it("keeps a misread word's text in place, between the texts around it", async () => {
+    const { of } = await iconControls(MISSING, `<button aria-label="Open the menu">Open <span class="material-icons">the</span> menu</button><button aria-label="A">Tap<br><mat-icon>add</mat-icon><br>here</button>`);
+    expect(of("button", "Open the menu").label).toEqual({ from: "contents", text: "Open menu", ...LABEL, icon: true, textWithIcons: "Open the menu" });
+    expect(of("button", "A").label).toEqual({ from: "contents", text: "Tap here", ...LABEL, icon: true, textWithIcons: "Tap add here" });
   });
 });
 
