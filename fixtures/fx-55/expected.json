@@ -1,0 +1,23 @@
+{
+  "fixture": "fx-55",
+  "title": "A page script sends the sign-up page to a signed-out page after 2 minutes",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-55.d1",
+      "wcag": "2.2.1",
+      "verdict": "suspected_failure",
+      "rule": "rule.timing.page-timer",
+      "severity": "serious",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "A setTimeout of 2 minutes calls location.assign(\"signed-out.html\"), with no warning and no way to turn it off or extend it. The clock probe sees the navigation at its 5-minute checkpoint. Suspected: a server or an essential limit could explain it."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

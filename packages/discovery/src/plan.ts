@@ -238,15 +238,16 @@ function buildFlows(snapshot: A11ySnapshot, facts: ViewFacts, held: readonly Sou
   const hasFields = facts.fields.length > 0;
 
   // initial-state: the view as loaded, then the hover-content probe (1.4.13), then the flash-record
-  // probe (2.3.1), then the view-facts probe, whose media facts 1.2.1 to 1.2.5 are judged from, then
-  // each element presented as a control without a control's role, activated with the pointer on a
-  // fresh page.
+  // probe (2.3.1), then the view-facts probe, whose media and meta refresh facts 1.2.1 to 1.2.5 and
+  // 2.2.1 are judged from, then the clock-advance probe (2.2.1), then each element presented as a
+  // control without a control's role, activated with the pointer on a fresh page.
   if (planned("initial-state")) {
     add("initial-state", "initial-state", [
       step("s1", "initial-state", { intent: "Read the view and its reading order", action: { type: "probe", probe: "browse-walk" }, risk: "read" }),
       step("s2", "initial-state", { intent: "Hover and Tab onto elements, and test content that appears", action: { type: "probe", probe: "hover-content" }, risk: "read" }),
       step("s3", "initial-state", { intent: "Record the view for flashes", action: { type: "probe", probe: "flash-record" }, risk: "read" }),
       step("s4", "initial-state", { intent: "Read the view's media and its alternatives", action: { type: "probe", probe: "view-facts" }, risk: "read" }),
+      step("s5", "initial-state", { intent: "Load the page again with a fake clock and move its own timers forward", action: { type: "probe", probe: "clock-advance" }, risk: "read" }),
     ]);
     facts.roleExposedCandidates.slice(0, maxPointerCandidates).forEach((target, index) => {
       add(`initial-state-pointer-${index + 1}`, "initial-state", [

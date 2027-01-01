@@ -5,3 +5,5 @@ Recorded model answers, `<rule id>/<key>.json` (decision 0010). CI and `npm run 
 `rule.forms.error-suggestion/` holds the 3.3.3 answers (decision 0012). A test checks each file's key against its own request, and another lists any answer the fixtures need that is missing here.
 
 `rule.labels.descriptive/` holds the 2.4.6 answers (decision 0013), one per view with new names.
+
+`rule.timing.page-timer/` holds the 2.2.1 answers (decision #103, issue #180), one per dialog the clock probe stopped at on a fixture (fx-56 to fx-58).

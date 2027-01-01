@@ -66,6 +66,9 @@ export const NEEDS: Record<string, readonly Need[]> = {
   "rule.media.description-or-alternative": ["view"],
   "rule.media.audio-description": ["view"],
   "rule.media.live-captions": ["view"],
+  // Read from the view's refresh facts alone (decision #172). rule.timing.page-timer needs a fresh
+  // load with a fake clock, which audit never offers, so it is in NOT_OFFERED (probes.ts) instead.
+  "rule.timing.meta-refresh": ["view"],
 };
 
 /** Why a rule wasn't run, by its first unmet need. Plain words, for a CI log. */

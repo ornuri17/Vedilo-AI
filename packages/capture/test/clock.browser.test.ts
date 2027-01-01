@@ -211,7 +211,7 @@ describe("clock-advance over every fixture page", () => {
   // At least the 29 locked ones; no exact count, so a fixture added on main is checked, not a failure.
   it("finds the fixtures", () => expect(FIXTURE_IDS.length).toBeGreaterThanOrEqual(29));
 
-  it("runs every page to 20 hours without a failure, and none changes", { timeout: 600_000 }, async () => {
+  it("runs every page to 20 hours without a failure, and only the timer fixtures change", { timeout: 600_000 }, async () => {
     const outcomes: { id: string; error?: string; stopped?: string; changes?: string[] }[] = [];
     const queue = [...FIXTURE_IDS];
     await Promise.all(Array.from({ length: 4 }, async () => {
@@ -226,7 +226,9 @@ describe("clock-advance over every fixture page", () => {
     }));
     outcomes.sort((a, b) => a.id.localeCompare(b.id));
     expect(outcomes.filter((outcome) => outcome.error)).toEqual([]);
-    // None has a timer on load today; a change here needs a look before the 2.2.1 rules land.
-    expect(outcomes.filter((outcome) => outcome.stopped !== "limit")).toEqual([]);
+    // Only the 2.2.1 timer fixtures (issue #180) have a timer on load: a redirect at 2 minutes, and
+    // dialogs at 15, 15 and 3 minutes. Every other page runs to 20 hours with no change.
+    const timers = { "fx-55": ["navigation"], "fx-56": ["dialog"], "fx-57": ["dialog"], "fx-58": ["dialog"] };
+    expect(outcomes.filter((outcome) => outcome.stopped !== "limit")).toEqual(Object.entries(timers).map(([id, changes]) => ({ id, stopped: "change", changes })));
   });
 });

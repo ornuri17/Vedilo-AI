@@ -1,0 +1,31 @@
+id: rule.timing.meta-refresh
+version: 1
+wcag: ["2.2.1"]
+appliesWhen:
+  - the view's top document has a meta element whose http-equiv is refresh, with a content the browser can parse
+preconditions:
+  - the view facts read the meta refresh the browser acts on, the soonest of those that parse (on a tie, the last in document order), before it fired
+requiredEvidence:
+  confirmed_failure:
+    - the meta refresh the browser acts on has a delay above 0 s and below 20 hours (72,000 s)
+    - and it redirects to another URL (W3C failure F40) or reloads the page (W3C failure F41), which the user can't turn off, adjust or extend
+  pass:
+    - the meta refresh acts at once (a delay of 0 s), which is no time limit, or after 20 hours or more, the criterion's own exception
+    - 2.2.1 is a no-pass criterion, so this is reported as not_tested, needing a person, never as a pass (decision 0054)
+acceptedImplementations:
+  - an instant redirect, a meta refresh with a delay of 0
+  - a meta refresh with a delay of 20 hours or more
+  - a redirect done on the server (an HTTP 3xx status) instead of a meta refresh
+  - a timed update done by script that the user can turn off, adjust or extend, which rule.timing.page-timer looks at
+notThisRule:
+  - a time limit set by a page script, a redirect, a reload or a session warning on a timer (rule.timing.page-timer, 2.2.1)
+  - moving, blinking, scrolling or auto-updating content with no way to pause, stop or hide it (2.2.2, outside phase 1)
+  - a change of context the user didn't ask for on focus or input (3.2.1 and 3.2.2, outside phase 1)
+inconclusiveWhen:
+  - no case; the delay, the kind of refresh and its target are read from the page's own markup, so when the browser would act on a meta refresh the rule always reaches a verdict, and a content the browser ignores is ignored here too
+limitations:
+  - only the top document's meta elements are read; a meta refresh in a frame, and an HTTP Refresh header, aren't seen
+  - a meta refresh that fired before the view facts were read has already moved the page, and the page it landed on is read instead
+  - the criterion's other exceptions, a real-time event or a limit that is essential to the activity, are a person's judgement; a meta refresh is rarely either, but a confirmed finding still states this
+  - the redirect's target URL is never kept, only whether it is on the page's origin
+minEvidenceStrength: dom

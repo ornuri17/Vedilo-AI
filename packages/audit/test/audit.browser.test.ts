@@ -112,6 +112,8 @@ describe("what audit reports", () => {
       "rule.forms.label-present", "rule.controls.accessible-name", "rule.forms.input-purpose", "rule.reading.meaningful-sequence", "rule.forms.instructions-reachable", "rule.tables.structure",
       // The media rules (#179) need only the view; on a page with no media they give no result.
       "rule.media.alternative-present", "rule.media.captions-present", "rule.media.description-or-alternative", "rule.media.audio-description", "rule.media.live-captions",
+      // The meta refresh rule (#180) needs only the view too; on a page with none it gives no result.
+      "rule.timing.meta-refresh",
     ]);
     // Only rules that ran have an outcome other than not_tested.
     for (const entry of result.coverage) {
@@ -166,7 +168,8 @@ describe("what audit reports", () => {
     // 2.3.1 has its rule now (#173), so it no longer needs a person; audit never records the view,
     // so here it is among those not tested in this run.
     // 1.2.1 to 1.2.5 have their rules now (#179); this page has no media, so they are not tested either.
-    expect(counts["needs a person"]).toBe(2);
+    // So has 2.2.1 (#180): this page has no meta refresh, and audit never runs the clock probe.
+    expect(counts["needs a person"]).toBe(1);
     expect(counts["not built yet"]).toBe(30);
   });
 });

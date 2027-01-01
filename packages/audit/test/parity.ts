@@ -110,6 +110,7 @@ export function parityShard(shard: number): void {
         "rule.media.live-captions",
         "rule.reading.meaningful-sequence",
         "rule.tables.structure",
+        "rule.timing.meta-refresh",
       ]);
     });
 

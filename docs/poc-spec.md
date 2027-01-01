@@ -10,7 +10,7 @@ The core invariant applies throughout: the agent decides where and when to test,
 
 ## WCAG scope
 
-Phase 1 covers 23 WCAG 2.2 AA criteria: the 16 chosen for sign-up flows, 1.4.13 (issue #145), the first added toward every A and AA criterion, 2.3.1 (issue #173), the first that Vedilo can only flag, and 1.2.1 to 1.2.5 (issue #179), media alternatives, captions and descriptions, which Vedilo can only flag too. Each one has a cap on the strongest verdict tree evidence can support, and anything above that cap needs a person or phase 2. A criterion marked *flagged only* never reads pass: a clean check on it reads not tested, with what was checked, and a person decides (decision 0054).
+Phase 1 covers 24 WCAG 2.2 AA criteria: the 16 chosen for sign-up flows, 1.4.13 (issue #145), the first added toward every A and AA criterion, 2.3.1 (issue #173), the first that Vedilo can only flag, 1.2.1 to 1.2.5 (issue #179), media alternatives, captions and descriptions, and 2.2.1 (issue #180), time limits, which Vedilo can only flag too. Each one has a cap on the strongest verdict tree evidence can support, and anything above that cap needs a person or phase 2. A criterion marked *flagged only* never reads pass: a clean check on it reads not tested, with what was checked, and a person decides (decision 0054).
 
 | Criterion | Level | Phase 1 method | Highest phase 1 verdict |
 | --- | --- | --- | --- |
@@ -25,6 +25,7 @@ Phase 1 covers 23 WCAG 2.2 AA criteria: the 16 chosen for sign-up flows, 1.4.13 
 | 1.4.13 Content on Hover or Focus | AA | Pointer moved onto elements and Tab through the view; content that appears is tested for persistent, hoverable and dismissible by Escape | Suspected |
 | 2.1.1 Keyboard | A | Flow completed with keyboard only | Confirmed |
 | 2.1.2 No Keyboard Trap | A | Focus can leave every component by standard keys | Confirmed |
+| 2.2.1 Timing Adjustable | A | The view's meta refresh read from the page (W3C failures F40 and F41), and the page loaded again with a fake clock whose own timers are moved forward up to 20 hours: a navigation, or a dialog the model reads as out of time with no way to extend | Confirmed for a meta refresh, Suspected for a page timer; flagged only: server timers aren't seen, and whether a limit is essential or real-time is a person's |
 | 2.3.1 Three Flashes or Below Threshold | A | The view recorded for up to 10 s; flashes counted per second against the general and red flash thresholds over a 341 by 256 px field | Confirmed, flagged only: a clean recording covers only what was played |
 | 2.4.3 Focus Order | A | Tab sequence and focus after actions, judged against the rule | Suspected |
 | 2.4.6 Headings and Labels | AA | LLM judges whether labels describe purpose | Suspected |
@@ -281,6 +282,7 @@ The live monday.com run is gated on two consecutive nightly runs that pass every
 - **On every PR** to rules, judgment or discovery: the full fixture suite, once. Any regression blocks the merge.
 - **Every fixture's initial state** runs the `hover-content` probe step after reading the view: the pointer onto up to 20 elements and Tab through up to 20 stops, testing content that appears for 1.4.13. It adds about 10 seconds a page, and a page it can't put back ends that flow in `environment_error`, never in a finding.
 - **Then the `flash-record` probe step** records the view for 2.3.1: 1 second when nothing changes on screen, otherwise 10 seconds and the time to measure the frames.
+- **Then the `view-facts` and `clock-advance` probe steps** read the view's facts (its media and its meta refresh, for 1.2.1 to 1.2.5 and 2.2.1), then load the page again in a context of its own with a fake clock and move its own timers forward up to 20 hours (2.2.1). The clock step takes about 7 seconds on a page with no timer.
 - **Run states:** CI runs the suite once per state, side by side: `desktop-1280`, `desktop-1440` and `small-320` (320 by 568 px, as 1280 px at 400% zoom). Each run takes only the fixtures that declare its state (`npm run bench -- states-for <state>`), so a frozen fixture is never scored at a state it wasn't made for. A page the harness can't put into its state is an `environment_error` test failure, never a finding. Stability and reproducibility compare only runs that repeat each other: the two desktop sizes, or two runs of one other state.
 - **Nightly:** the suite five times under varied conditions: no added latency, 200 ms added latency and a slow-3G profile; viewports of 1280×800 and 1440×900; random timing jitter on page scripts.
 - **Report:** a per-criterion table of precision, recall, inconclusive rate and stability, compared with the previous night.

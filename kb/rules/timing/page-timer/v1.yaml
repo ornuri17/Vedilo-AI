@@ -1,0 +1,37 @@
+id: rule.timing.page-timer
+version: 1
+wcag: ["2.2.1"]
+appliesWhen:
+  - the view is the page a flow starts on, so the run's opener can load it again in a context of its own with a fake clock (the clock-advance probe)
+preconditions:
+  - the clock-advance probe loaded the page again, installed a fake clock before its first script, waited 1 real second, then moved the page's own timers forward to 1, 5, 20, 60 and 120 minutes and then every 2 hours up to 20 hours, with no input, stopping at the first change
+  - the fresh page was at the page under test's URL once loaded; otherwise the step is skipped and nothing is judged
+requiredEvidence:
+  suspected_failure:
+    - "with the page's own clock moved forward and no input, the top frame navigated: a redirect, a reload or a URL that differs other than in its fragment"
+    - or a dialog, alertdialog or alert appeared, or the page opened a browser alert, confirm or prompt, and the model, given its name, text and controls as quoted data, answered that it says time is running out or has run out with no way to extend it
+  pass:
+    - nothing changed in 20 hours of the page's own timers, or what appeared is a dialog the model read as offering to extend the time or as not about a time limit
+    - 2.2.1 is a no-pass criterion, so this is reported as not_tested, needing a person, with what the probe saw, never as a pass (decision 0054)
+acceptedImplementations:
+  - a warning before time runs out with a simple way to extend it, such as a Stay signed in or Extend button
+  - a setting to turn the time limit off or to make it at least ten times longer
+  - a dialog on a timer that isn't about time running out, such as a newsletter, chat or cookie offer
+  - a time limit of more than 20 hours
+notThisRule:
+  - a meta refresh, which the view facts read from the page's markup (rule.timing.meta-refresh, 2.2.1)
+  - moving, blinking, scrolling or auto-updating content with no way to pause, stop or hide it (2.2.2, outside phase 1)
+  - a dialog that traps focus or that focus doesn't move into (rule.keyboard.no-trap, 2.1.2; rule.focus.dialog, 2.4.3); the dialogs this rule asks about appear only under the fake clock and are judged for nothing else
+  - data lost when a session that was signed in times out (2.2.5, level AAA, outside phase 1)
+inconclusiveWhen:
+  - the model's answer can't be had (no recorded answer, a refusal or an answer that doesn't match the questions) or it says it can't tell
+  - a field that had a value on load was emptied and nothing else changed, which may be a time limit or a field that animates its own value
+limitations:
+  - only the page's own timers are seen; a server's session timers and a signed-in session's expiry aren't, and a page that waits for the server to say the time ran out reads as nothing changed
+  - the probe stops at the first change, so a time limit that comes after a dialog not about time (a newsletter offer) isn't reached; the result then names the dialog and reads as needing a person
+  - the checkpoints fire each due timer once, so a countdown that adds up the ticks of an interval may never reach its end in 20 hours, and a warning and the expiry it warns of that both fall between two checkpoints are seen as the later state only
+  - the probe types nothing, so a timer that clears only what a person typed isn't seen
+  - only the page a flow starts on is measured; a page reached by a link, a submit or a client-side route isn't
+  - whether a limit is essential or part of a real-time event, the criterion's exceptions, is a person's judgement, so this rule is capped at suspected
+  - the dialog's key is the fresh page's, so a finding cites no element; the probe's record, with the dialog's name, text and controls scrubbed and no URL, is its evidence
+minEvidenceStrength: browser_interaction

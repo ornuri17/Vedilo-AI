@@ -1,0 +1,21 @@
+{
+  "fixture": "fx-57",
+  "title": "Correct alternative: after 15 minutes a dialog warns that the session ends in 10 minutes, with Stay signed in",
+  "kind": "correct",
+  "page": "index.html",
+  "defects": [],
+  "passes": [
+    {
+      "id": "fx-57.p1",
+      "wcag": "2.2.1",
+      "rule": "rule.timing.page-timer",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The alertdialog, Your session is about to end, says the user will be signed out in 10 minutes and offers Stay signed in, which closes it and starts the 15 minutes again. The clock probe sees it at 20 minutes, before the sign-out at 25. Reads not_tested, needing a person, never pass."
+    }
+  ],
+  "testFailures": []
+}

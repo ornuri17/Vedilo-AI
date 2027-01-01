@@ -1,34 +1,17 @@
-// The 2.2.1 check on hand-built clock-advance probes (decision #103). Its rule isn't in kb/rules yet,
-// so the tests define one here, and the check is exported but kept out of CHECKS. The model is a
-// fake provider; a replay miss comes from an empty cassette store.
+// The 2.2.1 check on hand-built clock-advance probes (decision #103), with its rule from kb/rules
+// (issue #180). The model is a fake provider; a replay miss comes from an empty cassette store.
 
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { createRegistry } from "@vedilo/kb";
-import type { ProbeResult, Rule, TimeLimitChange } from "@vedilo/shared";
+import type { ProbeResult, TimeLimitChange } from "@vedilo/shared";
 import { CassetteStore, CHECKS, createModelPort, judge, MODEL_CONFIDENCE, PAGE_TIMER_PROMPT_VERSION, pageTimer, TIMING_CHECKS, type ModelPort } from "../src/index.ts";
 import { duration } from "../src/checks/timing.ts";
 import { fakeObservation, fakeSnapshot, rules } from "./fakes.ts";
 import { fakeProvider, LIMITS } from "./model/helpers.ts";
 
-const RULE: Rule = {
-  id: "rule.timing.page-timer",
-  version: 1,
-  wcag: ["2.2.1"],
-  appliesWhen: ["the page's own timers change it with no input"],
-  preconditions: ["the page was loaded again with a fake clock"],
-  requiredEvidence: {
-    suspected_failure: ["the page navigated, or said time is running out or has run out with no way to extend, after its own clock moved forward with no input"],
-    pass: ["nothing changed in 20 hours of the page's own time, or a warning offers to extend"],
-  },
-  acceptedImplementations: [],
-  notThisRule: [],
-  inconclusiveWhen: ["no model answer for a dialog that appeared", "only a field was emptied"],
-  limitations: ["test rule"],
-  minEvidenceStrength: "browser_interaction",
-};
+const RULE = rules.latest("rule.timing.page-timer")!;
 
 type TimeLimitProbe = Extract<ProbeResult, { kind: "time-limit" }>;
 const MINUTE = 60_000;
@@ -75,14 +58,16 @@ describe("rule.timing.page-timer check", () => {
     expect(run(unasked(), probe([{ kind: "navigation", sameOrigin: false }]))[0]!.observed).toMatch(/navigated to another site$/);
   });
 
-  it("asks the model once per step about every dialog, on quoted data, and keeps only out-of-time-with-no-way-to-extend", () => {
+  it("asks the model once per step about every dialog, on quoted data, and suspects only out-of-time-with-no-way-to-extend", () => {
     const provider = fakeProvider([answers(["dialog-1", "does_not_meet"], ["dialog-2", "meets"], ["dialog-3", "meets"])]);
     const results = run(recording(provider), probe([ENDED, COOKIES, NATIVE]));
     expect(provider.prompts).toHaveLength(1);
-    // "meets" (offers to extend, or not about time) gives nothing.
-    expect(results).toHaveLength(1);
+    // "meets" (offers to extend, or not about time) is a pass that says where the probe stopped (issue #180).
+    expect(results.map((result) => result.verdict)).toEqual(["suspected_failure", "pass", "pass"]);
     expect(results[0]).toMatchObject({ verdict: "suspected_failure", confidence: MODEL_CONFIDENCE, evidence: [CLOCK_REF] });
-    expect(results[0]!.element).toBeUndefined();
+    expect(results.every((result) => result.element === undefined)).toBe(true);
+    expect(results[1]!.observed).toBe('with the page\'s own clock moved 20 minutes forward and no input (nothing had changed at 5 minutes), an alert dialog "Cookies" appeared; the model said meets: "reason for dialog-2"; the probe stops at the first change, so a time limit after it wasn\'t reached');
+    expect(results[2]!.observed).toMatch(/^with the page's own clock moved 20 minutes forward .*a browser confirm "Your session will end in 1 minute\. Stay signed in\?"; the model said meets: "reason for dialog-3"; the probe stops at the first change/);
     expect(results[0]!.observed).toBe('with the page\'s own clock moved 20 minutes forward and no input (nothing had changed at 5 minutes), a dialog "Session ended" appeared; the model said does not meet: "reason for dialog-1"');
     expect(results[0]!.assumptions).toContain(`prompt ${PAGE_TIMER_PROMPT_VERSION}`);
 
@@ -115,7 +100,7 @@ describe("rule.timing.page-timer check", () => {
     const provider = fakeProvider([answers(["dialog-2", "meets"])]);
     const results = run(recording(provider), probe([{ kind: "navigation", sameOrigin: true }, NATIVE]));
     expect(provider.prompts).toHaveLength(1);
-    expect(results.map((result) => result.verdict)).toEqual(["suspected_failure"]);
+    expect(results.map((result) => result.verdict)).toEqual(["suspected_failure", "pass"]);
   });
 
   it("is inconclusive when only a field was emptied, and asks nothing", () => {
@@ -125,24 +110,34 @@ describe("rule.timing.page-timer check", () => {
     expect(results[0]!.observed).toContain('emptied textbox "Notes", which had a value on load');
   });
 
-  it("gives nothing for a page where nothing changed in 20 hours, and asks nothing", () => {
-    expect(run(unasked(), probe([], { elapsedMs: 20 * 60 * MINUTE, sinceMs: 20 * 60 * MINUTE }))).toEqual([]);
+  it("passes a page where nothing changed in 20 hours, saying what was seen, and asks nothing", () => {
+    const results = run(unasked(), probe([], { elapsedMs: 20 * 60 * MINUTE, sinceMs: 20 * 60 * MINUTE }));
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({ verdict: "pass", evidence: [CLOCK_REF], observed: "with the page's own clock moved 20 hours forward and no input, nothing changed: no navigation, dialog, alert or cleared field (only the page's own timers are seen, not the server's)" });
+    // No clock-advance probe on the step: nothing at all.
     expect(pageTimer.run([fakeObservation({ scenario: "initial-state", after: fakeSnapshot([]) })], RULE, { model: unasked })).toEqual([]);
   });
 
-  it("keeps judge()'s contract with the rule loaded; a finding waits for 2.2.1 in the spec's scope", () => {
-    const registry = createRegistry([...rules.all(), RULE]);
+  it("keeps judge()'s contract: a navigation is a suspected finding, and a clean probe or a dialog that isn't out of time reads not tested, needing a person", () => {
     const severity = { version: 1, severityFor: () => "serious" as const };
-    const judged = (port: ModelPort, ...probes: TimeLimitProbe[]) => judge({ runId: "run_timing", observations: [observe(...probes)], checks: TIMING_CHECKS, rules: registry, severity, model: port });
-    expect(judged(unasked(), probe([])).findings).toEqual([]);
-    // The spec row for 2.2.1 (shared/src/scope.ts) comes with the rule, in its own card (L7).
-    expect(() => judged(unasked(), probe([{ kind: "navigation", sameOrigin: true }]))).toThrow(/WCAG_OUT_OF_SCOPE 2\.2\.1/);
+    const judged = (port: ModelPort, ...probes: TimeLimitProbe[]) => judge({ runId: "run_timing", observations: [observe(...probes)], checks: TIMING_CHECKS, rules, severity, model: port });
+    const navigated = judged(unasked(), probe([{ kind: "navigation", sameOrigin: true }]));
+    expect(navigated.findings.map((finding) => [finding.wcag, finding.verdict, finding.rule])).toEqual([[["2.2.1"], "suspected_failure", { id: "rule.timing.page-timer", version: 1 }]]);
+    expect(navigated.findings[0]!.limitations).toEqual(RULE.limitations);
+
+    const clean = judged(unasked(), probe([]));
+    expect(clean.findings).toEqual([]);
+    expect(clean.coverage).toEqual([expect.objectContaining({ wcag: "2.2.1", ruleId: "rule.timing.page-timer", outcome: "not_tested", reasonCode: "needs_person", reason: expect.stringMatching(/^with the page's own clock moved 20 minutes forward and no input, nothing changed/) })]);
+
+    const offer = judged(recording(fakeProvider([answers(["dialog-1", "meets"])])), probe([COOKIES]));
+    expect(offer.findings).toEqual([]);
+    expect(offer.coverage).toEqual([expect.objectContaining({ outcome: "not_tested", reasonCode: "needs_person", reason: expect.stringMatching(/an alert dialog "Cookies" appeared; .*the probe stops at the first change, so a time limit after it wasn't reached$/) })]);
   });
 
-  it("is not in CHECKS while kb/rules has no rule for it, because judge() would throw", () => {
+  it("is in CHECKS, with its rule in kb/rules", () => {
     expect(TIMING_CHECKS).toEqual([pageTimer]);
-    for (const check of TIMING_CHECKS) expect(CHECKS).not.toContain(check);
-    expect(rules.has(pageTimer.ruleId)).toBe(false);
-    expect(() => judge({ runId: "run_timing", observations: [], checks: TIMING_CHECKS, rules, severity: { version: 1, severityFor: () => "serious" } })).toThrow(/the rule doesn't exist/);
+    for (const check of TIMING_CHECKS) expect(CHECKS).toContain(check);
+    expect(rules.latest(pageTimer.ruleId)?.version).toBe(pageTimer.ruleVersion);
+    expect(Object.keys(RULE.requiredEvidence).sort()).toEqual(["pass", "suspected_failure"]);
   });
 });
