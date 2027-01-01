@@ -80,6 +80,24 @@ describe("rule.controls.label-in-name (2.5.3)", () => {
     expect(verdicts(observe([{ key: "a", name: "Submit", label: label("Submit", { clipped: true, image: true, generated: true }) }]))).toEqual(["pass"]);
   });
 
+  it("gives an icon-only control no confirmed verdict, and judges an icon and text on the text alone (#294)", () => {
+    // The probe leaves an icon font's word ("more_vert", "menu", "shopping_cart") out of the text.
+    const iconOnly = observe([
+      { key: "menu", name: "Open menu", label: label("", { icon: true }) },
+      { key: "nav", name: "Toggle navigation", label: label("", { icon: true }) },
+      { key: "cart", role: "link", name: "Cart, 3 items", label: label("", { icon: true }) },
+    ]);
+    const results = run(iconOnly);
+    expect(results.map((entry) => entry.verdict)).toEqual(["inconclusive"]);
+    expect(results[0]!.observed).toBe('3 control(s) have a label whose text can\'t be read in full; the first, button "Open menu": its label is an icon-font glyph, which may be a picture of text');
+    expect(verdicts(observe([{ key: "delete", name: "Delete file", label: label("Delete", { icon: true }) }]))).toEqual(["pass"]);
+    // A real mismatch next to an icon still fails: the icon is no reason to doubt the text.
+    const [mismatch] = run(observe([{ key: "delete", name: "Remove file", label: label("Delete", { icon: true }) }]));
+    expect([mismatch!.verdict, mismatch!.observed]).toEqual(["confirmed_failure", 'the button\'s name "Remove file" doesn\'t contain the text it shows, "Delete"']);
+    // Facts read before the flag existed have no `icon`: they judge as before.
+    expect(verdicts(observe([{ key: "go", name: "Join", label: label("Subscribe") }]))).toEqual(["confirmed_failure"]);
+  });
+
   it("gives no verdict where there is no text label, nothing shown, or a control not shown", () => {
     expect(verdicts(observe([{ key: "icon", name: "Search", label: label("") }, { key: "arrow", name: "Next", label: label("→") }]))).toEqual([]);
     expect(verdicts(observe([{ key: "none", name: "Menu" }, { key: "off", name: "Go", label: label("Submit order"), shown: false }]))).toEqual([]);

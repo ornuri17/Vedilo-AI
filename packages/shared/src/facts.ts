@@ -190,6 +190,11 @@ export interface VisibleLabelFacts {
   image: boolean;
   /** A ::before or ::after in it adds text with a letter or digit, which isn't a text node. */
   generated: boolean;
+  /**
+   * Part of it is a word an icon font draws as a picture (`more_vert`), which is left out of `text`
+   * (decision #294). Absent in facts read before it, and when there is none.
+   */
+  icon?: boolean;
 }
 
 /** One interactive node of the tree, and what 2.5.3 and 2.5.8 ask about it (decision #95). */

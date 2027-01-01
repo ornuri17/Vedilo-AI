@@ -118,6 +118,19 @@ describe("2.5.3 on built pages", () => {
     expect(judged(labelInName, await factsOn(`<main><button>Sub<span style="display:none"><br></span>mit</button></main>`))).toEqual(["pass"]);
   });
 
+  it("never confirms a failure on an icon font's word, and judges an icon and text on the text (#294)", async () => {
+    // The pages as the review of PR #291 ran them: the icon classes with no icon font on the page.
+    for (const body of [
+      `<button aria-label="Open menu"><span class="material-icons" aria-hidden="true">more_vert</span></button>`,
+      `<button aria-label="Toggle navigation"><span class="material-icons">menu</span></button>`,
+      `<a href="/cart" aria-label="Cart, 3 items"><span class="material-symbols-outlined">shopping_cart</span></a>`,
+      `<button aria-label="More actions"><mat-icon>more_vert</mat-icon></button>`,
+    ]) expect(judged(labelInName, await factsOn(`<main>${body}</main>`)), body).toEqual(["inconclusive"]);
+    expect(judged(labelInName, await factsOn(`<main><button aria-label="Delete file"><span class="material-icons">delete</span> Delete</button></main>`))).toEqual(["pass"]);
+    expect(judged(labelInName, await factsOn(`<main><button aria-label="Remove file"><span class="material-icons">delete</span> Delete</button></main>`))).toEqual(["confirmed_failure"]);
+    expect(judged(labelInName, await factsOn(`<main><button aria-label="Join">Subscribe</button></main>`))).toEqual(["confirmed_failure"]);
+  });
+
   it("is inconclusive for hidden or clipped label text, or an image of text", async () => {
     for (const body of [
       `<button aria-label="Go"><span style="${SR_ONLY}">Submit order</span></button>`,
