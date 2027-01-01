@@ -119,8 +119,9 @@ describe(`the contrast checks over the ${FIXTURE_IDS.length} fixture pages`, () 
     // A failure here needs a look before the rules land (decision 0007: a new fixture, never an edit).
     expect([...verdicts("confirmed_failure"), ...verdicts("suspected_failure")]).toEqual([]);
     // fx-13's cookie banner is fixed over the bottom 220 px of the view, so the text under it can't be measured;
-    // fx-16's nine picture tiles are buttons with an icon and no 3:1 boundary, and the icon isn't measured.
-    expect(verdicts("inconclusive")).toEqual(["fx-13 rule.contrast.text-minimum", "fx-16 rule.contrast.non-text"]);
+    // fx-16's nine picture tiles are buttons with an icon and no 3:1 boundary, and the icon isn't measured;
+    // fx-77's audio player is the browser's own, which draws its 3 controls and their text over a background image.
+    expect(verdicts("inconclusive")).toEqual(["fx-13 rule.contrast.text-minimum", "fx-16 rule.contrast.non-text", "fx-77 rule.contrast.text-minimum", "fx-77 rule.contrast.non-text"]);
     for (const [id, json] of first) {
       expect(json, id).toMatch(/rule\.contrast\.text-minimum","verdict":"pass"/);
       expect(await contrastResults(id), id).toBe(json);
