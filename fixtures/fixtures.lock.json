@@ -1,6 +1,6 @@
 {
   "format": "ally-ai.fixtures-lock/v1",
-  "lockedAt": "2027-01-01T14:16:57.805Z",
+  "lockedAt": "2027-01-01T15:12:09.855Z",
   "files": {
     "fx-01/expected.json": "a7772c7912339cbb34d0e19fb961939e731f18b3096136efc9d6987f451442ba",
     "fx-01/index.html": "f4da8cc580d78a9fe9387f1f1e5df042fd08b147fe9544d244cb0ddadc004251",
@@ -153,6 +153,8 @@
     "fx-75/expected.json": "ed5ef9211830eb23385f83dc341a2545d9acf39219c1422ac528ac8bb59d3809",
     "fx-75/index.html": "0abf84e47c37e9e9fa70a3800d3997999b5b196b12dcb1e3daef67b7c59abd28",
     "fx-76/expected.json": "7b351144cd92745123224e0b0d4af8f8661515e04b6c0ef9f97885a44882031f",
-    "fx-76/index.html": "f2db7dd6d7fb88e470e50afb97eee314ecdb78492e456495e606bcad43ac194e"
+    "fx-76/index.html": "f2db7dd6d7fb88e470e50afb97eee314ecdb78492e456495e606bcad43ac194e",
+    "fx-77/expected.json": "84a0fceed9d1fdafa5fc5b3b6b2cf58f9b57bea47b6dad90bfb6b821fc31fa13",
+    "fx-77/index.html": "ddba75cfd12eb32e051a589e30f5e34b5a0a23acd9f18c7dd7f4aaa60875354a"
   }
 }

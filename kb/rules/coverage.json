@@ -387,12 +387,15 @@
     },
     "rule.media.audio-control": {
       "fixtures": [
-        "fx-72"
+        "fx-72",
+        "fx-77"
       ],
       "defects": [
         "fx-72.d1"
       ],
-      "passes": []
+      "passes": [
+        "fx-77.p1"
+      ]
     },
     "rule.media.audio-description": {
       "fixtures": [

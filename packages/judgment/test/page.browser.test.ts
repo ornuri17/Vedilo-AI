@@ -168,7 +168,7 @@ describe(`the page checks over the ${FIXTURE_IDS.length} fixture pages`, () => {
     const first = new Map<string, string>();
     for (const id of FIXTURE_IDS) first.set(id, await pageResults(id));
     const failures = [...first].flatMap(([id, json]) => (JSON.parse(json) as { rule: string; verdict: string }[]).filter((entry) => entry.verdict !== "pass").map((entry) => `${id} ${entry.rule} ${entry.verdict}`));
-    // The #201 pages that seed these criteria. fx-72's audio autoplays, and this browser has the default
+    // The #201 pages that seed these criteria. fx-72's and fx-77's audio autoplays, and this browser has the default
     // autoplay policy, not the harness's, so its sound is blocked and 1.4.2 reads inconclusive here.
     // Anything else needs a look (decision 0007 if a frozen fixture fails one).
     expect(failures).toEqual([
@@ -177,6 +177,7 @@ describe(`the page checks over the ${FIXTURE_IDS.length} fixture pages`, () => {
       "fx-71 rule.page.bypass-blocks suspected_failure",
       "fx-72 rule.media.audio-control inconclusive",
       "fx-74 rule.page.language confirmed_failure",
+      "fx-77 rule.media.audio-control inconclusive",
     ]);
     for (const [id, json] of first) {
       expect(json).toMatch(/rule\.page\.title/);

@@ -165,7 +165,7 @@ describe("every fixture", () => {
 
   it("has a valid expected.json", () => {
     expect(issues).toEqual([]);
-    expect(fixtures).toHaveLength(76);
+    expect(fixtures).toHaveLength(77);
   });
 
   it("is served page-only: expected.json and other files are refused", async () => {
@@ -2253,6 +2253,7 @@ describe("page fixtures (2.4.2, 3.1.1, 2.4.1, 1.4.2 and 2.5.3, issue #201)", () 
   const SKIP_CSS = "  .skip-link { display: block; padding: 8px 24px; background: var(--surface); }\n";
   const SKIP = '<a class="skip-link" href="#content">Skip to the sign-up form</a>\n';
   const MEDIA_CSS = "  .media { margin: 24px 0 0; }\n";
+  const PLAYER_CSS = "  .media audio { display: block; width: 100%; }\n";
   const TRANSCRIPT = '  <p id="welcome-transcript" class="form-note">Transcript: a welcome chime, one steady tone that repeats. No one speaks.</p>\n';
 
   /** fx-71's navigation, with fx-01's <main> a plain div and its heading taken out, put back as fx-01. */
@@ -2263,11 +2264,11 @@ describe("page fixtures (2.4.2, 3.1.1, 2.4.1, 1.4.2 and 2.5.3, issue #201)", () 
     text = swap(text, "  </form>\n</div>\n", "  </form>\n</main>\n");
     return swap(text, 'document.querySelector(".content")', 'document.querySelector("main")');
   }
-  /** fx-72's figure and transcript, and their style, taken out. */
+  /** fx-72's or fx-77's figure and transcript, and their style, taken out. fx-77 also sizes its player to the column. */
   function audioOut(text: string, controls: boolean): string {
     const figure = new RegExp(`  <figure class="media">\\n    <audio id="welcome" src="data:audio/webm;base64,[A-Za-z0-9+/=]+" autoplay loop${controls ? " controls" : ""} aria-describedby="welcome-transcript"></audio>\\n  </figure>\\n`);
     expect(text).toMatch(figure);
-    return swap(swap(text.replace(figure, ""), TRANSCRIPT, ""), MEDIA_CSS + STYLE_END, STYLE_END);
+    return swap(swap(text.replace(figure, ""), TRANSCRIPT, ""), MEDIA_CSS + (controls ? PLAYER_CSS : "") + STYLE_END, STYLE_END);
   }
 
   it("each page is fx-01 with only its change", () => {
@@ -2277,6 +2278,7 @@ describe("page fixtures (2.4.2, 3.1.1, 2.4.1, 1.4.2 and 2.5.3, issue #201)", () 
     expect(bypassOut(page("fx-71"))).toBe(FX01);
     expect(bypassOut(swap(swap(page("fx-75"), SKIP_CSS + STYLE_END, STYLE_END), `<body>\n${SKIP}`, "<body>\n"))).toBe(FX01);
     expect(audioOut(page("fx-72"), false)).toBe(FX01);
+    expect(audioOut(page("fx-77"), true)).toBe(FX01);
     expect(swap(page("fx-73"), '<button type="button" class="link-button" id="open-terms" aria-label="Read the legal agreement">Terms of Service</button>', TERMS)).toBe(FX01);
     expect(swap(page("fx-76"), '<button type="button" class="link-button" id="open-terms" aria-label="Terms of Service, opens in a dialog">Terms of Service</button>', TERMS)).toBe(FX01);
   });
@@ -2382,7 +2384,7 @@ describe("page fixtures (2.4.2, 3.1.1, 2.4.1, 1.4.2 and 2.5.3, issue #201)", () 
       }
     }
 
-    for (const [id, controls] of [["fx-72", false]] as const) {
+    for (const [id, controls] of [["fx-72", false], ["fx-77", true]] as const) {
       it(`${id}: the audio autoplays with sound on a loop for more than 3 s, ${controls ? "with" : "without"} the browser's controls`, async () => {
         const played = await watch(autoplayOn, id, 4_500);
         expect(played).toMatchObject({ paused: false, muted: false, volume: 1, loop: true, controls });
@@ -2396,7 +2398,7 @@ describe("page fixtures (2.4.2, 3.1.1, 2.4.1, 1.4.2 and 2.5.3, issue #201)", () 
       });
     }
 
-    it("fx-72 has no control on the page to pause, stop or mute it", async () => {
+    it("fx-72 has no control on the page to pause, stop or mute it; fx-77's player is a Tab stop after the form and fits 320 px", async () => {
       const soundWords = /\b(pause|stop|mute|unmute|sound|audio|volume|play)\b/i;
       await withFixture("fx-72", async (page) => {
         const names = await page.evaluate(() => Array.from(document.querySelectorAll("button, input, select, [role=button], [role=switch], [role=checkbox], [role=slider]")).map((control) => (control.getAttribute("aria-label") ?? control.textContent ?? "").trim()));
@@ -2406,6 +2408,15 @@ describe("page fixtures (2.4.2, 3.1.1, 2.4.1, 1.4.2 and 2.5.3, issue #201)", () 
         expect(await page.getByRole("checkbox", { name: soundWords }).count()).toBe(0);
         expect(await tabSequence(page, 7)).toEqual(["full-name", "email", "password", "tips", "open-terms", "Create account", "Privacy"]);
       });
+      // Every Tab stop inside the browser's player reads as the audio element itself (its controls are in a UA shadow root).
+      await withFixture("fx-77", async (page) => {
+        expect(await tabSequence(page, 7)).toEqual(["full-name", "email", "password", "tips", "open-terms", "Create account", "welcome"]);
+      });
+      // At 320 CSS px (1.4.10) the player takes the column's width, so the page doesn't scroll sideways.
+      await withFixture("fx-77", async (page) => {
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+        expect(await page.locator("#welcome").evaluate((audio) => audio.getBoundingClientRect().right)).toBeLessThanOrEqual(320);
+      }, { width: 320, height: 568 });
     });
   });
 
