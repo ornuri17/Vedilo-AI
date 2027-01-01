@@ -7,10 +7,10 @@ preconditions:
   - the attributes are read from the page's own <html> element after the view has loaded, and the lang value is trimmed before it is judged
 requiredEvidence:
   confirmed_failure:
-    - "<html> has no lang attribute, or an empty one; xml:lang alone doesn't set an HTML page's language"
+    - <html> has no lang attribute, or an empty one; xml:lang alone doesn't set an HTML page's language
     - "or its lang isn't a valid language tag: not well formed (Intl.getCanonicalLocales refuses it, as it does en_US), or its primary language has no name in the platform's language data (english, xx, und, qaa)"
   pass:
-    - "<html> has a lang attribute holding a well-formed language tag whose primary language the platform's language data names"
+    - <html> has a lang attribute holding a well-formed language tag whose primary language the platform's language data names
 acceptedImplementations:
   - a two- or three-letter language subtag, with or without a region or script subtag (en, en-US, zh-Hant-TW)
   - a tag in any letter case (EN-us), which the platform folds
