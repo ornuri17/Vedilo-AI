@@ -91,25 +91,33 @@ const EDITABLE_BODY = "Boolean(document.body && document.body.isContentEditable)
 
 /**
  * What the page did besides its tree, logged by Playwright's events and, for pages opened,
- * `watchOpenedPages` (no in-page listener).
+ * `watchOpenedPages` (no in-page listener), and taken window by window with `read`.
  *
  * On a busy machine Playwright's popup event can come after the key's wait, in a later window,
- * where the popup would read as the page's own or as another key's (decision #266). Each window
- * calls `flush` before it reads the count, so a page opened in a window is counted in that window.
+ * where the popup would read as the page's own or as another key's (decision #266). `read` makes a
+ * call to the page (`flush`) before it reads the count, so a page opened in a window is counted in it.
+ *
+ * Each read starts where the last one ended (decision #278). What the probe awaits after a read (a
+ * focus read, a tree read, a key's press) is in the next read: every event the page sends is in
+ * exactly one read, none falls between two windows and none is in two.
  */
-class PageEvents {
-  navigations: { sameOrigin: boolean }[] = [];
-  natives: CharacterKeyChange[] = [];
+export class PageEvents {
+  private readonly navigations: { sameOrigin: boolean }[] = [];
+  private readonly natives: CharacterKeyChange[] = [];
   /** While the probe loads the page again: a leave dialog then is the probe's own, and is accepted. */
   reloading = false;
   private readonly onRequest: (request: Request) => void;
   private readonly onDialog: (dialog: Dialog) => void;
   private readonly page: Page;
   private readonly pages: OpenedPages;
+  private readonly origin: string | undefined;
+  /** Where the last read ended: the next one starts there. */
+  private last: Mark;
 
   private constructor(page: Page, pages: OpenedPages, origin: string | undefined) {
     this.page = page;
     this.pages = pages;
+    this.origin = origin;
     this.onRequest = (request) => {
       if (request.isNavigationRequest() && request.frame() === page.mainFrame()) this.navigations.push({ sameOrigin: originOf(request.url()) === origin });
     };
@@ -123,6 +131,7 @@ class PageEvents {
     };
     page.on("request", this.onRequest);
     page.on("dialog", this.onDialog);
+    this.last = this.mark();
   }
 
   static async start(page: Page, origin: string | undefined): Promise<PageEvents> {
@@ -130,18 +139,32 @@ class PageEvents {
     return new PageEvents(page, pages, origin);
   }
 
-  /** Pages opened so far. */
-  get opened(): number {
-    return this.pages.opened();
+  /**
+   * The changes the page made since the last read: a navigation, a popup, a browser dialog. Taken
+   * after a flush, so every event the page sent before now is in, and the next read starts here.
+   */
+  async read(): Promise<CharacterKeyChange[]> {
+    await this.pages.flush();
+    // From here on no await: nothing comes in between the end of this read and the start of the next.
+    const from = this.last;
+    const to = this.mark();
+    this.last = to;
+    const out: CharacterKeyChange[] = [];
+    const requested = this.navigations.slice(from.navigations, to.navigations);
+    if (requested.length > 0) out.push({ kind: "navigation", sameOrigin: requested.every((entry) => entry.sameOrigin), newDocument: true });
+    else if (to.url !== from.url) out.push({ kind: "navigation", sameOrigin: originOf(to.url) === this.origin, newDocument: withoutFragment(to.url) !== withoutFragment(from.url) });
+    if (to.opened > from.opened) out.push({ kind: "popup" });
+    out.push(...this.natives.slice(from.natives, to.natives));
+    return out;
   }
 
-  /** Brings in every event the page sent before now. */
-  flush(): Promise<void> {
-    return this.pages.flush();
-  }
-
-  mark() {
-    return { navigations: this.navigations.length, opened: this.opened, natives: this.natives.length, url: this.page.url() };
+  /**
+   * After the probe's own load of the page: its navigation and the address it loaded are the
+   * probe's, not the page's, so the next read starts from them. Pages opened and browser dialogs
+   * since the last read stay in the next one.
+   */
+  loaded(): void {
+    this.last = { ...this.last, navigations: this.navigations.length, url: this.page.url() };
   }
 
   stop() {
@@ -149,20 +172,20 @@ class PageEvents {
     this.page.off("dialog", this.onDialog);
     this.pages.stop();
   }
-}
-type Mark = ReturnType<PageEvents["mark"]>;
 
-/** The changes seen since `mark` (after a `flush`): a navigation, a popup, a browser dialog. */
-function eventChanges(events: PageEvents, mark: Mark, page: Page, origin: string | undefined): CharacterKeyChange[] {
-  const out: CharacterKeyChange[] = [];
-  const requested = events.navigations.slice(mark.navigations);
-  const url = page.url();
-  if (requested.length > 0) out.push({ kind: "navigation", sameOrigin: requested.every((entry) => entry.sameOrigin), newDocument: true });
-  else if (url !== mark.url) out.push({ kind: "navigation", sameOrigin: originOf(url) === origin, newDocument: withoutFragment(url) !== withoutFragment(mark.url) });
-  if (events.opened > mark.opened) out.push({ kind: "popup" });
-  out.push(...events.natives.slice(mark.natives));
-  return out;
+  private mark(): Mark {
+    return { navigations: this.navigations.length, opened: this.pages.opened(), natives: this.natives.length, url: this.page.url() };
+  }
 }
+interface Mark {
+  navigations: number;
+  opened: number;
+  natives: number;
+  url: string;
+}
+
+/** A navigation that took the document away. */
+const leftDocument = (change: CharacterKeyChange) => change.kind === "navigation" && change.newDocument;
 
 /** Dialogs and alertdialogs that appeared and show, the outermost ones only. */
 function addedDialogs(after: A11ySnapshot, added: string[]): CharacterKeyChange[] {
@@ -184,6 +207,8 @@ async function focusedNode(page: Page, tree: CapturedTree): Promise<{ role: stri
 
 interface Seen {
   changes: CharacterKeyChange[];
+  /** With a key: what the page did with no key between the last window and the press. */
+  beforeKey: CharacterKeyChange[];
   /** The tree at the end of the window, when the document is still there. */
   after?: CapturedTree;
 }
@@ -203,7 +228,10 @@ export async function pressCharacterKeys(open: OpenFreshPage, options: Character
   const shortcuts: CharacterKeyShortcut[] = [];
   const unconfirmed: string[] = [];
   let changesAlone = false;
-  /** Changes other than content that the page made by itself in the watch with no key, and what makes them the same. */
+  /**
+   * Changes other than content that the page made by itself with no key once it settled (in the watch
+   * with no key, or between a key's window and the next press), and what makes them the same.
+   */
   const ownChanges: CharacterKeyChange[] = [];
   const own = new Set<string>();
   let focusedOn: CharacterKeysProbe["focusedOn"];
@@ -231,10 +259,17 @@ export async function pressCharacterKeys(open: OpenFreshPage, options: Character
     const events = await PageEvents.start(page, origin);
     const age = () => Date.now() - loadedAt;
     try {
-      /** Presses `key`, or no key, waits `ms` and reads what changed, against `before`. */
+      /**
+       * Presses `key`, or no key, waits `ms` and reads what changed, against `before`. The window
+       * starts where the last one's read ended. With a key, what came in from there up to the press
+       * is read first, into `beforeKey`: the page did it with no key.
+       */
       const watch = async (before: CapturedTree, ms: number, key?: string): Promise<Seen> => {
-        const mark = events.mark();
-        if (key !== undefined) await page.keyboard.press(key);
+        let beforeKey: CharacterKeyChange[] = [];
+        if (key !== undefined) {
+          beforeKey = await events.read();
+          await page.keyboard.press(key);
+        }
         await sleep(ms);
         let after: CapturedTree | undefined;
         let unread: unknown;
@@ -243,13 +278,11 @@ export async function pressCharacterKeys(open: OpenFreshPage, options: Character
         } catch (error) {
           unread = error;
         }
-        // Read after the tree, so a navigation that started while the tree was read is seen too, and
-        // after a flush, so a page opened in this window is counted in it.
-        await events.flush();
-        const seen = eventChanges(events, mark, page, origin);
+        // Read after the tree, so a navigation that started while the tree was read is seen too.
+        const seen = await events.read();
         // A new document: its tree is no diff of the old one. A navigation can also take the document
         // away while the tree is read.
-        if (seen.some((change) => change.kind === "navigation" && (change.newDocument || !after))) return { changes: seen };
+        if (seen.some((change) => change.kind === "navigation" && (change.newDocument || !after))) return { changes: seen, beforeKey };
         if (!after) throw unread;
         const changes = [...seen];
         const diff = diffSnapshots(before.snapshot, after.snapshot);
@@ -259,10 +292,20 @@ export async function pressCharacterKeys(open: OpenFreshPage, options: Character
         if (hasStateChange(diff)) {
           changes.push({ kind: "content", added: diff.added.length, removed: diff.removed.length, changed: diff.changed.length + diff.liveRegionChanges.length });
         }
-        return { changes, after };
+        return { changes, after, beforeKey };
       };
       /** A change the page makes by itself: content on a page whose content changes by itself, or one of its own changes. */
       const byItself = (change: CharacterKeyChange) => (change.kind === "content" ? changesAlone : own.has(sameAs(change)));
+      /** Keeps what the page changed with no key, after it settled: content makes every change of content no key's. */
+      const addOwn = (changes: CharacterKeyChange[]) => {
+        for (const change of changes) {
+          if (change.kind === "content") changesAlone = true;
+          else if (change.kind !== "focus" && !own.has(sameAs(change))) {
+            own.add(sameAs(change));
+            ownChanges.push(change);
+          }
+        }
+      };
       /** A key's changes, without those the page makes by itself. */
       const keyed = (seen: Seen) => seen.changes.filter((change) => !byItself(change));
 
@@ -304,6 +347,7 @@ export async function pressCharacterKeys(open: OpenFreshPage, options: Character
         } finally {
           events.reloading = false;
         }
+        events.loaded();
         loadedAt = Date.now();
         return settle();
       };
@@ -335,6 +379,8 @@ export async function pressCharacterKeys(open: OpenFreshPage, options: Character
         }
         if (await offBody(tree)) return "focus-off-body";
         const again = await watch(tree, waitMs, key);
+        for (const change of again.beforeKey) alone.add(sameAs(change));
+        if (again.beforeKey.some(leftDocument)) return { changes: [] };
         const came = new Set(keyed(again).map(sameAs));
         return { changes: first.filter((change) => came.has(sameAs(change)) && !alone.has(sameAs(change))), again };
       };
@@ -349,13 +395,7 @@ export async function pressCharacterKeys(open: OpenFreshPage, options: Character
         const seen = await watch(before, Math.min(waitMs, watchEnd - Date.now()));
         if (!seen.after) return finish("unsettled");
         before = seen.after;
-        for (const change of seen.changes) {
-          if (change.kind === "content") changesAlone = true;
-          else if (change.kind !== "focus" && !own.has(sameAs(change))) {
-            own.add(sameAs(change));
-            ownChanges.push(change);
-          }
-        }
+        addOwn(seen.changes);
       }
       for (const key of keys) {
         if (shortcuts.length + unconfirmed.length >= maxChanges) return finish("change-limit");
@@ -363,6 +403,10 @@ export async function pressCharacterKeys(open: OpenFreshPage, options: Character
         pressed.push(key);
         const firstAge = age();
         const first = await watch(before, waitMs, key);
+        // What came in after the last window and before the press is the page's own, as in the watch;
+        // a document it loaded by itself then leaves no page to credit the key on.
+        addOwn(first.beforeKey);
+        if (first.beforeKey.some(leftDocument)) return finish("unsettled");
         const changes = keyed(first);
         if (changes.length === 0) {
           before = first.after ?? before;
