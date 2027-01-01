@@ -1,0 +1,21 @@
+{
+  "fixture": "fx-76",
+  "title": "Correct alternative: fx-73's Terms of Service button named Terms of Service, opens in a dialog, which starts with the text it shows",
+  "kind": "correct",
+  "page": "index.html",
+  "defects": [],
+  "passes": [
+    {
+      "id": "fx-76.p1",
+      "wcag": "2.5.3",
+      "rule": "rule.controls.label-in-name",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The link-styled button shows Terms of Service, and its aria-label, Terms of Service, opens in a dialog, holds that text as whole words in order and adds what it does. Every other control's name is its visible label, as in fx-01."
+    }
+  ],
+  "testFailures": []
+}

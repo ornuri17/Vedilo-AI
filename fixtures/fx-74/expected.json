@@ -1,0 +1,23 @@
+{
+  "fixture": "fx-74",
+  "title": "fx-01 with lang=\"en_US\" on <html>, which isn't a valid language tag",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-74.d1",
+      "wcag": "3.1.1",
+      "verdict": "confirmed_failure",
+      "rule": "rule.page.language",
+      "severity": "serious",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "initial-state"
+      ],
+      "note": "The <html> element has lang=\"en_US\". A language tag separates its subtags with hyphens, never an underscore (BCP 47), so the value is not a valid tag and the page's language isn't set. Confirmed: the attribute is read from the page itself."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

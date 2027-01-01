@@ -5889,6 +5889,148 @@
           ]
         }
       ]
+    },
+    {
+      "fixture": "fx-74",
+      "flows": [
+        {
+          "flowId": "fx-74-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-74-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-74-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-74-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-74-f1",
+          "runId": "run_invalid",
+          "flowId": "fx-74-initial-state",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.page.language",
+            "version": 1
+          },
+          "wcag": [
+            "3.1.1"
+          ],
+          "verdict": "confirmed_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "expected": "<html> has a lang attribute holding one of RFC 5646's grandfathered tags (i-klingon, en-GB-oed, zh-min-nan), or a well-formed tag whose primary is a listed two-letter code (en-US, zh-Hant-TW, and extlang forms such as zh-yue), or a well-formed tag with a three-letter primary that the platform's language data names",
+          "observed": "The <html> element has lang=\"en_US\". A language tag separates its subtags with hyphens, never an underscore (BCP 47), so the value is not a valid tag and the page's language isn't set. Confirmed: the attribute is read from the page itself.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-74/fx-74-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "whether the language declared is the language the page is written in isn't checked; a valid tag for another language passes",
+            "three-letter primary languages aren't checked against the IANA registry; an unregistered one that the platform's language data doesn't name reads as inconclusive, never as a failure",
+            "the value kept in the evidence is scrubbed and cut to 80 characters"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "3.1.1",
+          "ruleId": "rule.page.language",
+          "scenario": "initial-state",
+          "outcome": "confirmed_failure",
+          "findingIds": [
+            "fx-74-f1"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-75",
+      "flows": [
+        {
+          "flowId": "fx-75-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-75-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-75-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-75-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "2.4.1",
+          "ruleId": "rule.page.bypass-blocks",
+          "scenario": "initial-state",
+          "outcome": "pass",
+          "findingIds": []
+        }
+      ]
+    },
+    {
+      "fixture": "fx-76",
+      "flows": [
+        {
+          "flowId": "fx-76-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-76-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-76-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-76-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "2.5.3",
+          "ruleId": "rule.controls.label-in-name",
+          "scenario": "initial-state",
+          "outcome": "pass",
+          "findingIds": []
+        }
+      ]
     }
   ]
 }

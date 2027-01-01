@@ -1,8 +1,8 @@
 // The page checks (decision #93) on hand-built view facts and views. The unit tests judge with rules
 // defined here, so a later rule version doesn't move them; the registration test reads kb/rules (#201).
 
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { A11ySnapshot, MediaFacts, Observation, PageFacts, Rule } from "@vedilo/shared";
@@ -128,14 +128,26 @@ describe("rule.page.language (3.1.1)", () => {
     for (const code of named) expect(languageTagStatus(code), code).toBe("valid");
   });
 
-  it("finds a valid tag on <html> in every fixture", () => {
+  it("finds a valid tag on <html> in every fixture but those that seed 3.1.1, whose tag is invalid", () => {
     const root = fileURLToPath(new URL("../../../fixtures/", import.meta.url));
     const pages = readdirSync(root, { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".html"));
     expect(pages.length).toBeGreaterThan(60);
+    /** Whether the page's expected.json seeds a 3.1.1 defect (fx-70 has no lang; fx-74 has lang="en_US", issue #201). */
+    const seeds311 = (file: string) => {
+      const expected = join(root, dirname(file), "expected.json");
+      if (!existsSync(expected)) return false;
+      const { defects } = JSON.parse(readFileSync(expected, "utf8")) as { defects: { wcag: string }[] };
+      return defects.some((defect) => defect.wcag === "3.1.1");
+    };
+    let invalid = 0;
     for (const file of pages) {
       const lang = /<html\b[^>]*\blang="([^"]*)"/i.exec(readFileSync(join(root, file), "utf8"))?.[1];
-      if (lang !== undefined) expect(languageTagStatus(lang), file).toBe("valid");
+      if (lang === undefined) continue;
+      const seeded = seeds311(file);
+      if (seeded) invalid++;
+      expect(languageTagStatus(lang), file).toBe(seeded ? "invalid" : "valid");
     }
+    expect(invalid).toBeGreaterThan(0);
   });
 
   it("confirms a missing, empty or invalid lang, and passes a valid one", () => {

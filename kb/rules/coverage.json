@@ -26,12 +26,15 @@
     },
     "rule.controls.label-in-name": {
       "fixtures": [
-        "fx-73"
+        "fx-73",
+        "fx-76"
       ],
       "defects": [
         "fx-73.d1"
       ],
-      "passes": []
+      "passes": [
+        "fx-76.p1"
+      ]
     },
     "rule.controls.role-exposed": {
       "fixtures": [
@@ -437,19 +440,24 @@
     },
     "rule.page.bypass-blocks": {
       "fixtures": [
-        "fx-71"
+        "fx-71",
+        "fx-75"
       ],
       "defects": [
         "fx-71.d1"
       ],
-      "passes": []
+      "passes": [
+        "fx-75.p1"
+      ]
     },
     "rule.page.language": {
       "fixtures": [
-        "fx-70"
+        "fx-70",
+        "fx-74"
       ],
       "defects": [
-        "fx-70.d1"
+        "fx-70.d1",
+        "fx-74.d1"
       ],
       "passes": []
     },

@@ -165,7 +165,7 @@ describe("every fixture", () => {
 
   it("has a valid expected.json", () => {
     expect(issues).toEqual([]);
-    expect(fixtures).toHaveLength(73);
+    expect(fixtures).toHaveLength(76);
   });
 
   it("is served page-only: expected.json and other files are refused", async () => {
@@ -2250,6 +2250,8 @@ describe("page fixtures (2.4.2, 3.1.1, 2.4.1, 1.4.2 and 2.5.3, issue #201)", () 
   const NAV_LINKS = ["Features", "Pricing", "Templates", "Integrations", "Blog", "Support"];
   const NAV_CSS = "  .site-nav ul { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 12px 0 0; padding: 0; list-style: none; }\n";
   const NAV = `  <nav class="site-nav" aria-label="Main">\n    <ul>\n${NAV_LINKS.map((name) => `      <li><a href="${name.toLowerCase()}.html">${name}</a></li>\n`).join("")}    </ul>\n  </nav>\n`;
+  const SKIP_CSS = "  .skip-link { display: block; padding: 8px 24px; background: var(--surface); }\n";
+  const SKIP = '<a class="skip-link" href="#content">Skip to the sign-up form</a>\n';
   const MEDIA_CSS = "  .media { margin: 24px 0 0; }\n";
   const TRANSCRIPT = '  <p id="welcome-transcript" class="form-note">Transcript: a welcome chime, one steady tone that repeats. No one speaks.</p>\n';
 
@@ -2271,9 +2273,12 @@ describe("page fixtures (2.4.2, 3.1.1, 2.4.1, 1.4.2 and 2.5.3, issue #201)", () 
   it("each page is fx-01 with only its change", () => {
     expect(swap(page("fx-69"), "<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n", "<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Create your account · Brightlane</title>\n")).toBe(FX01);
     expect(swap(page("fx-70"), "<html>\n", '<html lang="en">\n')).toBe(FX01);
+    expect(swap(page("fx-74"), '<html lang="en_US">\n', '<html lang="en">\n')).toBe(FX01);
     expect(bypassOut(page("fx-71"))).toBe(FX01);
+    expect(bypassOut(swap(swap(page("fx-75"), SKIP_CSS + STYLE_END, STYLE_END), `<body>\n${SKIP}`, "<body>\n"))).toBe(FX01);
     expect(audioOut(page("fx-72"), false)).toBe(FX01);
     expect(swap(page("fx-73"), '<button type="button" class="link-button" id="open-terms" aria-label="Read the legal agreement">Terms of Service</button>', TERMS)).toBe(FX01);
+    expect(swap(page("fx-76"), '<button type="button" class="link-button" id="open-terms" aria-label="Terms of Service, opens in a dialog">Terms of Service</button>', TERMS)).toBe(FX01);
   });
 
   it("fx-69 has no title, and fx-01 has one", async () => {
@@ -2288,6 +2293,16 @@ describe("page fixtures (2.4.2, 3.1.1, 2.4.1, 1.4.2 and 2.5.3, issue #201)", () 
 
   it("fx-70 has no lang or xml:lang on <html>", async () => {
     await withFixture("fx-70", async (page) => expect(await languageOf(page)).toEqual({ lang: null, xmlLang: null }));
+  });
+
+  it("fx-74's lang is en_US, which BCP 47 doesn't allow: subtags are joined by hyphens, never by an underscore", async () => {
+    await withFixture("fx-74", async (page) => {
+      expect(await languageOf(page)).toEqual({ lang: "en_US", xmlLang: null });
+      // RFC 5646 section 2.1: a tag is subtags of letters and digits separated by "-". The platform's own parser refuses it too.
+      expect("en_US").not.toMatch(/^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$/);
+      expect(await page.evaluate(() => { try { Intl.getCanonicalLocales(document.documentElement.lang); return "accepted"; } catch (error) { return (error as Error).name; } })).toBe("RangeError");
+    });
+    await withFixture("fx-01", async (page) => expect(await languageOf(page)).toEqual({ lang: "en", xmlLang: null }));
   });
 
   /** What a keyboard user can move by on the page: main landmarks, headings and in-page links, and the Tab stops before the first field. */
@@ -2306,6 +2321,16 @@ describe("page fixtures (2.4.2, 3.1.1, 2.4.1, 1.4.2 and 2.5.3, issue #201)", () 
       }, viewport);
     });
 
+    it(`fx-75 at ${viewport.width}: the skip link comes first, and Enter on it takes the next Tab to the form`, async () => {
+      await withFixture("fx-75", async (page) => {
+        expect(await landmarksAndHeadings(page)).toEqual({ main: 0, headings: 0, inPage: [{ text: "Skip to the sign-up form", target: "content" }, { text: "Privacy", target: null }, { text: "Help", target: null }, { text: "Contact", target: null }] });
+        expect(await page.locator("#content form#signup").count()).toBe(1);
+        expect(await page.locator(".skip-link").isVisible()).toBe(true);
+        expect(await tabSequence(page, 1)).toEqual(["Skip to the sign-up form"]);
+        await page.keyboard.press("Enter");
+        expect(await tabSequence(page, 1)).toEqual(["full-name"]);
+      }, viewport);
+    });
   }
 
   describe("audio", () => {
@@ -2398,6 +2423,18 @@ describe("page fixtures (2.4.2, 3.1.1, 2.4.1, 1.4.2 and 2.5.3, issue #201)", () 
       expect(await page.getByRole("button", { name: "Read the legal agreement", exact: true }).count()).toBe(1);
       expect(await page.getByRole("button", { name: "Terms of Service" }).count()).toBe(0);
       expect(fold("Read the legal agreement")).not.toContain(fold("Terms of Service"));
+    });
+  });
+
+  it("fx-76's terms button shows Terms of Service and is named Terms of Service, opens in a dialog, which contains it", async () => {
+    await withFixture("fx-76", async (page) => {
+      expect(await termsButton(page)).toEqual({ shown: "Terms of Service", ariaLabel: "Terms of Service, opens in a dialog" });
+      expect(await page.getByRole("button", { name: "Terms of Service, opens in a dialog", exact: true }).count()).toBe(1);
+      expect(fold("Terms of Service, opens in a dialog")).toContain(fold("Terms of Service"));
+      // Enter on it still opens the terms dialog, as in fx-01.
+      expect(await tabTo(page, "#open-terms")).toBe(true);
+      await page.keyboard.press("Enter");
+      await expect.poll(() => isFocused(page, "#close-terms")).toBe(true);
     });
   });
 });
