@@ -1,16 +1,19 @@
-// Speech with no text for it (decision #275), over the speech-check probe and the media facts of
-// #172: the evidence the 1.2.1, 1.2.2 and 1.2.4 rules of card L12 will read. For each element the
-// probe tried:
-// - Speech found, no caption or subtitle track, and nothing near it that may lead to a text
-//   alternative (a link or button in its section, an aria-describedby or aria-details target):
-//   suspected, one per element. The alternative may be elsewhere on the page, so never confirmed.
-// - Speech found, and something near it may lead to a text alternative: inconclusive.
-// - Speech found and a caption or subtitle track: nothing here. Whether the captions match the speech
-//   is for the check that compares them, later.
+// rule.media.speech-text v1 (decisions #275 and #286), over the speech-check probe and the media facts
+// of #172: what the speech test itself settles, for 1.2.1 and 1.2.2. For each element the probe tried:
+// - It has no sound, no source or is live: nothing here (no speech to test; live media is 1.2.4's).
+// - It has a caption or subtitle track: nothing here. Whether the captions say what is spoken is a person's.
 // - Not tested (no transcript recorded, not started, too large...), words the model isn't sure of,
 //   or no speech in a part when the rest wasn't transcribed: inconclusive, naming why.
 // - No speech in the whole of it: nothing here.
-// It never gives a pass. Exported on its own and not in CHECKS: its rules come with card L12.
+// - Speech found in media whose picture the media facts know: nothing here. rule.media.captions-present
+//   v2 (a picture, 1.2.2) or rule.media.alternative-present v2 (none, 1.2.1) judges it, so one defect
+//   gives one finding (media-verdicts.ts).
+// - Speech found where the media facts weren't read, or don't know whether it has a picture:
+//   inconclusive when something near it may lead to a text alternative or the facts are missing, and
+//   suspected, under both criteria, when nothing is near it. Never confirmed: the alternative may be
+//   elsewhere on the page.
+// Each result names the criterion the element is under: 1.2.2 for a picture, 1.2.1 for none, both
+// when that is unknown. It never gives a pass.
 
 import type { MediaElementFacts, SpeechElement, SpeechNotTestedReason } from "@vedilo/shared";
 import { probesOf } from "../judge.ts";
@@ -38,7 +41,14 @@ const NOT_TESTED_WORDS: Record<SpeechNotTestedReason, string> = {
 };
 
 export const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
-export const nameOf = (element: Pick<SpeechElement, "tag" | "index">) => `the page's ${ordinal(element.index + 1)} ${element.tag} element`;
+/**
+ * "the page's 2nd audio element": counted among the page's elements of its tag, as the media checks
+ * name it, when the page's media facts are given. Without them, index counts audio and video together.
+ */
+export function nameOf(element: Pick<SpeechElement, "tag" | "index">, all?: readonly Pick<MediaElementFacts, "tag" | "index">[]): string {
+  if (!all || !all.some((entry) => entry.index === element.index && entry.tag === element.tag)) return `the page's ${ordinal(element.index + 1)} audio or video element (<${element.tag}>)`;
+  return `the page's ${ordinal(all.filter((entry) => entry.tag === element.tag && entry.index <= element.index).length)} ${element.tag} element`;
+}
 const usableTracks = (media: MediaElementFacts) => media.tracks.filter((track) => !track.empty && (track.kind === "captions" || track.kind === "subtitles")).length;
 
 /** What near the element may lead to a text alternative. */
@@ -53,19 +63,30 @@ function nearby(media: MediaElementFacts): string[] {
 
 type Judged = { verdict: "suspected_failure" | "inconclusive"; observed: string } | null;
 
+/** Reasons the probe gives for media a speech test doesn't apply to. */
+const NOT_FOR_SPEECH_TEXT = new Set<SpeechNotTestedReason>(["no-sound", "no-source", "live"]);
+
+/** The criteria an element is under: 1.2.1 with no picture, 1.2.2 with one, both when the media facts don't tell. */
+export function speechCriteria(element: Pick<SpeechElement, "tag">, media: MediaElementFacts | undefined): string[] {
+  if (element.tag === "audio" || media?.hasVideo === false) return ["1.2.1"];
+  return media?.hasVideo === true ? ["1.2.2"] : ["1.2.1", "1.2.2"];
+}
+
 /** The verdict on one element the probe tried, given its media facts (undefined when none were read). */
-export function speechVerdict(element: SpeechElement, media: MediaElementFacts | undefined): Judged {
-  const name = nameOf(element);
+export function speechVerdict(element: SpeechElement, media: MediaElementFacts | undefined, all?: readonly MediaElementFacts[]): Judged {
+  const name = nameOf(element, all);
+  if (element.notTested && NOT_FOR_SPEECH_TEXT.has(element.notTested)) return null;
+  if (media && usableTracks(media) > 0) return null;
   if (element.notTested) return { verdict: "inconclusive", observed: `${name} wasn't checked for speech: ${NOT_TESTED_WORDS[element.notTested]}` };
   const heard = `${seconds(element.transcribedMs ?? 0)} of its audio${element.partial ? " (the first part only: the rest is past the probe's length cap)" : ""}`;
   if (element.speech === "unclear") return { verdict: "inconclusive", observed: `in ${heard}, ${name} held only words the speech model wasn't sure of, as music or noise gives, so whether it holds speech is unknown` };
   if (element.speech !== "found") return element.partial ? { verdict: "inconclusive", observed: `${name} held no speech in ${heard}, and the rest wasn't transcribed` } : null;
   const found = `${name} holds speech: ${element.words} word(s) from ${seconds(element.firstWordMs ?? 0)} to ${seconds(element.lastWordMs ?? 0)} in ${heard}`;
   if (!media) return { verdict: "inconclusive", observed: `${found}; the media facts weren't read on this page, so whether it has captions or a text alternative is unknown` };
-  if (usableTracks(media) > 0) return null;
+  if (speechCriteria(element, media).length === 1) return null; // the 1.2.1 or 1.2.2 rule judges it
   const near = nearby(media);
   if (near.length > 0) return { verdict: "inconclusive", observed: `${found}, and it has no caption or subtitle track; ${near.join(", ")} may lead to a text alternative, which code can't tell` };
-  return { verdict: "suspected_failure", observed: `${found}, and it has no caption or subtitle track and nothing near it that may lead to a text alternative` };
+  return { verdict: "suspected_failure", observed: `${found}, and it has no caption or subtitle track and nothing near it that may lead to a text alternative; whether it has a picture is unknown, so it fails 1.2.2 if it has one and 1.2.1 if not` };
 }
 
 /** The media facts of one element among a page's: by key, else by its place in the page. */
@@ -79,10 +100,7 @@ function factsFor(pages: Map<string, MediaElementFacts[]>, url: string, element:
   return media ? mediaFor(media, element) : undefined;
 }
 
-/**
- * rule.media.speech-text v1 (card L12 writes it): media whose audio holds speech has captions or a
- * text alternative. At most suspected: an alternative may be elsewhere on the page.
- */
+/** rule.media.speech-text v1: media whose audio holds speech has captions or a text alternative. At most suspected. */
 export const speechText: Check = {
   ruleId: "rule.media.speech-text",
   ruleVersion: 1,
@@ -93,12 +111,14 @@ export const speechText: Check = {
     for (const observation of observations) {
       for (const probe of probesOf(observation, "speech")) {
         for (const element of probe.elements) {
-          const judged = speechVerdict(element, factsFor(pages, observation.browser.after.url, element));
+          const media = factsFor(pages, observation.browser.after.url, element);
+          const judged = speechVerdict(element, media, pages.get(observation.browser.after.url));
           if (!judged) continue;
           out.push(
             result(this, rule, {
               observation,
               strength: "browser_interaction",
+              criteria: speechCriteria(element, media),
               verdict: judged.verdict,
               observed: judged.observed,
               evidence: probe.evidence,

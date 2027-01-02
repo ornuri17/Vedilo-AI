@@ -1,6 +1,7 @@
 // Checks over the media alternatives in the view facts (decision #172), one per media rule of card L8:
 // 1.2.1 alternative present, 1.2.2 captions present, 1.2.3 and 1.2.5 description or alternative,
-// 1.2.5 audio description and 1.2.4 live captions, in CHECKS since their rules are in kb/rules (#179).
+// 1.2.5 audio description and 1.2.4 live captions (#179). Since #286 only 1.2.4 is in CHECKS as it is:
+// the other four are version 2 there, this judging plus the speech and frame answers (media-verdicts.ts).
 //
 // Code sees only what is absent, never whether an alternative is good, so a failure is at most
 // suspected. Each element is judged on its own:
@@ -187,7 +188,7 @@ function mediaCheck(check: Check, judgeOne: (judging: Judging) => Judged): Check
   };
 }
 
-const base = (ruleId: string, emits: ResultVerdict[]): Check => ({ ruleId, ruleVersion: 1, emits, run: () => [] });
+const base = (ruleId: string, emits: ResultVerdict[], ruleVersion = 1): Check => ({ ruleId, ruleVersion, emits, run: () => [] });
 
 /** rule.media.alternative-present v1 (1.2.1): prerecorded audio-only and video-only content has an alternative. */
 export const alternativePresent = mediaCheck(base("rule.media.alternative-present", ["suspected_failure", "inconclusive"]), judgeAlternative);
@@ -201,3 +202,14 @@ export const audioDescription = mediaCheck(base("rule.media.audio-description", 
 export const liveCaptions = mediaCheck(base("rule.media.live-captions", ["suspected_failure", "pass", "inconclusive"]), (judging) => judgeCaptions(judging, true));
 
 export const MEDIA_CHECKS: Check[] = [alternativePresent, captionsPresent, descriptionOrAlternative, audioDescription, liveCaptions];
+
+/**
+ * The same judging over the media facts under each rule's version 2 (decision #286), for the v2
+ * checks of media-verdicts.ts, which add what the speech and frame answers show. Not in CHECKS alone.
+ */
+export const MEDIA_FACTS_V2 = {
+  alternativePresent: mediaCheck(base("rule.media.alternative-present", ["suspected_failure", "inconclusive"], 2), judgeAlternative),
+  captionsPresent: mediaCheck(base("rule.media.captions-present", ["suspected_failure", "pass", "inconclusive"], 2), (judging) => judgeCaptions(judging, false)),
+  descriptionOrAlternative: mediaCheck(base("rule.media.description-or-alternative", ["suspected_failure", "pass", "inconclusive"], 2), judgeDescriptionOrAlternative),
+  audioDescription: mediaCheck(base("rule.media.audio-description", ["suspected_failure", "pass", "inconclusive"], 2), judgeAudioDescription),
+};

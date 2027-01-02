@@ -191,11 +191,22 @@ function run(program: string, args: string[], cwd: string, timeoutMs: number, en
   });
 }
 
+/** The transcriptions of this process, queued: each starts once the one before it ended. */
+let queue: Promise<unknown> = Promise.resolve();
+
 /**
- * Transcribes `bytes` with ffmpeg and whisper-cli. The children get only PATH from `env`, run in the
- * temp folder, and the folder is removed whatever happens.
+ * Transcribes `bytes` with ffmpeg and whisper-cli, one file at a time in the process (decision
+ * 286-speech-flow-budget): whisper-cli uses every core, so pages run at once would slow each
+ * other's runs past their timeout. The children get only PATH from `env`, run in the temp folder, and the folder is removed
+ * whatever happens.
  */
-export async function transcribe(bytes: Uint8Array, tools: SpeechTools, caps: SpeechRunCaps = SPEECH_RUN_CAPS, env: NodeJS.ProcessEnv = process.env): Promise<TranscribeOutcome> {
+export function transcribe(bytes: Uint8Array, tools: SpeechTools, caps: SpeechRunCaps = SPEECH_RUN_CAPS, env: NodeJS.ProcessEnv = process.env): Promise<TranscribeOutcome> {
+  const next = queue.then(() => transcribeNow(bytes, tools, caps, env));
+  queue = next.catch(() => undefined);
+  return next;
+}
+
+async function transcribeNow(bytes: Uint8Array, tools: SpeechTools, caps: SpeechRunCaps, env: NodeJS.ProcessEnv): Promise<TranscribeOutcome> {
   const dir = mkdtempSync(join(tmpdir(), "vedilo-speech-"));
   const childEnv: NodeJS.ProcessEnv = { PATH: env["PATH"] ?? "" };
   try {

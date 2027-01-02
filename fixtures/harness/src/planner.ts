@@ -109,8 +109,11 @@ export function planFor(snapshot: A11ySnapshot, options: PlannerOptions): Plan {
   //    and 2.5.3, and its colours and control boxes 1.4.3, 1.4.11 and 2.5.8, then
   //    the page loaded again with a fake clock whose timers are moved forward (2.2.1), then the page
   //    put at 320 px wide (1.4.10) and in the other orientation (1.3.4), then at 200% zoom (1.4.4)
-  //    and with the 1.4.12 text spacing (1.4.12), each compared with its own layout and put back, then
-  //    each element presented as a control without a control's role, activated with the pointer on a
+  //    and with the 1.4.12 text spacing (1.4.12), each compared with its own layout and put back.
+  //    The media get a flow of their own on a fresh page, with the flow's own wall budget (decision
+  //    286-speech-flow-budget): each audio and video element played by keyboard and its speech
+  //    transcribed, and each video's frames sampled over that speech (1.2.1 to 1.2.5). Then each
+  //    element presented as a control without a control's role, activated with the pointer on a
   //    fresh page.
   flows.push(
     flow("initial-state", "initial-state", "Read the view as loaded", [
@@ -123,6 +126,10 @@ export function planFor(snapshot: A11ySnapshot, options: PlannerOptions): Plan {
       step("s7", "initial-state", { intent: "Put the page in the other orientation and compare it with its own", action: { type: "probe", probe: "orientation" }, risk: "read" }),
       step("s8", "initial-state", { intent: "Put the page at 200% zoom and compare its text with its own layout", action: { type: "probe", probe: "text-resize" }, risk: "read" }),
       step("s9", "initial-state", { intent: "Apply the 1.4.12 text spacing and compare the page's text with its own layout", action: { type: "probe", probe: "text-spacing" }, risk: "read" }),
+    ]),
+    flow("initial-state-media", "initial-state", "Play the view's media and read its speech", [
+      step("s1", "initial-state", { intent: "Play each audio and video element by keyboard and transcribe its speech", action: { type: "probe", probe: "speech-check" }, risk: "read" }),
+      step("s2", "initial-state", { intent: "Sample still frames of each video over its speech", action: { type: "probe", probe: "media-frames" }, risk: "read" }),
     ]),
   );
   roleExposedCandidates(snapshot)

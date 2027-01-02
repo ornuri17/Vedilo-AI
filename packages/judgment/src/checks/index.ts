@@ -15,7 +15,7 @@ import { contentOnHover } from "./hover.ts";
 import { KEYBOARD_CHECKS } from "./keyboard.ts";
 import { LABEL_CHECKS } from "./label-in-name.ts";
 import { SCREEN_CHECKS } from "./layout.ts";
-import { MEDIA_CHECKS } from "./media.ts";
+import { MEDIA_V2_CHECKS } from "./media-verdicts.ts";
 import { PAGE_CHECKS } from "./page.ts";
 import { READING_CHECKS } from "./reading.ts";
 import { REFRESH_CHECKS } from "./refresh.ts";
@@ -28,7 +28,7 @@ import { WIDGET_CHECKS } from "./widgets.ts";
 export const CHECKS: Check[] = [
   ...FORMS_CHECKS, ...CONTROLS_CHECKS, ...KEYBOARD_CHECKS, ...FOCUS_CHECKS, ...READING_CHECKS, ...AUTH_CHECKS, ...STATUS_CHECKS,
   ...ERROR_SUGGESTION_CHECKS, ...DESCRIPTIVE_CHECKS, contentOnHover, ...WIDGET_CHECKS, ...FLASH_CHECKS,
-  ...MEDIA_CHECKS, ...REFRESH_CHECKS, ...TIMING_CHECKS, ...ERROR_PREVENTION_CHECKS, ...SCREEN_CHECKS, ...TEXT_CHECKS,
+  ...MEDIA_V2_CHECKS, ...REFRESH_CHECKS, ...TIMING_CHECKS, ...ERROR_PREVENTION_CHECKS, ...SCREEN_CHECKS, ...TEXT_CHECKS,
   ...PAGE_CHECKS, ...LABEL_CHECKS, ...CONTRAST_CHECKS, ...TARGET_CHECKS,
   ...CONTEXT_CHECKS,
 ];
@@ -51,9 +51,11 @@ export { SCREEN_CHECKS, reflow, orientation } from "./layout.ts";
 export { TEXT_CHECKS, textResize, textSpacing } from "./text.ts";
 export { TIMING_CHECKS, pageTimer, PAGE_TIMER_PROMPT_VERSION } from "./timing.ts";
 export { MEDIA_CHECKS, alternativePresent, captionsPresent, descriptionOrAlternative, audioDescription, liveCaptions } from "./media.ts";
-// Not in CHECKS: the frame questions for the 1.2.x rules of a later card (decision #272).
+// The frame questions that the 1.2.x v2 checks ask (decisions #272 and #286).
 export { askMediaFrames, MEDIA_FRAMES_INSTRUCTIONS, MEDIA_FRAMES_PROMPT_VERSION, MEDIA_FRAMES_QUESTION_IDS, type MediaFramesAnswer, type MediaFramesElement, type MediaFrameFact, type MediaFramesOutcome, type MediaFramesRule } from "./media-frames.ts";
 export { REFRESH_CHECKS, metaRefresh, TWENTY_HOURS_S } from "./refresh.ts";
 export { ERROR_PREVENTION_CHECKS, errorPrevention, ERROR_PREVENTION_PROMPT_VERSION } from "./error-prevention.ts";
-// Not in CHECKS: the 1.2.x checks over the speech and frame answers, registered with their rules by card L12 (decision #285).
-export { MEDIA_VERDICT_CHECKS, MEDIA_FRAMES_RULE, speechCaptions, speechTranscript, descriptionOrAlternativeSeen, audioDescriptionSeen, withShownNeverSaid } from "./media-verdicts.ts";
+// The 1.2.x v2 checks over the media facts and the speech and frame answers (decisions #285 and #286); MEDIA_V2_CHECKS is in CHECKS.
+export { MEDIA_V2_CHECKS, MEDIA_VERDICT_CHECKS, MEDIA_FRAMES_RULE, alternativePresentV2, captionsPresentV2, speechCaptions, speechTranscript, descriptionOrAlternativeSeen, audioDescriptionSeen, withShownNeverSaid, withSpeech } from "./media-verdicts.ts";
+// Not in CHECKS yet: rule.media.speech-text comes with fx-86, the fixture that exercises it (#286, the PR after #304).
+export { SPEECH_CHECKS, speechText } from "./speech.ts";

@@ -122,6 +122,7 @@ describe("discoverPlan on a sign-up-like view", () => {
     expect(discovery.plan.target).toEqual({ url: SIGN_UP_VIEW.url, classification: "pattern.forms.signup", confidence: 1 });
     expect(discovery.plan.flows.map((flow) => flow.id)).toEqual([
       "initial-state",
+      "initial-state-media",
       "initial-state-pointer-1",
       "keyboard-traversal",
       "fill-form",
@@ -163,7 +164,7 @@ describe("discoverPlan on a sign-up-like view", () => {
   it("lists the intents it planned and skips none", () => {
     expect(discovery.skipped).toEqual([]);
     expect(discovery.intents).toContainEqual({ pattern: "pattern.forms.signup", scenario: "next-step", flows: ["valid-submit"] });
-    expect(discovery.intents).toContainEqual({ pattern: "pattern.views.any-view", scenario: "initial-state", flows: ["initial-state", "initial-state-pointer-1"] });
+    expect(discovery.intents).toContainEqual({ pattern: "pattern.views.any-view", scenario: "initial-state", flows: ["initial-state", "initial-state-media", "initial-state-pointer-1"] });
   });
 
   it("caps pointer and dialog flows like the reference planner", () => {
@@ -302,30 +303,30 @@ describe("checkDiscoveredPlan", () => {
       const step = plan.flows.find((flow) => flow.id === "open-dialog-1")!.steps[0]!;
       step.target = { role: "button", name: "Not on the page" };
     });
-    expect(issuesOf(check(missing))).toEqual([expect.stringMatching(/^TARGET_NOT_UNIQUE at flows\.7\.steps\.0\.target: a button target is target_not_found$/)]);
+    expect(issuesOf(check(missing))).toEqual([expect.stringMatching(/^TARGET_NOT_UNIQUE at flows\.8\.steps\.0\.target: a button target is target_not_found$/)]);
     const twice = snapshot([...Object.values(SIGN_UP_VIEW.nodes).filter((node) => node.key !== "root"), { ...SIGN_UP_VIEW.nodes.terms!, key: "terms-2", children: [] }]);
     const result = checkDiscoveredPlan(discovery.plan, twice, { facts, rules: RULES, requires, sources: SOURCES });
-    expect(issuesOf(result)).toContainEqual(expect.stringMatching(/^TARGET_NOT_UNIQUE at flows\.7\.steps\.0\.target: a button target matches 2 elements$/));
+    expect(issuesOf(result)).toContainEqual(expect.stringMatching(/^TARGET_NOT_UNIQUE at flows\.8\.steps\.0\.target: a button target matches 2 elements$/));
   });
 
   it("refuses a flow whose preconditions don't hold, or that comes from no intent", () => {
     expect(issuesOf(check(discovery.plan, { requires: new Map([...requires, ["fill-form", ["has-auth-field", "has-fields"]]]) }))).toEqual([]);
     const noAuth = viewFacts(snapshot([{ key: "form", role: "form", tag: "form" }]));
     expect(issuesOf(check(discovery.plan, { facts: noAuth, requires: new Map([...requires, ["fill-form", ["has-auth-field"]]]) }))).toEqual([
-      "PRECONDITION at flows.3: flow fill-form requires has-auth-field, which the view lacks",
+      "PRECONDITION at flows.4: flow fill-form requires has-auth-field, which the view lacks",
     ]);
     const orphan = new Map(requires);
     orphan.delete("keyboard-traversal");
-    expect(issuesOf(check(discovery.plan, { requires: orphan }))).toEqual(["PRECONDITION at flows.2: flow keyboard-traversal comes from no intent"]);
+    expect(issuesOf(check(discovery.plan, { requires: orphan }))).toEqual(["PRECONDITION at flows.3: flow keyboard-traversal comes from no intent"]);
   });
 
   it("refuses a flow with no stop condition or one that needs cleanup", () => {
     const noStop = edit((plan) => delete (plan.flows[0] as Partial<PlanFlow>).stop);
     expect(issuesOf(check(noStop))).toEqual([expect.stringMatching(/^NO_STOP_CONDITION at flows\.0\.stop/)]);
     const sensitive = edit((plan) => {
-      plan.flows[6]!.allowedSensitiveActions = ["account_change"];
+      plan.flows[7]!.allowedSensitiveActions = ["account_change"];
     });
-    expect(issuesOf(check(sensitive))).toEqual([expect.stringMatching(/^NO_CLEANUP at flows\.6\.allowedSensitiveActions: flow valid-submit allows account_change/)]);
+    expect(issuesOf(check(sensitive))).toEqual([expect.stringMatching(/^NO_CLEANUP at flows\.7\.allowedSensitiveActions: flow valid-submit allows account_change/)]);
   });
 
   it("refuses an expectation that comes from no pattern entry, and a plan from another source", () => {
@@ -346,12 +347,12 @@ describe("checkDiscoveredPlan", () => {
       expectation.rule = { id: "rule.forms.error-associated", version: RULES.latest("rule.forms.error-associated")!.version };
       expectation.wcag = RULES.latest("rule.forms.error-associated")!.wcag[0]!;
     });
-    expect(issuesOf(check(otherRule))).toEqual(["EXPECTATION_SOURCE at flows.2.steps.0.expect.0.rule: pattern.views.any-view.keyboard-traversal names no rule.forms.error-associated"]);
+    expect(issuesOf(check(otherRule))).toEqual(["EXPECTATION_SOURCE at flows.3.steps.0.expect.0.rule: pattern.views.any-view.keyboard-traversal names no rule.forms.error-associated"]);
   });
 
   it("puts no page text in an issue", () => {
     const missing = edit((plan) => {
-      plan.flows[7]!.steps[0]!.target = { role: "button", name: "Secret page words" };
+      plan.flows[8]!.steps[0]!.target = { role: "button", name: "Secret page words" };
     });
     expect(issuesOf(check(missing)).join("\n")).not.toContain("Secret page words");
   });
@@ -390,7 +391,7 @@ describe("planFromEntries", () => {
     if (planned.kind !== "plan") throw new Error(`expected a plan, got ${planned.kind}`);
     expect(planned.plan.target).toMatchObject({ classification: "pattern.views.any-view", confidence: 0 });
     // Its one button is taken for the submit control, so no dialog opener.
-    expect(planned.plan.flows.map((flow) => flow.id)).toEqual(["initial-state", "keyboard-traversal"]);
+    expect(planned.plan.flows.map((flow) => flow.id)).toEqual(["initial-state", "initial-state-media", "keyboard-traversal"]);
   });
 });
 

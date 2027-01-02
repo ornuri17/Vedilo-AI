@@ -33,7 +33,7 @@ describe("needs.ts", () => {
 describe("selectChecks for one view", () => {
   const { run, notTested } = selectChecks(rules, VIEW);
 
-  it("runs the twenty one-view rules and nothing that asks a model", () => {
+  it("runs the twenty one-view rules, and none that may ask a model about what a view records", () => {
     expect(run.map((check) => check.ruleId).sort()).toEqual([
       "rule.contrast.non-text",
       "rule.contrast.text-minimum",
@@ -56,7 +56,12 @@ describe("selectChecks for one view", () => {
       "rule.targets.minimum-size",
       "rule.timing.meta-refresh",
     ]);
-    expect(run.some((check) => check.usesModel)).toBe(false);
+    // The 1.2.2, 1.2.3 and 1.2.5 checks use the model only over media-frames results, which audit never records (decision #286).
+    expect(run.filter((check) => check.usesModel).map((check) => [check.ruleId, check.modelOver])).toEqual([
+      ["rule.media.captions-present", ["media-frames"]],
+      ["rule.media.description-or-alternative", ["media-frames"]],
+      ["rule.media.audio-description", ["media-frames"]],
+    ]);
   });
 
   it("lists every other rule once as not tested, with its reason and criteria", () => {

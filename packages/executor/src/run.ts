@@ -189,6 +189,9 @@ async function runFlow(plan: ValidPlan, flow: PlanFlow, planOrigin: string, deps
   };
   const session = await deps.open();
   const startedAt = Date.now();
+  // The time steps spent outside the browser on programs with caps of their own (the transcriber):
+  // the wall budget doesn't count it (decision 286-speech-flow-budget).
+  let offlineMs = 0;
   const loop = new LoopGuard(guards);
   let llmCalls = 0;
   let executed = 0;
@@ -238,7 +241,7 @@ async function runFlow(plan: ValidPlan, flow: PlanFlow, planOrigin: string, deps
       };
 
       // 1. Budgets.
-      const budgetCheck = budget(guards, { steps: executed, startedAt, llmCalls });
+      const budgetCheck = budget(guards, { steps: executed, startedAt: startedAt + offlineMs, llmCalls });
       trace.guards.push(budgetCheck.decision);
       if (budgetCheck.stop) return await fail(budgetCheck.stop);
 
@@ -290,6 +293,11 @@ async function runFlow(plan: ValidPlan, flow: PlanFlow, planOrigin: string, deps
         trace.reasoning.push(`the step produced nothing to observe (${why})`);
         await finishTrace();
         continue;
+      }
+      if (observed.offlineMs) {
+        offlineMs += observed.offlineMs;
+        // In seconds: the scrubber takes a run of six digits for a one-time code.
+        trace.reasoning.push(`${(observed.offlineMs / 1000).toFixed(1)} s of the step waited for or ran the transcriber, which the flow's wall budget doesn't count`);
       }
       tree = observed.tree;
       lastTree = tree;

@@ -67,6 +67,8 @@ export const NEEDS: Record<string, readonly Need[]> = {
   "rule.flash.three-flashes": ["recording"],
   // Read from the view's media facts alone. Without Chromium's AudioVideoTracks launch flag, which
   // audit can't set, a file's sound is often unknown and the rules read inconclusive (decision #172).
+  // Their v2 checks (decision #286) also read the speech-check and media-frames probes, which audit
+  // doesn't offer, so here they judge as v1 did: never confirmed, and no frame is asked of the model.
   "rule.media.alternative-present": ["view"],
   "rule.media.captions-present": ["view"],
   "rule.media.description-or-alternative": ["view"],

@@ -1,10 +1,10 @@
-// The media checks (decision #172) on hand-built facts. Their rules aren't in kb/rules yet (card L8),
-// so the tests define them here, and the checks are exported but kept out of CHECKS.
+// The media checks (decision #172) on hand-built facts, under rules the tests define. Since #286 CHECKS
+// holds version 2 of four of them (media-verdicts.ts), which runs the same judging; 1.2.4 is v1.
 
 import { describe, expect, it } from "vitest";
 import type { MediaAlternativesFacts, MediaElementFacts, Observation, Rule } from "@vedilo/shared";
 import { CHECKS } from "../src/index.ts";
-import { alternativePresent, audioDescription, captionsPresent, descriptionOrAlternative, liveCaptions, MEDIA_CHECKS } from "../src/checks/media.ts";
+import { alternativePresent, audioDescription, captionsPresent, descriptionOrAlternative, liveCaptions, MEDIA_CHECKS, MEDIA_FACTS_V2 } from "../src/checks/media.ts";
 import type { Check } from "../src/types.ts";
 import { fakeObservation, fakeSnapshot } from "./fakes.ts";
 
@@ -44,10 +44,16 @@ const verdicts = (check: Check, ...elements: MediaElementFacts[]) => run(check, 
 const observed = (check: Check, ...elements: MediaElementFacts[]) => run(check, observe(elements)).map((entry) => entry.observed);
 
 describe("the media checks", () => {
-  it("are in CHECKS since their rules are in kb/rules (#179), and judge nothing without media facts", () => {
+  it("are in CHECKS as v2 (1.2.4 as v1), run the same judging there, and judge nothing without media facts", () => {
     expect(MEDIA_CHECKS.map((check) => check.ruleId)).toEqual(Object.keys(WCAG));
+    expect(CHECKS).toContain(liveCaptions);
+    for (const check of [alternativePresent, captionsPresent, descriptionOrAlternative, audioDescription]) expect(CHECKS.find((entry) => entry.ruleId === check.ruleId)!.ruleVersion).toBe(2);
+    const sample = observe([media(), AUDIO(), media({ tracks: [captions] })]);
+    for (const [name, v2] of Object.entries(MEDIA_FACTS_V2)) {
+      const v1 = { alternativePresent, captionsPresent, descriptionOrAlternative, audioDescription }[name as keyof typeof MEDIA_FACTS_V2];
+      expect(v2.run([sample], ruleOf(v2)).map(({ ruleVersion, ...rest }) => [ruleVersion, rest])).toEqual(v1.run([sample], ruleOf(v1)).map(({ ruleVersion, ...rest }) => [ruleVersion + 1, rest]));
+    }
     for (const check of MEDIA_CHECKS) {
-      expect(CHECKS).toContain(check);
       expect(check.emits).not.toContain("confirmed_failure");
       expect(run(check, fakeObservation({ scenario: "initial-state", after: SNAPSHOT }))).toEqual([]);
       expect(run(check, observe([]))).toEqual([]);

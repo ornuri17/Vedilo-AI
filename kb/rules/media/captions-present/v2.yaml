@@ -1,0 +1,51 @@
+id: rule.media.captions-present
+version: 2
+wcag: ["1.2.2"]
+appliesWhen:
+  - the view's top document holds a video element that plays prerecorded video with sound
+preconditions:
+  - the view facts read the element after its metadata loaded, so whether it has sound and a picture is known; a file's sound is known only with Chromium's AudioVideoTracks feature, once audio was decoded, or once the speech-check probe heard speech in it
+  - the element has something to play and is not a live stream
+  - for confirmed_failure, the speech-check probe played and transcribed it, and the media-frames probe sampled its picture over that speech (decisions #275, #272 and #285)
+requiredEvidence:
+  confirmed_failure:
+    - "for the part played: the speech-check probe started the video by keyboard and its audio holds speech (two or more words the speech model is sure of), with the whole of its audio transcribed, not only the first part"
+    - and it has no captions or subtitles track, not even an empty one
+    - "and nothing near it may turn captions on or lead to a captioned version: no link or button in its section (the nearest figure, section, article, aside, nav, main, header, footer, details, dialog or landmark, else the page) other than the control that started it, and no aria-describedby or aria-details target"
+    - and it isn't hidden from assistive technology
+    - "and no passage of the view's text holds its speech: the transcript can't be turned into any run of the view's words with at most one word in five missed, added or changed (a video that is a media alternative for text needs no captions); a few of its words or one phrase of it quoted on the page is no such passage"
+    - and frames sampled over that speech, every one the sampler was asked for, were asked of the model, which answers that no captions or subtitles are burned into the picture
+  suspected_failure:
+    - the element plays prerecorded video with sound
+    - and it has no captions or subtitles track with a source
+    - "and nothing near it may lead to captions: no link or button in its section (the nearest figure, section, article, aside, nav, main, header, footer, details, dialog or landmark, else the page) and no aria-describedby or aria-details target"
+  pass:
+    - the element has a captions track with a source; 1.2.2 is a no-pass criterion, so this is reported as not_tested, needing a person, never as a pass (decision 0054)
+acceptedImplementations:
+  - a captions track on the video
+  - a link or button beside the video to a captioned version, or one that turns captions on
+  - open captions in the picture, which a person checks
+  - a video that is itself an alternative for text on the page, labelled as such
+notThisRule:
+  - captions for a live stream (rule.media.live-captions, 1.2.4)
+  - an audio description or media alternative (rule.media.description-or-alternative, 1.2.3 and 1.2.5)
+  - an alternative for audio-only or video-only content (rule.media.alternative-present, 1.2.1)
+  - a speech test that couldn't run or tell, or speech in media whose picture is unknown (rule.media.speech-text)
+  - sound that plays on its own for more than 3 s with no way to stop it (rule.media.audio-control, 1.4.2)
+inconclusiveWhen:
+  - the video has only subtitles tracks, which may hold the dialogue alone and not the other sounds
+  - its caption or subtitle track has no cues yet, and may load them later
+  - a candidate is near the video (a link or button in its section, or an aria-describedby or aria-details target); it may lead to captions, and only a person can tell whether it does
+  - whether the video has sound or a picture is unknown
+  - the video looks decorative (hidden from assistive technology, or muted on a loop with autoplay and no controls)
+  - the page has more audio and video elements than the probe reads (20)
+  - "speech is found and the model sees captions burned into the picture: open captions are an accepted implementation, and whether they follow the speech needs a person, so this wins over a suspected failure of the same video"
+  - "speech is found and a passage of the view's text holds it (at most one word in five missed, added or changed): the video may be a media alternative for that text, which 1.2.2 exempts, and whether it is labelled as one needs a person, so this wins over a suspected failure of the same video"
+  - speech is found, but only the first part of the audio was transcribed, or the frames weren't sampled over the speech, not all of them were kept, they or the transcript aren't in memory (a result read back from a file) or the model couldn't tell; this is never confirmed, and the suspected failure above still stands when its evidence holds
+limitations:
+  - a captions track is seen, never read; whether captions are accurate, in sync, name the speakers and include the other sounds is a person's judgement, so a captions track reads as needing a person, never as a pass
+  - a confirmed failure is about the part the probe played and transcribed; the speech model's words show that speech exists and are never stored
+  - captions drawn by a player from its own data, or by the page's script over the video outside its picture, aren't in the frames; a video whose speech isn't heard keeps this rule's suspected verdict
+  - only the top document is read; media in a frame (an embedded player) or a shadow root isn't seen
+  - an element with nothing to play, such as a player that sets its source only on a click, gets no result at all
+minEvidenceStrength: browser_interaction

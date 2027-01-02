@@ -11,11 +11,19 @@ import type { LoadedRun } from "./results.ts";
 export const SCORECARD_FORMAT = "ally-ai.benchmark-scorecard/v1";
 
 /**
- * The rules a model judges: the checks with `usesModel` in @vedilo/judgment, which this package
- * doesn't read (packages/judgment/test/cassette-coverage.browser.test.ts pins the two lists together).
+ * The rules a model judges: the checks with `usesModel` in @vedilo/judgment whose verdict a model
+ * answer can change (not `modelFlagsOnly`), which this package doesn't read
+ * (packages/judgment/test/cassette-coverage.browser.test.ts pins the two lists together).
  * Each finds its seeded defects and nothing else, whatever the baseline says (issue #239).
  */
-export const MODEL_JUDGED_RULES: readonly string[] = ["rule.forms.error-suggestion", "rule.labels.descriptive", "rule.timing.page-timer", "rule.forms.error-prevention"];
+export const MODEL_JUDGED_RULES: readonly string[] = [
+  "rule.forms.error-suggestion",
+  "rule.labels.descriptive",
+  // v2 asks about the media-frames probe's frames, whose answer can make 1.2.2 confirmed (decision #286).
+  "rule.media.captions-present",
+  "rule.timing.page-timer",
+  "rule.forms.error-prevention",
+];
 
 export const targetsSchema = z.strictObject({
   source: z.string(),

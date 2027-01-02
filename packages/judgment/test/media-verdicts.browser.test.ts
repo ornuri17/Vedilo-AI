@@ -141,7 +141,7 @@ describe("1.2.2 end to end", () => {
     const plain = await runOn(`<figure>${VIDEO}</figure>`);
     const readBack = JSON.parse(JSON.stringify(plain.observations)) as Observation[];
     const port = model(answer("does_not_meet"));
-    expect(speechCaptions.run(readBack, RULES.get(speechCaptions)!, port.context)).toMatchObject([{ verdict: "inconclusive", observed: expect.stringContaining("aren't in memory") }]);
+    expect(speechCaptions.run(readBack, RULES.get(speechCaptions)!, port.context)).toMatchObject([{ verdict: "inconclusive", observed: expect.stringContaining("its transcript isn't in memory (the run's result was read back)") }]);
     expect(port.calls()).toBe(0);
   });
 
@@ -218,7 +218,7 @@ describe("every fixture page", () => {
     expect(outcomes.filter((outcome) => outcome.error)).toEqual([]);
     expect(outcomes.filter((outcome) => outcome.media).map((outcome) => outcome.id)).toEqual(MEDIA_FIXTURES);
     expect(outcomes.filter((outcome) => !outcome.media && (outcome.asked > 0 || outcome.results.length > 0))).toEqual([]);
-    // With no transcript recorded, no speech is found: the speech checks say nothing, and the flagged checks give the media checks' results.
+    // With no transcript in this test's own empty store, no speech is found: the speech checks say nothing, and the flagged checks give the media checks' results.
     for (const outcome of outcomes.filter((entry) => entry.media)) expect({ id: outcome.id, results: outcome.results }).toEqual({ id: outcome.id, results: outcome.base });
   });
 });

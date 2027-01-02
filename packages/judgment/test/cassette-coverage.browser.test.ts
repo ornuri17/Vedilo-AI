@@ -13,7 +13,10 @@ import { MODEL_FREE_CHECKS, CHECKS } from "../src/index.ts";
 
 describe("model answers for the benchmark fixtures", () => {
   it("knows which checks ask a model, and the benchmark scores the same rules as model-judged", () => {
-    expect(CHECKS.filter((check) => check.usesModel).map((check) => check.ruleId)).toEqual(MODEL_JUDGED_RULES);
-    expect(MODEL_FREE_CHECKS.length).toBe(CHECKS.length - MODEL_JUDGED_RULES.length);
+    const asking = CHECKS.filter((check) => check.usesModel);
+    expect(asking.filter((check) => !check.modelFlagsOnly).map((check) => check.ruleId)).toEqual(MODEL_JUDGED_RULES);
+    // The model only flags these findings and never changes their verdict (decision #286), so the benchmark scores them as any other rule.
+    expect(asking.filter((check) => check.modelFlagsOnly).map((check) => check.ruleId)).toEqual(["rule.media.description-or-alternative", "rule.media.audio-description"]);
+    expect(MODEL_FREE_CHECKS.length).toBe(CHECKS.length - asking.length);
   });
 });

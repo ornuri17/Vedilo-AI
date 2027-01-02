@@ -257,6 +257,19 @@ describe("a run of ffmpeg and whisper-cli", () => {
     tools.set({ ffmpegSleep: 0 });
   });
 
+  it("runs one file at a time in the process, and a failed run doesn't hold up the next (decision 286-speech-flow-budget)", async () => {
+    tools.set({ maxVolumeDb: -8, tokens: SPOKEN, whisperSleep: 1 });
+    const started = Date.now();
+    const ended: number[] = [];
+    const runs = [0, 1, 2].map((index) => transcribe(Buffer.alloc(10, index), found, index === 0 ? { ...caps, whisperTimeoutMs: 300 } : caps, tools.env).then((outcome) => (ended.push(Date.now() - started), outcome)));
+    const outcomes = await Promise.all(runs);
+    expect(outcomes.map((outcome) => outcome.ok)).toEqual([false, true, true]);
+    // The first runs out of its 300 ms; the two after it sleep 1 s each, one after the other.
+    expect(ended[2]! - ended[1]!).toBeGreaterThanOrEqual(900);
+    expect(ended[1]!).toBeGreaterThanOrEqual(1_200);
+    tools.set({ whisperSleep: 0 });
+  });
+
   it("passes the length cap to ffmpeg", async () => {
     tools.set({ maxVolumeDb: -8, tokens: SPOKEN });
     await transcribe(Buffer.alloc(10, 1), found, { ...caps, maxSeconds: 12 }, tools.env);

@@ -97,8 +97,8 @@ describe("runPage", () => {
 
   it("runs every scenario in order on an ordinary form, and probes paste on the password", async () => {
     const pageRun = await run(FORM("<button>Create account</button>"));
-    expect(pageRun.flows.map((flow) => flow.scenario)).toEqual(["initial-state", "keyboard-traversal", "fill-form", "empty-submit", "invalid-submit", "valid-submit"]);
-    expect(Object.values(status(pageRun))).toEqual(Array(6).fill("completed"));
+    expect(pageRun.flows.map((flow) => flow.scenario)).toEqual(["initial-state", "initial-state", "keyboard-traversal", "fill-form", "empty-submit", "invalid-submit", "valid-submit"]);
+    expect(Object.values(status(pageRun))).toEqual(Array(7).fill("completed"));
     expect(pageRun.testFailures).toEqual([]);
     const fill = pageRun.observations.find((observation) => observation.context.scenario === "fill-form")!;
     expect(fill.browser.probes.filter((probe) => probe.kind === "paste")).toHaveLength(1);
@@ -179,7 +179,7 @@ describe("runPage", () => {
 
   it("plans no fill or submit flows for a page with no form, so nothing fails", async () => {
     const pageRun = await run(`<main><h1>Welcome</h1><p>Nothing to fill in.</p></main>`);
-    expect(pageRun.flows.map((flow) => flow.scenario)).toEqual(["initial-state", "keyboard-traversal"]);
+    expect(pageRun.flows.map((flow) => flow.scenario)).toEqual(["initial-state", "initial-state", "keyboard-traversal"]);
     expect(pageRun.testFailures).toEqual([]);
   });
 });

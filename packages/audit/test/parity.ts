@@ -23,10 +23,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fixtureIds, startFixtureServer, type FixtureServer } from "@vedilo/benchmark";
 import { captureTree, focusByKeyboard, MemoryEvidenceStore, observeFill } from "@vedilo/capture";
 import { fieldsIn, primaryContainer, submitControl, valueFor } from "@vedilo/discovery";
-import { judge, MODEL_FREE_CHECKS, probesOf } from "@vedilo/judgment";
+import { defaultModelPort, judge, probesOf } from "@vedilo/judgment";
 import type { CoverageEntry, Environment, Observation, ValidFinding } from "@vedilo/shared";
 import { runPage, type PageRun } from "../../../fixtures/harness/src/run.ts";
-import { audit, auditStep, createSession, knowledge, NEEDS, selectChecks } from "../src/index.ts";
+import { audit, auditStep, createSession, knowledge, MODEL_OFF_CHECKS, NEEDS, selectChecks } from "../src/index.ts";
 
 export const SHARDS = 4;
 /**
@@ -91,7 +91,10 @@ export function parityShard(shard: number): void {
   });
 
   const { rules, severity } = knowledge();
-  const viewChecks = selectChecks(rules, new Set(["view"]), MODEL_FREE_CHECKS);
+  const viewChecks = selectChecks(rules, new Set(["view"]), MODEL_OFF_CHECKS);
+  // The harness side asks the model nothing either: audit never has the media-frames results the
+  // 1.2.2, 1.2.3 and 1.2.5 checks would ask about (decision #286), and the harness does.
+  const modelOff = () => defaultModelPort({ VEDILO_JUDGMENT_MODEL: "off" });
   const viewRules = new Set(viewChecks.run.map((check) => check.ruleId));
   const notTestedRules = new Set(viewChecks.notTested.map((entry) => entry.ruleId));
   let compared = 0;
@@ -125,8 +128,8 @@ export function parityShard(shard: number): void {
     for (const id of ids) {
       it(`${id}: the same findings as the harness's initial-state flows`, async () => {
         const pageRun = await harnessRun(id);
-        // The harness's checks with no model: the rules audit runs never ask one, and grouping is per rule.
-        const harness = judge({ runId: `parity_${id}`, observations: pageRun.observations, checks: MODEL_FREE_CHECKS, rules, severity });
+        // The checks audit runs with the model off, and no model: grouping is per rule.
+        const harness = judge({ runId: `parity_${id}`, observations: pageRun.observations, checks: MODEL_OFF_CHECKS, rules, severity, model: modelOff() });
         const initialFlows = new Set(pageRun.flows.filter((flow) => flow.scenario === "initial-state").map((flow) => flow.flowId));
         const harnessInitial = harness.findings.filter((finding) => initialFlows.has(finding.flowId));
 
@@ -151,7 +154,7 @@ export function parityShard(shard: number): void {
 
   // The step rules: what a keyboard step adds to a view audit. The rest of auditStep's checks judge the
   // view after the step, which the first half already compares.
-  const stepChecks = selectChecks(rules, new Set(["view", "step", "keyboard-focus"]), MODEL_FREE_CHECKS).run.filter((check) => !NEEDS[check.ruleId]!.includes("view"));
+  const stepChecks = selectChecks(rules, new Set(["view", "step", "keyboard-focus"]), MODEL_OFF_CHECKS).run.filter((check) => !NEEDS[check.ruleId]!.includes("view"));
   const stepRules = new Set(stepChecks.map((check) => check.ruleId));
   const stepCounts = { steps: 0, findings: 0, outcomes: 0 };
 
@@ -185,7 +188,7 @@ export function parityShard(shard: number): void {
         for (const { scenario, fill } of SUBMITS) {
           const step = keyboardSubmit(pageRun, scenario);
           if (!step) continue;
-          const harness = judge({ runId: `parity_${id}`, observations: [step], checks: stepChecks, rules, severity });
+          const harness = judge({ runId: `parity_${id}`, observations: [step], checks: stepChecks, rules, severity, model: modelOff() });
 
           const { page, close } = await open(id);
           const ready = await prepare(page, fill);

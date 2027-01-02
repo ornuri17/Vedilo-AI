@@ -3941,7 +3941,7 @@
           "stepId": "s1",
           "rule": {
             "id": "rule.media.captions-present",
-            "version": 1
+            "version": 2
           },
           "wcag": [
             "1.2.2"
@@ -3959,8 +3959,9 @@
           ],
           "assumptions": [],
           "limitations": [
-            "a captions track is seen, never read; whether captions are accurate, in sync, name the speakers and include the other sounds is a person's judgement, so a captions track reads as needing a person, never as a pass, and this rule is capped at suspected",
-            "captions burned into the picture, or drawn by a player from its own data, aren't seen",
+            "a captions track is seen, never read; whether captions are accurate, in sync, name the speakers and include the other sounds is a person's judgement, so a captions track reads as needing a person, never as a pass",
+            "a confirmed failure is about the part the probe played and transcribed; the speech model's words show that speech exists and are never stored",
+            "captions drawn by a player from its own data, or by the page's script over the video outside its picture, aren't in the frames; a video whose speech isn't heard keeps this rule's suspected verdict",
             "only the top document is read; media in a frame (an embedded player) or a shadow root isn't seen",
             "an element with nothing to play, such as a player that sets its source only on a click, gets no result at all"
           ],
@@ -3973,7 +3974,7 @@
           "stepId": "s1",
           "rule": {
             "id": "rule.media.description-or-alternative",
-            "version": 1
+            "version": 2
           },
           "wcag": [
             "1.2.3"
@@ -3991,6 +3992,7 @@
           ],
           "assumptions": [],
           "limitations": [
+            "the shown, never said flag: when the model sees information in the sampled frames that only the picture gives (on-screen text, numbers, a chart, steps of a demonstration), a suspected failure names it in its assumptions and cites the frames in its evidence; the model never hears the sound, so whether the sound says it too, and whether a description or alternative carries it, is a person's judgement, and the flag never raises the verdict above suspected",
             "a descriptions track is seen, never read or heard; whether a description or alternative carries what is shown is a person's judgement, so a descriptions track reads as needing a person, never as a pass, and this rule is capped at suspected",
             "a description mixed into the video's own soundtrack isn't seen, and neither is a video whose sound already says all it shows",
             "a text alternative written out beside the video, with no link, button or ARIA reference, isn't seen",
@@ -4006,7 +4008,7 @@
           "stepId": "s1",
           "rule": {
             "id": "rule.media.description-or-alternative",
-            "version": 1
+            "version": 2
           },
           "wcag": [
             "1.2.5"
@@ -4024,6 +4026,7 @@
           ],
           "assumptions": [],
           "limitations": [
+            "the shown, never said flag: when the model sees information in the sampled frames that only the picture gives (on-screen text, numbers, a chart, steps of a demonstration), a suspected failure names it in its assumptions and cites the frames in its evidence; the model never hears the sound, so whether the sound says it too, and whether a description or alternative carries it, is a person's judgement, and the flag never raises the verdict above suspected",
             "a descriptions track is seen, never read or heard; whether a description or alternative carries what is shown is a person's judgement, so a descriptions track reads as needing a person, never as a pass, and this rule is capped at suspected",
             "a description mixed into the video's own soundtrack isn't seen, and neither is a video whose sound already says all it shows",
             "a text alternative written out beside the video, with no link, button or ARIA reference, isn't seen",
@@ -4096,7 +4099,7 @@
           "stepId": "s1",
           "rule": {
             "id": "rule.media.alternative-present",
-            "version": 1
+            "version": 2
           },
           "wcag": [
             "1.2.1"
@@ -4114,8 +4117,10 @@
           ],
           "assumptions": [],
           "limitations": [
-            "code sees only whether an alternative may be there, never what it says; whether a transcript or alternative carries the same information is a person's judgement, so this rule is capped at suspected and never passes",
-            "a transcript written out as plain text beside the element, with no link, button or ARIA reference, isn't seen, and an alternative on another page isn't either",
+            "code sees only whether an alternative may be there, never what it says; whether a transcript or alternative carries the same information is a person's judgement, so this rule never passes",
+            "a confirmed failure is about the part the probe played and transcribed; the speech model's words are compared with the page's text in memory and never stored",
+            "an alternative on another page that nothing here leads to isn't seen, and neither is content that a control shows without stating it (no aria-expanded, no tab)",
+            "video-only content (a picture with no sound) has no speech, so it stays at suspected",
             "only the top document is read; media in a frame (an embedded player) or a shadow root isn't seen",
             "an element with nothing to play, such as a player that sets its source only on a click, gets no result at all"
           ],
