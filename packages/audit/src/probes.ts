@@ -78,6 +78,7 @@ export const PROBE_REASONS = {
   noInputControl: "no select, radio group or checkbox in the view for the input-change probe to change",
   clockNeedsFreshLoad: "needs the page loaded again in a context of its own with a fake clock, and its timers fast-forwarded for up to 20 hours (the clock-advance probe of a planned run); audit works on the team's page as it is, so it doesn't offer that probe in v1",
   consequenceNeedsPlannedRun: "needs the controls that pay or delete tagged on each view of a planned run (the executor's consequence tags, then a model pass); audit doesn't tag them in v1, and no run ever presses one",
+  speechNeedsPlannedRun: "needs the speech-check probe of a planned run, which starts each audio and video element by keyboard and transcribes its audio on the machine with whisper-cli; audit doesn't offer it in v1",
 };
 
 /**
@@ -88,6 +89,8 @@ export const NOT_OFFERED: Readonly<Record<string, string>> = {
   "rule.timing.page-timer": PROBE_REASONS.clockNeedsFreshLoad,
   // The tags come from the executor's step loop (decision #104), which audit doesn't run (issue #181).
   "rule.forms.error-prevention": PROBE_REASONS.consequenceNeedsPlannedRun,
+  // The speech test plays the team's media and runs whisper-cli (decisions #275 and #286).
+  "rule.media.speech-text": PROBE_REASONS.speechNeedsPlannedRun,
 };
 
 const NO_TRAP = "rule.keyboard.no-trap";

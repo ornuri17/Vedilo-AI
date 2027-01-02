@@ -110,6 +110,7 @@ The fixtures that exercise each rule are in `coverage.json`.
 | `rule.media.description-or-alternative` | 1.2.3, 1.2.5 |
 | `rule.media.audio-description` | 1.2.5 |
 | `rule.media.live-captions` | 1.2.4 |
+| `rule.media.speech-text` | 1.2.1, 1.2.2 |
 | `rule.timing.meta-refresh` | 2.2.1 |
 | `rule.timing.page-timer` | 2.2.1 |
 | `rule.forms.error-prevention` | 3.3.4 |

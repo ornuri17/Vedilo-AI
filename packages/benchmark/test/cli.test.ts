@@ -30,7 +30,7 @@ const results = (name: string) => join(RESULTS_DIR, name);
 describe("npm run bench", () => {
   it("validate succeeds on the repository's rules and fixtures", () => {
     expect(main(["validate"])).toBe(0);
-    expect(output).toContain("Valid: 47 rules, 85 fixtures (25 correct), 64 seeded defects");
+    expect(output).toContain("Valid: 52 rules, 86 fixtures (25 correct), 67 seeded defects");
     expect(output).toContain("Criteria list: 55 criteria, 31 settled, 8 flagged only, 0 need a person, 16 not built yet.");
   });
 
@@ -97,7 +97,7 @@ describe("npm run bench", () => {
     const out = join(scratch, "scorecard.json");
     expect(main(["score", results("perfect.json"), "--out", out])).toBe(0);
     expect(output).toContain("Per criterion");
-    expect(output).toMatch(/Recall of seeded defects +63\/63 100\.0% +≥ 90\.0% +PASS/);
+    expect(output).toMatch(/Recall of seeded defects +66\/66 100\.0% +≥ 90\.0% +PASS/);
     expect(JSON.parse(readFileSync(out, "utf8")).format).toBe("ally-ai.benchmark-scorecard/v1");
   });
 

@@ -1,0 +1,49 @@
+id: rule.media.alternative-present
+version: 2
+wcag: ["1.2.1"]
+appliesWhen:
+  - the view's top document holds an audio or video element that plays prerecorded audio with no picture, or prerecorded video with no sound
+preconditions:
+  - the view facts read the element after its metadata loaded, so whether it has sound and a picture is known; a file's sound is known only with Chromium's AudioVideoTracks feature, once audio was decoded, or once the speech-check probe heard speech in it
+  - the element has something to play and is not a live stream
+  - for confirmed_failure, the speech-check probe played and transcribed it (decisions #275 and #285)
+requiredEvidence:
+  confirmed_failure:
+    - "for the part played: the speech-check probe started the element by keyboard and its audio, with no picture, holds speech (two or more words the speech model is sure of)"
+    - "and no transcript or text alternative is anywhere on the page: no link or button in its section other than the control that started it, no aria-describedby or aria-details target, no text track, no node of the view whose text mentions a transcript, captions, subtitles, a script, lyrics or a text version, and no three words of the speech in a row in the view's text"
+    - and no control in the view hides content until it is used (a collapsed control, aria-expanded false, or a tab list of two or more tabs), which may hold a transcript code can't read
+    - and the page's language is English, the language of the words code looks for
+    - and it isn't hidden from assistive technology
+  suspected_failure:
+    - the element plays prerecorded audio-only or video-only content
+    - "and nothing near it may lead to an alternative: no link or button in its section (the nearest figure, section, article, aside, nav, main, header, footer, details, dialog or landmark, else the page), no aria-describedby or aria-details target, and no captions, subtitles or descriptions track"
+  pass:
+    - no pass is read; only a person can tell that what sits near the element is a transcript or an alternative that says the same, so 1.2.1 is reported as needing a person, never as a pass (decision 0054)
+acceptedImplementations:
+  - a link or button beside the element to a transcript or a text alternative
+  - a transcript tied to the element with aria-describedby or aria-details
+  - a transcript written out on the page
+  - a text track that carries the alternative
+  - media that is itself an alternative for text on the page, labelled as such
+notThisRule:
+  - captions for prerecorded video with sound (rule.media.captions-present, 1.2.2)
+  - an audio description or media alternative for prerecorded video with sound (rule.media.description-or-alternative, 1.2.3 and 1.2.5)
+  - captions for a live stream (rule.media.live-captions, 1.2.4)
+  - a speech test that couldn't run or tell, or speech in media whose picture is unknown (rule.media.speech-text)
+  - sound that plays on its own for more than 3 s with no way to stop it (rule.media.audio-control, 1.4.2)
+  - a missing name for a player's control (rule.controls.accessible-name, 4.1.2)
+inconclusiveWhen:
+  - a candidate alternative is near the element (a link or button in its section, an aria-describedby or aria-details target, or a text track); it may lead to the alternative, and only a person can tell whether it does and is good enough
+  - whether the element has sound or a picture is unknown, so whether it is audio-only or video-only can't be told
+  - the element looks decorative (hidden from assistive technology, or muted on a loop with autoplay and no controls)
+  - the page has more audio and video elements than the probe reads (20)
+  - "speech is found and the view's text holds three words of it in a row: that text may be its transcript, so this wins over a suspected failure of the same element"
+  - speech is found and something elsewhere on the page may be its transcript (a mention of a transcript, or a control that hides content), the page isn't marked as English, or its transcript isn't in memory (a result read back from a file); this is never confirmed, and the suspected failure above still stands when its evidence holds
+limitations:
+  - code sees only whether an alternative may be there, never what it says; whether a transcript or alternative carries the same information is a person's judgement, so this rule never passes
+  - a confirmed failure is about the part the probe played and transcribed; the speech model's words are compared with the page's text in memory and never stored
+  - an alternative on another page that nothing here leads to isn't seen, and neither is content that a control shows without stating it (no aria-expanded, no tab)
+  - video-only content (a picture with no sound) has no speech, so it stays at suspected
+  - only the top document is read; media in a frame (an embedded player) or a shadow root isn't seen
+  - an element with nothing to play, such as a player that sets its source only on a click, gets no result at all
+minEvidenceStrength: browser_interaction

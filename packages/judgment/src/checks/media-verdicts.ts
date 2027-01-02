@@ -1,6 +1,7 @@
 // The 1.2.x checks that combine the speech and frame answers (decision #285), over the speech-check
 // probe (#275), the media-frames probe and its model questions (#272) and the media facts (#172).
-// Exported and not in CHECKS: their rules, and their registration, are card L12's (Or merges it).
+// Their rules are version 2 of the #179 rules (decision #286), and CHECKS holds them as MEDIA_V2_CHECKS:
+// each is the media facts' judging of v1 (media.ts) together with the speech half below.
 //
 // - 1.2.2 (speechCaptions): a video whose audio holds speech, with no caption or subtitle track,
 //   nothing near it that may turn captions on, and frames sampled over that speech in which the model
@@ -16,7 +17,13 @@
 // - 1.2.4 is unchanged: live media can't be played again, so it isn't sampled.
 //
 // The failure verdict is the strongest one the rule defines, confirmed or suspected, so the caps are
-// the rule files' (verdictsFromRule); judge refuses any other. None of them gives a pass.
+// the rule files' (verdictsFromRule); judge refuses any other. The speech halves never give a pass.
+//
+// In a v2 check the fold keeps the stronger of the two halves' verdicts on an element, with one
+// exception: evidence that contradicts the media facts' suspicion (the model sees captions burned into
+// the picture; the page's text holds the speech's words) drops the facts' suspected failure of that
+// element, so it reads inconclusive. Other speech inconclusives (a partial play, frames missing) leave
+// the facts' suspected failure standing, since its evidence still holds.
 //
 // The frames reach the model from memory only: capture holds them by the stored record of the
 // element (heldMediaFrames). A result read back from a file has none, so its question is never asked
@@ -28,7 +35,7 @@ import { probesOf } from "../judge.ts";
 import type { ModelPort } from "../model/types.ts";
 import type { Check, CheckResult, RunContext } from "../types.ts";
 import { askMediaFrames, type MediaFramesOutcome, type MediaFramesRule } from "./media-frames.ts";
-import { audioDescription, descriptionOrAlternative } from "./media.ts";
+import { liveCaptions, MEDIA_FACTS_V2 } from "./media.ts";
 import { mediaFor, nameOf, seconds } from "./speech.ts";
 import { factsPagesOf, result } from "./util.ts";
 
@@ -36,14 +43,15 @@ import { factsPagesOf, result } from "./util.ts";
  * The rule every frame question is keyed and stored under (its cassette folder): the 1.2.2 rule,
  * whichever check asks first, so each element is asked once.
  */
-export const MEDIA_FRAMES_RULE: MediaFramesRule = { ruleId: "rule.media.speech-captions", ruleVersion: 1 };
+export const MEDIA_FRAMES_RULE: MediaFramesRule = { ruleId: "rule.media.captions-present", ruleVersion: 2 };
 
 /** Words in a node that may name a transcript or a text version of media (English; other pages are inconclusive). */
 const TRANSCRIPT_WORDS = /\b(transcripts?|transcribed|transcription|script|text (version|alternative)|read along|lyrics|captions?|subtitles?)\b/i;
 /** How many words of the speech in a row, found in the view's text, make a candidate. */
 const RUN_WORDS = 3;
 
-type Judged = { verdict: "failure" | "inconclusive"; observed: string; assumptions?: string[]; evidence?: EvidenceRef[] } | null;
+/** overrules: the evidence contradicts the media facts' suspected failure of the element, which the v2 check drops. */
+type Judged = { verdict: "failure" | "inconclusive"; observed: string; assumptions?: string[]; evidence?: EvidenceRef[]; overrules?: true } | null;
 
 interface Speaking {
   observation: Observation;
@@ -122,7 +130,7 @@ const DECORATIVE = "the author hides it from assistive technology, so it may be 
 /** 1.2.2 on one element whose audio holds speech. */
 function judgeCaptions(speaking: Speaking, page: MediaPage, context: RunContext | undefined): Judged {
   const { element } = speaking;
-  const name = nameOf(element);
+  const name = nameOf(element, page.facts?.elements);
   const media = page.facts ? mediaFor(page.facts.elements, element) : undefined;
   const found = `${name} holds speech (${heard(element)})`;
   if (!media) return { verdict: "inconclusive", observed: `${found}; the media facts weren't read on this page, so whether it has captions is unknown` };
@@ -143,7 +151,7 @@ function judgeCaptions(speaking: Speaking, page: MediaPage, context: RunContext 
   const answer = framesAnswer(video, context);
   if ("none" in answer) return { verdict: "inconclusive", observed: `${found} and has no caption or subtitle track; ${answer.none}` };
   const value = answer.captionsInPicture.value;
-  if (value === "yes") return { verdict: "inconclusive", observed: `${found}; the model sees captions burned into its picture, and whether they follow the speech needs a person`, assumptions: answer.assumptions, evidence: sampled.evidence };
+  if (value === "yes") return { verdict: "inconclusive", observed: `${found}; the model sees captions burned into its picture, and whether they follow the speech needs a person`, assumptions: answer.assumptions, evidence: sampled.evidence, overrules: true };
   if (value === "inconclusive") return { verdict: "inconclusive", observed: `${found} and has no caption or subtitle track; whether captions are burned into its picture is unknown: ${answer.captionsInPicture.reason}`, assumptions: answer.assumptions, evidence: sampled.evidence };
   return {
     verdict: "failure",
@@ -190,7 +198,7 @@ function hidingControl(snapshot: A11ySnapshot): A11yNode | undefined {
 /** 1.2.1 on one element whose audio holds speech. */
 function judgeTranscript(speaking: Speaking, page: MediaPage): Judged {
   const { element } = speaking;
-  const name = nameOf(element);
+  const name = nameOf(element, page.facts?.elements);
   const found = `${name} holds speech (${heard(element)})`;
   if (!page.facts) return element.tag === "audio" ? { verdict: "inconclusive", observed: `${found}; the media facts weren't read on this page, so whether it has a text alternative is unknown` } : null;
   const media = mediaFor(page.facts.elements, element);
@@ -208,22 +216,25 @@ function judgeTranscript(speaking: Speaking, page: MediaPage): Judged {
   if (hiding) return { verdict: "inconclusive", observed: `${found}; ${hiding.role === "tab" ? "a tab list on the page hides the panels of the tabs not selected" : `a collapsed ${hiding.role} on the page hides content until it is used`}, which may be its transcript and which code can't read` };
   const transcript = heldTranscript(element);
   if (transcript === undefined) return { verdict: "inconclusive", observed: `${found}; its transcript isn't in memory (the run's result was read back), so code couldn't look for its words in the page's text` };
-  if (textHoldsSpeech(view, transcript)) return { verdict: "inconclusive", observed: `${found}; the page's text holds words of its speech, which may be its transcript` };
+  if (textHoldsSpeech(view, transcript)) return { verdict: "inconclusive", observed: `${found}; the page's text holds words of its speech, which may be its transcript`, overrules: true };
   return {
     verdict: "failure",
-    observed: `${found}, and no transcript or text alternative is on the page: nothing near it (no other link or button in its section, no aria-describedby or aria-details target, no text track), nothing on the page mentions a transcript, no collapsed control or tab list hides content, and the page's text holds no ${RUN_WORDS} words in a row of its speech`,
+    observed: `for the part played, ${seconds(0)} to ${seconds(element.transcribedMs ?? 0)} of its audio, ${found}, and no transcript or text alternative is on the page: nothing near it (no other link or button in its section, no aria-describedby or aria-details target, no text track), nothing on the page mentions a transcript, no collapsed control or tab list hides content, and the page's text holds no ${RUN_WORDS} words in a row of its speech`,
     assumptions: ["the speech model's words are taken as the speech's words", "a transcript on another page that nothing here leads to isn't seen", "content that a control shows without stating it (no aria-expanded, no tab) isn't seen"],
   };
 }
 
+/** The speech halves' results whose evidence contradicts the media facts' suspected failure of the same element. */
+const overruling = new WeakSet<CheckResult>();
+
 /** A check over each element the speech probe found speech in, with the strongest failure verdict the rule defines. */
-function speechCheck(ruleId: string, criteria: string[], judgeOne: (speaking: Speaking, page: MediaPage, context: RunContext | undefined) => Judged, usesModel: boolean): Check {
+function speechCheck(ruleId: string, ruleVersion: number, criteria: string[], judgeOne: (speaking: Speaking, page: MediaPage, context: RunContext | undefined) => Judged, usesModel: boolean): Check {
   return {
     ruleId,
-    ruleVersion: 1,
+    ruleVersion,
     emits: ["confirmed_failure", "suspected_failure", "inconclusive"],
     verdictsFromRule: true,
-    ...(usesModel ? { usesModel: true } : {}),
+    ...(usesModel ? { usesModel: true, modelOver: ["media-frames"] as const } : {}),
     run(observations, rule: Rule, context) {
       const failure = ruleDefinesVerdict(rule, "confirmed_failure") ? "confirmed_failure" : "suspected_failure";
       const out: CheckResult[] = [];
@@ -232,8 +243,7 @@ function speechCheck(ruleId: string, criteria: string[], judgeOne: (speaking: Sp
           if (speaking.element.notTested || speaking.element.speech !== "found") continue; // speechText names these
           const judged = judgeOne(speaking, page, context);
           if (!judged) continue;
-          out.push(
-            result(this, rule, {
+          const found = result(this, rule, {
               observation: speaking.observation,
               criteria,
               strength: "browser_interaction",
@@ -242,8 +252,9 @@ function speechCheck(ruleId: string, criteria: string[], judgeOne: (speaking: Sp
               evidence: [...speaking.evidence, ...(judged.evidence ?? [])],
               assumptions: judged.assumptions ?? [],
               ...(speaking.element.key !== undefined ? { element: { key: speaking.element.key } } : {}),
-            }),
-          );
+            });
+          if (judged.overrules) overruling.add(found);
+          out.push(found);
         }
       }
       return out;
@@ -251,10 +262,32 @@ function speechCheck(ruleId: string, criteria: string[], judgeOne: (speaking: Sp
   };
 }
 
-/** rule.media.speech-captions v1 (1.2.2; card L12 writes it): a video whose audio holds speech has captions. */
-export const speechCaptions = speechCheck("rule.media.speech-captions", ["1.2.2"], judgeCaptions, true);
-/** rule.media.speech-transcript v1 (1.2.1; card L12 writes it): audio-only media whose audio holds speech has a transcript. */
-export const speechTranscript = speechCheck("rule.media.speech-transcript", ["1.2.1"], (speaking, page) => judgeTranscript(speaking, page), false);
+/** The speech half of rule.media.captions-present v2 (1.2.2): a video whose audio holds speech has captions. */
+export const speechCaptions = speechCheck("rule.media.captions-present", 2, ["1.2.2"], judgeCaptions, true);
+/** The speech half of rule.media.alternative-present v2 (1.2.1): audio-only media whose audio holds speech has a transcript. */
+export const speechTranscript = speechCheck("rule.media.alternative-present", 2, ["1.2.1"], (speaking, page) => judgeTranscript(speaking, page), false);
+
+/**
+ * A v2 rule's check: the media facts' half and the speech half, both under the rule's id and version
+ * 2. The media facts' suspected failure of an element is dropped when the speech half's evidence
+ * contradicts it (overrules); otherwise both results stand and the fold keeps the stronger.
+ */
+export function withSpeech(facts: Check, speech: Check): Check {
+  if (facts.ruleId !== speech.ruleId || facts.ruleVersion !== speech.ruleVersion) throw new Error(`${facts.ruleId} v${facts.ruleVersion} and ${speech.ruleId} v${speech.ruleVersion} are not one rule`);
+  return {
+    ruleId: facts.ruleId,
+    ruleVersion: facts.ruleVersion,
+    emits: [...new Set([...speech.emits, ...facts.emits])],
+    verdictsFromRule: true,
+    ...(speech.usesModel ? { usesModel: true, modelOver: ["media-frames"] as const } : {}),
+    run(observations, rule, context) {
+      const heard = speech.run(observations, rule, context);
+      const contradicted = new Set(heard.filter((found) => overruling.has(found) && found.element).map((found) => found.element!.key));
+      const kept = facts.run(observations, rule, context).filter((found) => !(found.verdict === "suspected_failure" && found.element && contradicted.has(found.element.key)));
+      return [...kept, ...heard];
+    },
+  };
+}
 
 /**
  * The check `base` as it is, with the model's "shown, never said" flag added to each suspected
@@ -264,6 +297,7 @@ export function withShownNeverSaid(base: Check): Check {
   return {
     ...base,
     usesModel: true,
+    modelOver: ["media-frames"],
     run(observations, rule, context) {
       const pages = pagesOf(observations);
       return base.run(observations, rule, context).map((found) => {
@@ -283,9 +317,18 @@ export function withShownNeverSaid(base: Check): Check {
   };
 }
 
-/** rule.media.description-or-alternative v1 (1.2.3 and 1.2.5), with the frames' flag. */
-export const descriptionOrAlternativeSeen = withShownNeverSaid(descriptionOrAlternative);
-/** rule.media.audio-description v1 (1.2.5), with the frames' flag. */
-export const audioDescriptionSeen = withShownNeverSaid(audioDescription);
+/** rule.media.description-or-alternative v2 (1.2.3 and 1.2.5): v1's judging, with the frames' flag. */
+export const descriptionOrAlternativeSeen = withShownNeverSaid(MEDIA_FACTS_V2.descriptionOrAlternative);
+/** rule.media.audio-description v2 (1.2.5): v1's judging, with the frames' flag. */
+export const audioDescriptionSeen = withShownNeverSaid(MEDIA_FACTS_V2.audioDescription);
 
+/** The speech halves and the flagged checks, as #285 built them, for tests that run one on its own. */
 export const MEDIA_VERDICT_CHECKS: Check[] = [speechTranscript, speechCaptions, descriptionOrAlternativeSeen, audioDescriptionSeen];
+
+/** rule.media.alternative-present v2 (1.2.1). */
+export const alternativePresentV2 = withSpeech(MEDIA_FACTS_V2.alternativePresent, speechTranscript);
+/** rule.media.captions-present v2 (1.2.2). */
+export const captionsPresentV2 = withSpeech(MEDIA_FACTS_V2.captionsPresent, speechCaptions);
+
+/** The 1.2.x checks in CHECKS since #286, in #179's order: 1.2.1, 1.2.2, 1.2.3 and 1.2.5, 1.2.5, 1.2.4. */
+export const MEDIA_V2_CHECKS: Check[] = [alternativePresentV2, captionsPresentV2, descriptionOrAlternativeSeen, audioDescriptionSeen, liveCaptions];

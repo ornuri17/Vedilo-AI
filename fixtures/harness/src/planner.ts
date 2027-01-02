@@ -31,6 +31,7 @@ const SCENARIO_RULES: Record<Scenario, string[]> = {
     "rule.media.description-or-alternative",
     "rule.media.audio-description",
     "rule.media.live-captions",
+    "rule.media.speech-text",
     "rule.timing.meta-refresh",
     "rule.timing.page-timer",
     "rule.forms.error-prevention",
@@ -110,7 +111,8 @@ export function planFor(snapshot: A11ySnapshot, options: PlannerOptions): Plan {
   //    the page loaded again with a fake clock whose timers are moved forward (2.2.1), then the page
   //    put at 320 px wide (1.4.10) and in the other orientation (1.3.4), then at 200% zoom (1.4.4)
   //    and with the 1.4.12 text spacing (1.4.12), each compared with its own layout and put back, then
-  //    each element presented as a control without a control's role, activated with the pointer on a
+  //    each audio and video element played by keyboard and its speech transcribed, and each video's
+  //    frames sampled over that speech (1.2.1 to 1.2.5, decision #286), then each element presented as a control without a control's role, activated with the pointer on a
   //    fresh page.
   flows.push(
     flow("initial-state", "initial-state", "Read the view as loaded", [
@@ -123,6 +125,8 @@ export function planFor(snapshot: A11ySnapshot, options: PlannerOptions): Plan {
       step("s7", "initial-state", { intent: "Put the page in the other orientation and compare it with its own", action: { type: "probe", probe: "orientation" }, risk: "read" }),
       step("s8", "initial-state", { intent: "Put the page at 200% zoom and compare its text with its own layout", action: { type: "probe", probe: "text-resize" }, risk: "read" }),
       step("s9", "initial-state", { intent: "Apply the 1.4.12 text spacing and compare the page's text with its own layout", action: { type: "probe", probe: "text-spacing" }, risk: "read" }),
+      step("s10", "initial-state", { intent: "Play each audio and video element by keyboard and transcribe its speech", action: { type: "probe", probe: "speech-check" }, risk: "read" }),
+      step("s11", "initial-state", { intent: "Sample still frames of each video over its speech", action: { type: "probe", probe: "media-frames" }, risk: "read" }),
     ]),
   );
   roleExposedCandidates(snapshot)

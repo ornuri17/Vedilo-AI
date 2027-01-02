@@ -1,6 +1,7 @@
-// The 1.2.x checks over the speech and frame answers (decision #285), on hand-built speech-check and
-// media-frames results, media facts, frames held in memory and a fake provider. Their rules come with
-// card L12, so the test defines them here, and the checks are kept out of CHECKS.
+// The 1.2.x checks over the speech and frame answers (decisions #285 and #286), on hand-built
+// speech-check and media-frames results, media facts, frames held in memory and a fake provider. The
+// test defines its own rules, with and without confirmed evidence, so each cap is tested either way;
+// the kb rules and the checks in CHECKS are tested at the end.
 
 import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,13 +10,14 @@ import { describe, expect, it } from "vitest";
 import { holdMediaFrames, holdTranscript, MAX_FRAME_ELEMENTS, MEDIA_FRAME_LIMITS, type MediaFrame } from "@vedilo/capture";
 import type { A11ySnapshot, MediaElementFacts, Observation, Rule, RuleLookup, SampledVideo, SpeechElement } from "@vedilo/shared";
 import { CassetteStore, CHECKS, createModelPort, judge, MEDIA_FRAMES_QUESTION_IDS, requestLogLine, type Check, type ModelPort, type ModelRequest, type RunContext } from "../src/index.ts";
-import { audioDescriptionSeen, descriptionOrAlternativeSeen, MEDIA_FRAMES_RULE, MEDIA_VERDICT_CHECKS, speechCaptions, speechTranscript } from "../src/checks/media-verdicts.ts";
-import { audioDescription, descriptionOrAlternative } from "../src/checks/media.ts";
-import { fakeObservation, fakeSnapshot } from "./fakes.ts";
+import { alternativePresentV2, audioDescriptionSeen, captionsPresentV2, descriptionOrAlternativeSeen, MEDIA_FRAMES_RULE, MEDIA_VERDICT_CHECKS, speechCaptions, speechTranscript } from "../src/checks/media-verdicts.ts";
+import { speechText } from "../src/checks/speech.ts";
+import { audioDescription, descriptionOrAlternative, MEDIA_FACTS_V2 } from "../src/checks/media.ts";
+import { fakeObservation, fakeSnapshot, rules as kbRules, severity } from "./fakes.ts";
 import { fakeProvider, LIMITS, noiseJpegFrame, pngFrame } from "./model/helpers.ts";
 
-const rule = (id: string, wcag: string[], confirmed: boolean): Rule => ({
-  id, version: 1, wcag, appliesWhen: ["test rule"], preconditions: [],
+const rule = (id: string, wcag: string[], confirmed: boolean, version = 2): Rule => ({
+  id, version, wcag, appliesWhen: ["test rule"], preconditions: [],
   requiredEvidence: {
     ...(confirmed ? { confirmed_failure: ["speech was found and nothing stands for it"] } : {}),
     suspected_failure: ["speech was found and no alternative was seen"],
@@ -23,10 +25,10 @@ const rule = (id: string, wcag: string[], confirmed: boolean): Rule => ({
   },
   acceptedImplementations: [], notThisRule: [], inconclusiveWhen: ["test rule"], limitations: ["test rule"], minEvidenceStrength: "browser_interaction",
 });
-const CAPTIONS_CONFIRMED = rule("rule.media.speech-captions", ["1.2.2"], true);
-const CAPTIONS_SUSPECTED = rule("rule.media.speech-captions", ["1.2.2"], false);
-const TRANSCRIPT_CONFIRMED = rule("rule.media.speech-transcript", ["1.2.1"], true);
-const TRANSCRIPT_SUSPECTED = rule("rule.media.speech-transcript", ["1.2.1"], false);
+const CAPTIONS_CONFIRMED = rule("rule.media.captions-present", ["1.2.2"], true);
+const CAPTIONS_SUSPECTED = rule("rule.media.captions-present", ["1.2.2"], false);
+const TRANSCRIPT_CONFIRMED = rule("rule.media.alternative-present", ["1.2.1"], true);
+const TRANSCRIPT_SUSPECTED = rule("rule.media.alternative-present", ["1.2.1"], false);
 const DESCRIPTION = { ...rule("rule.media.description-or-alternative", ["1.2.3", "1.2.5"], false) };
 const AUDIO_DESCRIPTION = { ...rule("rule.media.audio-description", ["1.2.5"], false) };
 
@@ -90,14 +92,16 @@ const replayMiss = (): RunContext => {
 };
 
 describe("the checks' place", () => {
-  it("are exported and not in CHECKS, the speech checks give no pass, and the flagged ones give what their base check gives", () => {
+  it("are the speech halves of the v2 rules, not in CHECKS alone, and the flagged ones give what their base check gives", () => {
     expect(MEDIA_VERDICT_CHECKS).toEqual([speechTranscript, speechCaptions, descriptionOrAlternativeSeen, audioDescriptionSeen]);
-    for (const check of MEDIA_VERDICT_CHECKS) expect(CHECKS).not.toContain(check);
+    for (const check of [speechTranscript, speechCaptions]) expect(CHECKS).not.toContain(check);
+    for (const check of [descriptionOrAlternativeSeen, audioDescriptionSeen]) expect(CHECKS).toContain(check);
     for (const check of [speechTranscript, speechCaptions]) expect(check.emits).not.toContain("pass");
     expect(descriptionOrAlternativeSeen.emits).toEqual(descriptionOrAlternative.emits);
     expect(audioDescriptionSeen.emits).toEqual(audioDescription.emits);
-    expect(CHECKS.map((check) => check.ruleId)).not.toContain(speechCaptions.ruleId);
-    expect(CHECKS.map((check) => check.ruleId)).not.toContain(speechTranscript.ruleId);
+    expect([speechTranscript, speechCaptions, descriptionOrAlternativeSeen, audioDescriptionSeen].map((check) => `${check.ruleId}@${check.ruleVersion}`)).toEqual([
+      "rule.media.alternative-present@2", "rule.media.captions-present@2", "rule.media.description-or-alternative@2", "rule.media.audio-description@2",
+    ]);
     expect([speechCaptions.verdictsFromRule, speechTranscript.verdictsFromRule]).toEqual([true, true]);
     expect(MEDIA_FRAMES_RULE).toEqual({ ruleId: speechCaptions.ruleId, ruleVersion: speechCaptions.ruleVersion });
   });
@@ -110,7 +114,7 @@ describe("1.2.2: speech, no track and no captions in the picture", () => {
     expect(rest).toEqual([]);
     expect(provider.prompts).toHaveLength(1);
     expect(provider.images[0]).toHaveLength(FRAMES.length);
-    expect(result).toMatchObject({ ruleId: "rule.media.speech-captions", criteria: ["1.2.2"], verdict: "confirmed_failure", strength: "browser_interaction", element: { key: "clip" } });
+    expect(result).toMatchObject({ ruleId: "rule.media.captions-present", ruleVersion: 2, criteria: ["1.2.2"], verdict: "confirmed_failure", strength: "browser_interaction", element: { key: "clip" } });
     expect(result!.observed).toBe(
       "for the part played, 0.0 s to 4.8 s of its audio, the page's 1st video element holds speech (9 word(s) from 0.4 s to 4.4 s), has no caption or subtitle track and nothing near it that may turn captions on, and the model sees no captions burned into its picture in 6 frame(s) sampled over that speech (at 0.4, 1.2, 2, 2.8, 3.6, 4.4 s)",
     );
@@ -193,7 +197,7 @@ describe("1.2.1: audio-only media with speech", () => {
   it("is confirmed when the rule defines it and nothing on the page may be its transcript, and suspected when the rule defines only that", () => {
     const [result, ...rest] = speechTranscript.run(audioPage(), TRANSCRIPT_CONFIRMED);
     expect(rest).toEqual([]);
-    expect(result).toMatchObject({ ruleId: "rule.media.speech-transcript", criteria: ["1.2.1"], verdict: "confirmed_failure", element: { key: "player" }, evidence: SPEECH_EVIDENCE });
+    expect(result).toMatchObject({ ruleId: "rule.media.alternative-present", ruleVersion: 2, criteria: ["1.2.1"], verdict: "confirmed_failure", element: { key: "player" }, evidence: SPEECH_EVIDENCE });
     expect(result!.observed).toContain("no transcript or text alternative is on the page");
     expect(JSON.stringify(result)).not.toContain("quarterly");
     expect(speechTranscript.run(audioPage(), TRANSCRIPT_SUSPECTED).map((found) => found.verdict)).toEqual(["suspected_failure"]);
@@ -252,8 +256,8 @@ describe("1.2.1: audio-only media with speech", () => {
 
 describe("1.2.3 and 1.2.5: the shown-never-said flag", () => {
   const cases: [string, Check, Check, Rule][] = [
-    ["1.2.3 and 1.2.5", descriptionOrAlternativeSeen, descriptionOrAlternative, DESCRIPTION],
-    ["1.2.5", audioDescriptionSeen, audioDescription, AUDIO_DESCRIPTION],
+    ["1.2.3 and 1.2.5", descriptionOrAlternativeSeen, MEDIA_FACTS_V2.descriptionOrAlternative, DESCRIPTION],
+    ["1.2.5", audioDescriptionSeen, MEDIA_FACTS_V2.audioDescription, AUDIO_DESCRIPTION],
   ];
   // audio-description judges only an element with a candidate; a describedby target is text, not a description.
   const factsFor = (check: Check) => (check === audioDescriptionSeen ? [media({ describedBy: [{ role: "paragraph" } as MediaElementFacts["describedBy"][number]] })] : [media()]);
@@ -336,5 +340,67 @@ describe("the size of a task", () => {
     expect(40 * (logBytes + answerBytes)).toBeLessThan(16 * 1024 * 1024);
     // A view asks at most one call per sampled element.
     expect(MAX_FRAME_ELEMENTS).toBe(3);
+  });
+});
+
+describe("the v2 rules in CHECKS, with the kb rules (decision #286)", () => {
+  const v2 = (id: string) => kbRules.get(id, 2)!;
+  const judgeAll = (observations: Observation[], context: RunContext) => judge({ runId: "run_test", observations, checks: CHECKS, rules: kbRules, severity, model: context.model() });
+  const media12 = (judgment: ReturnType<typeof judgeAll>) => judgment.findings.filter((finding) => finding.wcag.some((criterion) => criterion.startsWith("1.2.")));
+  const verdicts = (judgment: ReturnType<typeof judgeAll>) => media12(judgment).map((finding) => `${finding.rule.id}@${finding.rule.version} ${finding.wcag.join("+")} ${finding.verdict}`).sort();
+
+  it("registers the v2 checks, 1.2.4's v1 and the speech-text rule, each against its kb rule", () => {
+    const registered = CHECKS.filter((check) => check.ruleId.startsWith("rule.media.") && check.ruleId !== "rule.media.audio-control").map((check) => `${check.ruleId}@${check.ruleVersion}`);
+    expect(registered).toEqual([
+      "rule.media.alternative-present@2", "rule.media.captions-present@2", "rule.media.description-or-alternative@2", "rule.media.audio-description@2", "rule.media.live-captions@1", "rule.media.speech-text@1",
+    ]);
+    expect(CHECKS).toEqual(expect.arrayContaining([alternativePresentV2, captionsPresentV2, descriptionOrAlternativeSeen, audioDescriptionSeen, speechText]));
+    expect(Object.keys(v2("rule.media.captions-present").requiredEvidence)).toEqual(["confirmed_failure", "suspected_failure", "pass"]);
+    expect(Object.keys(v2("rule.media.alternative-present").requiredEvidence)).toEqual(["confirmed_failure", "suspected_failure", "pass"]);
+    for (const id of ["rule.media.description-or-alternative", "rule.media.audio-description"]) expect(v2(id).requiredEvidence.confirmed_failure).toBeUndefined();
+    expect(kbRules.latest("rule.media.speech-text")!.requiredEvidence.confirmed_failure).toBeUndefined();
+    expect(kbRules.latest("rule.media.live-captions")!.version).toBe(1);
+  });
+
+  it("gives one confirmed 1.2.2 finding for the video, where the media facts alone gave suspected, and keeps 1.2.3 and 1.2.5 suspected", () => {
+    const judged = judgeAll(page(), model(answer("does_not_meet")).context);
+    expect(verdicts(judged)).toEqual(["rule.media.captions-present@2 1.2.2 confirmed_failure", "rule.media.description-or-alternative@2 1.2.3+1.2.5 suspected_failure"]);
+    const [captionsFinding] = media12(judged);
+    expect(captionsFinding!.observed).toMatch(/^for the part played/);
+  });
+
+  it("drops the media facts' suspected 1.2.2 when the model sees captions in the picture, and keeps it for a partial play or frames not in memory", () => {
+    expect(verdicts(judgeAll(page(), model(answer("meets")).context))).toEqual(["rule.media.captions-present@2 1.2.2 inconclusive", "rule.media.description-or-alternative@2 1.2.3+1.2.5 suspected_failure"]);
+    const captions = (judged: ReturnType<typeof judgeAll>) => judged.findings.filter((finding) => finding.rule.id === "rule.media.captions-present").map((finding) => finding.verdict);
+    expect(captions(judgeAll(page(), model(answer("meets")).context))).toEqual(["inconclusive"]);
+    expect(captions(judgeAll(page({ speech: [spoke({ partial: true })] }), model(answer("does_not_meet")).context))).toEqual(["suspected_failure"]);
+    expect(captions(judgeAll(page({ held: false }), model().context))).toEqual(["suspected_failure"]);
+    expect(captions(judgeAll(page(), replayMiss()))).toEqual(["suspected_failure"]);
+  });
+
+  it("confirms 1.2.1 for audio with speech and no transcript, and drops the media facts' suspected 1.2.1 when the page's text holds the speech's words", () => {
+    const audioSpeech = spoke({ tag: "audio", key: "player", control: { key: "player", kind: "own-controls" } });
+    const audioFacts = media({ tag: "audio", key: "player", hasVideo: false });
+    const view = (...nodes: Parameters<typeof fakeSnapshot>[0]) => fakeSnapshot([{ key: "player", role: "audio", name: "" }, ...nodes]);
+    const alone = page({ speech: [audioSpeech], facts: [audioFacts], videos: null, view: view() });
+    expect(verdicts(judgeAll(alone, model().context))).toEqual(["rule.media.alternative-present@2 1.2.1 confirmed_failure"]);
+    const words = page({ speech: [{ ...audioSpeech }], facts: [audioFacts], videos: null, view: view({ key: "p", role: "StaticText", name: "Welcome to the quarterly update, in words." }) });
+    expect(judgeAll(words, model().context).findings.filter((finding) => finding.wcag.includes("1.2.1")).map((finding) => finding.verdict)).toEqual(["inconclusive"]);
+  });
+
+  it("never reads pass on 1.2.1 to 1.2.5: a captioned, described video and its speech read not_tested", () => {
+    const tracks = [{ kind: "captions", empty: false }, { kind: "descriptions", empty: false }] as MediaElementFacts["tracks"];
+    const judged = judgeAll(page({ facts: [media({ tracks })] }), model(answer("does_not_meet")).context);
+    expect(media12(judged)).toEqual([]);
+    const media12Coverage = judged.coverage.filter((entry) => entry.wcag.startsWith("1.2."));
+    expect(media12Coverage.length).toBeGreaterThan(0);
+    expect(media12Coverage.filter((entry) => entry.outcome === "pass")).toEqual([]);
+  });
+
+  it("says nothing from speech-text for an element the v2 rules judge, and names a speech test that couldn't run", () => {
+    const rule = kbRules.latest("rule.media.speech-text")!;
+    expect(speechText.run(page(), rule)).toEqual([]);
+    const blocked = speechText.run(page({ speech: [{ tag: "video", index: 0, key: "clip", playedMs: 0, durationMs: null, notTested: "no-control" }] }), rule);
+    expect(blocked.map((found) => [found.verdict, found.criteria])).toEqual([["inconclusive", ["1.2.2"]]]);
   });
 });

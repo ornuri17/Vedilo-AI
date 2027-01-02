@@ -1,6 +1,6 @@
 // The contract between a deterministic check and the judgment pipeline.
 
-import type { A11ySnapshot, EvidenceRef, EvidenceStrength, Observation, Rule, RunState } from "@vedilo/shared";
+import type { A11ySnapshot, EvidenceRef, EvidenceStrength, Observation, ProbeResult, Rule, RunState } from "@vedilo/shared";
 import type { ModelPort } from "./model/types.ts";
 
 export type ResultVerdict = "confirmed_failure" | "suspected_failure" | "pass" | "inconclusive";
@@ -42,6 +42,11 @@ export interface Check {
   emits: ResultVerdict[];
   /** True for a check that asks the model port. Such a check needs a recorded answer for every question it asks. */
   usesModel?: boolean;
+  /**
+   * For a check that uses the model only about some probes' results (decision #286): those probe
+   * kinds. A run that records none of them gets the check's verdicts with no question asked.
+   */
+  modelOver?: readonly ProbeResult["kind"][];
   /**
    * True for a check that gives a failure verdict only when its rule defines it, and steps down to
    * the next one the rule defines (decision #285): its `emits` may then list a failure verdict the rule

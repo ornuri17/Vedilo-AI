@@ -8,7 +8,7 @@
 #   vediloCan: flag    Vedilo can at most flag it; a person must check it (personReason, lookAt).
 # A new rule also edits this list and bumps `version`; so does any other change to it.
 format: ally-ai.criteria/v1
-version: 12
+version: 13
 criteria:
   - id: "1.1.1"
     title: Non-text Content
@@ -21,16 +21,16 @@ criteria:
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/audio-only-and-video-only-prerecorded
     vediloCan: flag
-    rules: [rule.media.alternative-present]
-    personReason: Whether a transcript or alternative conveys the same information is a person's judgement, and it may sit on another page.
+    rules: [rule.media.alternative-present, rule.media.speech-text]
+    personReason: Whether a transcript or alternative conveys the same information is a person's judgement, and it may sit on another page; speech found with no transcript anywhere on the page fails only for the part played.
     lookAt: Each audio-only or video-only element, and any transcript or text alternative beside it or linked from it.
   - id: "1.2.2"
     title: Captions (Prerecorded)
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/captions-prerecorded
     vediloCan: flag
-    rules: [rule.media.captions-present]
-    personReason: Speech-to-text can show that speech exists and roughly match, but whether captions are accurate, name speakers and include sounds is a person's.
+    rules: [rule.media.captions-present, rule.media.speech-text]
+    personReason: Speech-to-text can show that speech exists, and frames that no captions are burned in, for the part played, but whether captions are accurate, name speakers and include sounds is a person's.
     lookAt: Each prerecorded video with sound, its caption tracks, and any captions shown in the picture.
   - id: "1.2.3"
     title: Audio Description or Media Alternative (Prerecorded)

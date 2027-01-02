@@ -191,7 +191,7 @@ describe("1.2.3 and 1.2.5 end to end", () => {
 });
 
 describe("every fixture page", () => {
-  const MEDIA_FIXTURES = ["fx-49", "fx-50", "fx-51", "fx-52", "fx-72", "fx-77"];
+  const MEDIA_FIXTURES = ["fx-49", "fx-50", "fx-51", "fx-52", "fx-72", "fx-77", "fx-86"];
 
   it("asks nothing and gives no new result where there is no media, and the media checks' results on the media fixtures", { timeout: 600_000 }, async () => {
     const outcomes: { id: string; media: boolean; asked: number; results: string[]; base: string[]; error?: string }[] = [];
@@ -218,7 +218,7 @@ describe("every fixture page", () => {
     expect(outcomes.filter((outcome) => outcome.error)).toEqual([]);
     expect(outcomes.filter((outcome) => outcome.media).map((outcome) => outcome.id)).toEqual(MEDIA_FIXTURES);
     expect(outcomes.filter((outcome) => !outcome.media && (outcome.asked > 0 || outcome.results.length > 0))).toEqual([]);
-    // With no transcript recorded, no speech is found: the speech checks say nothing, and the flagged checks give the media checks' results.
+    // With no transcript in this test's own empty store, no speech is found: the speech checks say nothing, and the flagged checks give the media checks' results.
     for (const outcome of outcomes.filter((entry) => entry.media)) expect({ id: outcome.id, results: outcome.results }).toEqual({ id: outcome.id, results: outcome.base });
   });
 });
