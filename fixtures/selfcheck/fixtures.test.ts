@@ -1085,6 +1085,12 @@ describe("run state and frame fixtures (issue #146)", () => {
 describe("widget fixtures (issue #161)", () => {
   const activeId = (page: Page) => page.evaluate(() => document.activeElement?.id ?? "");
   const focusInDialog = (page: Page) => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]')));
+  /**
+   * Waits until Chromium has run its next rendering update and the tasks it queued. Hiding the
+   * focused element moves focus to the body only then (issue #303), so a read of
+   * document.activeElement right after the hide can still name the hidden element.
+   */
+  const afterNextFrame = (page: Page) => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 0)))));
   /** The ids of every element Tab stops on, once round the page from the top. */
   async function tabStops(page: Page): Promise<string[]> {
     const stops: string[] = [];
@@ -1207,6 +1213,7 @@ describe("widget fixtures (issue #161)", () => {
       expect(await activeId(page)).toBe("cancel-export");
       await page.keyboard.press("Escape");
       expect(await page.locator('[role="dialog"]').isHidden()).toBe(true);
+      await afterNextFrame(page);
       expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
     });
   });

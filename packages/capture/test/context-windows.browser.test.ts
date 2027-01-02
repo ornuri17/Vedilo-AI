@@ -31,7 +31,8 @@ async function walk(body: string, beforeWalk?: (page: Page) => Promise<void>, re
   try {
     await beforeWalk?.(page);
     const { sequence, tree, focusStyles } = await keyboardTraversal(page, replayChanges === undefined ? {} : { replayChanges });
-    const { snapshot } = tree;
+    // Stops on fields behind a modal dialog are named from the tree from before it opened.
+    const snapshot = sequence.behindModal ? { ...tree.snapshot, nodes: { ...sequence.behindModal.nodes, ...tree.snapshot.nodes } } : tree.snapshot;
     const changes = sequence.stops.flatMap((stop) => {
       const change = stop.contextChange;
       if (!change) return [];
@@ -138,6 +139,57 @@ describe("the tab walk's change-of-context windows (decision #207)", () => {
       else expect(fieldStops.slice(0, 4), name).toEqual(run.replayed ?? run.stops.slice(0, 4));
       // Every field stop had focus when sampled; no record is left that couldn't compare the two states.
       expect(styles, name).toEqual(fieldStops.map((stop) => `${stop} [true, true]`));
+    }
+  });
+
+  it("puts a modal dialog the page opens between two stops, or at a stop, on that one stop, closes it and walks every field behind it (issue #308)", { timeout: 180_000 }, async () => {
+    // A page timer's showModal() can land after the walk read a stop's window and before the next
+    // Tab goes down. That Tab then takes focus from the dialog's last element to the document, and
+    // the replay, which closed the dialog only with focus inside it, left it open: the walk stopped
+    // in it, and the dialog's own button got a second change. Here the page opens it at a set point,
+    // once, as a timer would: right before the Tab press made on the stop, or right after the Tab
+    // press that put focus there. The dialog has one button, two, nothing to focus, or gives focus
+    // to the document. Each case has one change, on that stop, not tied to the press, and the
+    // walk goes on through every field behind the dialog, none of which gets one of its own.
+    const dialogs = {
+      "one button": { html: `<dialog id="news"><p>Join our newsletter</p><button type="button">Close</button></dialog>`, open: "" },
+      "two buttons": { html: `<dialog id="news"><p>Join our newsletter</p><button type="button">Join</button><button type="button">Close</button></dialog>`, open: "" },
+      "nothing to focus": { html: `<dialog id="news"><p>Please wait</p></dialog>`, open: "" },
+      "focus on the document": { html: `<dialog id="news"><p>Join our newsletter</p><button type="button">Close</button></dialog>`, open: " document.activeElement.blur();" },
+    };
+    const openAt = (when: "before the Tab on" | "after the Tab to", at: string, script: string) => async (page: Page) => {
+      const press = page.keyboard.press.bind(page.keyboard);
+      const on = async () => (await page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? null)) === at;
+      let done = false;
+      page.keyboard.press = async (key, options) => {
+        if (!done && key === "Tab" && when === "before the Tab on" && (await on())) {
+          done = true;
+          await page.evaluate(script);
+        }
+        await press(key, options);
+        if (!done && key === "Tab" && when === "after the Tab to" && (await on())) {
+          done = true;
+          await page.evaluate(script);
+        }
+      };
+    };
+    const cases = Object.entries(dialogs).flatMap(([dialog, { html, open }]) => {
+      const script = `document.getElementById('news').showModal();${open}`;
+      const at = (when: "before the Tab on" | "after the Tab to", stops: string[]) => stops.map((stop) => ({ name: `${dialog}, ${when} ${stop}`, stop, body: `<main>${fields(12)}</main>${html}`, beforeWalk: openAt(when, stop, script) }));
+      // Before the next Tab on the first, a middle and the last field, and at a middle one.
+      return [...at("before the Tab on", dialog === "two buttons" ? ["F6"] : ["F1", "F6", "F12"]), ...at("after the Tab to", ["F6"])];
+    });
+    const all = Array.from({ length: 12 }, (_, index) => `F${index + 1}`);
+    for (let first = 0; first < cases.length; first += 4) {
+      const batch = cases.slice(first, first + 4);
+      const results = await Promise.all(batch.map((entry) => walk(entry.body, entry.beforeWalk)));
+      for (const [index, entry] of batch.entries()) {
+        const { stops, changes, sequence } = results[index]!;
+        expect(changes, entry.name).toHaveLength(1);
+        expect(changes[0], entry.name).toMatch(new RegExp(`^${entry.stop}: ${entry.stop} -> .+ \\(not-reproduced\\)$`));
+        expect(stops, entry.name).toEqual(all);
+        expect(sequence.endedInModal, entry.name).toBeUndefined();
+      }
     }
   });
 
