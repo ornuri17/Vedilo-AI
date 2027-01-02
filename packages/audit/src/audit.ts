@@ -82,6 +82,12 @@ const NEVER_RECORDED = new Set<string>(["media-frames"]);
 /** Whether a check may ask the model in an audit call: a check that asks only about results audit never records asks nothing (decision #286). */
 const asksModel = (check: Check) => check.usesModel === true && !(check.modelOver && check.modelOver.every((kind) => NEVER_RECORDED.has(kind)));
 
+/**
+ * The checks an audit call runs with the model off: every check that asks the model nothing here. The
+ * parity test judges the harness with these too, so both sides decide this in one place.
+ */
+export const MODEL_OFF_CHECKS: Check[] = CHECKS.filter((check) => !asksModel(check));
+
 /** The checks to run with what this call can offer, and a not_tested entry for every rule left out. */
 export function selectChecks(rules: RuleRegistry, met: ReadonlySet<Need>, checks: readonly Check[] = CHECKS): { run: Check[]; notTested: NotTested[] } {
   const run: Check[] = [];
