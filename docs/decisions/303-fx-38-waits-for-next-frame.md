@@ -1,6 +1,6 @@
 # The fx-38 self-check reads focus after Chromium's next frame
 
-Date: 2027-01-02 · Status: Agent-decided (engineer, issue #303, PR to follow). Only the self-check test changes, not the fixture page or its `expected.json`.
+Date: 2027-01-02 · Status: Agent-decided (engineer, issue #303, PR #306). Only the self-check test changes, not the fixture page or its `expected.json`.
 
 **Decision.** In `fixtures/selfcheck/fixtures.test.ts`, the fx-38 test now waits, after Escape hides the dialog, until the page has drawn two frames and run the tasks queued after them (`afterNextFrame`, in the widget fixtures block). Then it checks `document.activeElement === document.body`, as before. It still checks the same things, in the same order: focus on Cancel once the dialog opens, the dialog hidden after Escape, and focus on the body.
 
