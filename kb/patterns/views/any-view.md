@@ -28,7 +28,6 @@ intents:
       - rule.media.description-or-alternative
       - rule.media.audio-description
       - rule.media.live-captions
-      - rule.media.speech-text
       - rule.timing.meta-refresh
       - rule.timing.page-timer
       - rule.forms.error-prevention

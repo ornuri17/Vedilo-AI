@@ -32,7 +32,6 @@ defaults:
   rule.media.description-or-alternative: serious
   rule.media.audio-description: moderate
   rule.media.live-captions: serious
-  rule.media.speech-text: serious
   rule.timing.meta-refresh: serious
   rule.timing.page-timer: serious
   rule.layout.reflow: serious

@@ -401,16 +401,17 @@ describe("the v2 rules in CHECKS, with the kb rules (decision #286)", () => {
   const media12 = (judgment: ReturnType<typeof judgeAll>) => judgment.findings.filter((finding) => finding.wcag.some((criterion) => criterion.startsWith("1.2.")));
   const verdicts = (judgment: ReturnType<typeof judgeAll>) => media12(judgment).map((finding) => `${finding.rule.id}@${finding.rule.version} ${finding.wcag.join("+")} ${finding.verdict}`).sort();
 
-  it("registers the v2 checks, 1.2.4's v1 and the speech-text rule, each against its kb rule", () => {
+  it("registers the v2 checks and 1.2.4's v1, each against its kb rule, and not speech-text yet (it comes with fx-86)", () => {
     const registered = CHECKS.filter((check) => check.ruleId.startsWith("rule.media.") && check.ruleId !== "rule.media.audio-control").map((check) => `${check.ruleId}@${check.ruleVersion}`);
     expect(registered).toEqual([
-      "rule.media.alternative-present@2", "rule.media.captions-present@2", "rule.media.description-or-alternative@2", "rule.media.audio-description@2", "rule.media.live-captions@1", "rule.media.speech-text@1",
+      "rule.media.alternative-present@2", "rule.media.captions-present@2", "rule.media.description-or-alternative@2", "rule.media.audio-description@2", "rule.media.live-captions@1",
     ]);
-    expect(CHECKS).toEqual(expect.arrayContaining([alternativePresentV2, captionsPresentV2, descriptionOrAlternativeSeen, audioDescriptionSeen, speechText]));
+    expect(CHECKS).toEqual(expect.arrayContaining([alternativePresentV2, captionsPresentV2, descriptionOrAlternativeSeen, audioDescriptionSeen]));
+    expect(CHECKS).not.toContain(speechText);
     expect(Object.keys(v2("rule.media.captions-present").requiredEvidence)).toEqual(["confirmed_failure", "suspected_failure", "pass"]);
     expect(Object.keys(v2("rule.media.alternative-present").requiredEvidence)).toEqual(["confirmed_failure", "suspected_failure", "pass"]);
     for (const id of ["rule.media.description-or-alternative", "rule.media.audio-description"]) expect(v2(id).requiredEvidence.confirmed_failure).toBeUndefined();
-    expect(kbRules.latest("rule.media.speech-text")!.requiredEvidence.confirmed_failure).toBeUndefined();
+    expect(kbRules.latest("rule.media.speech-text")).toBeUndefined();
     expect(kbRules.latest("rule.media.live-captions")!.version).toBe(1);
   });
 
@@ -450,7 +451,7 @@ describe("the v2 rules in CHECKS, with the kb rules (decision #286)", () => {
   });
 
   it("says nothing from speech-text for an element the v2 rules judge, and names a speech test that couldn't run", () => {
-    const rule = kbRules.latest("rule.media.speech-text")!;
+    const rule = { ...CAPTIONS_SUSPECTED, id: "rule.media.speech-text", version: 1, wcag: ["1.2.1", "1.2.2"] };
     expect(speechText.run(page(), rule)).toEqual([]);
     const blocked = speechText.run(page({ speech: [{ tag: "video", index: 0, key: "clip", playedMs: 0, durationMs: null, notTested: "no-control" }] }), rule);
     expect(blocked.map((found) => [found.verdict, found.criteria])).toEqual([["inconclusive", ["1.2.2"]]]);

@@ -451,12 +451,10 @@
     "rule.media.captions-present": {
       "fixtures": [
         "fx-49",
-        "fx-52",
-        "fx-86"
+        "fx-52"
       ],
       "defects": [
-        "fx-49.d1",
-        "fx-86.d1"
+        "fx-49.d1"
       ],
       "passes": [
         "fx-52.p1"
@@ -465,14 +463,11 @@
     "rule.media.description-or-alternative": {
       "fixtures": [
         "fx-49",
-        "fx-52",
-        "fx-86"
+        "fx-52"
       ],
       "defects": [
         "fx-49.d2",
-        "fx-49.d3",
-        "fx-86.d2",
-        "fx-86.d3"
+        "fx-49.d3"
       ],
       "passes": [
         "fx-52.p2",
@@ -487,15 +482,6 @@
         "fx-51.d1"
       ],
       "passes": []
-    },
-    "rule.media.speech-text": {
-      "fixtures": [
-        "fx-86"
-      ],
-      "defects": [],
-      "passes": [
-        "fx-86.p1"
-      ]
     },
     "rule.page.bypass-blocks": {
       "fixtures": [

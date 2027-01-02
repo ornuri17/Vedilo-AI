@@ -191,7 +191,7 @@ describe("1.2.3 and 1.2.5 end to end", () => {
 });
 
 describe("every fixture page", () => {
-  const MEDIA_FIXTURES = ["fx-49", "fx-50", "fx-51", "fx-52", "fx-72", "fx-77", "fx-86"];
+  const MEDIA_FIXTURES = ["fx-49", "fx-50", "fx-51", "fx-52", "fx-72", "fx-77"];
 
   it("asks nothing and gives no new result where there is no media, and the media checks' results on the media fixtures", { timeout: 600_000 }, async () => {
     const outcomes: { id: string; media: boolean; asked: number; results: string[]; base: string[]; error?: string }[] = [];

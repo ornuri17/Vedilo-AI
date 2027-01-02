@@ -62,7 +62,6 @@ describe("selectChecks for one view", () => {
       ["rule.media.description-or-alternative", ["media-frames"]],
       ["rule.media.audio-description", ["media-frames"]],
     ]);
-    expect(notTested.find((entry) => entry.ruleId === "rule.media.speech-text")?.reason).toBe(PROBE_REASONS.speechNeedsPlannedRun);
   });
 
   it("lists every other rule once as not tested, with its reason and criteria", () => {

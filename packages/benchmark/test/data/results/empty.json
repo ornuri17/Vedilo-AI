@@ -2456,34 +2456,6 @@
       "findings": [],
       "testFailures": [],
       "coverage": []
-    },
-    {
-      "fixture": "fx-86",
-      "flows": [
-        {
-          "flowId": "fx-86-initial-state",
-          "scenario": "initial-state",
-          "status": "completed"
-        },
-        {
-          "flowId": "fx-86-keyboard-traversal",
-          "scenario": "keyboard-traversal",
-          "status": "completed"
-        },
-        {
-          "flowId": "fx-86-empty-submit",
-          "scenario": "empty-submit",
-          "status": "completed"
-        },
-        {
-          "flowId": "fx-86-valid-submit",
-          "scenario": "valid-submit",
-          "status": "completed"
-        }
-      ],
-      "findings": [],
-      "testFailures": [],
-      "coverage": []
     }
   ]
 }
