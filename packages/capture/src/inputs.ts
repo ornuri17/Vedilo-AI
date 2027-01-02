@@ -212,6 +212,17 @@ export async function inputChangeProbe(page: Page, options: InputOptions = {}): 
   const watch: ContextWatch = await watchContext(page);
   const start: WatchMark = await watch.mark();
   let navigated = false;
+  // Closes a modal dialog (showModal) the page opened since the probe started, which holds focus:
+  // the page behind it is inert, so no key reaches a control. Escape, at most twice; the dialog
+  // gives focus back to the element that had it when it opened (review of PR 302). False when one
+  // still holds focus.
+  const closeModal = async (): Promise<boolean> => {
+    for (let round = 0; round < 2 && (await watch.inNewModal()); round++) {
+      await page.keyboard.press("Escape");
+      await sleep(waitMs);
+    }
+    return !(await watch.inNewModal());
+  };
   try {
     for (const [index, target] of ready.entries()) {
       if (navigated) {
@@ -219,6 +230,7 @@ export async function inputChangeProbe(page: Page, options: InputOptions = {}): 
         continue;
       }
       try {
+        await closeModal(); // one a page timer opened since the last control
         let tree = await captureTree(page);
         const reach = await focusByKeyboard(page, target.key, tree);
         tree = reach.tree;
@@ -254,14 +266,18 @@ export async function inputChangeProbe(page: Page, options: InputOptions = {}): 
           navigated = true;
           continue;
         }
-        tree = await captureTree(page);
-        const after = await valueOf(page, tree, target);
-        change.changed = before !== undefined && after !== before;
-        const context: ContextChange | undefined = raw ? await contextChangeIn(page, tree, raw) : undefined;
+        // The change's keys are read in the tree from before the key, which has the control also
+        // when a modal dialog the change opened has made it inert, and the page as the change left
+        // it is the evidence. Then such a dialog is closed, so the value can be read and put back.
+        const shown = await captureTree(page);
+        const context: ContextChange | undefined = raw ? await contextChangeIn(page, tree, raw, shown) : undefined;
         if (context) {
           change.contextChange = context;
-          if (options.evidence) evidence.push(await options.evidence.putSnapshot(`${options.prefix ?? "input"}-input-change-${index + 1}.json`, tree.snapshot));
+          if (options.evidence) evidence.push(await options.evidence.putSnapshot(`${options.prefix ?? "input"}-input-change-${index + 1}.json`, shown.snapshot));
         }
+        tree = (await watch.inNewModal()) && (await closeModal()) ? await captureTree(page) : shown;
+        const after = await valueOf(page, tree, target);
+        change.changed = before !== undefined && after !== before;
         changes.push(change);
         const label = `${target.control} ${change.name ? `"${change.name}"` : target.key}`;
 
@@ -278,6 +294,7 @@ export async function inputChangeProbe(page: Page, options: InputOptions = {}): 
           await page.keyboard.press(back);
           await sleep(waitMs);
           if (watch.navigatedSince(backMark)) return "navigated"; // putting it back loaded a new document too
+          if (!(await closeModal())) return "not-back"; // putting it back opened the dialog again
           // Read again: a page that replaced the control on the change has new elements.
           return (await valueOf(page, await captureTree(page), target)) === before ? "back" : "not-back";
         };
@@ -295,6 +312,7 @@ export async function inputChangeProbe(page: Page, options: InputOptions = {}): 
           await sleep(waitMs);
           const again = await watch.since(replayMark, replayLanded, radio);
           if (watch.navigatedSince(replayMark)) return "navigated";
+          await closeModal();
           const now = await captureTree(page);
           if ((await valueOf(page, now, target)) !== before) {
             const state = await putBack(now);
@@ -338,6 +356,7 @@ export async function inputChangeProbe(page: Page, options: InputOptions = {}): 
   if (navigated) return { baseline, final: await captureTree(page).catch(() => baseline), result, evidence, notBack: [] };
 
   // Put the page back: focus by Tab only, scroll as it was; then check every part.
+  await closeModal();
   const focusable = Object.values(snapshot.nodes).filter((node) => node.states.focusable).length;
   await returnFocus(page, startFocus, 2 * focusable + 10);
   await scrollTo(page, startScroll);

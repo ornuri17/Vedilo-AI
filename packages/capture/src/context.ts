@@ -53,7 +53,18 @@ const INSTALL = `(() => {
   };
   // Whether focus is inside a frame (iframe, object or embed): its document gets the keys, not this one.
   log.inFrame = () => { const element = log.active(); return Boolean(element && ("contentWindow" in element || element.localName === "embed")); };
-  const onFocus = (event) => { if (event.target && event.target.nodeType === 1) log.focus.push(event.target); };
+  // The focus and focusin events still being dispatched. A focus event that fires while one for
+  // another element still is was fired by that element's own focus handlers, since no timer can run
+  // inside a dispatch: that element goes to movedInDispatch (review of PR 302).
+  log.dispatching = [];
+  log.movedInDispatch = [];
+  const track = (event) => {
+    log.dispatching = log.dispatching.filter((outer) => outer.eventPhase !== 0);
+    if (event.type === "focus") for (const outer of log.dispatching) if (outer.target !== event.target) log.movedInDispatch.push(outer.target);
+    log.dispatching.push(event);
+  };
+  const onFocus = (event) => { track(event); if (event.target && event.target.nodeType === 1) log.focus.push(event.target); };
+  const onFocusInFirst = (event) => track(event);
   const onSubmit = (event) => { log.submits.push(event); };
   const onKey = (event) => { log.keys.push({ at: log.focus.length, held: log.held.length, active: log.active(), event }); };
   const onFocusIn = (event) => {
@@ -66,7 +77,9 @@ const INSTALL = `(() => {
   window.addEventListener("submit", onSubmit, true);
   window.addEventListener("keydown", onKey, true);
   window.addEventListener("focusin", onFocusIn);
+  window.addEventListener("focusin", onFocusInFirst, true);
   log.stop = () => {
+    window.removeEventListener("focusin", onFocusInFirst, true);
     window.removeEventListener("focus", onFocus, true);
     window.removeEventListener("submit", onSubmit, true);
     window.removeEventListener("keydown", onKey, true);
@@ -133,8 +146,8 @@ const KEY_LOST = `function (focusAt, keysAt, fromFrame) {
   return this.focus.length === focusAt && !this.keys.slice(keysAt).some((key) => key.event.isTrusted);
 }`;
 
-// arguments: the mark's focus count and an element. Returns [whether that element got focus since the mark].
-const FOCUSED_SINCE = "function (focusAt, element) { return [this.focus.slice(focusAt).includes(element)]; }";
+// arguments: an element. Returns [whether focus moved while its focus or focusin event was being dispatched].
+const MOVED_IN_DISPATCH = "function (element) { return [this.movedInDispatch.includes(element)]; }";
 
 export interface WatchMark {
   url: string;
@@ -218,8 +231,12 @@ export interface ContextWatch {
    * the page behind it is inert, so Tab can't leave it. False when there is no in-page log.
    */
   inNewModal(): Promise<boolean>;
-  /** Whether the element got focus since `mark`. False when it went away or there is no in-page log. */
-  focusedSince(mark: WatchMark, element: number): Promise<boolean>;
+  /**
+   * Whether focus moved on while the element's focus or focusin event was still being dispatched,
+   * since the watch started: the page's own handlers for focus landing there moved it, at once, and
+   * no timer can have. False when it went away or there is no in-page log.
+   */
+  movedInDispatch(element: number): Promise<boolean>;
   stop(): Promise<void>;
 }
 
@@ -437,9 +454,9 @@ export async function watchContext(page: Page): Promise<ContextWatch> {
         return false; // a new document
       }
     },
-    async focusedSince(mark, element) {
+    async movedInDispatch(element) {
       try {
-        const read = await callLog(FOCUSED_SINCE, [{ value: mark.focus }, { node: element }]);
+        const read = await callLog(MOVED_IN_DISPATCH, [{ node: element }]);
         return Array.isArray(read) && read[0] === true;
       } catch {
         return false; // a new document

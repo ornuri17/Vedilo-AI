@@ -4,7 +4,7 @@ wcag: ["3.2.2"]
 appliesWhen:
   - the view has a select, a radio group or a checkbox (native or ARIA) that is visible and enabled in the top document, and the input-change probe changes each one with one key and puts it back
 preconditions:
-  - the input-change probe ran on the view with the in-page watch on, reached each control with Tab, changed it with one key (Space on a checkbox, an arrow on a select or a radio group), and put every value, focus and the scroll position back, or stopped at a new document
+  - the input-change probe ran on the view with the in-page watch on, reached each control with Tab (closing with Escape a modal dialog the page opened, which holds focus), changed it with one key (Space on a checkbox, an arrow on a select or a radio group), and put every value, focus and the scroll position back, or stopped at a new document
   - a change that kept the document counts only when the probe made it happen again from the value it put back, and the page did nothing of the kind by itself in a 2.5 s wait with no key pressed
 requiredEvidence:
   suspected_failure:
@@ -34,6 +34,6 @@ limitations:
   - the probe can't read a warning the page gives in its own text, nor tell whether the user expects the change, and a new document can't be made again to tie it to the key, so phase 1 caps a failure at suspected; a person confirms the change wasn't announced beforehand
   - text fields, switches, sliders and listboxes that aren't a select aren't changed, and a value no key can put back (a radio group with nothing checked, a select on a disabled option, a mixed checkbox) is never changed
   - only controls in the top document are changed; controls inside a frame aren't
-  - a native alert on change isn't recorded, and a modal dialog that opens inside the page is content, not a new view
+  - a native alert on change isn't recorded; a dialog that opens inside the page is content, not a new view, and is recorded only when it takes focus from the control; a modal dialog it opened is closed with Escape before the value is put back, and one Escape can't close leaves the page not put back, a test failure
   - the probe waits 300 ms after each key, so a change that comes later is missed
 minEvidenceStrength: browser_interaction

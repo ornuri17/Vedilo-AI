@@ -6,7 +6,7 @@ appliesWhen:
 preconditions:
   - the tab-sequence probe ran on the view, with the in-page watch on (focus moved without a key press, a form sent, a new page opened, the URL or document changed)
   - a change that kept the document counts only when the probe made it happen again from the same element (focus put back where it was before the Tab, and Tab pressed again), and the page did nothing of the kind by itself in a 2.5 s wait with no key pressed
-  - when the change moved focus into a modal dialog the page opened (showModal), which Tab can't leave, the probe closes it with Escape first; the change is made again when the dialog gives focus back to the element and the page opens a modal dialog again, and otherwise the Tab press is made again once the dialog is closed
+  - when the change moved focus into a modal dialog the page opened (showModal), which Tab can't leave, it counts at once if the dialog opened while focus landing on the element was still being handled (the element's own focus handler; no timer can run then); otherwise the probe closes the dialog with Escape and takes focus off the element with Shift+Tab, and then makes the Tab press again as above, so the 2.5 s wait runs with the dialog closed and a page timer that opens it again shows itself
 requiredEvidence:
   suspected_failure:
     - when Tab put focus on a stop, focus moved on without a key press (into a modal dialog the page opened, too), a new page or window opened, a form was sent, or a new document loaded
@@ -34,7 +34,7 @@ inconclusiveWhen:
 limitations:
   - the probe can't tell whether the page told the user of the change beforehand, or whether the user expects it, and a new document can't be made again to tie it to the press, so phase 1 caps a failure at suspected; a person confirms that focus alone caused the change
   - a dialog that opens inside the page is content, not a new view, and is recorded only when it takes focus from the stop; a native alert, which the browser automation dismisses, isn't recorded
-  - a modal dialog whose own close opens another modal dialog is taken for the element the close gives focus back to
+  - a handler that opens a modal dialog from a 0 ms timer opens it again as soon as the dialog gives focus back to the element, before any key reaches the page, so it can't be told from a page timer and reads inconclusive
   - focus moves inside a frame, and controls inside a frame, aren't watched
   - a handler that moves focus more than about 250 ms after focus lands may be seen on the next stop; two one-shot page timers, one during the Tab and one during its replay, would be blamed on the element
   - one element gets at most one result per walk, however often a walk that wraps visits it

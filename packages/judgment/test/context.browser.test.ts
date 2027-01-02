@@ -189,13 +189,20 @@ describe("rule.context.on-focus with a native modal dialog (3.2.1)", () => {
     }
   });
 
-  it("suspects the field whose own focus opens a modal dialog, at once or up to 200 ms later", { timeout: 180_000 }, async () => {
+  it("suspects the field whose own focus opens a modal dialog, at once or 10 to 200 ms later", { timeout: 180_000 }, async () => {
     const cases = [
       { name: "at once", handler: openModal },
-      ...[0, 50, 200].map((ms) => ({ name: `${ms} ms later`, handler: `setTimeout(() => { ${openModal} }, ${ms})` })),
+      ...[10, 50, 100, 200].map((ms) => ({ name: `${ms} ms later`, handler: `setTimeout(() => { ${openModal} }, ${ms})` })),
     ].map(({ name, handler }) => ({ name, body: `<main>${fields(3)}<input type="text" aria-label="Opens" onfocus="${handler}">${fields(2)}</main>${NEWSLETTER}` }));
     const results = await overCases(cases, (entry) => onFocusVerdicts(entry.body));
     for (const [name, byElement] of Object.entries(results)) expect(byElement, name).toEqual({ Opens: ["suspected_failure"] });
+  });
+
+  it("is inconclusive on the field, never a pass, when its focus opens the dialog from a 0 ms timer", { timeout: 60_000 }, async () => {
+    // The dialog gives focus back to the field when Escape closes it, and the 0 ms timer opens it
+    // again before any other key reaches the page: nothing can tell it from a page timer.
+    const handler = `setTimeout(() => { ${openModal} }, 0)`;
+    expect(await onFocusVerdicts(`<main>${fields(3)}<input type="text" aria-label="Opens" onfocus="${handler}">${fields(2)}</main>${NEWSLETTER}`)).toEqual({ Opens: ["inconclusive"] });
   });
 
   it("is inconclusive, never a pass, when a modal dialog that Escape can't close ends the walk", { timeout: 60_000 }, async () => {
@@ -240,5 +247,51 @@ describe("a cancelled submit handled in the page (3.2.1, 3.2.2)", () => {
   it("is inconclusive, never suspected, on a field whose focus calls requestSubmit() on a form that prevents it", { timeout: 60_000 }, async () => {
     const byElement = await onFocusVerdicts(inPlace(`${fields(2)}<input type="text" aria-label="Search" onfocus="this.form.requestSubmit()">${fields(2)}`));
     expect(byElement).toEqual({ Search: ["inconclusive"] });
+  });
+});
+
+// Round 2 of the review of PR 302: a modal dialog a page timer keeps opening again, and a modal
+// dialog a control's change opens.
+const reopenEvery = (ms: number) => `setInterval(() => { const dialog = document.getElementById('news'); if (!dialog.open) dialog.showModal(); }, ${ms});`;
+
+describe("a modal dialog a page timer keeps opening again (3.2.1, 3.2.2)", () => {
+  const PERIODS = [250, 300, 400, 500, 700, 1200, 2000];
+
+  it("is never suspected on a stop, and the walk is no pass, at any period from 250 ms to 2 s", { timeout: 300_000 }, async () => {
+    const cases = PERIODS.map((ms) => ({ name: `every ${ms} ms`, body: `<main>${fields(12)}</main>${NEWSLETTER}<script>${reopenEvery(ms)}</script>` }));
+    const results = await overCases(cases, (entry) => onFocusVerdicts(entry.body));
+    for (const [name, byElement] of Object.entries(results)) {
+      expect(suspected(byElement), name).toEqual([]);
+      expect(Object.values(byElement).flat(), name).not.toContain("pass");
+    }
+  });
+
+  it("is never suspected on a control the input-change probe changes while it opens", { timeout: 300_000 }, async () => {
+    const cases = [...PERIODS.map((ms) => ({ name: `every ${ms} ms`, script: reopenEvery(ms) })), { name: "once at 1000 ms", script: `setTimeout(() => { ${openModal} }, 1000);` }];
+    const results = await overCases(cases, (entry) => onInputVerdicts(`<main>${checkboxes(6)}</main>${NEWSLETTER}<script>${entry.script}</script>`));
+    for (const [name, byElement] of Object.entries(results)) expect(suspected(byElement), name).toEqual([]);
+  });
+});
+
+describe("a modal dialog a control's change opens (3.2.2)", () => {
+  const controls = (handler: string) => ({
+    select: { body: `<main>${checkboxes(1)}<label>Plan <select onchange="${handler}"><option>Free</option><option>Team</option></select></label></main>`, name: "Plan" },
+    checkbox: { body: `<main>${checkboxes(1)}<input type="checkbox" aria-label="Annual" onchange="${handler}"></main>`, name: "Annual" },
+    radio: { body: `<main>${checkboxes(1)}<fieldset><legend>Billing</legend><label><input type="radio" name="billing" checked onchange="${handler}"> Monthly</label><label><input type="radio" name="billing" onchange="${handler}"> Yearly</label></fieldset></main>`, name: "Monthly" },
+  });
+
+  it("is suspected on the control, and the page is put back, when the change opens it at once or 100 ms later", { timeout: 300_000 }, async () => {
+    const cases = [
+      { when: "at once", handler: openModal },
+      { when: "100 ms later", handler: `setTimeout(() => { ${openModal} }, 100)` },
+    ].flatMap(({ when, handler }) => Object.entries(controls(handler)).map(([control, { body, name }]) => ({ name: `${control}, ${when}`, body: `${body}${NEWSLETTER}`, control: name })));
+    const results = await overCases(cases, (entry) => onInputVerdicts(entry.body));
+    for (const entry of cases) expect(suspected(results[entry.name]!).map((name) => name.trim()), entry.name).toEqual([entry.control]);
+  });
+
+  it("can't put the page back when Escape can't close the dialog, a test failure and never a finding", { timeout: 60_000 }, async () => {
+    // Chromium lets a second Escape close a dialog whose cancel is prevented; this one opens again as it closes.
+    const stuck = NEWSLETTER.replace("<dialog", `<dialog onclose="this.showModal()"`);
+    expect(await onInputVerdicts(`${controls(openModal).select.body}${stuck}`)).toBe("put back failed");
   });
 });

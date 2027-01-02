@@ -334,22 +334,29 @@ export async function keyboardTraversal(
     const start = await watch.mark();
     try {
       // A modal dialog the page opened since the walk began holds focus (showModal): the page behind
-      // it is inert, so Tab can't get back. Escape closes it, and the dialog gives focus back to the
-      // element that had it when it opened. When focus lands on the element the change came from and
-      // the page opens a modal again, the change is made again: focus landing there did it. A dialog
-      // a page timer opened stays closed, and the Tab press is then made again as below (review of PR 302).
+      // it is inert, so Tab can't get back (review of PR 302).
       if (raw.focus && (await watch.inNewModal())) {
-        const escape = await watch.mark();
-        await page.keyboard.press("Escape");
-        await sleep(dwellMs);
-        if (watch.navigatedSince(escape)) {
+        // Opened while focus landing on the element was still being handled: its own focus handlers
+        // did it, since no timer can run inside that dispatch.
+        if (await watch.movedInDispatch(raw.focus.from)) return undefined;
+        // Else a handler's timer or a page timer did. Escape closes the dialog, which gives focus
+        // back to the element that had it when it opened, and Shift+Tab, pressed right after, takes
+        // it off the element the change came from (a handler's pending timer may still open the
+        // dialog once more, and it then gives focus back to where focus was). Once the dialog is
+        // closed with focus off that element, the Tab press is made again as below: the wait with no
+        // key pressed runs with the dialog closed, so a page timer that opens it again shows itself
+        // there, and only then does focus land on the element. A handler that opens the dialog again
+        // before Shift+Tab reaches the page (a 0 ms timer) leaves no such moment: not replayed.
+        for (let round = 0; round < 3 && (await watch.inNewModal()); round++) {
+          await page.keyboard.press("Escape");
+          await page.keyboard.press("Shift+Tab"); // inside the dialog when Escape didn't close it: focus stays in it
+          await sleep(dwellMs);
+        }
+        if (watch.navigatedSince(start)) {
           navigated = true;
           return "not-replayed";
         }
-        if (await watch.inNewModal()) {
-          if (!(await watch.focusedSince(escape, raw.focus.from))) return "not-replayed"; // Escape didn't close it
-          return (await watch.actsAlone(idleMs, await focusedBackendId(page))) ? "page-acts-alone" : undefined;
-        }
+        if (await watch.inNewModal()) return "not-replayed";
       }
       // With the document holding focus, Tab goes on from where focus last was (an element that
       // blurred itself), not from the start: go round to the document first.
