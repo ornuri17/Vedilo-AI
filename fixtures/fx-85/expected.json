@@ -1,0 +1,21 @@
+{
+  "fixture": "fx-85",
+  "title": "Correct alternative: fx-84's Plan select with an Apply plan button, and no change listener",
+  "kind": "correct",
+  "page": "index.html",
+  "defects": [],
+  "passes": [
+    {
+      "id": "fx-85.p1",
+      "wcag": "3.2.2",
+      "rule": "rule.context.on-input",
+      "scope": "page",
+      "elements": [],
+      "scenarios": [
+        "fill-form"
+      ],
+      "note": "Changing the Plan select, or the tips checkbox, changes only its value; the plan form is submitted only when Apply plan is pressed, which 3.2.2 allows (G80)."
+    }
+  ],
+  "testFailures": []
+}

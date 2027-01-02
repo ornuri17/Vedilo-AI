@@ -252,7 +252,9 @@ describe("making a change of context again leaves the walk's other records as th
 const forms = {
   // Changing the select submits the form, which loads the next page.
   submits: `<main><form action="${ORIGIN}/results"><label>Sort by <select name="sort" onchange="this.form.submit()"><option>Price</option><option>Name</option></select></label></form></main>`,
-  // The same, in a page that handles the submit itself and stays.
+  // The same, sent into a frame, so the page stays: a submit the page let the browser send.
+  submitsToFrame: `<main><form action="${ORIGIN}/results" target="results"><label>Sort by <select name="sort" onchange="this.form.requestSubmit()"><option>Price</option><option>Name</option></select></label></form><iframe name="results" title="Results"></iframe></main>`,
+  // The same, in a page that cancels the submit, handles it itself and stays: no form is sent.
   submitsInPlace: `<main><form onsubmit="event.preventDefault(); document.getElementById('out').textContent = 'Sorted'"><label>Sort by <select name="sort" onchange="this.form.requestSubmit()"><option>Price</option><option>Name</option></select></label></form><p id="out"></p></main>`,
   // The correct alternative: the change waits for the Apply button.
   apply: `<main><form action="${ORIGIN}/results"><label>Sort by <select name="sort"><option>Price</option><option>Name</option></select></label><button>Apply</button></form></main>`,
@@ -270,13 +272,24 @@ describe("the input-change probe (3.2.2)", () => {
     });
   });
 
-  it("records a select whose change submits the form in place, and puts the value back", async () => {
+  it("records a select whose change sends the form into a frame as submitted, and puts the value back", async () => {
+    await withPage(forms.submitsToFrame, async (page) => {
+      const before = await page.evaluate(VALUES);
+      const run = await inputChangeProbe(page);
+      expect(run.notBack).toEqual([]);
+      expect(run.result.navigated).toBeUndefined();
+      expect(run.result.changes).toEqual([expect.objectContaining({ control: "select", changed: true, contextChange: expect.objectContaining({ submitted: true }) })]);
+      expect(await page.evaluate(VALUES)).toEqual(before);
+    });
+  });
+
+  it("records a select whose change submits a form the page cancels and handles in place as handled, not submitted, and puts the value back", async () => {
     await withPage(forms.submitsInPlace, async (page) => {
       const before = await page.evaluate(VALUES);
       const run = await inputChangeProbe(page);
       expect(run.notBack).toEqual([]);
       expect(run.result.navigated).toBeUndefined();
-      expect(run.result.changes).toEqual([expect.objectContaining({ control: "select", changed: true, contextChange: { submitted: true } })]);
+      expect(run.result.changes).toEqual([expect.objectContaining({ control: "select", changed: true, contextChange: { submitHandled: true } })]);
       expect(await page.evaluate(VALUES)).toEqual(before);
     });
   });
@@ -295,7 +308,7 @@ describe("the input-change probe (3.2.2)", () => {
   it("says when the control has a description that may warn of the change", async () => {
     await withPage(forms.described, async (page) => {
       const run = await inputChangeProbe(page);
-      expect(run.result.changes).toEqual([expect.objectContaining({ described: true, contextChange: { submitted: true } })]);
+      expect(run.result.changes).toEqual([expect.objectContaining({ described: true, contextChange: { submitHandled: true } })]);
     });
   });
 
@@ -404,7 +417,7 @@ describe("the input-change probe (3.2.2)", () => {
       const context = contextFor("scrub");
       const observed = await observeInputChange(page, context);
       const probe = observed.observation.browser.probes[0] as InputChangeProbe;
-      expect(probe.changes[0]!.contextChange).toEqual({ submitted: true });
+      expect(probe.changes[0]!.contextChange).toEqual({ submitHandled: true });
       expect(probe.evidence).toHaveLength(1);
       const kept = [JSON.stringify(probe), ...[...(context.evidence as MemoryEvidenceStore).items.values()].map(String)].join("\n");
       expect(kept).not.toContain("someone@example.com");
@@ -447,7 +460,7 @@ describe("the change-of-context record over the fixture pages", () => {
           try {
             const { sequence } = await keyboardTraversal(first.page);
             // Nothing happened, so the result has exactly the fields it had before the record.
-            tab = JSON.stringify(sequence).match(/contextChange|contextNotWatched/) ? JSON.stringify(sequence.stops.filter((stop) => stop.contextChange)) : "none";
+            tab = JSON.stringify(sequence).match(/contextChange|contextNotWatched/) ? JSON.stringify(sequence.stops.filter((stop) => stop.contextChange).map((stop) => stop.contextChange)) : "none";
           } finally {
             await first.close();
           }
@@ -467,12 +480,21 @@ describe("the change-of-context record over the fixture pages", () => {
     }));
     outcomes.sort((a, b) => a.id.localeCompare(b.id));
     expect(outcomes.filter((outcome) => outcome.error)).toEqual([]);
-    for (const outcome of outcomes) expect(outcome.tab, outcome.id).toBe("none");
-    // No fixture page changes the context on input: each one with a checkbox changes it and puts it
-    // back, and no control is skipped. A new result here needs a look before the rules land
-    // (decision 0007 if a frozen fixture fails one).
+    // Only fx-83, seeded for 3.2.1, changes the context on focus: its Password field opens a window
+    // (issue #203). A new result here needs a look (decision 0007 if a frozen fixture fails a rule).
+    const onFocus: Record<string, string> = { "fx-83": JSON.stringify([{ newPages: 1 }]) };
+    for (const outcome of outcomes) expect(outcome.tab, outcome.id).toBe(onFocus[outcome.id] ?? "none");
+    // No other fixture page changes the context on input: each one with a checkbox changes it and
+    // puts it back, and no control is skipped.
     // fx-59 swaps fx-01's checkbox for card fields and fx-60 is fx-36 with a delete section (issue #181).
     const noControl = new Set(["fx-20", "fx-23", "fx-25", "fx-26", ...Array.from({ length: 10 }, (_, index) => `fx-${34 + index}`), "fx-59", "fx-60"]);
-    for (const outcome of outcomes) expect(outcome.inputs, outcome.id).toEqual([noControl.has(outcome.id) ? "changes= skipped=" : "changes=checkbox:true skipped="]);
+    // fx-84, seeded for 3.2.2, has a Plan select whose change submits its form and loads the page
+    // again, so the probe stops there; fx-85, its correct alternative, changes the select and the
+    // checkbox and puts both back (issue #203).
+    const onInput: Record<string, string> = {
+      "fx-84": `changes=select:true:${JSON.stringify({ url: { sameOrigin: true, newDocument: true } })} skipped=checkbox:stopped navigated`,
+      "fx-85": "changes=select:true,checkbox:true skipped=",
+    };
+    for (const outcome of outcomes) expect(outcome.inputs, outcome.id).toEqual([onInput[outcome.id] ?? (noControl.has(outcome.id) ? "changes= skipped=" : "changes=checkbox:true skipped=")]);
   });
 });

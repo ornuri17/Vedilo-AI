@@ -1,12 +1,12 @@
 // The 3.2.1 and 3.2.2 checks on hand-built tab sequences and input-change probes (decision #96).
-// Their rules aren't in kb/rules yet, so the tests define them here, and the checks are exported
-// but kept out of CHECKS.
+// The unit tests judge with rules defined here, so a later rule version doesn't move them; the
+// registration test reads kb/rules (#203).
 
 import { describe, expect, it } from "vitest";
 import type { ContextChange, InputChange, ProbeResult, Rule } from "@vedilo/shared";
-import { CHECKS } from "../src/index.ts";
+import { CHECKS, judge } from "../src/index.ts";
 import { CONTEXT_CHECKS, onFocus, onInput } from "../src/checks/context.ts";
-import { fakeObservation, fakeSnapshot } from "./fakes.ts";
+import { fakeObservation, fakeSnapshot, rules, severity } from "./fakes.ts";
 
 const rule = (id: string, wcag: string): Rule => ({
   id,
@@ -50,9 +50,23 @@ const inputRun = (probe: InputProbe) => onInput.run([observe(probe)], ON_INPUT);
 const verdicts = (results: ReturnType<typeof focusRun>) => results.map((entry) => [entry.verdict, entry.element?.key ?? null, entry.observed]);
 
 describe("the context checks", () => {
-  it("are exported and not in CHECKS, since their rules aren't loaded yet", () => {
+  it("are in CHECKS, each with its rule in kb/rules for the same criterion, and judge a real observation with it (#203)", () => {
     expect(CONTEXT_CHECKS.map((check) => check.ruleId)).toEqual(["rule.context.on-focus", "rule.context.on-input"]);
-    for (const check of CONTEXT_CHECKS) expect(CHECKS).not.toContain(check);
+    for (const [check, test] of [[onFocus, ON_FOCUS], [onInput, ON_INPUT]] as const) {
+      expect(CHECKS).toContain(check);
+      expect(rules.latest(check.ruleId)).toMatchObject({ version: check.ruleVersion, wcag: test.wcag, minEvidenceStrength: "browser_interaction" });
+      // Capped at suspected (docs/poc-spec.md): the rule defines no confirmed evidence.
+      expect(rules.latest(check.ruleId)!.requiredEvidence.confirmed_failure).toBeUndefined();
+    }
+    const observation = observe(
+      tabs({ stops: [{ key: "name", contextChange: { newPages: 1 } }, { key: "email" }] }),
+      inputs({ changes: [change({ contextChange: { url: { sameOrigin: true, newDocument: true } } })], navigated: true }),
+    );
+    const judged = judge({ runId: "run_context", observations: [observation], checks: CONTEXT_CHECKS, rules, severity });
+    expect(judged.findings.map((finding) => [finding.rule.id, finding.verdict, finding.wcag, finding.element?.name, finding.severity])).toEqual([
+      ["rule.context.on-focus", "suspected_failure", ["3.2.1"], "Name", "serious"],
+      ["rule.context.on-input", "suspected_failure", ["3.2.2"], "Sort by", "serious"],
+    ]);
   });
 
   it("never emit more than suspected, and read only their own probe", () => {
@@ -64,7 +78,7 @@ describe("the context checks", () => {
 
 describe("rule.context.on-focus check (3.2.1)", () => {
   it("passes a walk where focus only landed", () => {
-    expect(verdicts(focusRun(tabs()))).toEqual([["pass", null, "focus on each of the page's 2 stops changed no context: focus stayed, no page opened or loaded, no form was submitted"]]);
+    expect(verdicts(focusRun(tabs()))).toEqual([["pass", null, "focus on each of the page's 2 stops changed no context: focus stayed, no page opened or loaded, no form was sent"]]);
   });
 
   it("reports each change of context on the element focus landed on", () => {
@@ -74,7 +88,7 @@ describe("rule.context.on-focus check (3.2.1)", () => {
       [{ focus: { from: "name", to: null } }, 'when Tab put focus on textbox "Name", focus moved on to an element not in the view without a key press'],
       [{ newPages: 1 }, 'when Tab put focus on textbox "Name", 1 new page opened'],
       [{ url: { sameOrigin: false, newDocument: true } }, 'when Tab put focus on textbox "Name", a new page loaded on another site'],
-      [{ submitted: true, url: { sameOrigin: true, newDocument: true } }, 'when Tab put focus on textbox "Name", a form was submitted, a new page loaded on the same site'],
+      [{ submitted: true, url: { sameOrigin: true, newDocument: true } }, 'when Tab put focus on textbox "Name", a form was sent, a new page loaded on the same site'],
     ];
     for (const [contextChange, observed] of cases) {
       expect(verdicts(focusRun(tabs({ stops: [{ key: "name", contextChange }, { key: "email" }] })))).toEqual([["suspected_failure", "name", observed]]);
@@ -110,7 +124,7 @@ describe("rule.context.on-focus check (3.2.1)", () => {
   it("leaves out a focus guard, which only passes focus on, and says so", () => {
     const guarded = [{ key: "name", contextChange: { focus: { from: "guard", to: "name" } } }, { key: "email" }, { key: "name", contextChange: { focus: { from: "guard", to: "name" } } }];
     expect(verdicts(focusRun(tabs({ stops: guarded })))).toEqual([
-      ["pass", null, "focus on each of the page's 3 stops changed no context: focus stayed, no page opened or loaded, no form was submitted; 1 focus guard (an element with no role, name or text that only passed focus on) was left out, since a guard isn't a control"],
+      ["pass", null, "focus on each of the page's 3 stops changed no context: focus stayed, no page opened or loaded, no form was sent; 1 focus guard (an element with no role, name or text that only passed focus on) was left out, since a guard isn't a control"],
     ]);
     expect(verdicts(focusRun(tabs({ stops: guarded, maxStopsReached: true, cycled: false })))).toEqual([
       ["inconclusive", null, "no stop of the Tab walk changed the context, but the walk stopped at its cap of 3 stops, so later controls weren't focused; 1 focus guard (an element with no role, name or text that only passed focus on) was left out, since a guard isn't a control"],
@@ -159,13 +173,13 @@ describe("rule.context.on-focus check (3.2.1)", () => {
 describe("rule.context.on-input check (3.2.2)", () => {
   it("passes when every control was changed and none changed the context", () => {
     expect(verdicts(inputRun(inputs({ changes: [change(), change({ key: "news", role: "checkbox", name: "News", control: "checkbox", press: "Space" })] })))).toEqual([
-      ["pass", null, "changing each of the view's 2 controls by keyboard changed no context: focus stayed, no page opened or loaded, no form was submitted"],
+      ["pass", null, "changing each of the view's 2 controls by keyboard changed no context: focus stayed, no page opened or loaded, no form was sent"],
     ]);
   });
 
   it("reports a control whose change submitted the form, loaded a page, opened one or moved focus, with the probe's evidence", () => {
     const cases: [ContextChange, string][] = [
-      [{ submitted: true }, "a form was submitted"],
+      [{ submitted: true }, "a form was sent"],
       [{ url: { sameOrigin: true, newDocument: true } }, "a new page loaded on the same site"],
       [{ newPages: 2 }, "2 new pages opened"],
       [{ focus: { from: "sort", to: "email" } }, 'focus moved on to textbox "Email" without a key press'],
@@ -179,7 +193,7 @@ describe("rule.context.on-input check (3.2.2)", () => {
 
   it("is inconclusive for a change on a control whose description may warn of it, and for a URL changed with no new document", () => {
     expect(verdicts(inputRun(inputs({ changes: [change({ described: true, contextChange: { submitted: true } })] })))).toEqual([
-      ["inconclusive", "sort", 'changing combobox "Sort by" with ArrowDown: a form was submitted, and the control has a description, which may warn of it; the check can\'t read what it says'],
+      ["inconclusive", "sort", 'changing combobox "Sort by" with ArrowDown: a form was sent, and the control has a description, which may warn of it; the check can\'t read what it says'],
     ]);
     expect(verdicts(inputRun(inputs({ changes: [change({ contextChange: { url: { sameOrigin: true, newDocument: false } } })] })))).toEqual([
       ["inconclusive", "sort", 'changing combobox "Sort by" with ArrowDown: the URL changed with no new page loaded; the probe can\'t tell whether the page\'s meaning changed with it'],
@@ -216,5 +230,30 @@ describe("rule.context.on-input check (3.2.2)", () => {
 
   it("says nothing for a view with no select, radio group or checkbox, where it doesn't apply", () => {
     expect(inputRun(inputs({ changes: [] }))).toEqual([]);
+  });
+});
+
+describe("the review of PR 302: cancelled submits and native modal dialogs", () => {
+  it("is inconclusive, never suspected, in both checks on a submit the page cancelled and handled in place", () => {
+    const words = "a form's submit was cancelled and handled by the page itself, with no form sent; the probe can't tell whether the page's meaning changed with it";
+    expect(verdicts(focusRun(tabs({ stops: [{ key: "name", contextChange: { submitHandled: true } }, { key: "email" }] })))).toEqual([
+      ["inconclusive", "name", `when Tab put focus on textbox "Name", ${words}`],
+    ]);
+    expect(verdicts(inputRun(inputs({ changes: [change({ contextChange: { submitHandled: true } })] })))).toEqual([
+      ["inconclusive", "sort", `changing combobox "Sort by" with ArrowDown: ${words}`],
+    ]);
+  });
+
+  it("never passes a walk that ended with a modal dialog the page opened still open, and says it was cut short", () => {
+    expect(verdicts(focusRun(tabs({ endedInModal: true })))).toEqual([
+      ["inconclusive", null, "no stop of the Tab walk changed the context, but the walk was cut short after 2 stops: it ended with a modal dialog open that the page opened during it, which makes the page behind it inert, so the controls there weren't all focused"],
+    ]);
+  });
+
+  it("cites a stop behind a modal dialog in the view from before it opened", () => {
+    const behind = fakeSnapshot([{ key: "opens", role: "textbox", name: "Opens" }]);
+    const results = focusRun(tabs({ stops: [{ key: "name" }, { key: "close", contextChange: { focus: { from: "opens", to: "email" } } }], behindModal: behind, endedInModal: true }));
+    expect(verdicts(results)).toEqual([["suspected_failure", "opens", 'when Tab put focus on textbox "Opens", focus moved on to textbox "Email" without a key press']]);
+    expect(results[0]!.element!.snapshot).toBe(behind);
   });
 });

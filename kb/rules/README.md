@@ -24,7 +24,7 @@ Every field is required. The loader rejects any key that isn't listed here.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `id` | `rule.<area>.<name>` | Stable identifier. Areas in use: `forms`, `controls`, `keyboard`, `focus`, `reading`, `auth`, `status`, `labels`, `hover`, `tables`, `flash`, `media`, `timing`, `layout`, `text`, `page`, `contrast`, `targets`. |
+| `id` | `rule.<area>.<name>` | Stable identifier. Areas in use: `forms`, `controls`, `keyboard`, `focus`, `reading`, `auth`, `status`, `labels`, `hover`, `tables`, `flash`, `media`, `timing`, `layout`, `text`, `page`, `contrast`, `targets`, `context`. |
 | `version` | positive integer | Matches the file name. |
 | `wcag` | list of criteria | Phase 1 criteria the rule judges (`packages/shared/src/scope.ts`). A finding may cite only these. |
 | `appliesWhen` | non-empty list | Situations that make the rule relevant. Discovery binds rules to steps only when these hold. |
@@ -125,3 +125,5 @@ The fixtures that exercise each rule are in `coverage.json`.
 | `rule.contrast.text-minimum` | 1.4.3 |
 | `rule.contrast.non-text` | 1.4.11 |
 | `rule.targets.minimum-size` | 2.5.8 |
+| `rule.context.on-focus` | 3.2.1 |
+| `rule.context.on-input` | 3.2.2 |

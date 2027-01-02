@@ -66,7 +66,7 @@ function entry(id: string, signals: PatternEntry["signals"], intents: PatternInt
 /** The reference planner's scenario-to-rule map, written as entries: the flows every view gets, and sign-up's. */
 const ANY_VIEW = entry("pattern.views.any-view", [], [
   intent("initial-state", ["rule.forms.label-present", "rule.controls.accessible-name", "rule.controls.role-exposed", "rule.reading.meaningful-sequence", "rule.forms.instructions-reachable", "rule.forms.input-purpose", "rule.labels.descriptive", "rule.hover.content-on-hover", "rule.tables.structure", "rule.flash.three-flashes", "rule.media.alternative-present", "rule.media.captions-present", "rule.media.description-or-alternative", "rule.media.audio-description", "rule.media.live-captions", "rule.timing.meta-refresh", "rule.timing.page-timer", "rule.forms.error-prevention", "rule.layout.reflow", "rule.layout.orientation", "rule.text.resize", "rule.text.spacing", "rule.page.title", "rule.page.language", "rule.media.audio-control", "rule.page.bypass-blocks", "rule.controls.label-in-name", "rule.contrast.text-minimum", "rule.contrast.non-text", "rule.targets.minimum-size"]),
-  intent("keyboard-traversal", ["rule.keyboard.operable", "rule.focus.order", "rule.focus.visible", "rule.focus.not-obscured", "rule.keyboard.widget-keys", "rule.controls.state-exposed"]),
+  intent("keyboard-traversal", ["rule.keyboard.operable", "rule.focus.order", "rule.focus.visible", "rule.focus.not-obscured", "rule.keyboard.widget-keys", "rule.controls.state-exposed", "rule.context.on-focus"]),
   intent("open-dialog", ["rule.keyboard.no-trap", "rule.focus.order", "rule.focus.dialog"], ["has-dialog-opener"]),
 ]);
 const ERROR_RULES = ["rule.forms.error-described-in-text", "rule.forms.error-associated", "rule.forms.error-suggestion", "rule.status.message-announced", "rule.focus.order"];
@@ -79,7 +79,7 @@ const SIGNUP = entry(
     { purpose: "email", weight: 0.2 },
   ],
   [
-    intent("fill-form", ["rule.keyboard.operable", "rule.auth.paste-allowed"], ["has-fields"]),
+    intent("fill-form", ["rule.keyboard.operable", "rule.auth.paste-allowed", "rule.context.on-input"], ["has-fields"]),
     intent("empty-submit", ERROR_RULES, ["has-fields"]),
     intent("invalid-submit", ERROR_RULES, ["has-fields"]),
     intent("valid-submit", ["rule.status.message-announced", "rule.focus.order", "rule.keyboard.operable"], ["has-fields"]),

@@ -6489,6 +6489,209 @@
           "findingIds": []
         }
       ]
+    },
+    {
+      "fixture": "fx-83",
+      "flows": [
+        {
+          "flowId": "fx-83-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-83-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-83-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-83-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-83-f1",
+          "runId": "run_invalid",
+          "flowId": "fx-83-keyboard-traversal",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.context.on-focus",
+            "version": 1
+          },
+          "wcag": [
+            "3.2.1"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "textbox",
+            "name": "Password",
+            "semanticKey": "fx-83:textbox:Password",
+            "treePath": "main/textbox"
+          },
+          "expected": "focus landing on each stop of the walk changed no context (focus stayed, no page opened or loaded, no form was sent), with every stop watched; the walk gets one pass that counts its stops",
+          "observed": "A focus listener on the Password field opens a new window, Password tips, each time the field gets focus, so Tab alone opens a new view: a change of context on focus (F52's pattern on a field). Focus stays on the field in the page, so it can still be typed in. Suspected: the probe can't tell whether the user was told of it beforehand.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-83/fx-83-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "the probe can't tell whether the page told the user of the change beforehand, or whether the user expects it, and a new document can't be made again to tie it to the press, so phase 1 caps a failure at suspected; a person confirms that focus alone caused the change",
+            "a dialog that opens inside the page is content, not a new view, and is recorded only when it takes focus from the stop; a native alert, which the browser automation dismisses, isn't recorded",
+            "a handler that opens a modal dialog from a timer of a few milliseconds usually opens it again as soon as the dialog gives focus back to the element, before the probe's next key reaches the page; it then can't be told from a page timer and reads inconclusive",
+            "focus moves inside a frame, and controls inside a frame, aren't watched",
+            "a handler that moves focus more than about 250 ms after focus lands may be seen on the next stop; two one-shot page timers, one during the Tab and one during its replay, would be blamed on the element",
+            "one element gets at most one result per walk, however often a walk that wraps visits it"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "3.2.1",
+          "ruleId": "rule.context.on-focus",
+          "scenario": "keyboard-traversal",
+          "outcome": "suspected_failure",
+          "findingIds": [
+            "fx-83-f1"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-84",
+      "flows": [
+        {
+          "flowId": "fx-84-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-84-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-84-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-84-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-84-fill-form",
+          "scenario": "fill-form",
+          "status": "completed"
+        }
+      ],
+      "findings": [
+        {
+          "id": "fx-84-f1",
+          "runId": "run_invalid",
+          "flowId": "fx-84-fill-form",
+          "stepId": "s1",
+          "rule": {
+            "id": "rule.context.on-input",
+            "version": 1
+          },
+          "wcag": [
+            "3.2.2"
+          ],
+          "verdict": "suspected_failure",
+          "evidenceStrength": "browser_interaction",
+          "ruleApplicationConfidence": 0.9,
+          "element": {
+            "role": "combobox",
+            "name": "Plan",
+            "semanticKey": "fx-84:combobox:Plan",
+            "treePath": "main/combobox"
+          },
+          "expected": "changing each select, radio group and checkbox of the view by keyboard changed no context (focus stayed, no page opened or loaded, no form was sent), with every such control changed and the watch whole; the view gets one pass that counts them",
+          "observed": "A change listener on the Plan select calls its form's submit(), so choosing another plan with an arrow key loads the page again (GET index.html?plan=...) with no button pressed and no warning: a change of context on input (F36's pattern). The select has no description. Suspected: the probe can't read a warning the page gives in its own text.",
+          "evidence": [
+            {
+              "kind": "tree_diff",
+              "ref": "synthetic/fx-84/fx-84-f1.diff"
+            }
+          ],
+          "assumptions": [],
+          "limitations": [
+            "the probe can't read a warning the page gives in its own text, nor tell whether the user expects the change, and a new document can't be made again to tie it to the key, so phase 1 caps a failure at suspected; a person confirms the change wasn't announced beforehand",
+            "text fields, switches, sliders and listboxes that aren't a select aren't changed, and a value no key can put back (a radio group with nothing checked, a select on a disabled option, a mixed checkbox) is never changed",
+            "only controls in the top document are changed; controls inside a frame aren't",
+            "a native alert on change isn't recorded; a dialog that opens inside the page is content, not a new view, and is recorded only when it takes focus from the control; a modal dialog it opened is closed with Escape before the value is put back, and one Escape can't close leaves the page not put back, a test failure",
+            "the probe waits 300 ms after each key, so a change that comes later is missed"
+          ],
+          "severity": "serious"
+        }
+      ],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "3.2.2",
+          "ruleId": "rule.context.on-input",
+          "scenario": "fill-form",
+          "outcome": "suspected_failure",
+          "findingIds": [
+            "fx-84-f1"
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "fx-85",
+      "flows": [
+        {
+          "flowId": "fx-85-initial-state",
+          "scenario": "initial-state",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-85-keyboard-traversal",
+          "scenario": "keyboard-traversal",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-85-empty-submit",
+          "scenario": "empty-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-85-valid-submit",
+          "scenario": "valid-submit",
+          "status": "completed"
+        },
+        {
+          "flowId": "fx-85-fill-form",
+          "scenario": "fill-form",
+          "status": "completed"
+        }
+      ],
+      "findings": [],
+      "testFailures": [],
+      "coverage": [
+        {
+          "wcag": "3.2.2",
+          "ruleId": "rule.context.on-input",
+          "scenario": "fill-form",
+          "outcome": "pass",
+          "findingIds": []
+        }
+      ]
     }
   ]
 }

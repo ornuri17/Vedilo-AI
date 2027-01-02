@@ -179,7 +179,8 @@ describe("what audit reports", () => {
     // 1.4.4 and 1.4.12 have their rules now (#188), which audit never runs either: two fewer again.
     // 2.4.2, 3.1.1, 1.4.2, 2.5.3 and 2.4.1 have their rules now (#201), read from the view: five fewer.
     // 1.4.3, 1.4.11 and 2.5.8 have their rules now (#202), read from the view: three fewer.
-    expect(counts["not built yet"]).toBe(18);
+    // 3.2.1 and 3.2.2 have their rules now (#203), which need the opt-in keyboard and inputs probes: two fewer.
+    expect(counts["not built yet"]).toBe(16);
   });
 });
 

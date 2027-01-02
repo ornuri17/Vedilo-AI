@@ -46,6 +46,8 @@ defaults:
   rule.contrast.text-minimum: serious
   rule.contrast.non-text: moderate
   rule.targets.minimum-size: moderate
+  rule.context.on-focus: serious
+  rule.context.on-input: serious
 # A finding whose defect stops a keyboard user completing the flow is raised to this severity.
 escalations:
   blocksKeyboardCompletion: critical

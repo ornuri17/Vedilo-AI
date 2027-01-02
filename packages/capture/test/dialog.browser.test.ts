@@ -8,7 +8,7 @@ import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fixturePageIds, lockedPageIds } from "../../shared/test/fixture-pages.ts";
 import type { Environment } from "@vedilo/shared";
-import { captureTree, dialogFocusProbe, MemoryEvidenceStore, observeDialogFocus, type DialogFocusProbe, type ObserveContext } from "../src/index.ts";
+import { captureStep, captureTree, dialogFocusProbe, focusByKeyboard, MemoryEvidenceStore, observeDialog, observeDialogFocus, type DialogFocusProbe, type ObserveContext } from "../src/index.ts";
 import { keyOf, launch, openHtml } from "./helpers.ts";
 
 let browser: Browser;
@@ -164,5 +164,56 @@ describe(`dialog-focus probe over the ${FIXTURE_IDS.length} fixture pages`, () =
       ["fx-07", { modal: true, focusInside: true, closedByEscape: false, focusReturned: null }],
       ["fx-38", { modal: true, focusInside: true, closedByEscape: true, focusReturned: false }],
     ]);
+  });
+});
+
+// A button that submits its form and loads a new page, as Apply, Search or Subscribe buttons do
+// (review of PR 302): the key press's navigation comes while the step waits for its signal or reads
+// the tree. The step waits for the new document, and the dialog probes find no dialog there, never
+// an error from the old document going mid-read. The server answers after 0 ms to 2 s.
+describe("a button whose Enter submits its form and loads a new page", () => {
+  const APPLY = `<main><form action="/" method="get"><label>Plan <select name="plan"><option>Starter</option><option>Team</option></select></label> <button type="submit">Apply plan</button></form><button type="button">Create account</button></main>`;
+  const openDelayed = async (delayMs: number) => {
+    const opened = await openHtml(browser, APPLY);
+    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Test page</title></head><body>${APPLY}<p>Plan applied.</p></body></html>`;
+    await opened.page.route(/\?plan=/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      await route.fulfill({ status: 200, contentType: "text/html", body: html });
+    });
+    return opened;
+  };
+  const DELAYS = [0, 50, 200, 800, 2000];
+
+  it("reads the new document once it has loaded, with the signal navigation", { timeout: 120_000 }, async () => {
+    for (const delayMs of DELAYS) {
+      const { page: tab, close } = await openDelayed(delayMs);
+      try {
+        const tree = await captureTree(tab);
+        const attempt = await focusByKeyboard(tab, keyOf(tree.snapshot, "button", "Apply plan"), tree);
+        expect(attempt.reached).toBe(true);
+        const step = await captureStep(tab, () => tab.keyboard.press("Enter"), { before: attempt.tree });
+        expect(step.settle.signal, `${delayMs} ms`).toBe("navigation");
+        expect(Object.values(step.after.snapshot.nodes).some((node) => node.text === "Plan applied." || node.name === "Plan applied."), `${delayMs} ms`).toBe(true);
+      } finally {
+        await close();
+      }
+    }
+  });
+
+  it("is no dialog for the dialog-focus probe and the open-dialog step, whatever the delay", { timeout: 180_000 }, async () => {
+    for (const delayMs of DELAYS) {
+      for (const probe of ["dialog-focus", "open-dialog"] as const) {
+        const { page: tab, close } = await openDelayed(delayMs);
+        try {
+          const tree = await captureTree(tab);
+          const opener = keyOf(tree.snapshot, "button", "Apply plan");
+          const context: ObserveContext = { runId: "run_dialog_test", flowId: "f-dialog", scenario: probe, evidence: new MemoryEvidenceStore("run_dialog_test"), environment: ENVIRONMENT, steps: 0 };
+          const run = probe === "dialog-focus" ? await dialogFocusProbe(tab, opener, { tree }) : await observeDialog(tab, context, opener, tree);
+          expect(run, `${probe}, ${delayMs} ms`).toBeNull();
+        } finally {
+          await close();
+        }
+      }
+    }
   });
 });

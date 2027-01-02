@@ -47,8 +47,8 @@ const SCENARIO_RULES: Record<Scenario, string[]> = {
     "rule.contrast.non-text",
     "rule.targets.minimum-size",
   ],
-  "keyboard-traversal": ["rule.keyboard.operable", "rule.focus.order", "rule.focus.visible", "rule.focus.not-obscured", "rule.keyboard.widget-keys", "rule.controls.state-exposed"],
-  "fill-form": ["rule.keyboard.operable", "rule.auth.paste-allowed"],
+  "keyboard-traversal": ["rule.keyboard.operable", "rule.focus.order", "rule.focus.visible", "rule.focus.not-obscured", "rule.keyboard.widget-keys", "rule.controls.state-exposed", "rule.context.on-focus"],
+  "fill-form": ["rule.keyboard.operable", "rule.auth.paste-allowed", "rule.context.on-input"],
   "empty-submit": ["rule.forms.error-described-in-text", "rule.forms.error-associated", "rule.forms.error-suggestion", "rule.status.message-announced", "rule.focus.order"],
   "invalid-submit": ["rule.forms.error-described-in-text", "rule.forms.error-associated", "rule.forms.error-suggestion", "rule.status.message-announced", "rule.focus.order"],
   "valid-submit": ["rule.status.message-announced", "rule.focus.order", "rule.keyboard.operable"],
@@ -143,8 +143,9 @@ export function planFor(snapshot: A11ySnapshot, options: PlannerOptions): Plan {
       );
     });
 
-  // 2. keyboard-traversal: the tab sequence, focus styles and obscured focus, then the keys of each
-  //    tab list, listbox, combobox and menu button (the probe finds them itself, decision 0059).
+  // 2. keyboard-traversal: the tab sequence, focus styles, obscured focus and a change of context
+  //    when focus lands on a stop (3.2.1), then the keys of each tab list, listbox, combobox and menu
+  //    button (the probe finds them itself, decision 0059).
   flows.push(
     flow("keyboard-traversal", "keyboard-traversal", "Move through the view with Tab and Shift+Tab", [
       step("s1", "keyboard-traversal", { intent: "Tab through every focusable element until focus cycles", action: { type: "probe", probe: "tab-sequence" }, risk: "read" }),
@@ -154,8 +155,15 @@ export function planFor(snapshot: A11ySnapshot, options: PlannerOptions): Plan {
 
   if (hasFields) {
     // 3. fill-form: every field reached with Tab and given a value by purpose; paste is probed on
-    //    password and one-time-code fields first.
-    flows.push(flow("fill-form", "fill-form", "Fill every field by keyboard", [step("s1", "fill-form", { intent: "Fill the form by keyboard, probing paste on secret fields", action: { type: "fill-view", variant: "valid", pasteProbe: true }, risk: "type" })]));
+    //    password and one-time-code fields first. Then each select, radio group and checkbox is changed
+    //    with one key and put back, watching for a change of context (3.2.2). Last, because a change
+    //    that loads a new document ends the flow.
+    flows.push(
+      flow("fill-form", "fill-form", "Fill every field by keyboard", [
+        step("s1", "fill-form", { intent: "Fill the form by keyboard, probing paste on secret fields", action: { type: "fill-view", variant: "valid", pasteProbe: true }, risk: "type" }),
+        step("s2", "fill-form", { intent: "Change each select, radio group and checkbox by keyboard and put it back", action: { type: "probe", probe: "input-change" }, risk: "submit" }),
+      ]),
+    );
   }
 
   if (submitKey || hasFields) {

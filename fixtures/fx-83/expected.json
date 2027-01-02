@@ -1,0 +1,28 @@
+{
+  "fixture": "fx-83",
+  "title": "fx-01 whose Password field opens a Password tips window when it gets focus",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-83.d1",
+      "wcag": "3.2.1",
+      "verdict": "suspected_failure",
+      "rule": "rule.context.on-focus",
+      "severity": "serious",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "textbox",
+          "name": "Password"
+        }
+      ],
+      "scenarios": [
+        "keyboard-traversal"
+      ],
+      "note": "A focus listener on the Password field opens a new window, Password tips, each time the field gets focus, so Tab alone opens a new view: a change of context on focus (F52's pattern on a field). Focus stays on the field in the page, so it can still be typed in. Suspected: the probe can't tell whether the user was told of it beforehand."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

@@ -8,7 +8,7 @@
 #   vediloCan: flag    Vedilo can at most flag it; a person must check it (personReason, lookAt).
 # A new rule also edits this list and bumps `version`; so does any other change to it.
 format: ally-ai.criteria/v1
-version: 11
+version: 12
 criteria:
   - id: "1.1.1"
     title: Non-text Content
@@ -281,13 +281,13 @@ criteria:
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/on-focus
     vediloCan: settle
-    rules: []
+    rules: [rule.context.on-focus]
   - id: "3.2.2"
     title: On Input
     level: A
     url: https://www.w3.org/WAI/WCAG22/Understanding/on-input
     vediloCan: settle
-    rules: []
+    rules: [rule.context.on-input]
   - id: "3.2.3"
     title: Consistent Navigation
     level: AA
