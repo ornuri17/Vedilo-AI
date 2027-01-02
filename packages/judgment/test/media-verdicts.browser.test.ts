@@ -141,7 +141,7 @@ describe("1.2.2 end to end", () => {
     const plain = await runOn(`<figure>${VIDEO}</figure>`);
     const readBack = JSON.parse(JSON.stringify(plain.observations)) as Observation[];
     const port = model(answer("does_not_meet"));
-    expect(speechCaptions.run(readBack, RULES.get(speechCaptions)!, port.context)).toMatchObject([{ verdict: "inconclusive", observed: expect.stringContaining("aren't in memory") }]);
+    expect(speechCaptions.run(readBack, RULES.get(speechCaptions)!, port.context)).toMatchObject([{ verdict: "inconclusive", observed: expect.stringContaining("its transcript isn't in memory (the run's result was read back)") }]);
     expect(port.calls()).toBe(0);
   });
 

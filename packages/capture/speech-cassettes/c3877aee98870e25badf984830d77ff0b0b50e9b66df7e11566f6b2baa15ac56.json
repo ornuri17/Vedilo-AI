@@ -1,0 +1,9 @@
+{
+  "format": "vedilo.speech-cassette/v2",
+  "recipe": "speech-recipe/1: ffmpeg 16 kHz mono s16le, first 60 s, volumedetect silence below -60 dB; whisper-cli -nt -nf -l auto -ojf",
+  "model": "ggml-large-v3-turbo-q5_0.bin",
+  "audioMs": 1000,
+  "sourceMs": 1010,
+  "silent": false,
+  "words": []
+}

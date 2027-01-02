@@ -296,7 +296,8 @@ async function runFlow(plan: ValidPlan, flow: PlanFlow, planOrigin: string, deps
       }
       if (observed.offlineMs) {
         offlineMs += observed.offlineMs;
-        trace.reasoning.push(`${observed.offlineMs} ms of the step ran the transcriber, which the flow's wall budget doesn't count`);
+        // In seconds: the scrubber takes a run of six digits for a one-time code.
+        trace.reasoning.push(`${(observed.offlineMs / 1000).toFixed(1)} s of the step waited for or ran the transcriber, which the flow's wall budget doesn't count`);
       }
       tree = observed.tree;
       lastTree = tree;

@@ -76,8 +76,8 @@ describe("the transcriber's time and the flow's wall budget", () => {
     const speech = run.observations[0]!.browser.probes[0]!;
     expect(speech.kind === "speech" && speech.elements.map((element) => element.speech)).toEqual(["found"]);
     const [first, second] = run.traces;
-    const offline = first!.reasoning.map((line) => /^(\d+) ms of the step ran the transcriber, which the flow's wall budget doesn't count$/.exec(line)).find(Boolean);
-    expect(Number(offline?.[1])).toBeGreaterThanOrEqual(WHISPER_S * 1000);
+    const offline = first!.reasoning.map((line) => /^(\d+\.\d) s of the step waited for or ran the transcriber, which the flow's wall budget doesn't count$/.exec(line)).find(Boolean);
+    expect(Number(offline?.[1])).toBeGreaterThanOrEqual(WHISPER_S);
     expect(second!.guards.find((decision) => decision.guard === guards.budgets.id)).toMatchObject({ result: "pass" });
   });
 });
