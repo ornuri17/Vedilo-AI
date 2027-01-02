@@ -1,0 +1,38 @@
+id: rule.context.on-input
+version: 1
+wcag: ["3.2.2"]
+appliesWhen:
+  - the view has a select, a radio group or a checkbox (native or ARIA) that is visible and enabled in the top document, and the input-change probe changes each one with one key and puts it back
+preconditions:
+  - the input-change probe ran on the view with the in-page watch on, reached each control with Tab, changed it with one key (Space on a checkbox, an arrow on a select or a radio group), and put every value, focus and the scroll position back, or stopped at a new document
+  - a change that kept the document counts only when the probe made it happen again from the value it put back, and the page did nothing of the kind by itself in a 2.5 s wait with no key pressed
+requiredEvidence:
+  suspected_failure:
+    - changing the control's value moved focus on without another key press, opened a new page or window, submitted a form, or loaded a new document
+    - and the change happened again when the probe made the same change again, and the page made no such change by itself while no key was pressed (a new document can't be made again and is kept as it is)
+    - and the control has no description (aria-describedby on it, its radio group or its group) that may warn of the change
+  pass:
+    - changing each select, radio group and checkbox of the view by keyboard changed no context (focus stayed, no page opened or loaded, no form was submitted), with every such control changed and the watch whole; the view gets one pass that counts them
+acceptedImplementations:
+  - a select, radio group or checkbox whose change only updates content in the page, with focus left on it
+  - a separate button, such as Apply or Go, that the user presses to submit the choice
+  - a change of context the user was told of before using the control, in a description the control is tied to (read as inconclusive, since the check can't read what it says)
+notThisRule:
+  - a change of context when an element only gets focus (rule.context.on-focus, 3.2.1)
+  - a control that can't be reached or changed from the keyboard at all (rule.keyboard.operable, 2.1.1; rule.keyboard.widget-keys, 2.1.1)
+  - a control whose checked or selected state isn't exposed (rule.controls.state-exposed, 4.1.2)
+  - a step that pays or deletes with no review, confirmation or undo (rule.forms.error-prevention, 3.3.4)
+inconclusiveWhen:
+  - the change didn't happen again when the probe made the same change again, the page changed the context by itself in the wait with no key pressed, or the probe couldn't make the change again; the control gets an inconclusive that says which
+  - the control has a description, which may warn of the change; the check can't read what it says
+  - only the URL changed, with no new document (a fragment, the history API), since nothing says whether the page's meaning changed with it
+  - a new document loaded while the probe moved focus to a control, before any change it could tie it to
+  - no change changed the context, but a control wasn't changed (Tab didn't reach it, no key could put its value back, the probe stopped first, or it is past the probe's cap of 20), a key changed nothing, or the in-page watch couldn't be put on; the view gets one inconclusive that says why, never a pass
+  - a view with no select, radio group or checkbox gets no result, since the rule doesn't apply there
+limitations:
+  - the probe can't read a warning the page gives in its own text, nor tell whether the user expects the change, and a new document can't be made again to tie it to the key, so phase 1 caps a failure at suspected; a person confirms the change wasn't announced beforehand
+  - text fields aren't changed, and a value no key can put back (a radio group with nothing checked, a select on a disabled option, a mixed checkbox) is never changed
+  - only controls in the top document are changed; controls inside a frame aren't
+  - a native alert on change isn't recorded, and a modal dialog that opens inside the page is content, not a new view
+  - the probe waits 300 ms after each key, so a change that comes later is missed
+minEvidenceStrength: browser_interaction

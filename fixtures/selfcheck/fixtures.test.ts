@@ -2662,3 +2662,148 @@ describe("contrast and target size fixtures (1.4.3, 1.4.11 and 2.5.8, issue #202
     });
   }
 });
+
+describe("change of context fixtures (3.2.1 and 3.2.2, issue #203)", () => {
+  // Read from each page with plain Playwright: the windows its context opens, the requests and new
+  // documents a key press starts, and where focus is, not capture's change-of-context watch or the
+  // checks. Each page is fx-01 plus one change (fx-84 for fx-85), and taking that change out gives
+  // fx-01 back byte for byte.
+  const page = (id: string) => readFileSync(join(FIXTURES_DIR, id, "index.html"), "utf8");
+  const FX01 = page("fx-01");
+  const swap = (text: string, from: string, to: string) => {
+    expect(text.split(from), from).toHaveLength(2);
+    return text.replace(from, () => to);
+  };
+  const STYLE_END = "</style>";
+  const SCRIPT_END = "</script>\n</body>";
+  const STATUS = '  <div id="signup-status" class="status" role="status"></div>\n';
+  const TIPS_JS = `  document.getElementById("password").addEventListener("focus", () => {
+    const tips = window.open("", "_blank", "popup,width=420,height=320");
+    if (!tips) return;
+    tips.document.title = "Password tips";
+    tips.document.body.innerHTML = "<h1>Password tips</h1><p>Use at least 8 characters, including a number. A short sentence is easy to remember and hard to guess.</p>";
+  });
+`;
+  const PLAN_CSS = `  .plan-form { margin-bottom: 16px; }
+  select { display: block; width: 100%; padding: 10px 12px; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+`;
+  const APPLY_CSS = "  .plan-form .secondary { margin-top: 12px; }\n";
+  const plan = (apply: boolean) => `  <form id="plan-form" class="plan-form" action="index.html" method="get">
+    <label for="plan">Plan</label>
+    <select id="plan" name="plan">
+      <option value="free">Free</option>
+      <option value="team">Team</option>
+      <option value="business">Business</option>
+    </select>
+${apply ? '    <button type="submit" class="secondary">Apply plan</button>\n' : ""}  </form>
+`;
+  const PLAN_JS = '  document.getElementById("plan").addEventListener("change", (event) => event.target.form.submit());\n';
+
+  it("each page is fx-01 with only its change", () => {
+    expect(swap(page("fx-83"), TIPS_JS + SCRIPT_END, SCRIPT_END)).toBe(FX01);
+    const fx84 = swap(swap(swap(page("fx-84"), PLAN_CSS + STYLE_END, STYLE_END), plan(false) + STATUS, STATUS), PLAN_JS + SCRIPT_END, SCRIPT_END);
+    expect(fx84).toBe(FX01);
+    expect(swap(swap(page("fx-85"), PLAN_CSS + APPLY_CSS + STYLE_END, STYLE_END), plan(true) + STATUS, STATUS)).toBe(FX01);
+  });
+
+  /** What a page does from now on: the windows it opens and the main frame's navigation requests. */
+  function watchContext(p: Page) {
+    const windows: Page[] = [];
+    const navigations: { method: string; url: string }[] = [];
+    p.context().on("page", (opened) => windows.push(opened));
+    p.on("request", (request) => {
+      if (request.isNavigationRequest() && request.frame() === p.mainFrame()) navigations.push({ method: request.method(), url: request.url() });
+    });
+    return { windows, navigations };
+  }
+  /** Marks the document, so a new one that loads is told apart from the same one at a new URL. */
+  const markDocument = (p: Page) => p.evaluate(() => Object.assign(window, { documentMark: "before" }));
+  const sameDocument = (p: Page) => p.evaluate(() => (window as unknown as { documentMark?: string }).documentMark === "before");
+  const focusedId = (p: Page) => p.evaluate(() => document.activeElement?.id ?? "");
+  const FX01_TABS = ["full-name", "email", "password", "tips", "open-terms", "Create account", "Privacy", "Help", "Contact"];
+
+  for (const viewport of VIEWPORTS) {
+    it(`fx-83 at ${viewport.width}: Tab onto Password opens a Password tips window every time, focus stays on the field and it takes typing; fx-01's opens none`, async () => {
+      await withFixture("fx-83", async (p) => {
+        const watch = watchContext(p);
+        expect(await tabSequence(p, 2)).toEqual(["full-name", "email"]);
+        expect(watch.windows).toHaveLength(0);
+        await p.keyboard.press("Tab");
+        await expect.poll(() => watch.windows.length).toBe(1);
+        const tips = watch.windows[0]!;
+        await expect.poll(() => tips.title()).toBe("Password tips");
+        expect(await tips.locator("h1").innerText()).toBe("Password tips");
+        expect(await focusedId(p)).toBe("password");
+        await p.keyboard.type("engine1843");
+        expect(await p.locator("#password").inputValue()).toBe("engine1843");
+        // Back to Work email and onto Password again: another window opens.
+        await p.keyboard.press("Shift+Tab");
+        expect(await focusedId(p)).toBe("email");
+        await p.keyboard.press("Tab");
+        await expect.poll(() => watch.windows.length).toBe(2);
+        expect(await focusedId(p)).toBe("password");
+        // The rest of the Tab order is fx-01's, and no other stop opens a window or loads a page.
+        expect(await tabSequence(p, 6)).toEqual(FX01_TABS.slice(3));
+        expect(watch.windows).toHaveLength(2);
+        expect(watch.navigations).toEqual([]);
+      }, viewport);
+      await withFixture("fx-01", async (p) => {
+        const watch = watchContext(p);
+        expect(await tabSequence(p, 9)).toEqual(FX01_TABS);
+        await p.waitForTimeout(300);
+        expect(watch.windows).toHaveLength(0);
+      }, viewport);
+    });
+
+    it(`fx-84 at ${viewport.width}: the Plan select is the first Tab stop, with no description, and ArrowDown on it submits its form, loading a new page with ?plan=team`, async () => {
+      await withFixture("fx-84", async (p) => {
+        const watch = watchContext(p);
+        const start = p.url();
+        expect(await tabSequence(p, 10)).toEqual(["plan", ...FX01_TABS]);
+        expect(await p.getByRole("combobox", { name: "Plan", exact: true }).count()).toBe(1);
+        expect(await attribute(p, "#plan", "aria-describedby")).toBeNull();
+        expect(await p.locator("#plan-form button, #plan-form input").count()).toBe(0);
+        await markDocument(p);
+        expect(await tabTo(p, "#plan")).toBe(true);
+        expect(await p.locator("#plan").inputValue()).toBe("free");
+        await p.keyboard.press("ArrowDown");
+        await p.waitForURL(/\/fx-84\/index\.html\?plan=team$/);
+        await p.waitForLoadState("load");
+        expect(watch.navigations).toEqual([{ method: "GET", url: `${start}?plan=team` }]);
+        expect(await sameDocument(p)).toBe(false);
+        expect(watch.windows).toHaveLength(0);
+      }, viewport);
+    });
+
+    it(`fx-85 at ${viewport.width}: ArrowDown on the Plan select only changes its value, with focus left on it; Apply plan sends the choice`, async () => {
+      await withFixture("fx-85", async (p) => {
+        const watch = watchContext(p);
+        const start = p.url();
+        expect(await tabSequence(p, 11)).toEqual(["plan", "Apply plan", ...FX01_TABS]);
+        expect(await p.locator("#plan").evaluate((element) => (element as HTMLSelectElement).onchange)).toBeNull();
+        await markDocument(p);
+        expect(await tabTo(p, "#plan")).toBe(true);
+        await p.keyboard.press("ArrowDown");
+        expect(await p.locator("#plan").inputValue()).toBe("team");
+        await p.waitForTimeout(1000);
+        expect(await focusedId(p)).toBe("plan");
+        expect(p.url()).toBe(start);
+        expect(await sameDocument(p)).toBe(true);
+        expect(watch.navigations).toEqual([]);
+        expect(watch.windows).toHaveLength(0);
+        // The tips checkbox changes nothing else either.
+        expect(await tabTo(p, "#tips")).toBe(true);
+        await p.keyboard.press("Space");
+        expect(await p.locator("#tips").isChecked()).toBe(true);
+        await p.waitForTimeout(500);
+        expect(await focusedId(p)).toBe("tips");
+        expect(watch.navigations).toEqual([]);
+        // Apply plan, pressed, sends it.
+        expect(await tabTo(p, "#plan-form button")).toBe(true);
+        await p.keyboard.press("Enter");
+        await p.waitForURL(/\/fx-85\/index\.html\?plan=team$/);
+        expect(watch.navigations).toEqual([{ method: "GET", url: `${start}?plan=team` }]);
+      }, viewport);
+    });
+  }
+});

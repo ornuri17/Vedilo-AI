@@ -270,7 +270,8 @@ function buildFlows(snapshot: A11ySnapshot, facts: ViewFacts, held: readonly Sou
     });
   }
 
-  // keyboard-traversal: the tab sequence, then the keys of each widget the widget-keys probe finds.
+  // keyboard-traversal: the tab sequence, which also watches for a change of context when focus lands
+  // on a stop (3.2.1), then the keys of each widget the widget-keys probe finds.
   if (planned("keyboard-traversal")) {
     add("keyboard-traversal", "keyboard-traversal", [
       step("s1", "keyboard-traversal", { intent: "Tab through every focusable element until focus cycles", action: { type: "probe", probe: "tab-sequence" }, risk: "read" }),
@@ -279,7 +280,12 @@ function buildFlows(snapshot: A11ySnapshot, facts: ViewFacts, held: readonly Sou
   }
 
   if (planned("fill-form") && hasFields) {
-    add("fill-form", "fill-form", [step("s1", "fill-form", { intent: "Fill the form by keyboard, probing paste on secret fields", action: { type: "fill-view", variant: "valid", pasteProbe: true }, risk: "type" })]);
+    // The fields filled by keyboard, then each select, radio group and checkbox changed with one key
+    // and put back (3.2.2), last, because a change that loads a new document ends the flow.
+    add("fill-form", "fill-form", [
+      step("s1", "fill-form", { intent: "Fill the form by keyboard, probing paste on secret fields", action: { type: "fill-view", variant: "valid", pasteProbe: true }, risk: "type" }),
+      step("s2", "fill-form", { intent: "Change each select, radio group and checkbox by keyboard and put it back", action: { type: "probe", probe: "input-change" }, risk: "submit" }),
+    ]);
   }
 
   // Submits, whenever the view has fields or a submit control, as in the reference planner. With

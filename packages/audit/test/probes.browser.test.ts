@@ -372,7 +372,7 @@ describe("the widgets probe", () => {
 });
 
 describe("the inputs probe (decision #96)", () => {
-  it("runs only when named, puts the page back and judges nothing until its rule is in kb/rules", async () => {
+  it("runs only when named, puts the page back and passes 3.2.2 on a select that changes no context (#203)", async () => {
     const page = await openPage(FORM.replace("<h1>", `<label>Plan <select name="plan"><option>Basic</option><option>Team</option></select></label><h1>`));
     const before = await prepareForm(page);
     const plain = await audit(page, at("inputs-plain"));
@@ -388,6 +388,10 @@ describe("the inputs probe (decision #96)", () => {
     expect(result.flow.status).toBe("completed");
     expect(result.probes).toEqual({ ran: ["inputs"], focusRestored: true, scrollRestored: true, fieldsRestored: true });
     expect(result.findings.map((finding) => finding.rule.id).sort()).toEqual(plain.findings.map((finding) => finding.rule.id).sort());
+    // Without the probe 3.2.2 is not tested, with why; with it, the select is changed and put back, and it passes.
+    expect(plain.notTested.find((entry) => entry.ruleId === "rule.context.on-input")?.reason).toMatch(/^needs the opt-in input-change probe/);
+    expect(result.notTested.map((entry) => entry.ruleId)).not.toContain("rule.context.on-input");
+    expect(result.coverage.filter((entry) => entry.ruleId === "rule.context.on-input").map((entry) => [entry.wcag, entry.outcome])).toEqual([["3.2.2", "pass"]]);
   });
 });
 

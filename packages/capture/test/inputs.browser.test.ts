@@ -447,7 +447,7 @@ describe("the change-of-context record over the fixture pages", () => {
           try {
             const { sequence } = await keyboardTraversal(first.page);
             // Nothing happened, so the result has exactly the fields it had before the record.
-            tab = JSON.stringify(sequence).match(/contextChange|contextNotWatched/) ? JSON.stringify(sequence.stops.filter((stop) => stop.contextChange)) : "none";
+            tab = JSON.stringify(sequence).match(/contextChange|contextNotWatched/) ? JSON.stringify(sequence.stops.filter((stop) => stop.contextChange).map((stop) => stop.contextChange)) : "none";
           } finally {
             await first.close();
           }
@@ -467,12 +467,21 @@ describe("the change-of-context record over the fixture pages", () => {
     }));
     outcomes.sort((a, b) => a.id.localeCompare(b.id));
     expect(outcomes.filter((outcome) => outcome.error)).toEqual([]);
-    for (const outcome of outcomes) expect(outcome.tab, outcome.id).toBe("none");
-    // No fixture page changes the context on input: each one with a checkbox changes it and puts it
-    // back, and no control is skipped. A new result here needs a look before the rules land
-    // (decision 0007 if a frozen fixture fails one).
+    // Only fx-83, seeded for 3.2.1, changes the context on focus: its Password field opens a window
+    // (issue #203). A new result here needs a look (decision 0007 if a frozen fixture fails a rule).
+    const onFocus: Record<string, string> = { "fx-83": JSON.stringify([{ newPages: 1 }]) };
+    for (const outcome of outcomes) expect(outcome.tab, outcome.id).toBe(onFocus[outcome.id] ?? "none");
+    // No other fixture page changes the context on input: each one with a checkbox changes it and
+    // puts it back, and no control is skipped.
     // fx-59 swaps fx-01's checkbox for card fields and fx-60 is fx-36 with a delete section (issue #181).
     const noControl = new Set(["fx-20", "fx-23", "fx-25", "fx-26", ...Array.from({ length: 10 }, (_, index) => `fx-${34 + index}`), "fx-59", "fx-60"]);
-    for (const outcome of outcomes) expect(outcome.inputs, outcome.id).toEqual([noControl.has(outcome.id) ? "changes= skipped=" : "changes=checkbox:true skipped="]);
+    // fx-84, seeded for 3.2.2, has a Plan select whose change submits its form and loads the page
+    // again, so the probe stops there; fx-85, its correct alternative, changes the select and the
+    // checkbox and puts both back (issue #203).
+    const onInput: Record<string, string> = {
+      "fx-84": `changes=select:true:${JSON.stringify({ url: { sameOrigin: true, newDocument: true } })} skipped=checkbox:stopped navigated`,
+      "fx-85": "changes=select:true,checkbox:true skipped=",
+    };
+    for (const outcome of outcomes) expect(outcome.inputs, outcome.id).toEqual([onInput[outcome.id] ?? (noControl.has(outcome.id) ? "changes= skipped=" : "changes=checkbox:true skipped=")]);
   });
 });

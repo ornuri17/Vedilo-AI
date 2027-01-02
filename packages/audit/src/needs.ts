@@ -94,6 +94,11 @@ export const NEEDS: Record<string, readonly Need[]> = {
   "rule.contrast.text-minimum": ["view"],
   "rule.contrast.non-text": ["view"],
   "rule.targets.minimum-size": ["view"],
+  // A change of context when focus lands on a Tab stop is watched by the keyboard probe's Tab walk;
+  // one when a select, radio group or checkbox changes, by the opt-in input-change probe (decision
+  // #96, issue #203).
+  "rule.context.on-focus": ["keyboard"],
+  "rule.context.on-input": ["inputs"],
   // rule.forms.error-prevention (3.3.4) judges the executor's pay and delete tags, which only a planned
   // run reads, so it is in NOT_OFFERED (probes.ts) too (issue #181).
 };

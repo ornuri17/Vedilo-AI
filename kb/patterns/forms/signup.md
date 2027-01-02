@@ -6,7 +6,7 @@ provenance:
   author: engineer
   derivedFrom: [reference planner scenario-to-rule map, fixtures/harness/src/planner.ts]
 status: active
-version: 1
+version: 2
 signals:
   - purpose: new-password
     weight: 0.5
@@ -25,6 +25,7 @@ intents:
     rules:
       - rule.keyboard.operable
       - rule.auth.paste-allowed
+      - rule.context.on-input
   - scenario: valid-submit
     goal: Complete the form with valid values
     requires: [has-fields]
@@ -48,6 +49,6 @@ A form that creates an account: it asks for a new password, usually an email, an
 
 **Scenarios.** Validation (empty and malformed submits) comes from `forms/validation.md`, and the initial state, keyboard traversal and dialogs from `views/any-view.md`.
 
-- **Fill.** Every field is reached with Tab and given a value by its purpose; paste is probed on password and one-time-code fields first.
+- **Fill.** Every field is reached with Tab and given a value by its purpose; paste is probed on password and one-time-code fields first. Then each select, radio group and checkbox is changed with one key and put back: a change of its value should not move focus, open a page, submit the form or load a new one (3.2.2).
 - **Valid submit.** Fill with valid values and submit. The success should be announced, focus should go somewhere sensible, and the whole flow should work by keyboard.
 - **Next step.** When the submit replaces the fields with a new step, that step is filled and submitted in turn until the form stops asking. A later step should not ask again for what an earlier one was given.

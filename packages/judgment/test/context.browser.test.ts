@@ -1,7 +1,7 @@
 // The 3.2.1 and 3.2.2 checks on real pages driven through the tab walk and the input-change probe
 // (decision #96, review of PR #189): a change of context that a page timer makes, or that a focus
 // trap's guard makes, is never a suspected failure, and one the element's own handler makes still is.
-// The rules aren't in kb/rules yet, so the checks run with test rules, as in context.test.ts.
+// The checks run with test rules, as in context.test.ts, so a later rule version doesn't move them.
 
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

@@ -11,6 +11,27 @@
       ],
       "passes": []
     },
+    "rule.context.on-focus": {
+      "fixtures": [
+        "fx-83"
+      ],
+      "defects": [
+        "fx-83.d1"
+      ],
+      "passes": []
+    },
+    "rule.context.on-input": {
+      "fixtures": [
+        "fx-84",
+        "fx-85"
+      ],
+      "defects": [
+        "fx-84.d1"
+      ],
+      "passes": [
+        "fx-85.p1"
+      ]
+    },
     "rule.contrast.non-text": {
       "fixtures": [
         "fx-79"

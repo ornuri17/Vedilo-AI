@@ -1,12 +1,12 @@
 // The 3.2.1 and 3.2.2 checks on hand-built tab sequences and input-change probes (decision #96).
-// Their rules aren't in kb/rules yet, so the tests define them here, and the checks are exported
-// but kept out of CHECKS.
+// The unit tests judge with rules defined here, so a later rule version doesn't move them; the
+// registration test reads kb/rules (#203).
 
 import { describe, expect, it } from "vitest";
 import type { ContextChange, InputChange, ProbeResult, Rule } from "@vedilo/shared";
-import { CHECKS } from "../src/index.ts";
+import { CHECKS, judge } from "../src/index.ts";
 import { CONTEXT_CHECKS, onFocus, onInput } from "../src/checks/context.ts";
-import { fakeObservation, fakeSnapshot } from "./fakes.ts";
+import { fakeObservation, fakeSnapshot, rules, severity } from "./fakes.ts";
 
 const rule = (id: string, wcag: string): Rule => ({
   id,
@@ -50,9 +50,23 @@ const inputRun = (probe: InputProbe) => onInput.run([observe(probe)], ON_INPUT);
 const verdicts = (results: ReturnType<typeof focusRun>) => results.map((entry) => [entry.verdict, entry.element?.key ?? null, entry.observed]);
 
 describe("the context checks", () => {
-  it("are exported and not in CHECKS, since their rules aren't loaded yet", () => {
+  it("are in CHECKS, each with its rule in kb/rules for the same criterion, and judge a real observation with it (#203)", () => {
     expect(CONTEXT_CHECKS.map((check) => check.ruleId)).toEqual(["rule.context.on-focus", "rule.context.on-input"]);
-    for (const check of CONTEXT_CHECKS) expect(CHECKS).not.toContain(check);
+    for (const [check, test] of [[onFocus, ON_FOCUS], [onInput, ON_INPUT]] as const) {
+      expect(CHECKS).toContain(check);
+      expect(rules.latest(check.ruleId)).toMatchObject({ version: check.ruleVersion, wcag: test.wcag, minEvidenceStrength: "browser_interaction" });
+      // Capped at suspected (docs/poc-spec.md): the rule defines no confirmed evidence.
+      expect(rules.latest(check.ruleId)!.requiredEvidence.confirmed_failure).toBeUndefined();
+    }
+    const observation = observe(
+      tabs({ stops: [{ key: "name", contextChange: { newPages: 1 } }, { key: "email" }] }),
+      inputs({ changes: [change({ contextChange: { url: { sameOrigin: true, newDocument: true } } })], navigated: true }),
+    );
+    const judged = judge({ runId: "run_context", observations: [observation], checks: CONTEXT_CHECKS, rules, severity });
+    expect(judged.findings.map((finding) => [finding.rule.id, finding.verdict, finding.wcag, finding.element?.name, finding.severity])).toEqual([
+      ["rule.context.on-focus", "suspected_failure", ["3.2.1"], "Name", "serious"],
+      ["rule.context.on-input", "suspected_failure", ["3.2.2"], "Sort by", "serious"],
+    ]);
   });
 
   it("never emit more than suspected, and read only their own probe", () => {

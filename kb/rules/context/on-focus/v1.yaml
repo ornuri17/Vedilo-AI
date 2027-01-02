@@ -1,0 +1,37 @@
+id: rule.context.on-focus
+version: 1
+wcag: ["3.2.1"]
+appliesWhen:
+  - the tab-sequence probe moves focus through the view with Tab, and the change-of-context watch records what focus landing on each stop did
+preconditions:
+  - the tab-sequence probe ran on the view, with the in-page watch on (focus moved without a key press, a form submitted, a new page opened, the URL or document changed)
+  - a change that kept the document counts only when the probe made it happen again from the same element (focus put back where it was before the Tab, and Tab pressed again), and the page did nothing of the kind by itself in a 2.5 s wait with no key pressed
+requiredEvidence:
+  suspected_failure:
+    - when Tab put focus on a stop, focus moved on without a key press, a new page or window opened, a form was submitted, or a new document loaded
+    - and the change happened again when the probe pressed the same Tab again, and the page made no such change by itself while no key was pressed (a new document can't be made again and is kept as it is)
+    - or a Tab press loaded a new document before the probe could read where focus went, reported for the page and naming the stop before it
+  pass:
+    - focus landing on each stop of the walk changed no context (focus stayed, no page opened or loaded, no form was submitted), with every stop watched; the walk gets one pass that counts its stops
+acceptedImplementations:
+  - content that appears in the page when an element gets focus, with focus left on the element (a hint, a tooltip, an expanded menu)
+  - a container that passes focus to its first child, so focus stays inside it
+  - a focus trap's guard, an element with no control role, name or text that sends focus back into a dialog; it isn't a user interface component and gets no result
+  - a change of context that the user starts with Enter, Space or a click, not by focus alone
+notThisRule:
+  - a change of context when a control's value changes (rule.context.on-input, 3.2.2)
+  - focus that moves in an order that doesn't keep meaning, or a dialog that doesn't take focus (rule.focus.order, 2.4.3; rule.focus.dialog, 2.4.3)
+  - focus that can't leave a part of the page by keyboard (rule.keyboard.no-trap, 2.1.2)
+  - content that appears on focus and can't be kept or dismissed (rule.hover.content-on-hover, 1.4.13)
+  - an element focus never reaches, or can't be operated from the keyboard (rule.keyboard.operable, 2.1.1)
+inconclusiveWhen:
+  - the change didn't happen again when the probe made the same Tab press again, the page changed the context by itself in the wait with no key pressed, or the probe couldn't make the press again; the stop gets an inconclusive that says which
+  - only the URL changed, with no new document (a fragment, the history API), since nothing says whether the page's meaning changed with it
+  - no stop changed the context, but not every stop was watched (the walk hit its cap, Tab reached nothing, the in-page watch couldn't be put on, or focus went into a frame, whose controls the watch doesn't see), and the walk gets one inconclusive that says why, never a pass
+limitations:
+  - the probe can't tell whether the page told the user of the change beforehand, or whether the user expects it, and a new document can't be made again to tie it to the press, so phase 1 caps a failure at suspected; a person confirms that focus alone caused the change
+  - a modal dialog that opens inside the page is content, not a new view, and isn't recorded; nor is a native alert, which the browser automation dismisses
+  - focus moves inside a frame, and controls inside a frame, aren't watched
+  - a handler that moves focus more than about 250 ms after focus lands may be seen on the next stop; two one-shot page timers, one during the Tab and one during its replay, would be blamed on the element
+  - one element gets at most one result per walk, however often a walk that wraps visits it
+minEvidenceStrength: browser_interaction

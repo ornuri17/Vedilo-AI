@@ -1,0 +1,28 @@
+{
+  "fixture": "fx-84",
+  "title": "fx-01 with a Plan select in a form of its own, above the sign-up form, whose change submits that form",
+  "kind": "seeded",
+  "page": "index.html",
+  "defects": [
+    {
+      "id": "fx-84.d1",
+      "wcag": "3.2.2",
+      "verdict": "suspected_failure",
+      "rule": "rule.context.on-input",
+      "severity": "serious",
+      "scope": "elements",
+      "elements": [
+        {
+          "role": "combobox",
+          "name": "Plan"
+        }
+      ],
+      "scenarios": [
+        "fill-form"
+      ],
+      "note": "A change listener on the Plan select calls its form's submit(), so choosing another plan with an arrow key loads the page again (GET index.html?plan=...) with no button pressed and no warning: a change of context on input (F36's pattern). The select has no description. Suspected: the probe can't read a warning the page gives in its own text."
+    }
+  ],
+  "passes": [],
+  "testFailures": []
+}

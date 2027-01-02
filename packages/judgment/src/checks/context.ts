@@ -1,7 +1,6 @@
 // The checks for rule.context.on-focus v1 (3.2.1 On Focus) and rule.context.on-input v1 (3.2.2 On
 // Input), over the change-of-context record (decision #96): the tab-sequence probe's stops and the
-// input-change probe's changes. They are exported as CONTEXT_CHECKS but not in CHECKS: judge()
-// throws for a check whose rule isn't loaded, and the rule files land in their own card.
+// input-change probe's changes. CONTEXT_CHECKS is in CHECKS since the rule files landed (issue #203).
 //
 // 3.2.1, per tab sequence:
 // - A stop where focus landing changed the context (focus moved on without a key press, a popup
