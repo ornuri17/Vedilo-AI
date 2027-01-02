@@ -103,6 +103,8 @@ describe("the checks' place", () => {
       "rule.media.alternative-present@2", "rule.media.captions-present@2", "rule.media.description-or-alternative@2", "rule.media.audio-description@2",
     ]);
     expect([speechCaptions.verdictsFromRule, speechTranscript.verdictsFromRule]).toEqual([true, true]);
+    // The model can change 1.2.2's verdict, so the benchmark scores it as model-judged; it only flags 1.2.3 and 1.2.5.
+    expect([speechCaptions.modelFlagsOnly, captionsPresentV2.modelFlagsOnly]).toEqual([undefined, undefined]);
     expect(MEDIA_FRAMES_RULE).toEqual({ ruleId: speechCaptions.ruleId, ruleVersion: speechCaptions.ruleVersion });
   });
 });
@@ -316,6 +318,7 @@ describe("1.2.3 and 1.2.5: the shown-never-said flag", () => {
       const observations = page({ facts: factsFor(seen) });
       const plain = base.run(observations, rule);
       expect({ label, verdicts: plain.map((found) => found.verdict) }).toEqual({ label, verdicts: ["suspected_failure"] });
+      expect({ label, flagsOnly: seen.modelFlagsOnly }).toEqual({ label, flagsOnly: true });
       const [flagged] = seen.run(observations, rule, model(answer("does_not_meet", "does_not_meet")).context);
       expect(flagged!.verdict).toBe("suspected_failure");
       expect(flagged!.observed).toBe(plain[0]!.observed);

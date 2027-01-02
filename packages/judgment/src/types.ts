@@ -48,6 +48,12 @@ export interface Check {
    */
   modelOver?: readonly ProbeResult["kind"][];
   /**
+   * True for a check that uses the model only to add to a finding's assumptions and evidence, never to
+   * change a verdict (the 1.2.3 and 1.2.5 "shown, never said" flag, decision #286). The benchmark scores
+   * it as any other rule, not as a model-judged one.
+   */
+  modelFlagsOnly?: true;
+  /**
    * True for a check that gives a failure verdict only when its rule defines it, and steps down to
    * the next one the rule defines (decision #285): its `emits` may then list a failure verdict the rule
    * leaves out. Every result is still checked against the rule.

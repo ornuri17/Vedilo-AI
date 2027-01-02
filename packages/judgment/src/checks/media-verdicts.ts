@@ -335,6 +335,7 @@ export function withShownNeverSaid(base: Check): Check {
     ...base,
     usesModel: true,
     modelOver: ["media-frames"],
+    modelFlagsOnly: true,
     run(observations, rule, context) {
       const pages = pagesOf(observations);
       return base.run(observations, rule, context).map((found) => {
