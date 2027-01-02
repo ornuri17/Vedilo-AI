@@ -56,12 +56,22 @@ No frozen fixture fails a new rule (decision 0007). The only new failing verdict
 
 - **A native modal dialog.** A dialog opened with `showModal()` makes the page behind it inert, so the tree captured with it open leaves those elements out, and Tab can't leave it.
   - The walk keeps its tree from before such a dialog. A change and its stop are cited in it when the view no longer has them: the tab-sequence probe's `behindModal`.
-  - To make a change into such a dialog again, the walk presses Escape. The dialog gives focus back to the element that had it when it opened.
-    - When the page opens a modal dialog again as focus lands there, the change is made again, and the 2.5 s wait decides the rest.
-    - A dialog a page timer opened stays closed, and the Tab press is made again as before. So a timer is inconclusive, and the walk goes on through the fields behind the dialog.
-    - Escape was chosen because it is the key a person uses to close a modal dialog, and a trusted key press.
+  - Tying a change into such a dialog to the stop. Round 2 replaced the first approach, which took a dialog that opened again after Escape for the change made again, so a repeating page timer read suspected.
+    - The watch notes a focus event that fires while another element's focus or focusin event is still being dispatched. Only that element's own handlers can cause that, since no timer runs inside a dispatch. Such a move counts at once.
+    - Otherwise the walk presses Escape, which gives focus back to the element that had it when the dialog opened, and Shift+Tab right after, which takes focus off the element. A handler's pending timer may open the dialog once more; it then gives focus back to where focus was. Then the Tab press is made again as for any change.
+    - The 2.5 s wait then runs with the dialog closed and focus off the element. So a page timer that opens it again, one-shot or repeating, shows itself there.
+    - Escape and Shift+Tab were chosen because they are the keys a person uses, and trusted key presses.
+    - A handler that opens the dialog from a 0 ms timer opens it again before any key reaches the page, so the dialog is never closed with focus off the element. It reads inconclusive (not replayed), never a pass. Handlers 10 ms or more later read suspected.
   - A walk that ends with focus in a modal dialog the page opened during it (`endedInModal`) is never a pass: it is inconclusive, saying the walk was cut short.
-  - Pages tried: a load timer at 0.5, 1 and 2 s gives an inconclusive on the stop. A field's focus opening the dialog at once or 0, 50 and 200 ms later is suspected on that field. A dialog that Escape can't close ends the walk inconclusive.
+  - Pages tried:
+    - a load timer at 0.5, 1 and 2 s gives an inconclusive on the stop;
+    - a timer that opens the dialog again whenever it is closed, every 250 ms to 2 s, is never suspected, and the walk is no pass;
+    - a field's focus opening the dialog at once, or 10 to 200 ms later, is suspected on that field;
+    - a 0 ms timer is inconclusive, and so is a dialog that Escape can't close.
+  - The input-change probe closes such a dialog with Escape at these points: at the start of each control, after a change, after putting a value back and after the replay.
+    - So a change that opens one is judged like any other, and the page is put back.
+    - A dialog Escape can't close leaves the page not put back, a test failure.
+    - Pages tried: a select, a checkbox and a radio group whose change opens one at once and 100 ms later (suspected), and a page timer opening one while the probe runs (never suspected).
 - **A cancelled submit.** The watch keeps each submit event and reads `defaultPrevented` when the window closes. A submit the page let happen is `submitted` ("a form was sent"), as before. One the page prevented, with no form sent, is `submitHandled`: on its own it is inconclusive in both checks, never suspected.
   - Pages tried: a select, a checkbox and a radio group that call `requestSubmit()` on a form that prevents it, and a field whose focus does. Without `preventDefault()`, the select is still suspected.
   - The pointer-cancel probe (2.5.2) counts both as a submission, as it did before, since its finding is the function a pointer press completes, not a change of context.
