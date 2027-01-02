@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { dataUrlBytes, percentDecodeBytes, scrubTranscription, SPEECH_CASSETTE_FORMAT, SpeechCassetteStore, speechKey, speechModeFromEnv, speechSummary } from "../src/index.ts";
+import { dataUrlBytes, percentDecodeBytes, scrubTranscription, SPEECH_CASSETTE_FORMAT, SPEECH_MODEL, SPEECH_RECIPE, SpeechCassetteStore, speechKey, speechModeFromEnv, speechSummary } from "../src/index.ts";
 import { ffmpegArgs, findSpeechTools, maxVolumeDb, sourceDurationMs, transcribe, wavDurationMs, whisperArgs, wordsOf, type Transcription } from "../src/speech-run.ts";
 import { fakeTools, silentWav, SPOKEN } from "./speech-fakes.ts";
 
@@ -163,7 +163,30 @@ describe("transcript cassettes", () => {
     expect(JSON.stringify(read)).not.toContain("ada@example.com");
     const file = JSON.parse(readFileSync(store.path(key), "utf8")) as Record<string, unknown>;
     expect(file["format"]).toBe(SPEECH_CASSETTE_FORMAT);
-    expect(Object.keys(file).sort()).toEqual(["audioMs", "format", "key", "model", "recipe", "silent", "sourceMs", "words"]);
+    expect(Object.keys(file).sort()).toEqual(["audioMs", "format", "model", "recipe", "silent", "sourceMs", "words"]);
+  });
+
+  it("writes no line that agentd's pre-push hook takes for a secret (decision 305-speech-cassette-no-key-line)", () => {
+    // The hook refuses an added line with token, secret, password or key (any case) next to a run of 32 or more
+    // [A-Za-z0-9+/_-] characters that is all hex. The file name is the key, so the file must not repeat it.
+    const key = speechKey(Buffer.from("clip for the hook"));
+    store.writeFirst(key, transcription);
+    const lines = readFileSync(store.path(key), "utf8").split("\n");
+    const keyword = /token|secret|password|key/i;
+    const hexRuns = (line: string) => (line.match(/[A-Za-z0-9+/_-]{32,}={0,2}/g) ?? []).filter((run) => /^[0-9a-f]+={0,2}$/i.test(run));
+    expect(lines.length).toBeGreaterThan(3);
+    expect(lines.filter((line) => /key/i.test(line))).toEqual([]);
+    expect(lines.filter((line) => keyword.test(line) && hexRuns(line).length > 0)).toEqual([]);
+    expect(readFileSync(store.path(key), "utf8")).not.toContain(key);
+  });
+
+  it("refuses a v1 cassette, the shape that repeated its key, with the wrong-format error", () => {
+    const key = speechKey(Buffer.from("clip three"));
+    const v1 = { format: "vedilo.speech-cassette/v1", key, recipe: SPEECH_RECIPE, model: SPEECH_MODEL, ...scrubTranscription(transcription) };
+    writeFileSync(store.path(key), `${JSON.stringify(v1, null, 2)}\n`);
+    expect(() => store.read(key)).toThrow(/wrong format, recipe or model/);
+    expect(store.writeFirst(key, transcription)).toBe(false);
+    expect(JSON.parse(readFileSync(store.path(key), "utf8")).format).toBe("vedilo.speech-cassette/v1");
   });
 
   it("refuses a cassette that doesn't read", () => {
@@ -172,7 +195,7 @@ describe("transcript cassettes", () => {
     const file = store.path(key);
     const data = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
     writeFileSync(file, JSON.stringify({ ...data, recipe: "speech-recipe/0" }));
-    expect(() => store.read(key)).toThrow(/wrong format, key, recipe or model/);
+    expect(() => store.read(key)).toThrow(/wrong format, recipe or model/);
     writeFileSync(file, JSON.stringify({ ...data, words: [{ text: "x" }] }));
     expect(() => store.read(key)).toThrow(/malformed/);
     expect(() => store.path("not-a-key")).toThrow(/sha-256/);
