@@ -333,9 +333,11 @@ export async function keyboardTraversal(
   const replay = async (raw: RawContextChange, before: number | null): Promise<ContextChange["unconfirmed"]> => {
     const start = await watch.mark();
     try {
-      // A modal dialog the page opened since the walk began holds focus (showModal): the page behind
-      // it is inert, so Tab can't get back (review of PR 302).
-      if (raw.focus && (await watch.inNewModal())) {
+      // A modal dialog the page opened since the walk began (showModal) makes the page behind it
+      // inert, so Tab can't get back (review of PR 302). It does so wherever focus is: in the dialog,
+      // or on the document, where a Tab from the dialog's last element puts it when the dialog
+      // opened after the stop's window was read and before the next Tab went down (issue #308).
+      if (raw.focus && (await watch.newModalOpen())) {
         // Opened while focus landing on the element was still being handled: its own focus handlers
         // did it, since no timer can run inside that dispatch.
         if (await watch.movedInDispatch(raw.focus.from)) return undefined;
@@ -347,8 +349,8 @@ export async function keyboardTraversal(
         // key pressed runs with the dialog closed, so a page timer that opens it again shows itself
         // there, and only then does focus land on the element. A handler that opens the dialog again
         // before Shift+Tab reaches the page (a 0 ms timer) leaves no such moment: not replayed.
-        for (let round = 0; round < 3 && (await watch.inNewModal()); round++) {
-          await page.keyboard.press("Escape");
+        for (let round = 0; round < 3 && (await watch.newModalOpen()); round++) {
+          await page.keyboard.press("Escape"); // closes the top modal dialog, with focus in it or on the document
           await page.keyboard.press("Shift+Tab"); // inside the dialog when Escape didn't close it: focus stays in it
           await sleep(dwellMs);
         }
@@ -356,7 +358,7 @@ export async function keyboardTraversal(
           navigated = true;
           return "not-replayed";
         }
-        if (await watch.inNewModal()) return "not-replayed";
+        if (await watch.newModalOpen()) return "not-replayed";
       }
       // With the document holding focus, Tab goes on from where focus last was (an element that
       // blurred itself), not from the start: go round to the document first.

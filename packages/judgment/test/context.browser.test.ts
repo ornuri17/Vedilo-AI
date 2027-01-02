@@ -3,7 +3,7 @@
 // trap's guard makes, is never a suspected failure, and one the element's own handler makes still is.
 // The checks run with test rules, as in context.test.ts, so a later rule version doesn't move them.
 
-import type { Browser } from "playwright";
+import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { observeInputChange, observeTraversal } from "@vedilo/capture";
 import type { Rule } from "@vedilo/shared";
@@ -41,9 +41,10 @@ function verdicts(results: CheckResult[]): Record<string, string[]> {
   return out;
 }
 
-async function onFocusVerdicts(body: string): Promise<Record<string, string[]>> {
+async function onFocusVerdicts(body: string, beforeWalk?: (page: Page) => Promise<void>): Promise<Record<string, string[]>> {
   const page = await openHtml(browser, body);
   try {
+    await beforeWalk?.(page.page);
     const { observation } = await observeTraversal(page.page, page.context("keyboard-traversal"));
     return verdicts(onFocus.run([observation], ON_FOCUS));
   } finally {
@@ -185,8 +186,33 @@ describe("rule.context.on-focus with a native modal dialog (3.2.1)", () => {
     const results = await overCases(cases, (entry) => onFocusVerdicts(entry.body));
     for (const [name, byElement] of Object.entries(results)) {
       expect(suspected(byElement), name).toEqual([]);
-      expect(Object.values(byElement).flat(), name).toEqual(["inconclusive"]);
+      expect(Object.values(byElement).flat(), `${name}: ${JSON.stringify(byElement)}`).toEqual(["inconclusive"]);
     }
+  });
+
+  it("gives one inconclusive, on that stop, when the dialog opens after a stop was checked and before the next Tab (issue #308)", { timeout: 120_000 }, async () => {
+    // Where a page timer's showModal() lands depends on the runner's speed: here the page opens it
+    // at a set point, once, right before the Tab press made on F6, after the walk read F6's window.
+    // That Tab takes focus from the dialog's only button to the document. The replay closes the
+    // dialog there too, so the walk goes on through F7 to F12 and none of them gets a result (the
+    // stops themselves are checked in capture's context-windows test).
+    const openBeforeTabOn = (at: string, script: string) => async (page: Page) => {
+      const press = page.keyboard.press.bind(page.keyboard);
+      let done = false;
+      page.keyboard.press = async (key, options) => {
+        if (!done && key === "Tab" && (await page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? null)) === at) {
+          done = true;
+          await page.evaluate(script);
+        }
+        return press(key, options);
+      };
+    };
+    const cases = [
+      { name: "focus in the dialog", script: openModal },
+      { name: "focus on the document", script: `${openModal}; document.activeElement.blur()` },
+    ];
+    const results = await overCases(cases, (entry) => onFocusVerdicts(`<main>${fields(12)}</main>${NEWSLETTER}`, openBeforeTabOn("F6", entry.script)));
+    for (const [name, byElement] of Object.entries(results)) expect(byElement, name).toEqual({ F6: ["inconclusive"] });
   });
 
   const opensOnFocus = (handler: string) => `<main>${fields(3)}<input type="text" aria-label="Opens" onfocus="${handler}">${fields(2)}</main>${NEWSLETTER}`;
