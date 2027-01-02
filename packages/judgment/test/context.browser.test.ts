@@ -211,6 +211,26 @@ describe("rule.context.on-focus with a native modal dialog (3.2.1)", () => {
     expect(suspected(byElement)).toEqual([]);
     expect(Object.values(byElement).flat()).not.toContain("pass");
   });
+
+  it("is never a pass when the walk ends with a modal dialog open, with focus in it or on the document", { timeout: 300_000 }, async () => {
+    // Round 3 of the review of PR 302: walks whose only changes are guards (left out, since a guard
+    // isn't a control) end with the dialog open, and the page behind it inert, wherever focus is.
+    const guardTo = (id: string) => `<div tabindex="0" onfocus="document.getElementById('${id}').focus()"></div>`;
+    const twelveAndGuard = `<main>${fields(3)}${guardTo("f12")}${fields(8)}<input type="text" id="f12" aria-label="F12"></main>`;
+    const cookieTrap = `<a href="#behind">Behind</a><div role="dialog" aria-modal="true" aria-label="Cookies">${guardTo("last")}<button type="button" id="first">Accept</button><button type="button" id="last">Reject</button>${guardTo("first")}</div>`;
+    const opensTo = { dialog: openModal, document: `${openModal}; document.activeElement.blur()` };
+    const cases = [
+      ...[800, 1500, 2500].flatMap((ms) =>
+        Object.entries(opensTo).map(([focus, open]) => ({ name: `12 fields and a guard, modal at ${ms} ms, focus on the ${focus}`, body: `${twelveAndGuard}${NEWSLETTER}<script>setTimeout(() => { ${open} }, ${ms});</script>` })),
+      ),
+      ...Object.entries(opensTo).map(([focus, open]) => ({ name: `a guarded cookie banner, modal at 600 ms, focus on the ${focus}`, body: `${cookieTrap}${NEWSLETTER}<script>setTimeout(() => { ${open} }, 600);</script>` })),
+    ];
+    const results = await overCases(cases, (entry) => onFocusVerdicts(entry.body));
+    for (const [name, byElement] of Object.entries(results)) {
+      expect(suspected(byElement), name).toEqual([]);
+      expect(Object.values(byElement).flat(), name).not.toContain("pass");
+    }
+  });
 });
 
 // A submit the page cancels and handles itself (Turbo's auto-submit, requestSubmit() and a fetch)

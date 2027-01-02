@@ -62,7 +62,9 @@ No frozen fixture fails a new rule (decision 0007). The only new failing verdict
     - The 2.5 s wait then runs with the dialog closed and focus off the element. So a page timer that opens it again, one-shot or repeating, shows itself there.
     - Escape and Shift+Tab were chosen because they are the keys a person uses, and trusted key presses.
     - A handler that opens the dialog from a 0 ms timer opens it again before any key reaches the page, so the dialog is never closed with focus off the element. It reads inconclusive (not replayed), never a pass. Handlers 10 ms or more later read suspected.
-  - A walk that ends with focus in a modal dialog the page opened during it (`endedInModal`) is never a pass: it is inconclusive, saying the walk was cut short.
+  - A walk that ends with a modal dialog the page opened during it still open (`endedInModal`) is never a pass: it is inconclusive, saying the walk was cut short.
+    - Round 3: this asks whether any `:modal` element that wasn't open when the watch started is open, in the document or an open shadow root, not where focus is. The page behind an open modal is inert wherever focus is, so focus on the document (after Tab left a dialog with nothing more to focus, or the page blurred it) counted as a finished walk before.
+    - Tested with the watch itself, with focus in the dialog, on the document, in a dialog with nothing to focus, and in a shadow root; the old focus-only check reads false on the document cases. Also on pages of 12 fields with a guard and a cookie banner's guards, a modal at 0.6 to 2.5 s, focus left in it or blurred: none passes.
   - Pages tried:
     - a load timer at 0.5, 1 and 2 s gives an inconclusive on the stop;
     - a timer that opens the dialog again whenever it is closed, every 250 ms to 2 s, is never suspected, and the walk is no pass;

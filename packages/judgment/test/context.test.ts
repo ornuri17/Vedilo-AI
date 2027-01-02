@@ -244,9 +244,9 @@ describe("the review of PR 302: cancelled submits and native modal dialogs", () 
     ]);
   });
 
-  it("never passes a walk that ended inside a modal dialog the page opened, and says it was cut short", () => {
+  it("never passes a walk that ended with a modal dialog the page opened still open, and says it was cut short", () => {
     expect(verdicts(focusRun(tabs({ endedInModal: true })))).toEqual([
-      ["inconclusive", null, "no stop of the Tab walk changed the context, but the walk was cut short after 2 stops: focus ended inside a modal dialog the page opened during it, which Tab can't leave, so the controls behind it weren't all focused"],
+      ["inconclusive", null, "no stop of the Tab walk changed the context, but the walk was cut short after 2 stops: it ended with a modal dialog open that the page opened during it, which makes the page behind it inert, so the controls there weren't all focused"],
     ]);
   });
 

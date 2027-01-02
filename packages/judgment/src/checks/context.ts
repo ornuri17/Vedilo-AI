@@ -19,8 +19,8 @@
 //   where the page cancelled a form's submit and handled it itself (Turbo, a fetch): inconclusive,
 //   since nothing tells whether the page's meaning changed with it (review of PR 302).
 // - Nothing found, but not every stop was watched (the walk hit its cap, the in-page watch couldn't
-//   be put on, focus went into a frame, Tab reached nothing, or the walk ended inside a modal dialog
-//   the page opened during it, which Tab can't leave): inconclusive.
+//   be put on, focus went into a frame, Tab reached nothing, or the walk ended with a modal dialog
+//   the page opened during it still open, wherever focus was, as the page behind it is inert): inconclusive.
 // - A stop on an element behind such a modal is cited in the view from before it opened.
 // - Otherwise a pass for that walk.
 // 3.2.2, per input-change probe:
@@ -150,7 +150,7 @@ export const onFocus: Check = {
         if (probe.stops.length === 0) untested.push("Tab put focus on nothing in the page");
         if (probe.maxStopsReached) untested.push(`the walk stopped at its cap of ${plural(probe.stops.length, "stop")}, so later controls weren't focused`);
         if (probe.contextNotWatched) untested.push("the watch couldn't listen in the page, so focus moved inside a key press and submits weren't seen");
-        if (probe.endedInModal) untested.push(`the walk was cut short after ${plural(probe.stops.length, "stop")}: focus ended inside a modal dialog the page opened during it, which Tab can't leave, so the controls behind it weren't all focused`);
+        if (probe.endedInModal) untested.push(`the walk was cut short after ${plural(probe.stops.length, "stop")}: it ended with a modal dialog open that the page opened during it, which makes the page behind it inert, so the controls there weren't all focused`);
         const frames = probe.stops.filter((stop) => nodeOf(stop.key)?.role === "Iframe").length;
         if (frames > 0) untested.push(`focus went into ${plural(frames, "frame")}, whose controls the watch doesn't see`);
         const left = guards.size > 0 ? `; ${plural(guards.size, "focus guard")} (an element with no role, name or text that only passed focus on) ${guards.size === 1 ? "was" : "were"} left out, since a guard isn't a control` : "";

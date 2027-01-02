@@ -209,7 +209,7 @@ export type ProbeResult =
       maxStopsReached: boolean;
       contextNotWatched?: true;
       lastPressChange?: ContextChange;
-      /** Focus was inside a modal dialog (showModal) the page opened during the walk when the walk ended: Tab couldn't leave it, so the controls behind it weren't all focused. */
+      /** A modal dialog (showModal) the page opened during the walk was open when the walk ended, wherever focus was: the page behind it was inert, so its controls weren't all focused. */
       endedInModal?: true;
       /**
        * The view from before a modal dialog the page opened during the walk made the page behind it

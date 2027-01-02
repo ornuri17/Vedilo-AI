@@ -6375,7 +6375,7 @@
           "limitations": [
             "the probe can't tell whether the page told the user of the change beforehand, or whether the user expects it, and a new document can't be made again to tie it to the press, so phase 1 caps a failure at suspected; a person confirms that focus alone caused the change",
             "a dialog that opens inside the page is content, not a new view, and is recorded only when it takes focus from the stop; a native alert, which the browser automation dismisses, isn't recorded",
-            "a modal dialog whose own close opens another modal dialog is taken for the element the close gives focus back to",
+            "a handler that opens a modal dialog from a 0 ms timer opens it again as soon as the dialog gives focus back to the element, before any key reaches the page, so it can't be told from a page timer and reads inconclusive",
             "focus moves inside a frame, and controls inside a frame, aren't watched",
             "a handler that moves focus more than about 250 ms after focus lands may be seen on the next stop; two one-shot page timers, one during the Tab and one during its replay, would be blamed on the element",
             "one element gets at most one result per walk, however often a walk that wraps visits it"
@@ -6460,7 +6460,7 @@
             "the probe can't read a warning the page gives in its own text, nor tell whether the user expects the change, and a new document can't be made again to tie it to the key, so phase 1 caps a failure at suspected; a person confirms the change wasn't announced beforehand",
             "text fields, switches, sliders and listboxes that aren't a select aren't changed, and a value no key can put back (a radio group with nothing checked, a select on a disabled option, a mixed checkbox) is never changed",
             "only controls in the top document are changed; controls inside a frame aren't",
-            "a native alert on change isn't recorded, and a modal dialog that opens inside the page is content, not a new view",
+            "a native alert on change isn't recorded; a dialog that opens inside the page is content, not a new view, and is recorded only when it takes focus from the control; a modal dialog it opened is closed with Escape before the value is put back, and one Escape can't close leaves the page not put back, a test failure",
             "the probe waits 300 ms after each key, so a change that comes later is missed"
           ],
           "severity": "serious"

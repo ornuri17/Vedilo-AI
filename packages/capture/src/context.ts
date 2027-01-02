@@ -37,9 +37,21 @@ import { captureTree, type CapturedTree } from "./snapshot.ts";
 const INSTALL = `(() => {
   const log = { focus: [], submits: [], keys: [], held: [] };
   log.active = () => { const element = document.activeElement; return element && element !== document.body ? element : null; };
-  // The modal dialogs open when the watch started (showModal; the page behind one is inert), and
-  // whether focus is now inside one the page opened since, through shadow roots (review of PR 302).
-  log.modals = new Set(document.querySelectorAll(":modal"));
+  // The modal dialogs open when the watch started (showModal; the page behind one is inert), in the
+  // document and in open shadow roots; whether focus is now inside one the page opened since; and
+  // whether one the page opened since is open at all, wherever focus is (review of PR 302).
+  log.openModals = () => {
+    const found = [];
+    const roots = [document];
+    while (roots.length > 0) {
+      const root = roots.pop();
+      found.push(...root.querySelectorAll(":modal"));
+      for (const element of root.querySelectorAll("*")) if (element.shadowRoot) roots.push(element.shadowRoot);
+    }
+    return found;
+  };
+  log.modals = new Set(log.openModals());
+  log.newModalOpen = () => log.openModals().some((modal) => !log.modals.has(modal));
   log.inNewModal = () => {
     let element = document.activeElement;
     while (element && element.shadowRoot && element.shadowRoot.activeElement) element = element.shadowRoot.activeElement;
@@ -232,6 +244,11 @@ export interface ContextWatch {
    */
   inNewModal(): Promise<boolean>;
   /**
+   * Whether a modal dialog (showModal) that wasn't open when the watch started is open, wherever
+   * focus is: in it, on the document or on an inert element behind it. False when there is no in-page log.
+   */
+  newModalOpen(): Promise<boolean>;
+  /**
    * Whether focus moved on while the element's focus or focusin event was still being dispatched,
    * since the watch started: the page's own handlers for focus landing there moved it, at once, and
    * no timer can have. False when it went away or there is no in-page log.
@@ -308,6 +325,15 @@ export async function watchContext(page: Page): Promise<ContextWatch> {
       return result.value as [number, number];
     } catch {
       return null; // a new document: the log went with the old one
+    }
+  };
+  const askModal = async (question: "inNewModal" | "newModalOpen"): Promise<boolean> => {
+    if (!log) return false;
+    try {
+      const { result } = await cdp.send("Runtime.callFunctionOn", { functionDeclaration: `function () { return this.${question}(); }`, objectId: log, returnByValue: true });
+      return result.value === true;
+    } catch {
+      return false; // a new document
     }
   };
   const backendIdOf = async (objectId: string): Promise<number> => {
@@ -446,13 +472,10 @@ export async function watchContext(page: Page): Promise<ContextWatch> {
       return alone;
     },
     async inNewModal() {
-      if (!log) return false;
-      try {
-        const { result } = await cdp.send("Runtime.callFunctionOn", { functionDeclaration: "function () { return this.inNewModal(); }", objectId: log, returnByValue: true });
-        return result.value === true;
-      } catch {
-        return false; // a new document
-      }
+      return askModal("inNewModal");
+    },
+    async newModalOpen() {
+      return askModal("newModalOpen");
     },
     async movedInDispatch(element) {
       try {

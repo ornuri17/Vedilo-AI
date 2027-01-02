@@ -522,7 +522,9 @@ export async function keyboardTraversal(
       await pressTab();
       await finishPending(await focusedBackendId(page));
     }
-    if (!navigated && (await watch.inNewModal())) endedInModal = true;
+    // A modal dialog the page opened during the walk is still open, wherever focus is (in it, on the
+    // document): the page behind it is inert, so the walk couldn't reach the controls there.
+    if (!navigated && (await watch.newModalOpen())) endedInModal = true;
   } finally {
     await watch.stop();
   }
