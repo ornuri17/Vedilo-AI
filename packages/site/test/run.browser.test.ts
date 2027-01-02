@@ -111,8 +111,8 @@ describe("runSite", () => {
     const { results, file } = await run(`${server.origin}/`, { out: folder });
     expect(executed.full).toEqual(full);
     expect(executed.cut).toEqual(ids.filter((id) => !full.includes(id)));
-    // Each cut page still completed its initial-state flow, so it counts as tested.
-    for (const id of executed.cut) expect(byId(results, id).test!.flows).toEqual([{ id: "initial-state", scenario: "initial-state", status: "completed" }]);
+    // Each cut page still completed its initial-state flows (its media flow with nothing kept), so it counts as tested.
+    for (const id of executed.cut) expect(byId(results, id).test!.flows).toEqual([{ id: "initial-state", scenario: "initial-state", status: "completed" }, { id: "initial-state-media", scenario: "initial-state", status: "completed" }]);
 
     expect(results.templates).toEqual([{ id: "t1", representative: "/" }]);
     expect(results.coverage).toEqual({ pagesFound: 50, pagesTested: 50, templates: 1 });
@@ -157,7 +157,7 @@ describe("runSite", () => {
     for (const id of ["/a2", "/b2"]) {
       const test = byId(results, id).test!;
       expect(test.plan).toBe("initial-state");
-      expect(test.flows).toEqual([{ id: "initial-state", scenario: "initial-state", status: "completed" }]);
+      expect(test.flows).toEqual([{ id: "initial-state", scenario: "initial-state", status: "completed" }, { id: "initial-state-media", scenario: "initial-state", status: "completed" }]);
       expect(test.rules.map((rule) => rule.id)).not.toContain("rule.focus.visible");
     }
   }, 120_000);

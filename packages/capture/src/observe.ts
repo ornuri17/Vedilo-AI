@@ -35,6 +35,11 @@ export interface Observed {
   observation: Observation;
   /** The tree after the step, for choosing the next target. */
   tree: CapturedTree;
+  /**
+   * The time the step spent outside the browser, waiting for and running a program with caps of its
+   * own (the transcriber, decision 286-speech-flow-budget). The flow's wall budget doesn't count it.
+   */
+  offlineMs?: number;
 }
 
 const FIELD_ROLES = new Set(["textbox", "searchbox", "combobox", "spinbutton", "checkbox", "radio"]);

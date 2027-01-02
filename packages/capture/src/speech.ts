@@ -334,6 +334,11 @@ async function playAndStop(page: Page, media: MediaElementFacts, element: Speech
  * view's tree. Transcripts are scrubbed and held for takeTranscript; the result holds none.
  */
 export async function speechProbe(page: Page, tree: CapturedTree, options: SpeechOptions = {}): Promise<SpeechProbe> {
+  return (await timedSpeechProbe(page, tree, options)).probe;
+}
+
+/** speechProbe, and the time it waited for and ran the transcriber. */
+async function timedSpeechProbe(page: Page, tree: CapturedTree, options: SpeechOptions): Promise<{ probe: SpeechProbe; transcriberMs: number }> {
   const mode = options.mode ?? speechModeFromEnv();
   const env = options.env ?? process.env;
   const cassettes = options.cassettes ?? new SpeechCassetteStore();
@@ -342,7 +347,8 @@ export async function speechProbe(page: Page, tree: CapturedTree, options: Speec
   const maxBytes = options.maxBytes ?? MAX_SPEECH_BYTES;
   const facts = await readMediaAlternatives(page, tree);
   const elements: SpeechElement[] = [];
-  if (facts.elements.length === 0) return { kind: "speech", elements, evidence: [] };
+  const spent = { transcriberMs: 0 };
+  if (facts.elements.length === 0) return { probe: { kind: "speech", elements, evidence: [] }, transcriberMs: 0 };
 
   const seen: Response[] = [];
   const onResponse = (response: Response) => {
@@ -362,13 +368,13 @@ export async function speechProbe(page: Page, tree: CapturedTree, options: Speec
       else if (media.noSource) skip("no-source");
       else if (media.live || media.stream) skip("live");
       else if (media.hasAudio === false) skip("no-sound");
-      else elements.push(await tryElement(page, media, element, { mode, env, cassettes, caps, maxBytes, seen, watch }));
+      else elements.push(await tryElement(page, media, element, { mode, env, cassettes, caps, maxBytes, seen, watch, spent }));
     }
   } finally {
     page.off("response", onResponse);
     page.off("pageerror", onError);
   }
-  return { kind: "speech", elements, evidence: [] };
+  return { probe: { kind: "speech", elements, evidence: [] }, transcriberMs: spent.transcriberMs };
 }
 
 interface Trying {
@@ -379,6 +385,8 @@ interface Trying {
   maxBytes: number;
   seen: Response[];
   watch: { refused: boolean };
+  /** The time spent waiting for and running the transcriber so far. */
+  spent: { transcriberMs: number };
 }
 
 async function tryElement(page: Page, media: MediaElementFacts, element: SpeechElement, trying: Trying): Promise<SpeechElement> {
@@ -399,7 +407,9 @@ async function tryElement(page: Page, media: MediaElementFacts, element: SpeechE
   if (!transcription) {
     const tools = trying.mode === "replay" ? null : findSpeechTools(trying.env);
     if (!tools || basename(tools.model) !== SPEECH_MODEL) return { ...played.element, notTested: "no-recorded-transcript" };
+    const queued = Date.now();
     const outcome = await transcribe(bytes.bytes, tools, trying.caps, trying.env);
+    trying.spent.transcriberMs += Date.now() - queued;
     if (!outcome.ok) return { ...played.element, notTested: outcome.reason };
     if (trying.mode === "record") trying.cassettes.writeFirst(key, outcome.transcription);
     transcription = scrubTranscription(outcome.transcription);
@@ -409,14 +419,18 @@ async function tryElement(page: Page, media: MediaElementFacts, element: SpeechE
   return done;
 }
 
-/** The speech-check plan probe (risk read): plays and transcribes the view's media. The step's view is the page after; the probe's record is its evidence. */
+/**
+ * The speech-check plan probe (risk read): plays and transcribes the view's media. The step's view is
+ * the page after; the probe's record is its evidence. The time spent on the transcriber is the
+ * step's offlineMs, which the flow's wall budget doesn't count.
+ */
 export async function observeSpeech(page: Page, context: ObserveContext, options: SpeechOptions = {}): Promise<Observed> {
   const stepId = nextStepId(context);
   const prefix = `${context.flowId}-${stepId}`;
-  const probe = await speechProbe(page, await captureTree(page), options);
+  const { probe, transcriberMs } = await timedSpeechProbe(page, await captureTree(page), options);
   if (probe.elements.length > 0) probe.evidence = [await context.evidence.putJson("tree_diff", `${prefix}-speech.json`, { elements: probe.elements })];
   const tree = await captureTree(page);
   const evidence = [await context.evidence.putSnapshot(`${prefix}-after.json`, tree.snapshot), ...probe.evidence];
   const intent = probe.elements.length > 0 ? "play each audio and video element by keyboard and look for speech in its audio" : "look for audio and video elements";
-  return { observation: stepObservation(context, stepId, intent, { after: tree.snapshot, probes: [probe], evidence }), tree };
+  return { observation: stepObservation(context, stepId, intent, { after: tree.snapshot, probes: [probe], evidence }), tree, ...(transcriberMs > 0 ? { offlineMs: transcriberMs } : {}) };
 }

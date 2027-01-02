@@ -54,7 +54,7 @@ describe("the reference planner on inline pages", () => {
       <label for="b">Password</label><input id="b" type="password" autocomplete="new-password">
       <button type="button">Terms of Service</button><button>Next</button></form></main>`);
     expect(validatePlan(plan, rules)).toMatchObject({ ok: true });
-    expect(ids(plan)).toEqual(["initial-state", "keyboard-traversal", "fill-form", "empty-submit", "invalid-submit", "valid-submit", "open-dialog-1", "dialog-focus-1"]);
+    expect(ids(plan)).toEqual(["initial-state", "initial-state-media", "keyboard-traversal", "fill-form", "empty-submit", "invalid-submit", "valid-submit", "open-dialog-1", "dialog-focus-1"]);
     const valid = plan.flows.find((flow) => flow.id === "valid-submit")!;
     expect(valid.onNewView?.map((step) => step.action.type)).toEqual(["fill-view", "submit-view"]);
     expect(plan.flows.find((flow) => flow.id === "open-dialog-1")!.steps[0]!.target).toEqual({ role: "button", name: "Terms of Service" });
@@ -63,7 +63,7 @@ describe("the reference planner on inline pages", () => {
   it("plans no fill or submit flows for a view with no form", async () => {
     const plan = await planUrl(`${ORIGIN}/`, `<main><h1>Welcome</h1><p>Nothing to fill in.</p><a href="#more">More</a></main>`);
     expect(validatePlan(plan, rules)).toMatchObject({ ok: true });
-    expect(ids(plan)).toEqual(["initial-state", "keyboard-traversal"]);
+    expect(ids(plan)).toEqual(["initial-state", "initial-state-media", "keyboard-traversal"]);
   });
 
   it("plans a pointer activation for an element presented as a control", async () => {

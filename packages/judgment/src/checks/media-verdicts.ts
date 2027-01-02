@@ -4,8 +4,10 @@
 // each is the media facts' judging of v1 (media.ts) together with the speech half below.
 //
 // - 1.2.2 (speechCaptions): a video whose audio holds speech, with no caption or subtitle track,
-//   nothing near it that may turn captions on, and frames sampled over that speech in which the model
-//   sees no burned-in captions, fails for the part played. Any other case is inconclusive or nothing.
+//   nothing near it that may turn captions on, no passage of the view's text that holds its speech
+//   (it may be a media alternative for that text, which 1.2.2 exempts), and frames sampled over that
+//   speech in which the model sees no burned-in captions, fails for the part played. Any other case
+//   is inconclusive or nothing.
 // - 1.2.1 (speechTranscript): audio-only media whose audio holds speech fails only when nothing on
 //   the page may be its transcript or text alternative: nothing near it, no ARIA reference or text
 //   track, no node of the view that mentions a transcript, no control of the view that hides content
@@ -49,6 +51,12 @@ export const MEDIA_FRAMES_RULE: MediaFramesRule = { ruleId: "rule.media.captions
 const TRANSCRIPT_WORDS = /\b(transcripts?|transcribed|transcription|script|text (version|alternative)|read along|lyrics|captions?|subtitles?)\b/i;
 /** How many words of the speech in a row, found in the view's text, make a candidate. */
 const RUN_WORDS = 3;
+/**
+ * The share of the speech's words that a passage of the view's text may miss, add or change and
+ * still hold the speech (1.2.2's media alternative for text): the speech model mishears a word or
+ * two, and writes a number or a name its own way.
+ */
+const PASSAGE_MISSES = 0.2;
 
 /** overrules: the evidence contradicts the media facts' suspected failure of the element, which the v2 check drops. */
 type Judged = { verdict: "failure" | "inconclusive"; observed: string; assumptions?: string[]; evidence?: EvidenceRef[]; overrules?: true } | null;
@@ -143,6 +151,9 @@ function judgeCaptions(speaking: Speaking, page: MediaPage, context: RunContext 
   if (near.length > 0) return { verdict: "inconclusive", observed: `${found} and has no caption or subtitle track; ${near.join(", ")} may turn captions on or lead to a captioned version, which code can't tell` };
   if (media.hidden) return { verdict: "inconclusive", observed: `${found}; ${DECORATIVE}` };
   if (element.partial) return { verdict: "inconclusive", observed: `${found} in the first ${seconds(element.transcribedMs ?? 0)} of its audio, the part played and transcribed; the rest wasn't, and whether it is captioned is left to a person` };
+  const transcript = heldTranscript(element);
+  if (transcript === undefined) return { verdict: "inconclusive", observed: `${found} and has no caption or subtitle track; its transcript isn't in memory (the run's result was read back), so code couldn't tell whether the page's text holds its speech, as a video that is a media alternative for text does` };
+  if (textHoldsPassage(page.facts!.observation.browser.after, transcript)) return { verdict: "inconclusive", observed: `${found} and has no caption or subtitle track; the page's text holds its speech, so it may be a media alternative for that text, which needs no captions`, overrules: true };
   const sampled = framesFor(page, element);
   if (!sampled) return { verdict: "inconclusive", observed: `${found} and has no caption or subtitle track; no frame of it was sampled, so whether captions are burned into its picture is unknown` };
   const { video } = sampled;
@@ -155,7 +166,7 @@ function judgeCaptions(speaking: Speaking, page: MediaPage, context: RunContext 
   if (value === "inconclusive") return { verdict: "inconclusive", observed: `${found} and has no caption or subtitle track; whether captions are burned into its picture is unknown: ${answer.captionsInPicture.reason}`, assumptions: answer.assumptions, evidence: sampled.evidence };
   return {
     verdict: "failure",
-    observed: `for the part played, ${seconds(0)} to ${seconds(element.transcribedMs ?? 0)} of its audio, ${name} holds speech (${heard(element)}), has no caption or subtitle track and nothing near it that may turn captions on, and the model sees no captions burned into its picture in ${video.frames.length} frame(s) sampled over that speech (at ${at(video)} s)`,
+    observed: `for the part played, ${seconds(0)} to ${seconds(element.transcribedMs ?? 0)} of its audio, ${name} holds speech (${heard(element)}), has no caption or subtitle track and nothing near it that may turn captions on, the page's text holds no passage of that speech, and the model sees no captions burned into its picture in ${video.frames.length} frame(s) sampled over that speech (at ${at(video)} s)`,
     assumptions: [
       ...answer.assumptions,
       "the speech model's words are taken as showing that speech exists",
@@ -168,15 +179,41 @@ function judgeCaptions(speaking: Speaking, page: MediaPage, context: RunContext 
 /** The words of a text, lower-cased, letters and digits only. */
 const wordsOf = (text: string) => text.normalize("NFC").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
+/** The view's words in reading order: each node's name, description and text. */
+const viewWords = (snapshot: A11ySnapshot) =>
+  snapshot.order.flatMap((key) => {
+    const node = snapshot.nodes[key]!;
+    return wordsOf(`${node.name} ${node.description} ${node.text ?? ""}`);
+  });
+
+/**
+ * Whether one passage of the view's text holds the transcript: the fewest word edits (a word
+ * missed, added or changed) that turn the transcript into some run of the view's words is at most
+ * PASSAGE_MISSES of its words. Words quoted here and there, or one phrase of it, are far more edits.
+ * Approximate substring matching (Sellers), one row of the view's words at a time.
+ */
+export function textHoldsPassage(snapshot: A11ySnapshot, transcript: string): boolean {
+  const spoken = wordsOf(transcript);
+  if (spoken.length === 0) return false;
+  const view = viewWords(snapshot);
+  const allowed = Math.floor(spoken.length * PASSAGE_MISSES);
+  // edits[j]: the fewest edits that turn the spoken words so far into a run of the view's words ending at j.
+  let edits = new Array<number>(view.length + 1).fill(0);
+  for (let i = 1; i <= spoken.length; i += 1) {
+    const next = new Array<number>(view.length + 1);
+    next[0] = i;
+    for (let j = 1; j <= view.length; j += 1) next[j] = Math.min(edits[j - 1]! + (spoken[i - 1] === view[j - 1] ? 0 : 1), edits[j]! + 1, next[j - 1]! + 1);
+    edits = next;
+  }
+  return edits.some((count) => count <= allowed);
+}
+
 /** Whether the view's text holds RUN_WORDS words in a row of the transcript (all of it when shorter). */
 function textHoldsSpeech(snapshot: A11ySnapshot, transcript: string): boolean {
   const spoken = wordsOf(transcript);
   const size = Math.min(RUN_WORDS, spoken.length);
   if (size === 0) return false;
-  const page = snapshot.order.flatMap((key) => {
-    const node = snapshot.nodes[key]!;
-    return wordsOf(`${node.name} ${node.description} ${node.text ?? ""}`);
-  });
+  const page = viewWords(snapshot);
   const runs = new Set<string>();
   for (let index = 0; index + size <= page.length; index += 1) runs.add(page.slice(index, index + size).join(" "));
   for (let index = 0; index + size <= spoken.length; index += 1) if (runs.has(spoken.slice(index, index + size).join(" "))) return true;

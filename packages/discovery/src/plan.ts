@@ -243,9 +243,10 @@ function buildFlows(snapshot: A11ySnapshot, facts: ViewFacts, held: readonly Sou
   // 2.4.2, 3.1.1, 1.4.2, 2.4.1 and 2.5.3, and its colours and control boxes 1.4.3, 1.4.11 and 2.5.8,
   // then the clock-advance probe (2.2.1), then the reflow probe at 320 px
   // (1.4.10) and the orientation probe (1.3.4), then the text-resize probe at 200% zoom (1.4.4) and
-  // the text-spacing probe (1.4.12), then the speech-check probe, which plays each audio and video
-  // element by keyboard and transcribes its speech, and the media-frames probe, which samples each
-  // video's frames over that speech (1.2.1 to 1.2.5, decision #286), then each element presented as a control without a control's
+  // the text-spacing probe (1.4.12). The media get a flow of their own on a fresh page, with the
+  // flow's own wall budget (decision 286-speech-flow-budget): the speech-check probe plays each
+  // audio and video element by keyboard and transcribes its speech, and the media-frames probe
+  // samples each video's frames over that speech (1.2.1 to 1.2.5). Then each element presented as a control without a control's
   // role, activated with the pointer on a fresh page.
   if (planned("initial-state")) {
     add("initial-state", "initial-state", [
@@ -258,8 +259,10 @@ function buildFlows(snapshot: A11ySnapshot, facts: ViewFacts, held: readonly Sou
       step("s7", "initial-state", { intent: "Put the page in the other orientation and compare it with its own", action: { type: "probe", probe: "orientation" }, risk: "read" }),
       step("s8", "initial-state", { intent: "Put the page at 200% zoom and compare its text with its own layout", action: { type: "probe", probe: "text-resize" }, risk: "read" }),
       step("s9", "initial-state", { intent: "Apply the 1.4.12 text spacing and compare the page's text with its own layout", action: { type: "probe", probe: "text-spacing" }, risk: "read" }),
-      step("s10", "initial-state", { intent: "Play each audio and video element by keyboard and transcribe its speech", action: { type: "probe", probe: "speech-check" }, risk: "read" }),
-      step("s11", "initial-state", { intent: "Sample still frames of each video over its speech", action: { type: "probe", probe: "media-frames" }, risk: "read" }),
+    ]);
+    add("initial-state-media", "initial-state", [
+      step("s1", "initial-state", { intent: "Play each audio and video element by keyboard and transcribe its speech", action: { type: "probe", probe: "speech-check" }, risk: "read" }),
+      step("s2", "initial-state", { intent: "Sample still frames of each video over its speech", action: { type: "probe", probe: "media-frames" }, risk: "read" }),
     ]);
     facts.roleExposedCandidates.slice(0, maxPointerCandidates).forEach((target, index) => {
       add(`initial-state-pointer-${index + 1}`, "initial-state", [

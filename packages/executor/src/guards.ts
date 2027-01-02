@@ -103,7 +103,11 @@ export class LoopGuard {
   }
 }
 
-/** Per-flow budgets: steps and wall time. LLM calls are 0 in milestone 3 and checked all the same. */
+/**
+ * Per-flow budgets: steps and wall time. LLM calls are 0 in milestone 3 and checked all the same.
+ * `startedAt` is moved on by the time steps spent outside the browser on a program with caps of its
+ * own (the transcriber, decision 286-speech-flow-budget), so the wall time is the browser's.
+ */
 export function budget(guards: Guards, used: { steps: number; startedAt: number; llmCalls: number }): { decision: GuardDecision; stop?: Stop } {
   const { perFlow } = guards.budgets;
   const base = { guard: guards.budgets.id, version: guards.budgets.version };

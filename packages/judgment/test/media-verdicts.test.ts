@@ -116,7 +116,7 @@ describe("1.2.2: speech, no track and no captions in the picture", () => {
     expect(provider.images[0]).toHaveLength(FRAMES.length);
     expect(result).toMatchObject({ ruleId: "rule.media.captions-present", ruleVersion: 2, criteria: ["1.2.2"], verdict: "confirmed_failure", strength: "browser_interaction", element: { key: "clip" } });
     expect(result!.observed).toBe(
-      "for the part played, 0.0 s to 4.8 s of its audio, the page's 1st video element holds speech (9 word(s) from 0.4 s to 4.4 s), has no caption or subtitle track and nothing near it that may turn captions on, and the model sees no captions burned into its picture in 6 frame(s) sampled over that speech (at 0.4, 1.2, 2, 2.8, 3.6, 4.4 s)",
+      "for the part played, 0.0 s to 4.8 s of its audio, the page's 1st video element holds speech (9 word(s) from 0.4 s to 4.4 s), has no caption or subtitle track and nothing near it that may turn captions on, the page's text holds no passage of that speech, and the model sees no captions burned into its picture in 6 frame(s) sampled over that speech (at 0.4, 1.2, 2, 2.8, 3.6, 4.4 s)",
     );
     expect(result!.evidence).toEqual([...SPEECH_EVIDENCE, ...FRAMES_EVIDENCE]);
     expect(result!.assumptions).toContainEqual(expect.stringMatching(/^cassette [0-9a-f]{64}$/));
@@ -154,6 +154,7 @@ describe("1.2.2: speech, no track and no captions in the picture", () => {
       ["a frame over the size cap", page({ videos: [sampled({ dropped: 1 })] }), model(answer("does_not_meet")).context],
       ["no frame sampled", page({ videos: [sampled({ frames: [], stop: "cross_origin" })] }), model(answer("does_not_meet")).context],
       ["frames not in memory", page({ held: false }), model(answer("does_not_meet")).context],
+      ["a transcript not in memory", page({ transcript: null }), model(answer("does_not_meet")).context],
       ["no media-frames step", page({ videos: null }), model(answer("does_not_meet")).context],
       ["no media facts", page({ facts: null }), model(answer("does_not_meet")).context],
       ["a picture not known", page({ facts: [media({ hasVideo: "unknown" })] }), model(answer("does_not_meet")).context],
@@ -185,6 +186,54 @@ describe("1.2.2: speech, no track and no captions in the picture", () => {
       speechCaptions.run(observations, CAPTIONS_CONFIRMED, context);
       expect(provider.prompts).toEqual([]);
     }
+  });
+});
+
+describe("1.2.2: a video that may be a media alternative for text", () => {
+  // fx-86's speech, and a sign-up page around it that quotes one phrase of it.
+  const SPOKEN = "Welcome to the planner. Create your account to share calendars with your team.";
+  const SIGN_UP = [
+    { key: "h1", role: "heading", name: "Create your account" },
+    { key: "lead", role: "StaticText", name: "Start planning with your team in minutes." },
+    { key: "name", role: "textbox", name: "Full name" },
+    { key: "email", role: "textbox", name: "Work email" },
+    { key: "submit", role: "button", name: "Create account" },
+  ];
+  const LONG = Array.from({ length: 15 }, (_, index) => `Step ${index + 1} of the tour shows how the team board keeps every shared calendar in one place.`).join(" ");
+  const longWords = LONG.split(" ");
+  // One word in ten of the long speech changed, as a speech model mishears them.
+  const misheard = longWords.map((word, index) => (index % 10 === 5 ? "uh" : word)).join(" ");
+  const around = (...nodes: { key: string; role: string; name: string }[]) => fakeSnapshot([...SIGN_UP, { key: "clip", role: "video", name: "" }, ...nodes]);
+  const before = (...nodes: { key: string; role: string; name: string }[]) => fakeSnapshot([...nodes, { key: "clip", role: "video", name: "" }, ...SIGN_UP]);
+  const verdictFor = (view: A11ySnapshot, transcript: string) => speechCaptions.run(page({ view, transcript }), CAPTIONS_CONFIRMED, model(answer("does_not_meet")).context).map((result) => result.verdict);
+
+  it("is inconclusive when a passage of the page's text holds the speech, wherever it is and however it is labelled, and stays confirmed when the page quotes only words or a phrase of it", () => {
+    const cases: [string, A11ySnapshot, string, string][] = [
+      ["fx-86: the heading quotes one phrase", around(), SPOKEN, "confirmed_failure"],
+      ["only one short phrase quoted elsewhere", around({ key: "tip", role: "StaticText", name: "Share calendars with your team from the board." }), SPOKEN, "confirmed_failure"],
+      ["every word on the page, but scattered", around({ key: "a", role: "StaticText", name: "Welcome. Your team planner." }, { key: "b", role: "StaticText", name: "To share the calendars, create an account with us." }), SPOKEN, "confirmed_failure"],
+      ["half of a long speech on the page", around({ key: "half", role: "StaticText", name: longWords.slice(0, Math.floor(longWords.length / 2)).join(" ") }), LONG, "confirmed_failure"],
+      ["the paragraph before the video", before({ key: "alt", role: "StaticText", name: SPOKEN }), SPOKEN, "inconclusive"],
+      ["the paragraph after the video", around({ key: "alt", role: "StaticText", name: SPOKEN }), SPOKEN, "inconclusive"],
+      ["elsewhere, in the footer", fakeSnapshot([{ key: "clip", role: "video", name: "" }, ...SIGN_UP, { key: "foot", role: "contentinfo", name: "" }, { key: "alt", role: "StaticText", name: `About us. ${SPOKEN}` }]), SPOKEN, "inconclusive"],
+      ["labelled by a figcaption", around({ key: "alt", role: "StaticText", name: SPOKEN }, { key: "cap", role: "figcaption", name: "The text above as a video, for people who prefer to listen." }), SPOKEN, "inconclusive"],
+      ["under a heading", before({ key: "h2", role: "heading", name: "About the planner" }, { key: "alt", role: "StaticText", name: SPOKEN }), SPOKEN, "inconclusive"],
+      ["split over two nodes, with a link inside", around({ key: "a", role: "StaticText", name: "Welcome to the planner." }, { key: "b", role: "link", name: "Create your account" }, { key: "c", role: "StaticText", name: "to share calendars with your team." }), SPOKEN, "inconclusive"],
+      ["two words misheard of 13", around({ key: "alt", role: "StaticText", name: "Welcome to the planner. Create an account to share calendar with your team." }), SPOKEN, "inconclusive"],
+      ["a number written as a word and different punctuation", around({ key: "alt", role: "StaticText", name: "Welcome to the planner! Create your account — to share calendars with your team" }), SPOKEN, "inconclusive"],
+      ["a long speech, one word in ten misheard", around({ key: "alt", role: "StaticText", name: LONG }), misheard, "inconclusive"],
+    ];
+    for (const [label, view, transcript, expected] of cases) expect({ label, verdicts: verdictFor(view, transcript) }).toEqual({ label, verdicts: [expected] });
+  });
+
+  it("says why, asks the model nothing, and drops the media facts' suspected 1.2.2 as captions seen in the picture do", () => {
+    const { context, provider } = model(answer("does_not_meet"));
+    const [result] = speechCaptions.run(page({ view: around({ key: "alt", role: "StaticText", name: SPOKEN }), transcript: SPOKEN }), CAPTIONS_CONFIRMED, context);
+    expect(result).toMatchObject({ verdict: "inconclusive", observed: expect.stringContaining("the page's text holds its speech, so it may be a media alternative for that text") });
+    expect(result!.observed).not.toContain("calendars");
+    expect(provider.prompts).toEqual([]);
+    const judged = judge({ runId: "run_test", observations: page({ view: around({ key: "alt", role: "StaticText", name: SPOKEN }), transcript: SPOKEN }), checks: CHECKS, rules: kbRules, severity, model: model(answer("does_not_meet")).context.model() });
+    expect(judged.findings.filter((finding) => finding.rule.id === "rule.media.captions-present").map((finding) => finding.verdict)).toEqual(["inconclusive"]);
   });
 });
 
