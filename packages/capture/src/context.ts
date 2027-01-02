@@ -6,7 +6,10 @@
 // - focus moved without a key press: the element focus is to be on (for Tab or an arrow in a radio
 //   group, the first element focused after the mark; for a key that changes a control, the control)
 //   no longer has it, and the element that has it isn't inside that one;
-// - a form was submitted: a submit event, or a navigation of the main frame that posts.
+// - a form was sent: a submit event whose default the page let happen, or a navigation of the main
+//   frame that posts. A submit event the page cancelled (its default prevented), handling the
+//   submit in the page as Turbo or a fetch does, is recorded apart (`submitHandled`): on its own it
+//   changes no context (review of PR 302).
 //
 // A change the document survives (anything but a new document) counts as the press's only when it
 // can be tied to it (decision #96, review of PR #189): a page timer can move focus or open a popup
@@ -32,12 +35,26 @@ import { focusedBackendId } from "./focus.ts";
 import { captureTree, type CapturedTree } from "./snapshot.ts";
 
 const INSTALL = `(() => {
-  const log = { focus: [], submits: 0, keys: [], held: [] };
+  const log = { focus: [], submits: [], keys: [], held: [] };
   log.active = () => { const element = document.activeElement; return element && element !== document.body ? element : null; };
+  // The modal dialogs open when the watch started (showModal; the page behind one is inert), and
+  // whether focus is now inside one the page opened since, through shadow roots (review of PR 302).
+  log.modals = new Set(document.querySelectorAll(":modal"));
+  log.inNewModal = () => {
+    let element = document.activeElement;
+    while (element && element.shadowRoot && element.shadowRoot.activeElement) element = element.shadowRoot.activeElement;
+    while (element) {
+      const modal = element.closest(":modal");
+      if (modal) return !log.modals.has(modal);
+      const root = element.getRootNode();
+      element = root && root.host ? root.host : null;
+    }
+    return false;
+  };
   // Whether focus is inside a frame (iframe, object or embed): its document gets the keys, not this one.
   log.inFrame = () => { const element = log.active(); return Boolean(element && ("contentWindow" in element || element.localName === "embed")); };
   const onFocus = (event) => { if (event.target && event.target.nodeType === 1) log.focus.push(event.target); };
-  const onSubmit = () => { log.submits += 1; };
+  const onSubmit = (event) => { log.submits.push(event); };
   const onKey = (event) => { log.keys.push({ at: log.focus.length, held: log.held.length, active: log.active(), event }); };
   const onFocusIn = (event) => {
     if (!event.target || event.target !== log.active()) return;
@@ -58,25 +75,29 @@ const INSTALL = `(() => {
   return log;
 })()`;
 
-const COUNTS = "function () { return [this.focus.length, this.submits]; }";
+const COUNTS = "function () { return [this.focus.length, this.submits.length]; }";
 
 // The log's counts, the focused element (null for the document) and whether focus is inside a
 // frame, read at one moment.
-const MARK = "function () { return [this.focus.length, this.submits, this.keys.length, this.active(), this.inFrame()]; }";
+const MARK = "function () { return [this.focus.length, this.submits.length, this.keys.length, this.active(), this.inFrame()]; }";
 
 // Closes a window. arguments: the mark's focus and key counts, the element focus is to be on (or
-// null), and whether the key itself moves focus: then focus is to be where it first went after the
-// key went down (after the mark when the top document didn't get the key, as when focus was inside
-// a frame). Returns [from, now, ...the mark's counts and focused element]: from is null when focus
-// didn't move, now is null when focus is on the document, and the rest, read at the same moment,
-// is where this window ends and the next one starts.
-const WINDOW = `function (focusAt, keysAt, landed, keyMoves) {
+// null), whether the key itself moves focus (then focus is to be where it first went after the
+// key went down, after the mark when the top document didn't get the key, as when focus was inside
+// a frame), and the mark's submit count. Returns [from, now, ...the mark's counts and focused
+// element, sent, handled]: from is null when focus didn't move, now is null when focus is on the
+// document, and the counts, read at the same moment, are where this window ends and the next one
+// starts. sent: a submit event since the mark whose default the page let happen (the form is sent);
+// handled: one whose default the page prevented, handling the submit in the page (review of PR 302).
+// A submit event's defaultPrevented is final once its dispatch is over, which it is by now.
+const WINDOW = `function (focusAt, keysAt, landed, keyMoves, submitsAt) {
   const key = this.keys[keysAt];
   const from = (keyMoves && this.focus[key ? key.at : focusAt]) || landed;
   let now = document.activeElement;
   if (now === document.body || now === document.documentElement) now = null;
   const moved = Boolean(from) && now !== from && !(now && from.contains(now));
-  return [moved ? from : null, now, this.focus.length, this.submits, this.keys.length, this.active(), this.inFrame()];
+  const submits = this.submits.slice(submitsAt);
+  return [moved ? from : null, now, this.focus.length, this.submits.length, this.keys.length, this.active(), this.inFrame(), submits.some((event) => !event.defaultPrevented), submits.some((event) => event.defaultPrevented)];
 }`;
 
 // arguments: the mark's key count and the element focus was on at the mark (or null). Returns null
@@ -112,6 +133,9 @@ const KEY_LOST = `function (focusAt, keysAt, fromFrame) {
   return this.focus.length === focusAt && !this.keys.slice(keysAt).some((key) => key.event.isTrusted);
 }`;
 
+// arguments: the mark's focus count and an element. Returns [whether that element got focus since the mark].
+const FOCUSED_SINCE = "function (focusAt, element) { return [this.focus.slice(focusAt).includes(element)]; }";
+
 export interface WatchMark {
   url: string;
   navigations: number;
@@ -132,6 +156,7 @@ export interface RawContextChange {
   newPages?: number;
   focus?: { from: number; to: number | null };
   submitted?: true;
+  submitHandled?: true;
 }
 
 export interface ContextWatch {
@@ -188,6 +213,13 @@ export interface ContextWatch {
    * focus event.
    */
   actsAlone(ms: number, expected: number | null): Promise<boolean>;
+  /**
+   * Whether focus is inside a modal dialog (showModal) that wasn't open when the watch started:
+   * the page behind it is inert, so Tab can't leave it. False when there is no in-page log.
+   */
+  inNewModal(): Promise<boolean>;
+  /** Whether the element got focus since `mark`. False when it went away or there is no in-page log. */
+  focusedSince(mark: WatchMark, element: number): Promise<boolean>;
   stop(): Promise<void>;
 }
 
@@ -317,19 +349,21 @@ export async function watchContext(page: Page): Promise<ContextWatch> {
       change.url = { sameOrigin: origins.every((origin) => origin === originOf(mark.url)), newDocument: requested.length > 0 };
     }
     let end: WatchMark | undefined;
-    let submits: number | undefined;
+    let sent = false;
+    let handled = false;
     if (requested.length === 0) {
       if (!log) await counts();
       else {
         try {
-          const args = (target: number | null, moves: boolean) => [{ value: mark.focus }, { value: mark.keys }, { node: target }, { value: moves }];
+          const args = (target: number | null, moves: boolean) => [{ value: mark.focus }, { value: mark.keys }, { node: target }, { value: moves }, { value: mark.submits }];
           let read = await callLog(WINDOW, args(landed, keyMoves));
           if (read === "gone") read = await callLog(WINDOW, args(null, false)); // the landed element went away: no focus move to record
           if (Array.isArray(read)) {
-            const [from, now, focus, submitted, keys, active, inFrame] = read as [number | null, number | null, number, number, number, number | null, boolean];
+            const [from, now, focus, submitCount, keys, active, inFrame, sentSince, handledSince] = read as [number | null, number | null, number, number, number, number | null, boolean, boolean, boolean];
             if (from !== null) change.focus = { from, to: now };
-            submits = submitted;
-            end = markOf(focus, submitted, keys, active, inFrame);
+            sent = sentSince;
+            handled = handledSince;
+            end = markOf(focus, submitCount, keys, active, inFrame);
           }
         } catch {
           // a new document: the log went with the old one
@@ -337,7 +371,8 @@ export async function watchContext(page: Page): Promise<ContextWatch> {
       }
     }
     if (opened() > mark.popups) change.newPages = opened() - mark.popups;
-    if (requested.some((entry) => entry.post) || (submits !== undefined && submits > mark.submits)) change.submitted = true;
+    if (requested.some((entry) => entry.post) || sent) change.submitted = true;
+    else if (handled) change.submitHandled = true;
     return { ...(Object.keys(change).length > 0 ? { change } : {}), ...(end ? { end } : {}) };
   };
   let alone: Promise<boolean> | undefined;
@@ -393,6 +428,23 @@ export async function watchContext(page: Page): Promise<ContextWatch> {
       })();
       return alone;
     },
+    async inNewModal() {
+      if (!log) return false;
+      try {
+        const { result } = await cdp.send("Runtime.callFunctionOn", { functionDeclaration: "function () { return this.inNewModal(); }", objectId: log, returnByValue: true });
+        return result.value === true;
+      } catch {
+        return false; // a new document
+      }
+    },
+    async focusedSince(mark, element) {
+      try {
+        const read = await callLog(FOCUSED_SINCE, [{ value: mark.focus }, { node: element }]);
+        return Array.isArray(read) && read[0] === true;
+      } catch {
+        return false; // a new document
+      }
+    },
     async stop() {
       page.off("request", onRequest);
       pages.stop();
@@ -403,19 +455,21 @@ export async function watchContext(page: Page): Promise<ContextWatch> {
 }
 
 /**
- * Turns a raw change's element ids into keys of `tree`, capturing the tree again once when an
- * element isn't in it (the page added it since). Undefined when nothing is left: a focus move from
- * an element that isn't in the tree either.
+ * Turns a raw change's element ids into keys of `tree`, or else of `earlier` (the walk's tree from
+ * before a modal dialog made the page behind it inert, and so left out of the tree), capturing the
+ * tree again once when an element is in neither (the page added it since). Undefined when nothing
+ * is left: a focus move from an element that isn't in any of them.
  */
-export async function contextChangeIn(page: Page, tree: CapturedTree, raw: RawContextChange): Promise<ContextChange | undefined> {
+export async function contextChangeIn(page: Page, tree: CapturedTree, raw: RawContextChange, earlier?: CapturedTree): Promise<ContextChange | undefined> {
   const { focus, ...rest } = raw;
   const change: ContextChange = { ...rest };
   if (focus) {
-    let current = tree;
-    const missing = (id: number | null) => id !== null && !current.keyForBackendId.has(id);
-    if (missing(focus.from) || missing(focus.to)) current = await captureTree(page);
-    const from = current.keyForBackendId.get(focus.from);
-    if (from !== undefined) change.focus = { from, to: focus.to === null ? current.snapshot.rootKey : (current.keyForBackendId.get(focus.to) ?? null) };
+    const trees = earlier ? [tree, earlier] : [tree];
+    const keyOf = (id: number) => trees.map((known) => known.keyForBackendId.get(id)).find((key) => key !== undefined);
+    const missing = (id: number | null) => id !== null && keyOf(id) === undefined;
+    if (missing(focus.from) || missing(focus.to)) trees.push(await captureTree(page));
+    const from = keyOf(focus.from);
+    if (from !== undefined) change.focus = { from, to: focus.to === null ? tree.snapshot.rootKey : (keyOf(focus.to) ?? null) };
   }
   return Object.keys(change).length > 0 ? change : undefined;
 }

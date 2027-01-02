@@ -4,7 +4,7 @@
 //
 // 3.2.1, per tab sequence:
 // - A stop where focus landing changed the context (focus moved on without a key press, a popup
-//   opened, a new document loaded, a form was submitted): suspected, on the element focus landed on.
+//   opened, a new document loaded, a form was sent): suspected, on the element focus landed on.
 //   One element gets one result per walk, however often a walk that wraps visits it.
 // - A change the probe couldn't tie to the focus (`unconfirmed`: it didn't happen again when the
 //   probe made the same Tab press again, or the page changed the context by itself with no key
@@ -15,10 +15,13 @@
 //   inconclusive says how many were left out.
 // - A Tab that loaded a new document before the probe could read where focus went: suspected, for
 //   the page, naming the stop before it.
-// - A stop where only the URL changed, with no new document (a fragment, the history API):
-//   inconclusive, since nothing tells whether the page's meaning changed with it.
+// - A stop where only the URL changed, with no new document (a fragment, the history API), or
+//   where the page cancelled a form's submit and handled it itself (Turbo, a fetch): inconclusive,
+//   since nothing tells whether the page's meaning changed with it (review of PR 302).
 // - Nothing found, but not every stop was watched (the walk hit its cap, the in-page watch couldn't
-//   be put on, focus went into a frame, or Tab reached nothing): inconclusive.
+//   be put on, focus went into a frame, Tab reached nothing, or the walk ended inside a modal dialog
+//   the page opened during it, which Tab can't leave): inconclusive.
+// - A stop on an element behind such a modal is cited in the view from before it opened.
 // - Otherwise a pass for that walk.
 // 3.2.2, per input-change probe:
 // - A control whose change changed the context, as above: suspected, or inconclusive when the
@@ -33,7 +36,7 @@
 // No result is stronger than suspected: the probe can't tell a warning the page gives in its text,
 // and a change that loaded a new document can't be made again to tie it to the press.
 
-import type { ContextChange, Observation, Rule } from "@vedilo/shared";
+import type { A11yNode, A11ySnapshot, ContextChange, Observation, Rule } from "@vedilo/shared";
 import { probesOf } from "../judge.ts";
 import type { Check, CheckResult, ResultVerdict } from "../types.ts";
 import { describe, result } from "./util.ts";
@@ -55,9 +58,10 @@ function changeWords(observation: Observation, change: ContextChange): { words: 
     certain = true;
   }
   if (change.submitted) {
-    words.push("a form was submitted");
+    words.push("a form was sent");
     certain = true;
   }
+  if (change.submitHandled) words.push("a form's submit was cancelled and handled by the page itself, with no form sent");
   if (change.url) {
     const where = change.url.sameOrigin ? "on the same site" : "on another site";
     words.push(change.url.newDocument ? `a new page loaded ${where}` : "the URL changed with no new page loaded");
@@ -81,15 +85,19 @@ const PLAIN_ROLES = new Set(["generic", "none", "presentation"]);
  * no name or text. Focus traps (a modal dialog's) put one before and after the content to send
  * focus back into it; it isn't a user interface component.
  */
-function isFocusGuard(observation: Observation, change: ContextChange, key: string): boolean {
-  if (!change.focus || change.newPages || change.submitted || change.url) return false;
-  const node = observation.browser.after.nodes[key];
+function isFocusGuard(node: A11yNode | undefined, change: ContextChange): boolean {
+  if (!change.focus || change.newPages || change.submitted || change.submitHandled || change.url) return false;
   return node !== undefined && PLAIN_ROLES.has(node.role) && node.name.trim() === "" && !node.text?.trim();
 }
 
-function emitter(check: Check, rule: Rule, observation: Observation, evidence: Observation["browser"]["evidence"], out: CheckResult[]) {
+/**
+ * Emits results. An element is cited in the observation's view, or else in `behind`: the view from
+ * before a modal dialog made the page behind it inert (the tab walk's `behindModal`).
+ */
+function emitter(check: Check, rule: Rule, observation: Observation, evidence: Observation["browser"]["evidence"], out: CheckResult[], behind?: A11ySnapshot) {
   return (verdict: ResultVerdict, observed: string, key?: string) => {
-    const element = key !== undefined && observation.browser.after.nodes[key] ? { element: { key } } : {};
+    const inView = key !== undefined && observation.browser.after.nodes[key] !== undefined;
+    const element = inView ? { element: { key } } : key !== undefined && behind?.nodes[key] ? { element: { key, snapshot: behind } } : {};
     out.push(result(check, rule, { observation, verdict, observed, evidence, strength: "browser_interaction", ...element }));
   };
 }
@@ -104,14 +112,16 @@ export const onFocus: Check = {
     for (const observation of observations) {
       const view = observation.browser.after;
       for (const probe of probesOf(observation, "tab-sequence")) {
-        const emit = emitter(this, rule, observation, [], out);
+        const { behindModal } = probe;
+        const emit = emitter(this, rule, observation, [], out, behindModal);
+        const nodeOf = (key: string) => view.nodes[key] ?? behindModal?.nodes[key];
         let found = false;
         const judged = new Set<string>();
         const guards = new Set<string>();
         for (const stop of probe.stops) {
           if (!stop.contextChange) continue;
           const at = stop.contextChange.focus?.from ?? stop.key;
-          if (isFocusGuard(observation, stop.contextChange, at)) {
+          if (isFocusGuard(nodeOf(at), stop.contextChange)) {
             guards.add(at);
             continue;
           }
@@ -119,7 +129,8 @@ export const onFocus: Check = {
           if (judged.has(at)) continue;
           judged.add(at);
           const { words, certain } = changeWords(observation, stop.contextChange);
-          const what = view.nodes[at] ? describe(view.nodes[at]!) : "an element";
+          const node = nodeOf(at);
+          const what = node ? describe(node) : "an element";
           const observed = `when Tab put focus on ${what}, ${words.join(", ")}`;
           const { unconfirmed } = stop.contextChange;
           if (unconfirmed) emit("inconclusive", `${observed}; ${UNCONFIRMED_WORDS[unconfirmed]("Tab press")}`, at);
@@ -130,7 +141,8 @@ export const onFocus: Check = {
           found = true;
           const { words, certain } = changeWords(observation, probe.lastPressChange);
           const last = probe.stops.at(-1);
-          const after = last && view.nodes[last.key] ? ` after the one on ${describe(view.nodes[last.key]!)}` : "";
+          const lastNode = last && nodeOf(last.key);
+          const after = lastNode ? ` after the one on ${describe(lastNode)}` : "";
           emit(certain ? "suspected_failure" : "inconclusive", `a Tab press${after} ended the walk: ${words.join(", ")}, before the probe could read where focus went`);
         }
         if (found) continue;
@@ -138,11 +150,12 @@ export const onFocus: Check = {
         if (probe.stops.length === 0) untested.push("Tab put focus on nothing in the page");
         if (probe.maxStopsReached) untested.push(`the walk stopped at its cap of ${plural(probe.stops.length, "stop")}, so later controls weren't focused`);
         if (probe.contextNotWatched) untested.push("the watch couldn't listen in the page, so focus moved inside a key press and submits weren't seen");
-        const frames = probe.stops.filter((stop) => view.nodes[stop.key]?.role === "Iframe").length;
+        if (probe.endedInModal) untested.push(`the walk was cut short after ${plural(probe.stops.length, "stop")}: focus ended inside a modal dialog the page opened during it, which Tab can't leave, so the controls behind it weren't all focused`);
+        const frames = probe.stops.filter((stop) => nodeOf(stop.key)?.role === "Iframe").length;
         if (frames > 0) untested.push(`focus went into ${plural(frames, "frame")}, whose controls the watch doesn't see`);
         const left = guards.size > 0 ? `; ${plural(guards.size, "focus guard")} (an element with no role, name or text that only passed focus on) ${guards.size === 1 ? "was" : "were"} left out, since a guard isn't a control` : "";
         if (untested.length > 0) emit("inconclusive", `no stop of the Tab walk changed the context, but ${untested.join("; ")}${left}`);
-        else emit("pass", `focus on each of the page's ${plural(probe.stops.length, "stop")} changed no context: focus stayed, no page opened or loaded, no form was submitted${left}`);
+        else emit("pass", `focus on each of the page's ${plural(probe.stops.length, "stop")} changed no context: focus stayed, no page opened or loaded, no form was sent${left}`);
       }
     }
     return out;
@@ -190,7 +203,7 @@ export const onInput: Check = {
         if (probe.contextNotWatched) untested.push("the watch couldn't listen in the page, so focus moved inside a key press and submits weren't seen");
         const tested = probe.changes.length - unchanged.length;
         if (untested.length > 0) emit("inconclusive", `${tested > 0 ? `changing ${plural(tested, "control")} changed no context` : "no control was changed"}, but ${untested.join("; ")}`);
-        else emit("pass", `changing each of the view's ${plural(tested, "control")} by keyboard changed no context: focus stayed, no page opened or loaded, no form was submitted`);
+        else emit("pass", `changing each of the view's ${plural(tested, "control")} by keyboard changed no context: focus stayed, no page opened or loaded, no form was sent`);
       }
     }
     return out;

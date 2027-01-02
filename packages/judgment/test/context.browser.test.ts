@@ -171,3 +171,74 @@ describe("rule.context.on-input on a real page (3.2.2)", () => {
     }
   });
 });
+
+// A native modal dialog (showModal) makes the page behind it inert, so Tab can't leave it (review
+// of PR 302). A dialog a load timer opens ends the walk's stop in an inconclusive and the walk goes
+// on once Escape closes it; one the field's own focus opens, at once or later, is suspected on the
+// field, as a non-modal dialog and a focus() are. A walk that ends inside one never passes.
+const NEWSLETTER = `<dialog id="news"><p>Join our newsletter</p><button type="button" onclick="this.closest('dialog').close()">Close</button></dialog>`;
+const openModal = "document.getElementById('news').showModal()";
+
+describe("rule.context.on-focus with a native modal dialog (3.2.1)", () => {
+  it("is inconclusive on the stop, never a pass, when a page timer opens a modal dialog, and walks the fields behind it", { timeout: 180_000 }, async () => {
+    const cases = [500, 1000, 2000].map((ms) => ({ name: `modal at ${ms} ms`, body: `<main>${fields(12)}</main>${NEWSLETTER}<script>setTimeout(() => { ${openModal} }, ${ms});</script>` }));
+    const results = await overCases(cases, (entry) => onFocusVerdicts(entry.body));
+    for (const [name, byElement] of Object.entries(results)) {
+      expect(suspected(byElement), name).toEqual([]);
+      expect(Object.values(byElement).flat(), name).toEqual(["inconclusive"]);
+    }
+  });
+
+  it("suspects the field whose own focus opens a modal dialog, at once or up to 200 ms later", { timeout: 180_000 }, async () => {
+    const cases = [
+      { name: "at once", handler: openModal },
+      ...[0, 50, 200].map((ms) => ({ name: `${ms} ms later`, handler: `setTimeout(() => { ${openModal} }, ${ms})` })),
+    ].map(({ name, handler }) => ({ name, body: `<main>${fields(3)}<input type="text" aria-label="Opens" onfocus="${handler}">${fields(2)}</main>${NEWSLETTER}` }));
+    const results = await overCases(cases, (entry) => onFocusVerdicts(entry.body));
+    for (const [name, byElement] of Object.entries(results)) expect(byElement, name).toEqual({ Opens: ["suspected_failure"] });
+  });
+
+  it("is inconclusive, never a pass, when a modal dialog that Escape can't close ends the walk", { timeout: 60_000 }, async () => {
+    const stuck = NEWSLETTER.replace("<dialog", `<dialog oncancel="event.preventDefault()"`);
+    const byElement = await onFocusVerdicts(`<main>${fields(8)}</main>${stuck}<script>setTimeout(() => { ${openModal} }, 600);</script>`);
+    expect(suspected(byElement)).toEqual([]);
+    expect(Object.values(byElement).flat()).not.toContain("pass");
+  });
+});
+
+// A submit the page cancels and handles itself (Turbo's auto-submit, requestSubmit() and a fetch)
+// sends no form: on its own it is inconclusive, never suspected (review of PR 302). One the page
+// lets happen loads a new document, and stays suspected.
+const RESULTS = `<p id="results">12 results</p>`;
+const inPlace = (form: string) => `<form id="filters" onsubmit="event.preventDefault(); document.getElementById('results').textContent = 'Updated';">${form}</form>${RESULTS}`;
+const sent = (form: string) => `<form id="filters" action="/results" method="get">${form}</form>${RESULTS}`;
+const submitOnChange = `onchange="this.form.requestSubmit()"`;
+const sortSelect = `<select name="sort" aria-label="Sort" ${submitOnChange}><option>Newest</option><option>Oldest</option></select>`;
+const openNow = `<input type="checkbox" name="open" aria-label="Open now" ${submitOnChange}>`;
+const sizes = `<fieldset><legend>Size</legend><label><input type="radio" name="size" value="s" checked ${submitOnChange}> Small</label><label><input type="radio" name="size" value="l" ${submitOnChange}> Large</label></fieldset>`;
+
+describe("a cancelled submit handled in the page (3.2.1, 3.2.2)", () => {
+  it("is inconclusive, never suspected, on a select, checkbox or radio group whose change calls requestSubmit() on a form that prevents it", { timeout: 180_000 }, async () => {
+    const cases = [
+      { name: "select", body: inPlace(sortSelect), control: "Sort" },
+      { name: "checkbox", body: inPlace(openNow), control: "Open now" },
+      { name: "radio group", body: inPlace(sizes), control: "Small" },
+    ];
+    const results = await overCases(cases, (entry) => onInputVerdicts(entry.body));
+    for (const entry of cases) {
+      const byElement = results[entry.name]!;
+      expect(byElement, entry.name).not.toBe("put back failed");
+      expect(suspected(byElement), entry.name).toEqual([]);
+      expect(Object.values(byElement as Record<string, string[]>).flat(), entry.name).toContain("inconclusive");
+    }
+  });
+
+  it("still suspects a select whose change submits a form the page lets send", { timeout: 60_000 }, async () => {
+    expect(suspected(await onInputVerdicts(sent(sortSelect)))).toEqual(["Sort"]);
+  });
+
+  it("is inconclusive, never suspected, on a field whose focus calls requestSubmit() on a form that prevents it", { timeout: 60_000 }, async () => {
+    const byElement = await onFocusVerdicts(inPlace(`${fields(2)}<input type="text" aria-label="Search" onfocus="this.form.requestSubmit()">${fields(2)}`));
+    expect(byElement).toEqual({ Search: ["inconclusive"] });
+  });
+});

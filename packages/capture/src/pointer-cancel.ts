@@ -146,7 +146,7 @@ export function changesOf(places: ReadonlySet<string>, noise: ReadonlySet<string
   if (!newDocument && [...places].some((place) => !noise.has(place))) found.add("content");
   if (context?.url) found.add(newDocument ? "new-document" : "url");
   if (context?.newPages) found.add("new-page");
-  if (context?.submitted) found.add("submitted");
+  if (context?.submitted || context?.submitHandled) found.add("submitted");
   return CHANGE_ORDER.filter((change) => found.has(change));
 }
 
@@ -472,7 +472,7 @@ export async function pointerCancelProbe(page: Page, key: string, tree?: Capture
 
   // The page at rest, and what it changes by itself in a wait with no input.
   const { after: baseline, places: changedFirst, alone } = await settle();
-  const contextAlone = Boolean(alone && (alone.url || alone.newPages || alone.submitted));
+  const contextAlone = Boolean(alone && (alone.url || alone.newPages || alone.submitted || alone.submitHandled));
   const startUrl = page.url();
   const startScroll = await scrollOf(page);
   const startFocus = baseline.snapshot.focusedKey;

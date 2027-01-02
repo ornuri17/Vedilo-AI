@@ -61,8 +61,8 @@ export async function disarmSettle(page: Page): Promise<void> {
   await page.evaluate("window.__vediloSettle && window.__vediloSettle.stop()");
 }
 
-async function waitWithin(page: Page, budgetMs: number, startedAt: number): Promise<Signal | null> {
-  while (Date.now() - startedAt < budgetMs) {
+async function waitWithin(page: Page, budgetMs: number, startedAt: number, stopWhen: () => boolean): Promise<Signal | null> {
+  while (Date.now() - startedAt < budgetMs && !stopWhen()) {
     const state = (await page.evaluate(READ)) as { signals: Signal[]; busy: boolean; sinceMutation: number } | null;
     if (state && !state.busy) {
       const strong = state.signals.find((signal) => STRONG.includes(signal));
@@ -74,17 +74,21 @@ async function waitWithin(page: Page, budgetMs: number, startedAt: number): Prom
   return null;
 }
 
-/** Waits for the signal armed by `armSettle`, retrying once with the longer budget on timeout. */
+/**
+ * Waits for the signal armed by `armSettle`, retrying once with the longer budget on timeout.
+ * `stopWhen` ends the wait early, with no signal and no retry: the step has another signal (a
+ * navigation its action started).
+ */
 export async function waitForSettle(
   page: Page,
-  { budgetMs = DEFAULT_SETTLE_BUDGET_MS, retryBudgetMs = DEFAULT_RETRY_BUDGET_MS } = {},
+  { budgetMs = DEFAULT_SETTLE_BUDGET_MS, retryBudgetMs = DEFAULT_RETRY_BUDGET_MS, stopWhen = () => false }: { budgetMs?: number; retryBudgetMs?: number; stopWhen?: () => boolean } = {},
 ): Promise<SettleResult> {
   const startedAt = Date.now();
-  let signal = await waitWithin(page, budgetMs, startedAt);
+  let signal = await waitWithin(page, budgetMs, startedAt, stopWhen);
   let retried = false;
-  if (signal === null) {
+  if (signal === null && !stopWhen()) {
     retried = true;
-    signal = await waitWithin(page, budgetMs + retryBudgetMs, startedAt);
+    signal = await waitWithin(page, budgetMs + retryBudgetMs, startedAt, stopWhen);
   }
   await disarmSettle(page);
   return { signal, elapsedMs: Date.now() - startedAt, budgetMs: retried ? budgetMs + retryBudgetMs : budgetMs, retried };

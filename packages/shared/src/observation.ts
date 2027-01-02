@@ -162,8 +162,8 @@ export interface ReadingStream {
 }
 
 export interface SettleResult {
-  /** The first signal that settled the step, or null when the budget ran out without one. */
-  signal: "aria-invalid" | "live-region" | "busy-cleared" | "focus" | "dom" | null;
+  /** The first signal that settled the step, "navigation" when the action loaded a new document, or null when the budget ran out without one. */
+  signal: "aria-invalid" | "live-region" | "busy-cleared" | "focus" | "dom" | "navigation" | null;
   elapsedMs: number;
   budgetMs: number;
   /** True when the first budget ran out and the longer retry budget was used. */
@@ -202,7 +202,22 @@ export type ProbeResult =
    * set only when a Tab loaded a new document before the probe could read where focus went: the
    * walk ends there, and the change has no stop.
    */
-  | { kind: "tab-sequence"; stops: { key: string; bounds?: Bounds; contextChange?: ContextChange }[]; cycled: boolean; maxStopsReached: boolean; contextNotWatched?: true; lastPressChange?: ContextChange }
+  | {
+      kind: "tab-sequence";
+      stops: { key: string; bounds?: Bounds; contextChange?: ContextChange }[];
+      cycled: boolean;
+      maxStopsReached: boolean;
+      contextNotWatched?: true;
+      lastPressChange?: ContextChange;
+      /** Focus was inside a modal dialog (showModal) the page opened during the walk when the walk ended: Tab couldn't leave it, so the controls behind it weren't all focused. */
+      endedInModal?: true;
+      /**
+       * The view from before a modal dialog the page opened during the walk made the page behind it
+       * inert, which the tree captured with it open leaves out: set when a stop, or the element a
+       * change came from, is in it and not in the observation's view.
+       */
+      behindModal?: A11ySnapshot;
+    }
   /**
    * screenshotChanged is null when the two shots can't be compared (different scroll or size).
    * Null is not evidence either way: judgment must treat it as inconclusive, never as a pass.
@@ -576,7 +591,11 @@ export interface MediaFramesProbe {
  * - focus: focus moved without a key press, from the element the key put it on to `to` (keys of the
  *   view; `to` is the root's key when focus went to the document, null when the element isn't in
  *   the view). Focus that moves into the element it landed on isn't a change;
- * - submitted: a form was submitted (a submit event, or a navigation that posts);
+ * - submitted: a form was sent (a submit event whose default the page let happen, or a navigation
+ *   that posts);
+ * - submitHandled: a submit event whose default the page prevented, handling the submit in the page
+ *   (as Turbo or a fetch does), and no form was sent. On its own it is no change of context, and
+ *   the checks are inconclusive on it;
  * - unconfirmed: set when a change the document survived couldn't be tied to the press, which the
  *   probe made again from where it started (a page timer can change the context at any time):
  *   - not-reproduced: the same press didn't change the context the same way again;
@@ -590,6 +609,7 @@ export interface ContextChange {
   newPages?: number;
   focus?: { from: string; to: string | null };
   submitted?: true;
+  submitHandled?: true;
   unconfirmed?: "not-reproduced" | "page-acts-alone" | "not-replayed";
 }
 

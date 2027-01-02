@@ -6363,7 +6363,7 @@
             "semanticKey": "fx-83:textbox:Password",
             "treePath": "main/textbox"
           },
-          "expected": "focus landing on each stop of the walk changed no context (focus stayed, no page opened or loaded, no form was submitted), with every stop watched; the walk gets one pass that counts its stops",
+          "expected": "focus landing on each stop of the walk changed no context (focus stayed, no page opened or loaded, no form was sent), with every stop watched; the walk gets one pass that counts its stops",
           "observed": "A focus listener on the Password field opens a new window, Password tips, each time the field gets focus, so Tab alone opens a new view: a change of context on focus (F52's pattern on a field). Focus stays on the field in the page, so it can still be typed in. Suspected: the probe can't tell whether the user was told of it beforehand.",
           "evidence": [
             {
@@ -6374,7 +6374,8 @@
           "assumptions": [],
           "limitations": [
             "the probe can't tell whether the page told the user of the change beforehand, or whether the user expects it, and a new document can't be made again to tie it to the press, so phase 1 caps a failure at suspected; a person confirms that focus alone caused the change",
-            "a modal dialog that opens inside the page is content, not a new view, and isn't recorded; nor is a native alert, which the browser automation dismisses",
+            "a dialog that opens inside the page is content, not a new view, and is recorded only when it takes focus from the stop; a native alert, which the browser automation dismisses, isn't recorded",
+            "a modal dialog whose own close opens another modal dialog is taken for the element the close gives focus back to",
             "focus moves inside a frame, and controls inside a frame, aren't watched",
             "a handler that moves focus more than about 250 ms after focus lands may be seen on the next stop; two one-shot page timers, one during the Tab and one during its replay, would be blamed on the element",
             "one element gets at most one result per walk, however often a walk that wraps visits it"
@@ -6446,7 +6447,7 @@
             "semanticKey": "fx-84:combobox:Plan",
             "treePath": "main/combobox"
           },
-          "expected": "changing each select, radio group and checkbox of the view by keyboard changed no context (focus stayed, no page opened or loaded, no form was submitted), with every such control changed and the watch whole; the view gets one pass that counts them",
+          "expected": "changing each select, radio group and checkbox of the view by keyboard changed no context (focus stayed, no page opened or loaded, no form was sent), with every such control changed and the watch whole; the view gets one pass that counts them",
           "observed": "A change listener on the Plan select calls its form's submit(), so choosing another plan with an arrow key loads the page again (GET index.html?plan=...) with no button pressed and no warning: a change of context on input (F36's pattern). The select has no description. Suspected: the probe can't read a warning the page gives in its own text.",
           "evidence": [
             {
@@ -6457,7 +6458,7 @@
           "assumptions": [],
           "limitations": [
             "the probe can't read a warning the page gives in its own text, nor tell whether the user expects the change, and a new document can't be made again to tie it to the key, so phase 1 caps a failure at suspected; a person confirms the change wasn't announced beforehand",
-            "text fields aren't changed, and a value no key can put back (a radio group with nothing checked, a select on a disabled option, a mixed checkbox) is never changed",
+            "text fields, switches, sliders and listboxes that aren't a select aren't changed, and a value no key can put back (a radio group with nothing checked, a select on a disabled option, a mixed checkbox) is never changed",
             "only controls in the top document are changed; controls inside a frame aren't",
             "a native alert on change isn't recorded, and a modal dialog that opens inside the page is content, not a new view",
             "the probe waits 300 ms after each key, so a change that comes later is missed"

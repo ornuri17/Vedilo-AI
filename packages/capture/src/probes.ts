@@ -312,6 +312,9 @@ export async function keyboardTraversal(
   type Stop = TabSequence["stops"][number];
   let watched: { stop: Stop; mark: WatchMark; landed: number; at: number; before: number | null } | null = null;
   let navigated = false;
+  // The walk's tree from before a modal dialog the page opened made the page behind it inert: the
+  // tree captured with it open leaves out the elements behind it, which earlier stops are on.
+  let earlier: CapturedTree | undefined;
 
   // Every Tab of the walk, from `mark` (taken before it when not given). Chromium drops a key press
   // made while the page opens a window: the page gets no keydown and focus stays where it was. That
@@ -330,6 +333,24 @@ export async function keyboardTraversal(
   const replay = async (raw: RawContextChange, before: number | null): Promise<ContextChange["unconfirmed"]> => {
     const start = await watch.mark();
     try {
+      // A modal dialog the page opened since the walk began holds focus (showModal): the page behind
+      // it is inert, so Tab can't get back. Escape closes it, and the dialog gives focus back to the
+      // element that had it when it opened. When focus lands on the element the change came from and
+      // the page opens a modal again, the change is made again: focus landing there did it. A dialog
+      // a page timer opened stays closed, and the Tab press is then made again as below (review of PR 302).
+      if (raw.focus && (await watch.inNewModal())) {
+        const escape = await watch.mark();
+        await page.keyboard.press("Escape");
+        await sleep(dwellMs);
+        if (watch.navigatedSince(escape)) {
+          navigated = true;
+          return "not-replayed";
+        }
+        if (await watch.inNewModal()) {
+          if (!(await watch.focusedSince(escape, raw.focus.from))) return "not-replayed"; // Escape didn't close it
+          return (await watch.actsAlone(idleMs, await focusedBackendId(page))) ? "page-acts-alone" : undefined;
+        }
+      }
       // With the document holding focus, Tab goes on from where focus last was (an element that
       // blurred itself), not from the start: go round to the document first.
       const found = await focusedBackendId(page);
@@ -367,7 +388,7 @@ export async function keyboardTraversal(
   // once, keyed by the stop and the element focus moved from.
   const replayed = new Map<string, ContextChange["unconfirmed"] | null>();
   const record = async (stop: Stop, raw: RawContextChange, before: number | null, known?: ContextChange) => {
-    const change = known ?? (await contextChangeIn(page, tree, raw));
+    const change = known ?? (await contextChangeIn(page, tree, raw, earlier));
     if (!change) return;
     if (change.url?.newDocument) navigated = true;
     else if (replayChanges && needsReplay(raw)) {
@@ -412,6 +433,7 @@ export async function keyboardTraversal(
   };
 
   let presses = 0;
+  let endedInModal = false;
   try {
     while (presses < maxStops) {
       const open = await checkWatched();
@@ -437,7 +459,7 @@ export async function keyboardTraversal(
       if (backendId === null) {
         // Focus landed on an element and was taken off it again, to the page itself: a stop with that change.
         const raw = await watch.since(mark, null);
-        const change = raw?.focus ? await contextChangeIn(page, tree, raw) : undefined;
+        const change = raw?.focus ? await contextChangeIn(page, tree, raw, earlier) : undefined;
         if (raw && change?.focus) {
           const stop: Stop = { key: change.focus.from };
           const bounds = tree.snapshot.nodes[change.focus.from]?.bounds;
@@ -451,7 +473,9 @@ export async function keyboardTraversal(
       }
       let key = tree.keyForBackendId.get(backendId);
       if (key === undefined) {
+        const previous = tree;
         tree = await captureTree(page);
+        if (!earlier && stops.some((stop) => !tree.snapshot.nodes[stop.key])) earlier = previous;
         key = tree.keyForBackendId.get(backendId);
         if (key === undefined) {
           if (watch.navigatedSince(mark)) await endWith(mark);
@@ -491,12 +515,17 @@ export async function keyboardTraversal(
       await pressTab();
       await finishPending(await focusedBackendId(page));
     }
+    if (!navigated && (await watch.inNewModal())) endedInModal = true;
   } finally {
     await watch.stop();
   }
   const sequence: TabSequence = { kind: "tab-sequence", stops, cycled, maxStopsReached: !cycled && !navigated && presses >= maxStops };
   if (!watch.inPage) sequence.contextNotWatched = true;
   if (lastPressChange) sequence.lastPressChange = lastPressChange;
+  if (endedInModal) sequence.endedInModal = true;
+  // Stops and changes on elements behind the modal are keys of the tree from before it opened.
+  const cited = stops.flatMap((stop) => [stop.key, ...(stop.contextChange?.focus ? [stop.contextChange.focus.from] : [])]);
+  if (earlier && cited.some((key) => !tree.snapshot.nodes[key] && earlier!.snapshot.nodes[key])) sequence.behindModal = earlier.snapshot;
   return { tree, sequence, focusStyles, obscured: obscuredProbes };
 }
 

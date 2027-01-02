@@ -51,3 +51,18 @@ Before the rules were registered, the Tab walk and the input-change probe ran ov
 - Those two pages have no select, radio group or checkbox in the top document, so 3.2.2 gives them no result.
 
 No frozen fixture fails a new rule (decision 0007). The only new failing verdicts are on fx-83 (3.2.1) and fx-84 (3.2.2).
+
+## Review of PR 302 (the engineer's choices)
+
+- **A native modal dialog.** A dialog opened with `showModal()` makes the page behind it inert, so the tree captured with it open leaves those elements out, and Tab can't leave it.
+  - The walk keeps its tree from before such a dialog. A change and its stop are cited in it when the view no longer has them: the tab-sequence probe's `behindModal`.
+  - To make a change into such a dialog again, the walk presses Escape. The dialog gives focus back to the element that had it when it opened.
+    - When the page opens a modal dialog again as focus lands there, the change is made again, and the 2.5 s wait decides the rest.
+    - A dialog a page timer opened stays closed, and the Tab press is made again as before. So a timer is inconclusive, and the walk goes on through the fields behind the dialog.
+    - Escape was chosen because it is the key a person uses to close a modal dialog, and a trusted key press.
+  - A walk that ends with focus in a modal dialog the page opened during it (`endedInModal`) is never a pass: it is inconclusive, saying the walk was cut short.
+  - Pages tried: a load timer at 0.5, 1 and 2 s gives an inconclusive on the stop. A field's focus opening the dialog at once or 0, 50 and 200 ms later is suspected on that field. A dialog that Escape can't close ends the walk inconclusive.
+- **A cancelled submit.** The watch keeps each submit event and reads `defaultPrevented` when the window closes. A submit the page let happen is `submitted` ("a form was sent"), as before. One the page prevented, with no form sent, is `submitHandled`: on its own it is inconclusive in both checks, never suspected.
+  - Pages tried: a select, a checkbox and a radio group that call `requestSubmit()` on a form that prevents it, and a field whose focus does. Without `preventDefault()`, the select is still suspected.
+  - The pointer-cancel probe (2.5.2) counts both as a submission, as it did before, since its finding is the function a pointer press completes, not a change of context.
+- **A key press that loads a new page.** `captureStep` notes a main-frame navigation request from the action onwards. When one comes, the step stops waiting for the old document's signal, waits for the new document to commit and be complete, and reads its tree with the settle signal `navigation`. Tried with server answers after 0 ms to 2 s. The dialog probes then find no dialog, as on fx-85's Apply plan button, instead of an `environment_error` from the old document going mid-read.
