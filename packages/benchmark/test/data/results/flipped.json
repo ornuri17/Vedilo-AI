@@ -6514,7 +6514,7 @@
           "limitations": [
             "the probe can't tell whether the page told the user of the change beforehand, or whether the user expects it, and a new document can't be made again to tie it to the press, so phase 1 caps a failure at suspected; a person confirms that focus alone caused the change",
             "a dialog that opens inside the page is content, not a new view, and is recorded only when it takes focus from the stop; a native alert, which the browser automation dismisses, isn't recorded",
-            "a handler that opens a modal dialog from a 0 ms timer opens it again as soon as the dialog gives focus back to the element, before any key reaches the page, so it can't be told from a page timer and reads inconclusive",
+            "a handler that opens a modal dialog from a timer of a few milliseconds usually opens it again as soon as the dialog gives focus back to the element, before the probe's next key reaches the page; it then can't be told from a page timer and reads inconclusive",
             "focus moves inside a frame, and controls inside a frame, aren't watched",
             "a handler that moves focus more than about 250 ms after focus lands may be seen on the next stop; two one-shot page timers, one during the Tab and one during its replay, would be blamed on the element",
             "one element gets at most one result per walk, however often a walk that wraps visits it"

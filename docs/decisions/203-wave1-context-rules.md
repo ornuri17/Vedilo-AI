@@ -61,15 +61,15 @@ No frozen fixture fails a new rule (decision 0007). The only new failing verdict
     - Otherwise the walk presses Escape, which gives focus back to the element that had it when the dialog opened, and Shift+Tab right after, which takes focus off the element. A handler's pending timer may open the dialog once more; it then gives focus back to where focus was. Then the Tab press is made again as for any change.
     - The 2.5 s wait then runs with the dialog closed and focus off the element. So a page timer that opens it again, one-shot or repeating, shows itself there.
     - Escape and Shift+Tab were chosen because they are the keys a person uses, and trusted key presses.
-    - A handler that opens the dialog from a 0 ms timer opens it again before any key reaches the page, so the dialog is never closed with focus off the element. It reads inconclusive (not replayed), never a pass. Handlers 10 ms or more later read suspected.
+    - A handler that opens the dialog from a timer of a few milliseconds races the probe's Shift+Tab. When the timer wins, the dialog is never closed with focus off the element, and the change reads inconclusive (not replayed). When Shift+Tab wins, the replay ties the dialog to the field and it reads suspected, which is true. Either way it is never a pass. Under load (PR 302 CI), a 0 ms timer read inconclusive in 5 of 6 runs and a 10 ms one in 3 of 6. Handlers 25 ms or more later read suspected in every run.
   - A walk that ends with a modal dialog the page opened during it still open (`endedInModal`) is never a pass: it is inconclusive, saying the walk was cut short.
     - Round 3: this asks whether any `:modal` element that wasn't open when the watch started is open, in the document or an open shadow root, not where focus is. The page behind an open modal is inert wherever focus is, so focus on the document (after Tab left a dialog with nothing more to focus, or the page blurred it) counted as a finished walk before.
     - Tested with the watch itself, with focus in the dialog, on the document, in a dialog with nothing to focus, and in a shadow root; the old focus-only check reads false on the document cases. Also on pages of 12 fields with a guard and a cookie banner's guards, a modal at 0.6 to 2.5 s, focus left in it or blurred: none passes.
   - Pages tried:
     - a load timer at 0.5, 1 and 2 s gives an inconclusive on the stop;
     - a timer that opens the dialog again whenever it is closed, every 250 ms to 2 s, is never suspected, and the walk is no pass;
-    - a field's focus opening the dialog at once, or 10 to 200 ms later, is suspected on that field;
-    - a 0 ms timer is inconclusive, and so is a dialog that Escape can't close.
+    - a field's focus opening the dialog at once, or 50 to 200 ms later, is suspected on that field;
+    - a 0 or 10 ms timer is suspected or inconclusive, never a pass, and a dialog that Escape can't close is inconclusive.
   - The input-change probe closes such a dialog with Escape at these points: at the start of each control, after a change, after putting a value back and after the replay.
     - So a change that opens one is judged like any other, and the page is put back.
     - A dialog Escape can't close leaves the page not put back, a test failure.

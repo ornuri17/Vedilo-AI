@@ -189,20 +189,30 @@ describe("rule.context.on-focus with a native modal dialog (3.2.1)", () => {
     }
   });
 
-  it("suspects the field whose own focus opens a modal dialog, at once or 10 to 200 ms later", { timeout: 180_000 }, async () => {
+  const opensOnFocus = (handler: string) => `<main>${fields(3)}<input type="text" aria-label="Opens" onfocus="${handler}">${fields(2)}</main>${NEWSLETTER}`;
+
+  it("suspects the field whose own focus opens a modal dialog, at once or 50 to 200 ms later", { timeout: 180_000 }, async () => {
     const cases = [
       { name: "at once", handler: openModal },
-      ...[10, 50, 100, 200].map((ms) => ({ name: `${ms} ms later`, handler: `setTimeout(() => { ${openModal} }, ${ms})` })),
-    ].map(({ name, handler }) => ({ name, body: `<main>${fields(3)}<input type="text" aria-label="Opens" onfocus="${handler}">${fields(2)}</main>${NEWSLETTER}` }));
+      ...[50, 100, 200].map((ms) => ({ name: `${ms} ms later`, handler: `setTimeout(() => { ${openModal} }, ${ms})` })),
+    ].map(({ name, handler }) => ({ name, body: opensOnFocus(handler) }));
     const results = await overCases(cases, (entry) => onFocusVerdicts(entry.body));
     for (const [name, byElement] of Object.entries(results)) expect(byElement, name).toEqual({ Opens: ["suspected_failure"] });
   });
 
-  it("is inconclusive on the field, never a pass, when its focus opens the dialog from a 0 ms timer", { timeout: 60_000 }, async () => {
-    // The dialog gives focus back to the field when Escape closes it, and the 0 ms timer opens it
-    // again before any other key reaches the page: nothing can tell it from a page timer.
-    const handler = `setTimeout(() => { ${openModal} }, 0)`;
-    expect(await onFocusVerdicts(`<main>${fields(3)}<input type="text" aria-label="Opens" onfocus="${handler}">${fields(2)}</main>${NEWSLETTER}`)).toEqual({ Opens: ["inconclusive"] });
+  it("gives the field one result, suspected or inconclusive and never a pass, when its focus opens the dialog from a 0 or 10 ms timer", { timeout: 120_000 }, async () => {
+    // The dialog gives focus back to the field when Escape closes it. Whether the handler's short
+    // timer opens it again before the probe's Shift+Tab reaches the page is a race: when it does,
+    // nothing tells it from a page timer (inconclusive); when it doesn't, the replay ties the dialog
+    // to the field (suspected, which is true). Under load a 10 ms timer goes either way, a 0 ms one
+    // usually is inconclusive (PR 302 CI, rounds 3 and 4).
+    const cases = [0, 10].map((ms) => ({ name: `${ms} ms later`, body: opensOnFocus(`setTimeout(() => { ${openModal} }, ${ms})`) }));
+    const results = await overCases(cases, (entry) => onFocusVerdicts(entry.body));
+    for (const [name, byElement] of Object.entries(results)) {
+      expect(Object.keys(byElement), name).toEqual(["Opens"]);
+      expect(byElement.Opens, name).toHaveLength(1);
+      expect(["suspected_failure", "inconclusive"], name).toContain(byElement.Opens![0]);
+    }
   });
 
   it("is inconclusive, never a pass, when a modal dialog that Escape can't close ends the walk", { timeout: 60_000 }, async () => {
