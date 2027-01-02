@@ -19,6 +19,7 @@ import { MEDIA_V2_CHECKS } from "./media-verdicts.ts";
 import { PAGE_CHECKS } from "./page.ts";
 import { READING_CHECKS } from "./reading.ts";
 import { REFRESH_CHECKS } from "./refresh.ts";
+import { SPEECH_CHECKS } from "./speech.ts";
 import { STATUS_CHECKS } from "./status.ts";
 import { TARGET_CHECKS } from "./targets.ts";
 import { TEXT_CHECKS } from "./text.ts";
@@ -28,7 +29,7 @@ import { WIDGET_CHECKS } from "./widgets.ts";
 export const CHECKS: Check[] = [
   ...FORMS_CHECKS, ...CONTROLS_CHECKS, ...KEYBOARD_CHECKS, ...FOCUS_CHECKS, ...READING_CHECKS, ...AUTH_CHECKS, ...STATUS_CHECKS,
   ...ERROR_SUGGESTION_CHECKS, ...DESCRIPTIVE_CHECKS, contentOnHover, ...WIDGET_CHECKS, ...FLASH_CHECKS,
-  ...MEDIA_V2_CHECKS, ...REFRESH_CHECKS, ...TIMING_CHECKS, ...ERROR_PREVENTION_CHECKS, ...SCREEN_CHECKS, ...TEXT_CHECKS,
+  ...MEDIA_V2_CHECKS, ...SPEECH_CHECKS, ...REFRESH_CHECKS, ...TIMING_CHECKS, ...ERROR_PREVENTION_CHECKS, ...SCREEN_CHECKS, ...TEXT_CHECKS,
   ...PAGE_CHECKS, ...LABEL_CHECKS, ...CONTRAST_CHECKS, ...TARGET_CHECKS,
   ...CONTEXT_CHECKS,
 ];
@@ -57,5 +58,4 @@ export { REFRESH_CHECKS, metaRefresh, TWENTY_HOURS_S } from "./refresh.ts";
 export { ERROR_PREVENTION_CHECKS, errorPrevention, ERROR_PREVENTION_PROMPT_VERSION } from "./error-prevention.ts";
 // The 1.2.x v2 checks over the media facts and the speech and frame answers (decisions #285 and #286); MEDIA_V2_CHECKS is in CHECKS.
 export { MEDIA_V2_CHECKS, MEDIA_VERDICT_CHECKS, MEDIA_FRAMES_RULE, alternativePresentV2, captionsPresentV2, speechCaptions, speechTranscript, descriptionOrAlternativeSeen, audioDescriptionSeen, withShownNeverSaid, withSpeech } from "./media-verdicts.ts";
-// Not in CHECKS yet: rule.media.speech-text comes with fx-86, the fixture that exercises it (#286, the PR after #304).
 export { SPEECH_CHECKS, speechText } from "./speech.ts";

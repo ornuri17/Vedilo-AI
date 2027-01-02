@@ -35,11 +35,13 @@ function page(elements: SpeechElement[], facts: MediaElementFacts[] | null = [me
 const run = (observations: Observation[]) => speechText.run(observations, RULE);
 
 describe("the check's place", () => {
-  it("is not in CHECKS until its rule comes with fx-86, the fixture that exercises it (the PR after #304), at most suspected, and never a pass", () => {
+  it("is in CHECKS with its kb rule, at most suspected, and never a pass", () => {
     expect(SPEECH_CHECKS).toEqual([speechText]);
-    expect(CHECKS).not.toContain(speechText);
-    expect(rules.get(speechText.ruleId, speechText.ruleVersion)).toBeUndefined();
+    expect(CHECKS).toContain(speechText);
     expect(speechText.emits).not.toContain("pass");
+    const kb = rules.get(speechText.ruleId, speechText.ruleVersion)!;
+    expect(kb.wcag).toEqual(RULE.wcag);
+    expect(Object.keys(kb.requiredEvidence)).toEqual(["suspected_failure", "pass"]);
   });
 });
 
