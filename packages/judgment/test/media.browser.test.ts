@@ -116,8 +116,8 @@ describe("2.2.1 meta refresh on built pages", () => {
 
 const FIXTURES = fileURLToPath(new URL("../../../fixtures/", import.meta.url));
 const ALL_FIXTURE_IDS = fixturePageIds();
-/** The media fixtures (#179) and the autoplaying audio of #201; every other page has no media. */
-const MEDIA_FIXTURES = ["fx-49", "fx-50", "fx-51", "fx-52", "fx-72", "fx-77"];
+/** The media fixtures (#179), the autoplaying audio of #201 and the speech fixture of #286; every other page has no media. */
+const MEDIA_FIXTURES = ["fx-49", "fx-50", "fx-51", "fx-52", "fx-72", "fx-77", "fx-86"];
 /** The meta refresh fixtures (#180); every other page has none. */
 const REFRESH_FIXTURES = ["fx-53", "fx-54"];
 const FIXTURE_IDS = ALL_FIXTURE_IDS.filter((id) => !MEDIA_FIXTURES.includes(id) && !REFRESH_FIXTURES.includes(id));
@@ -170,6 +170,8 @@ describe("the media checks on the media fixtures (#179)", () => {
     // fx-72 (#201) seeds 1.4.2, and fx-77 is its correct alternative; their transcript, tied with aria-describedby, leaves 1.2.1 to a person.
     expect(await verdictsOn("fx-72")).toEqual(["rule.media.alternative-present inconclusive"]);
     expect(await verdictsOn("fx-77")).toEqual(["rule.media.alternative-present inconclusive"]);
+    // The speech fixture (#286), as the media facts alone read it: what v1 gave, before the speech and frame answers.
+    expect(await verdictsOn("fx-86")).toEqual(["rule.media.captions-present suspected_failure", "rule.media.description-or-alternative suspected_failure"]);
   });
 });
 

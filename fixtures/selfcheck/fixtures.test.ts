@@ -165,7 +165,7 @@ describe("every fixture", () => {
 
   it("has a valid expected.json", () => {
     expect(issues).toEqual([]);
-    expect(fixtures).toHaveLength(85);
+    expect(fixtures).toHaveLength(86);
   });
 
   it("is served page-only: expected.json and other files are refused", async () => {
@@ -2813,4 +2813,151 @@ ${apply ? '    <button type="submit" class="secondary">Apply plan</button>\n' : 
       }, viewport);
     });
   }
+});
+
+describe("speech fixtures (1.2.1 to 1.2.5 with speech and frames, issue #286)", () => {
+  // Read from each page's own markup and its own clips, decoded in the page with Web Audio and drawn
+  // to a canvas, with plain Playwright: not with capture's speech or frame probes or the checks, and
+  // with no speech model. The speech is our own, made with espeak-ng (fixtures/README.md). Each page
+  // is fx-01 plus one figure after the form, and taking that out gives fx-01 back byte for byte.
+  const page = (id: string) => readFileSync(join(FIXTURES_DIR, id, "index.html"), "utf8");
+  const FX01 = page("fx-01");
+  const STYLE =
+    "  .media { margin: 24px 0 0; }\n  .media video { display: block; width: 100%; max-width: 320px; aspect-ratio: 16 / 9; background: #000000; }\n  .media audio { display: block; width: 100%; }\n</style>";
+  const FORM_END = "  </form>\n";
+  const clipOf = (text: string) => text.match(/src="(data:(?:audio|video)\/webm;base64,[A-Za-z0-9+/=]+)"/)![1]!;
+  /** The page with its style lines and its block after the form taken out. */
+  function mediaOut(text: string): string {
+    expect(text.split(STYLE)).toHaveLength(2);
+    const start = text.indexOf(FORM_END) + FORM_END.length;
+    const end = text.indexOf("</main>");
+    return text.replace(STYLE, "</style>").slice(0, start - (text.length - text.replace(STYLE, "</style>").length)) + text.slice(end);
+  }
+
+  it("each page is fx-01 with only its figure after the form", () => {
+    for (const id of ["fx-86"]) expect(mediaOut(page(id)), id).toBe(FX01);
+    expect(clipOf(page("fx-86")).startsWith("data:video/webm;base64,")).toBe(true);
+  });
+
+  interface Heard {
+    tag: string;
+    controls: boolean;
+    autoplay: boolean;
+    muted: boolean;
+    loop: boolean;
+    tracks: { kind: string; cues: string[] }[];
+    figure: { children: string[]; actions: string[] };
+    mediaOnPage: number;
+    durationSec: number;
+    audioSec: number;
+    /** Share of 50 ms windows above -40 dBFS, and how many times the loudness falls below it and rises again. */
+    loud: number;
+    dips: number;
+    /** The loudest and quietest of the loud windows' RMS, for a steady tone. */
+    loudRange: [number, number];
+  }
+
+  /** The page's one media element, its figure and tracks, and its own audio decoded and measured in the page. */
+  async function listen(id: string): Promise<Heard> {
+    let heard: Heard | undefined;
+    await withFixture(id, async (p) => {
+      await p.waitForFunction(() => (document.querySelector("audio, video") as HTMLMediaElement).readyState >= HTMLMediaElement.HAVE_METADATA, undefined, { timeout: 15_000 });
+      heard = await p.evaluate(async (): Promise<Heard> => {
+        const media = document.querySelector("audio, video") as HTMLMediaElement;
+        const figure = media.closest("figure")!;
+        const tracks = await Promise.all(
+          Array.from(media.querySelectorAll("track")).map(async (track) => ({ kind: track.kind, cues: (await (await fetch(track.src)).text()).split("\n").filter((line) => line && !line.startsWith("WEBVTT") && !line.includes("-->")) })),
+        );
+        const audio = await new OfflineAudioContext(1, 1, 48_000).decodeAudioData(await (await fetch(media.currentSrc || media.src)).arrayBuffer());
+        const samples = audio.getChannelData(0);
+        const size = Math.round(audio.sampleRate * 0.05);
+        const rms: number[] = [];
+        for (let start = 0; start + size <= samples.length; start += size) {
+          let sum = 0;
+          for (let index = start; index < start + size; index++) sum += samples[index]! ** 2;
+          rms.push(Math.sqrt(sum / size));
+        }
+        const threshold = 10 ** (-40 / 20);
+        const loud = rms.map((value) => value > threshold);
+        let dips = 0;
+        for (let index = 1; index < loud.length; index++) if (loud[index] && !loud[index - 1] && loud.slice(0, index).some(Boolean)) dips++;
+        const loudValues = rms.filter((value) => value > threshold);
+        return {
+          tag: media.localName, controls: media.controls, autoplay: media.autoplay, muted: media.muted, loop: media.loop, tracks,
+          figure: { children: Array.from(figure.children).map((child) => child.localName), actions: Array.from(figure.querySelectorAll("a[href], button, [role=link], [role=button]")).map((action) => action.textContent?.trim() ?? "") },
+          mediaOnPage: document.querySelectorAll("audio, video").length,
+          durationSec: media.duration, audioSec: audio.duration,
+          loud: loud.filter(Boolean).length / loud.length, dips,
+          loudRange: [Math.min(...loudValues), Math.max(...loudValues)],
+        };
+      });
+    });
+    return heard!;
+  }
+
+  /** Each sampled time's count of near-white pixels (all channels over 240) in the picture's top, middle and bottom thirds. */
+  async function look(id: string, times: number[]): Promise<{ time: number; white: [number, number, number] }[]> {
+    let seen: { time: number; white: [number, number, number] }[] = [];
+    await withFixture(id, async (p) => {
+      seen = await p.evaluate(async (at: number[]) => {
+        const video = document.querySelector("video")!;
+        video.scrollIntoView();
+        if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) await new Promise((resolve) => video.addEventListener("loadeddata", resolve, { once: true }));
+        const canvas = document.createElement("canvas");
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const context = canvas.getContext("2d", { willReadFrequently: true })!;
+        const out: { time: number; white: [number, number, number] }[] = [];
+        for (const time of at) {
+          await new Promise((resolve) => {
+            video.addEventListener("seeked", resolve, { once: true });
+            video.currentTime = time;
+          });
+          // A new picture is presented after the seek; a video out of view may present none, so wait at most 1 s.
+          await Promise.race([new Promise((resolve) => video.requestVideoFrameCallback(resolve)), new Promise((resolve) => setTimeout(resolve, 1_000))]);
+          context.drawImage(video, 0, 0);
+          const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+          const white: [number, number, number] = [0, 0, 0];
+          for (let index = 0; index < data.length; index += 4) {
+            if (data[index]! > 240 && data[index + 1]! > 240 && data[index + 2]! > 240) {
+              const third = Math.min(2, Math.floor(Math.floor(index / 4 / canvas.width) / (canvas.height / 3)));
+              white[third] = white[third]! + 1;
+            }
+          }
+          out.push({ time, white });
+        }
+        return out;
+      }, times);
+    });
+    return seen;
+  }
+
+  /** Speech: loud for much of the clip, with many pauses between words, over the whole of the picture's length. */
+  const expectSpeech = (heard: Heard) => {
+    expect(heard.loud).toBeGreaterThan(0.4);
+    expect(heard.dips).toBeGreaterThanOrEqual(4);
+    expect(heard.durationSec - heard.audioSec).toBeLessThan(0.25);
+  };
+
+  it("fx-86: a video with the browser's controls, no track and nothing else in its figure, whose audio is speech over its whole length and whose picture has no text", async () => {
+    const heard = await listen("fx-86");
+    expect(heard).toMatchObject({ tag: "video", controls: true, autoplay: false, muted: false, loop: false, tracks: [], figure: { children: ["video"], actions: [] }, mediaOnPage: 1 });
+    expectSpeech(heard);
+    for (const frame of await look("fx-86", [0.3, 1.5, 2.5, 3.5, 4.5])) expect(frame).toEqual({ time: frame.time, white: [0, 0, 0] });
+    expect(FX01.toLowerCase()).not.toMatch(/transcript|caption|subtitle/);
+  });
+
+  it("the player is the one Tab stop after the form (its controls read as the element), fx-89's link comes after it, and each page fits 320 px", async () => {
+    for (const [id, element, after] of [["fx-86", "tour", "Privacy"]] as const) {
+      await withFixture(id, async (p) => {
+        const sequence = await tabSequence(p, 16);
+        expect(sequence.slice(0, 7), id).toEqual(["full-name", "email", "password", "tips", "open-terms", "Create account", element]);
+        const rest = sequence.slice(7).filter((stop) => stop !== element);
+        expect(rest[0], id).toBe(after);
+      });
+      await withFixture(id, async (p) => {
+        expect(await p.evaluate(() => document.documentElement.scrollWidth), id).toBeLessThanOrEqual(320);
+      }, { width: 320, height: 568 });
+    }
+  });
 });
