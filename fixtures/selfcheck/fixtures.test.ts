@@ -165,7 +165,7 @@ describe("every fixture", () => {
 
   it("has a valid expected.json", () => {
     expect(issues).toEqual([]);
-    expect(fixtures).toHaveLength(82);
+    expect(fixtures).toHaveLength(85);
   });
 
   it("is served page-only: expected.json and other files are refused", async () => {
